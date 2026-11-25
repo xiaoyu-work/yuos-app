@@ -9,7 +9,7 @@ pub mod wired;
 use std::{path::Path, sync::Arc};
 
 use anyhow::Context;
-use cosmic::{Apply, Element, Task, widget};
+use cosmic::{Apply, Element, Task};
 use cosmic_dbus_networkmanager::interface::enums::{DeviceState, DeviceType};
 use yuos_settings_network_manager_subscription as network_manager;
 use yuos_settings_page::{self as page, Section, section};
@@ -279,15 +279,19 @@ impl page::Page<crate::pages::Message> for Page {
                 let device_list = wifi_devices
                     .chain(wired_devices)
                     .fold(
-                        widget::column([]).push_maybe(page.error.as_ref().map(|why| {
-                            widget::text::body(fl!(
-                                "network-provider-unavailable",
-                                detail = why.as_str()
-                            ))
-                        })),
-                        |column, device| column.push(device),
+                        {
+                            let mut column = crate::widget::yuos_list_column();
+                            if let Some(why) = page.error.as_ref() {
+                                column = column.add(cosmic::widget::text::body(fl!(
+                                    "network-provider-unavailable",
+                                    detail = why.as_str()
+                                )));
+                            }
+                            column
+                        },
+                        |column, device| column.add(device),
                     )
-                    .push(crate::widget::page_list_item(
+                    .add(crate::widget::page_list_item(
                         fl!("vpn"),
                         &descs[vpn_desc],
                         "",
@@ -296,8 +300,7 @@ impl page::Page<crate::pages::Message> for Page {
                             page: page.vpn,
                             device: None,
                         },
-                    ))
-                    .spacing(cosmic::theme::active().cosmic().spacing.space_s);
+                    ));
 
                 Element::from(device_list).map(crate::pages::Message::Networking)
             },
