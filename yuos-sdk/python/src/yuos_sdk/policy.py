@@ -149,10 +149,16 @@ def check(
         _ALLOW_CACHE.clear()
         _LAST_RUNNER = runner
 
-    cache_key = _cache_key(yu_bin, runner, verb, scope_args)
-    cached = _ALLOW_CACHE.get(cache_key)
-    if cached is not None:
-        return dict(cached)
+    call_id = _active_mcp_call_id()
+    cache_key = (
+        _cache_key(call_id, yu_bin, runner, verb, scope_args)
+        if call_id is not None
+        else None
+    )
+    if cache_key is not None:
+        cached = _ALLOW_CACHE.get(cache_key)
+        if cached is not None:
+            return dict(cached)
 
     cmd = [yu_bin, WIRE_ARG, "__policy", "check", verb, *scope_args]
 
@@ -180,12 +186,22 @@ def check(
 
     if "decision" not in decision:
         raise PolicyUnavailable("policy check response omitted `decision`")
-    if decision.get("decision") == "allow":
+    if cache_key is not None and decision.get("decision") == "allow":
         _ALLOW_CACHE[cache_key] = dict(decision)
     return decision
 
 
+def _active_mcp_call_id() -> Optional[str]:
+    try:
+        from yuos_sdk import mcp
+
+        return mcp.current_context().call_id
+    except Exception:
+        return None
+
+
 def _cache_key(
+    call_id: str,
     yu_bin: str,
     runner: Any,
     verb: str,
@@ -201,6 +217,7 @@ def _cache_key(
     except OSError:
         bin_sig = None
     return (
+        call_id,
         os.environ.get("YUOS_SESSION", ""),
         os.environ.get("YUOS_PERMS_MODE", ""),
         os.environ.get("YUOS_APP_ID", ""),
