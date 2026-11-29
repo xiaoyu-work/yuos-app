@@ -11,7 +11,7 @@
   "validity_days": 14,
   "signing_fingerprint": "298947DD10F7AA7B826CB5E955F6681DBB421765",
   "signing_key": "packaging/apt/archive-key.asc",
-  "runtime_dependency": "yuos-app-runtime-v1 (>= 0.1.0)",
+  "runtime_dependency": "yuos-core",
   "support_abi": 1,
   "python_library_abi": 1,
   "headless_set": "yuos-apps-agent",

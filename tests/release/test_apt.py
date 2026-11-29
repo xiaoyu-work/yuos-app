@@ -195,7 +195,7 @@ def test_initial_repository_requires_explicit_initialization_and_cannot_replace_
         compose([], tmp_path / "reset", signing, previous=repository, initialize=True)
 
 
-@pytest.mark.parametrize("old_runtime", ["yuos-app-runtime-v1", "yuos-app-runtime-v1 (= 0.0.9)"])
+@pytest.mark.parametrize("old_runtime", ["yuos-framework", "yuos-agent"])
 def test_independent_support_requires_the_coordinated_runtime_implementation_without_a_desktop(
     tmp_path, deb, signing, old_runtime,
 ):
@@ -207,7 +207,7 @@ def test_independent_support_requires_the_coordinated_runtime_implementation_wit
     apt = IsolatedApt(tmp_path / "root", repository, signing)
     apt.update()
     assert apt.call("install", "-y", "yuos-app-support", check=False).returncode != 0
-    extra["Provides"] = "yuos-app-runtime-v1 (= 0.1.0), python3 (= 3.13), python3-idna (= 3.3)"
+    extra["Provides"] = "yuos-core, python3 (= 3.13), python3-idna (= 3.3)"
     current = deb("yuos-app-fixture-runtime", "0.1.0", extra=extra)
     updated = compose([current], tmp_path / "updated", signing, previous=repository)
     shutil.rmtree(repository)

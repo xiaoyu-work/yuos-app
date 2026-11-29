@@ -130,7 +130,7 @@ def _pack_submission_deb(
             "Section": "misc",
             "Priority": "optional",
             "Maintainer": "External Developer <dev@example.invalid>",
-            "Depends": "yuos-app-runtime-v1 (>= 0.1.0)",
+            "Depends": "yuos-core",
             "X-YuOS-App-Ids": app_id,
             "Description": f"Yu OS App submission fixture ({app_id})",
             **(control_overrides or {}),

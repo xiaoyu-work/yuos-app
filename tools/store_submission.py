@@ -34,7 +34,7 @@ from web_ui import DESCRIPTOR
 APP_ID_RE = re.compile(r"[a-z][a-z0-9_-]*")
 DESKTOP_FILE_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}\.desktop")
 SUPPORTED_ARCHITECTURES = ("all", "amd64", "arm64")
-REQUIRED_RUNTIME_DEPENDENCY = "yuos-app-runtime-v1 (>= 0.1.0)"
+REQUIRED_RUNTIME_DEPENDENCY = "yuos-core"
 DEFAULT_SOURCE_DATE_EPOCH = 1700000000
 
 PROVENANCE_SCHEMA = "yuos.provenance/v1"

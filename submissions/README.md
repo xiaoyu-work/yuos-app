@@ -21,7 +21,7 @@ Every submission is reviewed by the Store owner first.
    This produces `submissions/incoming/yuos-app-<id>_<version>_<arch>.deb` (or
    `<id>_<version>_<arch>.deb`) containing:
    - `/usr/lib/yuos/apps/<id>/app.json` and your App entrypoints/assets
-   - `DEBIAN/control` (`Package: yuos-app-<id>`, `Depends: yuos-app-runtime-v1 (>= 0.1.0)`, `X-YuOS-App-Ids: <id>`)
+   - `DEBIAN/control` (`Package: yuos-app-<id>`, `Depends: yuos-core`, `X-YuOS-App-Ids: <id>`)
    - `DEBIAN/md5sums`
    - No maintainer scripts (`preinst`, `postinst`, `prerm`, `postrm`).
 3. Open a Pull Request to `xiaoyu-work/yuos-app` placing the `.deb` file under
@@ -42,7 +42,7 @@ Every submission is reviewed by the Store owner first.
      and any files outside `usr/lib/yuos/apps/<id>/` (and optional
      `usr/share/applications/`).
    - `DEBIAN/control` metadata (`Package`, `Version`, `Architecture`,
-     `Depends: yuos-app-runtime-v1 (>= 0.1.0)`, `X-YuOS-App-Ids`).
+     `Depends: yuos-core`, `X-YuOS-App-Ids`).
    - `app.json` schema and static lint (declared entrypoints exist as regular
      files, no direct model-provider SDK imports when `"ai"` is declared).
    - Categorized permission report separating **App permissions**

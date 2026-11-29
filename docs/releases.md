@@ -379,8 +379,8 @@ pin, complete OS integration or declare release readiness.
 
 ## Packages and ownership
 
-The Yu OS App builds target `/usr/local/bin/yu` and require the new
-`yuos-app-runtime-v1` package provider. Use matching App packages for the
+The Yu OS App builds target `/usr/local/bin/yu` and depend directly on
+`yuos-core`. Use matching App packages for the
 corresponding OS build, which builds its own Desktop Shell.
 Previously published assets keep their original bytes and are not a Yu OS
 runtime fallback.
@@ -446,8 +446,8 @@ Common safe HTTP/IDNA helpers require Debian `python3-idna (>= 3.3)` and
 `python3-idna (<< 4)` through `yuos-app-support`; consumers do not vendor a
 separate IDNA implementation or install it dynamically.
 
-Apps depend on `yuos-app-runtime-v1 (>= 0.1.0)`, provided by the unified
-`yuos-core` package, with additional permission, capture, media-player and
+Apps depend directly on the unified `yuos-core` package, with additional
+permission, capture, media-player and
 notification service interfaces where required. Only packages that call the OS
 permission-management interface (`yu __app-permissions`), which is currently
 Settings Desktop, depend on `yuos-app-permissions-v1`; ordinary desktop

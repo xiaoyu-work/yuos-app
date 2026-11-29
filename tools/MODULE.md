@@ -206,7 +206,7 @@ workflow (`review` and `approve`). Third-party developers pack an App into a
 submissions are never auto-accepted or auto-published. `review <deb> [--json]`
 validates `.deb` archive structure via `release_payload.validate_deb`, checks
 `DEBIAN/control` (`Package: yuos-app-<id>`, `Version`, `Architecture`,
-`Depends` including `yuos-app-runtime-v1 (>= 0.1.0)`, `X-YuOS-App-Ids: <id>`),
+`Depends` including `yuos-core`, `X-YuOS-App-Ids: <id>`),
 validates `usr/lib/yuos/apps/<id>/app.json` and static lint rules without
 executing code, and reports entrypoints, payload size, and App permissions vs
 flagged system permissions. `approve <deb> --out <output.deb> --provenance-key <key.json>`

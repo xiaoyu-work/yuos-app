@@ -87,7 +87,7 @@ def test_standalone_applet_packages_require_the_versioned_os_service_only_for_de
         assert ("yuos-launcher-backend-v2 (>= 1)" in dependencies) == (
             product == "launcher" and entry["variant"] == "desktop"
         )
-        assert "yuos-app-runtime-v1 (>= 0.1.0)" in dependencies
+        assert "yuos-core" in dependencies
         root = tmp_path / entry["package"] / entry["architecture"]
         root.mkdir(parents=True)
         release.write_control(root, entry, release.make_plan(product, "1.0.0"))
@@ -100,7 +100,7 @@ def test_support_package_declares_the_idna_compatibility_bounds(tmp_path):
     package = tmp_path / "packages/yuos-app-support_1.2.3_all.deb"
     control = fields(run(["dpkg-deb", "-f", package]).stdout.decode().strip())
     dependencies = {value.strip() for value in control["Depends"].split(",")}
-    assert {"python3-idna (>= 3.3)", "python3-idna (<< 4)", "yuos-app-runtime-v1 (>= 0.1.0)"} <= dependencies
+    assert {"python3-idna (>= 3.3)", "python3-idna (<< 4)", "yuos-core"} <= dependencies
     assert control["Provides"] == "yuos-app-support-v1"
     assert "Breaks" not in control and "Replaces" not in control
     payload = tmp_path / "payload"
@@ -147,7 +147,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert "yuos_sdk" not in repr(owned)
     assert not any("test_" in path or "Cargo.toml" in path for path in owned)
     assert "Breaks" not in doc and "Replaces" not in doc
-    assert "yuos-app-runtime-v1 (>= 0.1.0)" in doc["Depends"]
+    assert "yuos-core" in doc["Depends"]
     assert "python3-pptx" not in doc["Depends"]
     assert doc["X-YuOS-App-Ids"] == "doc"
 
