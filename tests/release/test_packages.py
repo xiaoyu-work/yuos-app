@@ -84,7 +84,7 @@ def test_standalone_applet_packages_require_the_versioned_os_service_only_for_de
         assert ("yuos-calendar-read-v1 (= 1)" in dependencies) == (
             product == "calendar" and entry["variant"] == "desktop"
         )
-        assert ("yuos-launcher-backend-v1 (= 1)" in dependencies) == (
+        assert ("yuos-launcher-backend-v2 (>= 1)" in dependencies) == (
             product == "launcher" and entry["variant"] == "desktop"
         )
         assert "yuos-app-runtime-v1 (>= 0.1.0)" in dependencies

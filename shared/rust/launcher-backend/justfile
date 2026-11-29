@@ -20,10 +20,8 @@ target-dir := cargo-target-dir / if debug == '1' { 'debug' } else { 'release' }
 base-dir := absolute_path(clean(rootdir / prefix))
 lib-dir := base-dir / 'lib'
 
-bin-dir := base-dir / 'bin'
-bin-path := bin-dir / ID
-
-launcher-dir := lib-dir / ID
+launcher-dir := lib-dir / 'yuos/launcher'
+bin-path := launcher-dir / ID
 scripts-dir := launcher-dir / 'scripts/'
 plugin-dir := launcher-dir / 'plugins/'
 

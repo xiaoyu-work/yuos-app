@@ -52,9 +52,15 @@ approval and is never inherited by MCP tools. It grants no catalog/history,
 application-launch, clipboard or global-input authority. Backend/resource
 admission remains an independent installed-runtime prerequisite.
 The native package explicitly depends on the Agent-provided
-`yuos-launcher-backend-v1 (= 1)`. The unprivileged backend, original plugin
+`yuos-launcher-backend-v2 (>= 1)`. The unprivileged backend, original plugin
 manifests, scripts and licenses remain OS-owned and no longer require Desktop
-ownership. Availability is not authority: catalog/history, launch and overlay
+ownership. The IPC client executes only the private backend
+`/usr/lib/yuos/launcher/pop-launcher`, without PATH lookup, so upstream
+`pop-launcher` installed by another desktop is never started. Distribution
+plugins and scripts live under `/usr/lib/yuos/launcher/{plugins,scripts}`;
+user and administrator directories remain `~/.local/share/pop-launcher` and
+`/etc/pop-launcher`. Older Launcher packages that require the v1 interface
+cannot be installed with a Framework that provides only v2. Availability is not authority: catalog/history, launch and overlay
 resources still require their own normal App grants and controlled admission.
 
 For a managed GUI launch, the existing SDK mode hint selects direct toolkit

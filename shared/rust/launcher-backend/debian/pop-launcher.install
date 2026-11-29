@@ -1,3 +1,3 @@
-/usr/bin/
-/usr/lib/pop-launcher/plugins/
-/usr/lib/pop-launcher/scripts/session/
+/usr/lib/yuos/launcher/pop-launcher
+/usr/lib/yuos/launcher/plugins/
+/usr/lib/yuos/launcher/scripts/session/
