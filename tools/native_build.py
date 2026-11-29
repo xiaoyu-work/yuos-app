@@ -190,7 +190,7 @@ def main(product=None):
             check=True, cwd=ROOT, env=environment,
         )
         subprocess.run(
-            ["cmake", "--build", str(target_dir), "--parallel", "3"],
+            ["cmake", "--build", str(target_dir), "--parallel", str(os.cpu_count() or 4)],
             check=True, cwd=ROOT, env=environment,
         )
         if output:

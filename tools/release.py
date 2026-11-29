@@ -1,6 +1,7 @@
 """Plan and build selected App Debian releases without building an operating system."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,8 @@ from release_payload import validate_install_tree
 from release_development import build_archive, source_closure
 from release_snapshots import read_metadata
 from release_wheels import stage_wheels
+
+WORKERS = min(4, os.cpu_count() or 4)
 
 
 def selections(value):
@@ -279,31 +282,45 @@ def native_payload(root, entry):
 
 
 def scan_native_payload(root, package, architecture, binary_root, resource_roots):
-    binaries = []
-    for path in sorted(binary_root.rglob("*")):
-        if not path.is_file() or path.is_symlink():
-            continue
+    primary_candidates = [
+        path for path in sorted(binary_root.rglob("*"))
+        if path.is_file() and not path.is_symlink()
+    ]
+    if not primary_candidates:
+        raise ValueError("Native installer produced no real executable")
+
+    def process_primary(path):
         native_apps.validate_elf(path, architecture)
         run(["strip", "--strip-unneeded", path])
-        binaries.append(path)
-    if not binaries:
-        raise ValueError("Native installer produced no real executable")
-    private_library_directories = set()
-    private_shlibs = []
+        return path
+
+    resource_candidates = []
     for resources in resource_roots:
         for path in sorted(resources.rglob("*")):
             if not path.is_file() or path.is_symlink():
                 continue
             with path.open("rb") as stream:
-                is_elf = stream.read(4) == b"\x7fELF"
-            if is_elf:
-                run(["strip", "--strip-unneeded", path])
-                binaries.append(path)
-                private_library_directories.add(path.parent)
-                for line in run(["objdump", "-p", path]).stdout.decode().splitlines():
-                    soname = re.fullmatch(r"\s+SONAME\s+([a-zA-Z0-9_+-]+)\.so\.(\d+(?:\.\d+)*)", line)
-                    if soname and path.name == soname[1] + ".so." + soname[2]:
-                        private_shlibs.append(f"{soname[1]} {soname[2]} {package}")
+                if stream.read(4) == b"\x7fELF":
+                    resource_candidates.append(path)
+
+    def process_resource_elf(path):
+        run(["strip", "--strip-unneeded", path])
+        shlibs = []
+        for line in run(["objdump", "-p", path]).stdout.decode().splitlines():
+            soname = re.fullmatch(r"\s+SONAME\s+([a-zA-Z0-9_+-]+)\.so\.(\d+(?:\.\d+)*)", line)
+            if soname and path.name == soname[1] + ".so." + soname[2]:
+                shlibs.append(f"{soname[1]} {soname[2]} {package}")
+        return path, path.parent, shlibs
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        binaries = list(pool.map(process_primary, primary_candidates))
+        resource_results = list(pool.map(process_resource_elf, resource_candidates)) if resource_candidates else []
+    private_library_directories = set()
+    private_shlibs = []
+    for path, parent, shlibs in resource_results:
+        binaries.append(path)
+        private_library_directories.add(parent)
+        private_shlibs.extend(shlibs)
     return scan_native_dependencies(
         root, package, binaries, private_library_directories, private_shlibs,
     )
@@ -368,8 +385,12 @@ def build(plan, architecture, output, selection=None):
     }):
         source_closure(item)
     output.mkdir(parents=True, exist_ok=True)
-    records = []
-    for entry in selected_entries:
+    threads_flag = "--threads-max=0" if len(selected_entries) <= 1 else "--threads-max=2"
+
+    def build_entry(entry):
+        artifact = output / f"{entry['package']}_{plan['version']}_{architecture}.deb"
+        if artifact.exists():
+            raise ValueError(f"Refusing to overwrite an existing release artifact: {artifact.name}")
         root = output / f".stage-{entry['package']}-{architecture}"
         root.mkdir()
         try:
@@ -379,18 +400,29 @@ def build(plan, architecture, output, selection=None):
             licenses(root, entry)
             write_control(root, entry, plan, extra)
             normalize(root, plan["source_date_epoch"])
-            artifact = output / f"{entry['package']}_{plan['version']}_{architecture}.deb"
             if artifact.exists():
                 raise ValueError(f"Refusing to overwrite an existing release artifact: {artifact.name}")
-            run(["dpkg-deb", "--root-owner-group", "--uniform-compression", "--threads-max=1",
+            run(["dpkg-deb", "--root-owner-group", "--uniform-compression", threads_flag,
                  "-Zxz", "-z9", "--build", root, artifact],
                 env={"SOURCE_DATE_EPOCH": str(plan["source_date_epoch"])})
-            records.append(package_record(artifact))
+            return package_record(artifact)
         finally:
-            shutil.rmtree(root)
-    development = {
-        selection: build_archive(plan, selection, output) for selection in plan["selections"]
-    } if architecture == "all" and plan["include_fixtures"] else {}
+            if root.exists():
+                shutil.rmtree(root)
+
+    if len(selected_entries) <= 1:
+        records = [build_entry(entry) for entry in selected_entries]
+    else:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            records = list(pool.map(build_entry, selected_entries))
+    if architecture == "all" and plan["include_fixtures"]:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            built_archives = list(pool.map(
+                lambda item: build_archive(plan, item, output), plan["selections"],
+            ))
+        development = dict(zip(plan["selections"], built_archives))
+    else:
+        development = {}
     write_json(output / build_record_name(architecture, selection), {
         "format": "yuos.app-build/v1", "plan": plan, "packages": records,
         "development": development,

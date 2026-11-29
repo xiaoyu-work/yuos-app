@@ -1,6 +1,7 @@
 """Content-addressed App fixture sources and declared shared-crate compatibility exports."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -16,6 +17,8 @@ from release_wheels import stage_wheels
 from package_assets import asset_entries
 import stage
 import stage_native
+
+WORKERS = min(4, os.cpu_count() or 4)
 
 FORMAT = "yuos.app-development/v1"
 STAGING_FIELDS = {"apps", "kind", "extension", "python_library", "python_dependencies", "installed_assets", "web_ui"}
@@ -378,7 +381,9 @@ def main():
     from release import load_plan
 
     plan = load_plan(options.plan)
-    records = {selection: build_archive(plan, selection, options.output) for selection in plan["selections"]}
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        built = list(pool.map(lambda selection: build_archive(plan, selection, options.output), plan["selections"]))
+    records = dict(zip(plan["selections"], built))
     write_json(options.output / "development.json", records)
     print(json.dumps(records, sort_keys=True))
 

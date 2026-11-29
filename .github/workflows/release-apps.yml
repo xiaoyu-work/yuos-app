@@ -128,18 +128,17 @@ jobs:
           python3 -m pytest -q tests/release --basetemp=build/release-tests
 
   build:
-    needs: [plan, contracts]
+    needs: plan
     runs-on: ${{ matrix.runner }}
     container: debian:trixie
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      CARGO_BUILD_JOBS: "4"
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - name: Bootstrap the declared Debian build container
-        run: apt-get update -qq && apt-get install --no-install-recommends -y git ca-certificates python3
+        run: apt-get update -qq && apt-get install --no-install-recommends -y git ca-certificates python3 zstd
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
@@ -155,6 +154,20 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ matrix.toolchain }}
+      - if: matrix.architecture != 'all'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            build/native-target
+            build/release-native-target
+          key: release-native-${{ matrix.architecture }}-${{ matrix.selection }}-${{ matrix.toolchain }}-${{ hashFiles(format('products/{0}/**/Cargo.lock', matrix.selection), 'tools/native_build.py', 'tools/native-patches.toml') }}
+          restore-keys: |
+            release-native-${{ matrix.architecture }}-${{ matrix.selection }}-${{ matrix.toolchain }}-
       - name: Test the selected native products
         if: matrix.architecture != 'all'
         env:

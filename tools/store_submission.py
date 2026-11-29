@@ -804,6 +804,75 @@ def _lint_ai_imports(app_root: Path, manifest: dict, permissions: dict) -> None:
         )
 
 
+def _review_into(deb_path: Path, scratch: Path, extracted: Path) -> dict:
+    validate_deb(deb_path, environment=command_environment(), scratch=scratch)
+    control, app_id, pkg_version, architecture = _validate_control(deb_path)
+    _validate_submission_paths(deb_path, app_id, scratch)
+
+    run(["dpkg-deb", "--raw-extract", deb_path, extracted])
+    validate_install_tree(extracted)
+    _validate_md5sums(extracted)
+
+    app_root = extracted / "usr/lib/yuos/apps" / app_id
+    if app_root.is_symlink() or not app_root.is_dir():
+        raise ValueError(f"Missing extracted App directory: usr/lib/yuos/apps/{app_id}")
+
+    manifest = snapshots.read_metadata(app_root / "app.json")
+    _validate_manifest_schema(manifest, app_id)
+    base_pkg_version = re.split(r"(?:\.dev[0-9]+|-)", pkg_version)[0]
+    if base_pkg_version != manifest["version"] and pkg_version != manifest["version"]:
+        raise ValueError(
+            f"DEBIAN/control Version {pkg_version!r} does not match manifest version {manifest['version']!r}"
+        )
+
+    entries = snapshots.manifest_entries(manifest)
+    snapshots.validate_manifest_entries(
+        app_root, manifest, [entry for _, entry in entries]
+    )
+    inventory = snapshots.tree_inventory(app_root, architecture)
+
+    provenance_present = (app_root / ENVELOPE_FILE).exists()
+    regular_files = [
+        (name, record)
+        for name, record in inventory.items()
+        if record["type"] == "file" and name != ENVELOPE_FILE
+    ]
+    file_count = len(regular_files)
+    total_size = sum(record["size"] for _, record in regular_files)
+
+    permissions = _collect_permissions(manifest, app_id)
+    _lint_ai_imports(app_root, manifest, permissions)
+
+    provenance_note = (
+        "Submitted package includes .provenance.json; Store approval will "
+        "replace it with the Store publisher signature after owner review."
+        if provenance_present
+        else "Store approval signs the App payload after owner review."
+    )
+
+    return {
+        "ok": True,
+        "app_id": app_id,
+        "package": control["Package"].strip(),
+        "version": manifest["version"],
+        "package_version": pkg_version,
+        "architecture": architecture,
+        "runtime": manifest.get("runtime", "python"),
+        "deb_path": str(deb_path),
+        "deb_size": deb_path.stat().st_size,
+        "deb_sha256": digest(deb_path),
+        "entrypoints": [
+            {"surface": surface, "path": entry}
+            for surface, entry in entries
+        ],
+        "file_count": file_count,
+        "total_size": total_size,
+        "submitted_provenance_present": provenance_present,
+        "provenance_note": provenance_note,
+        "permissions": permissions,
+    }
+
+
 def review_deb(deb_path: Path) -> dict:
     """Validate an untrusted submitted `.deb` without executing code and return a review report."""
     deb_path = Path(deb_path)
@@ -811,73 +880,7 @@ def review_deb(deb_path: Path) -> dict:
         raise ValueError(f"Submission must be a regular .deb file: {deb_path}")
 
     with _posix_scratch() as scratch:
-        validate_deb(deb_path, environment=command_environment(), scratch=scratch)
-        control, app_id, pkg_version, architecture = _validate_control(deb_path)
-        _validate_submission_paths(deb_path, app_id, scratch)
-
-        extracted = scratch / "extracted"
-        run(["dpkg-deb", "--raw-extract", deb_path, extracted])
-        validate_install_tree(extracted)
-        _validate_md5sums(extracted)
-
-        app_root = extracted / "usr/lib/yuos/apps" / app_id
-        if app_root.is_symlink() or not app_root.is_dir():
-            raise ValueError(f"Missing extracted App directory: usr/lib/yuos/apps/{app_id}")
-
-        manifest = snapshots.read_metadata(app_root / "app.json")
-        _validate_manifest_schema(manifest, app_id)
-        base_pkg_version = re.split(r"(?:\.dev[0-9]+|-)", pkg_version)[0]
-        if base_pkg_version != manifest["version"] and pkg_version != manifest["version"]:
-            raise ValueError(
-                f"DEBIAN/control Version {pkg_version!r} does not match manifest version {manifest['version']!r}"
-            )
-
-        entries = snapshots.manifest_entries(manifest)
-        snapshots.validate_manifest_entries(
-            app_root, manifest, [entry for _, entry in entries]
-        )
-        inventory = snapshots.tree_inventory(app_root, architecture)
-
-        provenance_present = (app_root / ENVELOPE_FILE).exists()
-        regular_files = [
-            (name, record)
-            for name, record in inventory.items()
-            if record["type"] == "file" and name != ENVELOPE_FILE
-        ]
-        file_count = len(regular_files)
-        total_size = sum(record["size"] for _, record in regular_files)
-
-        permissions = _collect_permissions(manifest, app_id)
-        _lint_ai_imports(app_root, manifest, permissions)
-
-        provenance_note = (
-            "Submitted package includes .provenance.json; Store approval will "
-            "replace it with the Store publisher signature after owner review."
-            if provenance_present
-            else "Store approval signs the App payload after owner review."
-        )
-
-        return {
-            "ok": True,
-            "app_id": app_id,
-            "package": control["Package"].strip(),
-            "version": manifest["version"],
-            "package_version": pkg_version,
-            "architecture": architecture,
-            "runtime": manifest.get("runtime", "python"),
-            "deb_path": str(deb_path),
-            "deb_size": deb_path.stat().st_size,
-            "deb_sha256": digest(deb_path),
-            "entrypoints": [
-                {"surface": surface, "path": entry}
-                for surface, entry in entries
-            ],
-            "file_count": file_count,
-            "total_size": total_size,
-            "submitted_provenance_present": provenance_present,
-            "provenance_note": provenance_note,
-            "permissions": permissions,
-        }
+        return _review_into(deb_path, scratch, scratch / "extracted")
 
 
 def format_review_report(report: dict) -> str:
@@ -970,17 +973,16 @@ def approve_deb(
 ) -> dict:
     """Review, sign with the publisher key, and repack a clean .deb."""
     deb_path = Path(deb_path)
+    if deb_path.is_symlink() or not deb_path.is_file():
+        raise ValueError(f"Submission must be a regular .deb file: {deb_path}")
     out_path = Path(out_path)
     provenance_key = Path(provenance_key)
 
-    report = review_deb(deb_path)
-    app_id = report["app_id"]
-    architecture = report["architecture"]
-
     with _posix_scratch(prefix=".store-approve-") as scratch:
         stage_root = scratch / "stage"
-        run(["dpkg-deb", "--raw-extract", deb_path, stage_root])
-        validate_install_tree(stage_root)
+        report = _review_into(deb_path, scratch, stage_root)
+        app_id = report["app_id"]
+        architecture = report["architecture"]
 
         app_root = stage_root / "usr/lib/yuos/apps" / app_id
         untrusted_provenance = app_root / ENVELOPE_FILE
@@ -998,12 +1000,14 @@ def approve_deb(
         run(
             [
                 "dpkg-deb", "--root-owner-group", "--uniform-compression",
-                "--threads-max=1", "-Zxz", "-z9", "--build", stage_root, built_deb,
+                "--threads-max=0", "-Zxz", "-z9", "--build", stage_root, built_deb,
             ],
             env={"SOURCE_DATE_EPOCH": str(DEFAULT_SOURCE_DATE_EPOCH)},
         )
 
         validate_deb(built_deb, environment=command_environment(), scratch=scratch)
+        built_size = built_deb.stat().st_size
+        built_sha256 = digest(built_deb)
         verify_root = scratch / "verify"
         run(["dpkg-deb", "--raw-extract", built_deb, verify_root])
         validate_install_tree(verify_root)
@@ -1016,7 +1020,8 @@ def approve_deb(
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(built_deb, out_path)
-        validate_deb(out_path, environment=command_environment(), scratch=scratch)
+        if out_path.is_symlink() or out_path.stat().st_size != built_size or digest(out_path) != built_sha256:
+            raise ValueError("Approved .deb bytes changed while writing output")
 
         return {
             "approved": True,
@@ -1027,8 +1032,8 @@ def approve_deb(
             "architecture": architecture,
             "input_deb": str(deb_path),
             "output_deb": str(out_path),
-            "size": out_path.stat().st_size,
-            "sha256": digest(out_path),
+            "size": built_size,
+            "sha256": built_sha256,
             "provenance": {
                 "path": ENVELOPE_FILE,
                 "sha256": digest(verified_app / ENVELOPE_FILE),

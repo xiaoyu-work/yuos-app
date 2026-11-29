@@ -73,6 +73,16 @@ def digest(path, algorithm="sha256"):
         return hashlib.file_digest(stream, algorithm).hexdigest()
 
 
+def digests(path):
+    sha256 = hashlib.sha256()
+    sha512 = hashlib.sha512()
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            sha256.update(chunk)
+            sha512.update(chunk)
+    return sha256.hexdigest(), sha512.hexdigest()
+
+
 def relative_path(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_+./~@-]+", value):
         raise ValueError("Invalid archive-relative path")
@@ -128,7 +138,7 @@ def control_bytes(value):
     ).encode()
 
 
-def package_record(path):
+def package_record(path, *, known_digests=None):
     if path.is_symlink() or not path.is_file():
         raise ValueError("Release package must be a regular .deb file")
     control = fields(run(["dpkg-deb", "--field", path]).stdout.decode().strip())
@@ -144,10 +154,11 @@ def package_record(path):
     from release_payload import validate_deb
 
     validate_deb(path, environment=command_environment(), scratch=ROOT / "build")
+    sha256, sha512 = known_digests if known_digests is not None else digests(path)
     return {
         "package": name, "version": release, "architecture": architecture,
         "filename": f"pool/main/{name}/{filename}", "size": path.stat().st_size,
-        "sha256": digest(path), "sha512": digest(path, "sha512"), "control": control,
+        "sha256": sha256, "sha512": sha512, "control": control,
     }
 
 

@@ -1,6 +1,7 @@
 """Package authenticated App directories without installing or activating them."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import json
@@ -18,6 +19,8 @@ from release_common import digest, run, version, work_path, write_json
 from release_development import tar_entry
 from release_payload import MAX_BYTES, MAX_ENTRIES
 from release_signing import Signing
+
+WORKERS = min(4, os.cpu_count() or 4)
 
 SCHEMA = "yuos.app-snapshot-catalog/v1"
 MAX_METADATA = 8 * 1024 * 1024
@@ -551,7 +554,9 @@ def build_catalog(app_directories, output, *, release_version, architecture, pro
         bundle = scratch / "bundle"
         bundle.mkdir()
         records, identities = [], set()
-        for index, source in enumerate(sources):
+
+        def build_one(item):
+            index, source = item
             if not (source / ".provenance.json").is_file():
                 raise ValueError("Unsigned App input: first use the public yu provenance sign command")
             before = tree_inventory(source, architecture)
@@ -561,12 +566,21 @@ def build_catalog(app_directories, output, *, release_version, architecture, pro
             if inventory != before:
                 raise ValueError("App source changed while preparing its private snapshot")
             binding = verified_binding(root, provenance)
-            if binding["app_id"] in identities:
-                raise ValueError("Selected App identities must remain separate and unique")
-            identities.add(binding["app_id"])
             archive = scratch / f"app-{index}.tar.gz"
             write_archive(root, inventory, archive)
             checksum = digest(archive)
+            return binding, archive, checksum
+
+        items = list(enumerate(sources))
+        if len(items) <= 1:
+            built = [build_one(item) for item in items]
+        else:
+            with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                built = list(pool.map(build_one, items))
+        for binding, archive, checksum in built:
+            if binding["app_id"] in identities:
+                raise ValueError("Selected App identities must remain separate and unique")
+            identities.add(binding["app_id"])
             name = f"yuos-app-snapshot-{checksum}.tar.gz"
             archive.rename(bundle / name)
             records.append({

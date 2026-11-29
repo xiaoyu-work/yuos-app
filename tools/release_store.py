@@ -1,6 +1,7 @@
 """Bind the signed official App Store to authenticated Debian release payloads."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -9,6 +10,7 @@ import re
 import shutil
 import stat
 import tempfile
+import threading
 
 from release_common import (
     compare_versions, config, digest, identity, package_record, run, version, work_path, write_json,
@@ -28,6 +30,7 @@ RECORD_FIELDS = {
 }
 PACKAGE_FIELDS = {"package", "version", "architecture", "size", "sha256", "apps"}
 MAX_PACKAGE_BYTES = 1024**3
+WORKERS = min(4, os.cpu_count() or 4)
 
 
 def retired_ids():
@@ -279,23 +282,56 @@ def compose(directories, output, provenance, signing, *, packages, previous=None
     retained = {identity(item): item for item in prior["packages"]} if prior else {}
     additions, inventories = {}, {}
     retired = retired_ids()
-    for directory in directories:
-        for record in snapshot_records(directory, provenance, signing, inventories=inventories):
+
+    def inspect_snapshot_dir(directory):
+        local = {}
+        return snapshot_records(directory, provenance, signing, inventories=local), local
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        snapshot_batches = list(pool.map(inspect_snapshot_dir, directories))
+    for items, local in snapshot_batches:
+        for record in items:
             if record["app_id"] in retired:
                 raise ValueError("Retired App cannot be published as a new Store release")
-            additions[record["app_id"], record["architecture"]] = record
+            key = record["app_id"], record["architecture"]
+            if key in inventories:
+                raise ValueError("Repeated App snapshot identity in Store inputs")
+            inventories[key] = local[key]
+            additions[key] = record
     tuples, bound = set(), set()
     with tempfile.TemporaryDirectory(prefix=".store-packages-", dir=output.parent) as scratch:
-        for index, package in enumerate(packages):
-            record = package_record(Path(package))
+        def inspect_package(item):
+            index, package = item
+            path = Path(package)
+            record = package_record(path)
+            root = Path(scratch) / str(index)
+            run(["dpkg-deb", "--extract", path, root])
+            try:
+                apps = debian_apps(root, record)
+                app_bindings = {}
+                for value, app_root in apps.items():
+                    app_key = value, record["architecture"]
+                    if app_key in additions:
+                        app_bindings[value] = (
+                            snapshots.verified_binding(app_root, provenance),
+                            snapshots.tree_inventory(app_root, record["architecture"]),
+                        )
+                    else:
+                        app_bindings[value] = None
+                if path.stat().st_size != record["size"] or digest(path) != record["sha256"]:
+                    raise ValueError("Debian package changed during App Store inspection")
+                return record, package_binding(record, apps), app_bindings
+            finally:
+                if root.exists():
+                    shutil.rmtree(root)
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            inspected = list(pool.map(inspect_package, enumerate(packages)))
+        for record, candidate, app_bindings in inspected:
             key = identity(record)
             if key in tuples:
                 raise ValueError("Repeated Debian package tuple in App Store input")
             tuples.add(key)
-            root = Path(scratch) / str(index)
-            run(["dpkg-deb", "--extract", package, root])
-            apps = debian_apps(root, record)
-            candidate = package_binding(record, apps)
             if key in retained and retained[key] != candidate:
                 raise ValueError("Immutable App Store package tuple collision")
             if any(item["package"] == record["package"] and
@@ -303,15 +339,15 @@ def compose(directories, output, provenance, signing, *, packages, previous=None
                    for item in retained.values()):
                 raise ValueError("App Store cannot downgrade Debian packages")
             retained[key] = candidate
-            for value, app_root in apps.items():
+            for value, verified in app_bindings.items():
                 app_key = value, record["architecture"]
                 selected = additions.get(app_key)
                 if selected is None or app_key in bound:
                     raise ValueError("Debian App has no unique authenticated snapshot binding")
-                binding = snapshots.verified_binding(app_root, provenance)
+                binding, tree_inv = verified
                 if any(selected[field] != expected for field, expected in binding.items()) or (
                     selected["release_version"] != record["version"]
-                    or inventories[app_key] != snapshots.tree_inventory(app_root, record["architecture"])
+                    or inventories[app_key] != tree_inv
                 ):
                     raise ValueError("Snapshot bytes differ from the final authenticated Debian App")
                 display = selected["display"]
@@ -321,9 +357,6 @@ def compose(directories, output, provenance, signing, *, packages, previous=None
                     raise ValueError("App snapshot and Debian package source ownership disagree")
                 selected["delivery"] = {"kind": "apt", "package_sha256": record["sha256"]}
                 bound.add(app_key)
-            if Path(package).stat().st_size != record["size"] or digest(Path(package)) != record["sha256"]:
-                raise ValueError("Debian package changed during App Store inspection")
-            shutil.rmtree(root)
     if bound != set(additions):
         raise ValueError("App snapshot has no containing final Debian package")
     for app_key, record in additions.items():
@@ -390,91 +423,109 @@ def prepare_release_snapshots(plan, packages, output, provenance, signing, key):
         raise ValueError("Authenticated release output must be a new directory")
     output.parent.mkdir(parents=True, exist_ok=True)
     expected = {(entry["package"], entry["architecture"]): entry for entry in plan["packages"]}
-    originals = [package_record(Path(package)) for package in packages]
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        originals = list(pool.map(package_record, map(Path, packages)))
     if len(expected) != len(plan["packages"]) or len(originals) != len(expected) or {
         (record["package"], record["architecture"]) for record in originals
     } != set(expected) or any(record["version"] != plan["version"] for record in originals):
         raise ValueError("Authenticated release must cover the exact tested Debian plan")
     groups, final_records = {}, []
+    sign_lock = threading.Lock()
     with tempfile.TemporaryDirectory(prefix=".store-release-", dir=output.parent) as scratch:
         scratch = Path(scratch)
         prepared = scratch / "prepared"
         final_packages = prepared / "packages"
         final_packages.mkdir(parents=True)
-        for index, (package, record) in enumerate(zip(packages, originals, strict=True)):
+
+        def prepare_one(item):
+            index, (package, record) = item
             entry = expected[(record["package"], record["architecture"])]
             root = scratch / f"stage-{index}"
-            run(["dpkg-deb", "--raw-extract", package, root])
-            validate_install_tree(root)
-            apps = debian_apps(root, record)
-            if len(set(entry["apps"])) != len(entry["apps"]) or set(apps) != set(entry["apps"]):
-                raise ValueError("App Store input differs from the tested Debian App selection")
-            before = payload_inventory(root)
-            envelopes = {
-                (path / ".provenance.json").relative_to(root).as_posix() for path in apps.values()
-            }
-            for path in apps.values():
-                if provenance is None or key is None:
-                    raise ValueError("App release requires the pinned public provenance signer and signing key")
-                manifest = snapshots.read_metadata(path / "app.json")
-                entrypoints = [selected for _, selected in snapshots.manifest_entries(manifest)]
-                resources = [DESCRIPTOR, "web/index.html"]
-                for desktop in sorted((path / "resources/usr/share/applications").glob("*.desktop")):
-                    if desktop.is_symlink() or not desktop.is_file() or not re.fullmatch(
-                        r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}", desktop.stem,
-                    ):
-                        raise ValueError(f"Invalid native desktop resource: {desktop.name}")
-                    resources.append(desktop.relative_to(path).as_posix())
-                provenance.sign(path, key, entrypoints=entrypoints, resources=resources)
-                snapshots.verified_binding(path, provenance)
-            validate_install_tree(root)
-            after = payload_inventory(root)
-            if {name: value for name, value in before.items() if name not in envelopes} != {
-                name: value for name, value in after.items() if name not in envelopes
-            }:
-                raise ValueError("Public App signer changed payload bytes other than provenance")
-            final = final_packages / Path(package).name
-            if apps:
-                sums = root / "DEBIAN/md5sums"
-                if sums.exists():
-                    mode = stat.S_IMODE(sums.stat().st_mode)
-                    sums.unlink()
-                    sums.write_text("".join(
-                        f"{digest(path, 'md5')}  {path.relative_to(root).as_posix()}\n"
-                        for path in sorted(root.rglob("*")) if path.is_file() and not path.is_symlink()
-                        and not path.is_relative_to(root / "DEBIAN")
-                    ))
-                    sums.chmod(mode)
-                run(["dpkg-deb", "--root-owner-group", "--uniform-compression", "--threads-max=1",
-                     "-Zxz", "-z9", "--build", root, final],
-                    env={"SOURCE_DATE_EPOCH": str(plan["source_date_epoch"])})
-            else:
-                shutil.copy2(package, final)
-            authenticated = package_record(final)
-            if authenticated["control"] != record["control"]:
-                raise ValueError("Authenticated Debian package control metadata differs from its build input")
             final_root = scratch / f"final-{index}"
-            run(["dpkg-deb", "--raw-extract", final, final_root])
-            validate_install_tree(final_root)
-            if payload_inventory(final_root) != payload_inventory(root):
-                raise ValueError("Final Debian payload lost bytes, modes, links or control metadata")
-            final_apps = debian_apps(final_root, authenticated)
-            for path in final_apps.values():
-                snapshots.verified_binding(path, provenance)
-            if Path(package).stat().st_size != record["size"] or digest(Path(package)) != record["sha256"]:
-                raise ValueError("Original Debian build input changed during release authentication")
+            run(["dpkg-deb", "--raw-extract", package, root])
+            try:
+                validate_install_tree(root)
+                apps = debian_apps(root, record)
+                if len(set(entry["apps"])) != len(entry["apps"]) or set(apps) != set(entry["apps"]):
+                    raise ValueError("App Store input differs from the tested Debian App selection")
+                before = payload_inventory(root)
+                envelopes = {
+                    (path / ".provenance.json").relative_to(root).as_posix() for path in apps.values()
+                }
+                for path in apps.values():
+                    if provenance is None or key is None:
+                        raise ValueError("App release requires the pinned public provenance signer and signing key")
+                    manifest = snapshots.read_metadata(path / "app.json")
+                    entrypoints = [selected for _, selected in snapshots.manifest_entries(manifest)]
+                    resources = [DESCRIPTOR, "web/index.html"]
+                    for desktop in sorted((path / "resources/usr/share/applications").glob("*.desktop")):
+                        if desktop.is_symlink() or not desktop.is_file() or not re.fullmatch(
+                            r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}", desktop.stem,
+                        ):
+                            raise ValueError(f"Invalid native desktop resource: {desktop.name}")
+                        resources.append(desktop.relative_to(path).as_posix())
+                    with sign_lock:
+                        provenance.sign(path, key, entrypoints=entrypoints, resources=resources)
+                    snapshots.verified_binding(path, provenance)
+                validate_install_tree(root)
+                after = payload_inventory(root)
+                if {name: value for name, value in before.items() if name not in envelopes} != {
+                    name: value for name, value in after.items() if name not in envelopes
+                }:
+                    raise ValueError("Public App signer changed payload bytes other than provenance")
+                final = final_packages / Path(package).name
+                if apps:
+                    sums = root / "DEBIAN/md5sums"
+                    if sums.exists():
+                        mode = stat.S_IMODE(sums.stat().st_mode)
+                        sums.unlink()
+                        sums.write_text("".join(
+                            f"{digest(path, 'md5')}  {path.relative_to(root).as_posix()}\n"
+                            for path in sorted(root.rglob("*")) if path.is_file() and not path.is_symlink()
+                            and not path.is_relative_to(root / "DEBIAN")
+                        ))
+                        sums.chmod(mode)
+                    run(["dpkg-deb", "--root-owner-group", "--uniform-compression", "--threads-max=2",
+                         "-Zxz", "-z9", "--build", root, final],
+                        env={"SOURCE_DATE_EPOCH": str(plan["source_date_epoch"])})
+                    authenticated = package_record(final)
+                else:
+                    shutil.copy2(package, final)
+                    authenticated = package_record(final)
+                if authenticated["control"] != record["control"]:
+                    raise ValueError("Authenticated Debian package control metadata differs from its build input")
+                run(["dpkg-deb", "--raw-extract", final, final_root])
+                validate_install_tree(final_root)
+                if payload_inventory(final_root) != payload_inventory(root):
+                    raise ValueError("Final Debian payload lost bytes, modes, links or control metadata")
+                final_apps = debian_apps(final_root, authenticated)
+                for path in final_apps.values():
+                    snapshots.verified_binding(path, provenance)
+                if Path(package).stat().st_size != record["size"] or digest(Path(package)) != record["sha256"]:
+                    raise ValueError("Original Debian build input changed during release authentication")
+                snapshot_dir = None
+                if final_apps:
+                    relative = Path(entry["selection"].replace(":", "-")) / entry["architecture"]
+                    directory = prepared / relative
+                    snapshots.build_catalog(
+                        list(final_apps.values()), directory,
+                        release_version=plan["version"], architecture=entry["architecture"],
+                        provenance=provenance, signing=signing,
+                    )
+                    snapshot_dir = output / relative
+                return entry["selection"], authenticated, snapshot_dir
+            finally:
+                if root.exists():
+                    shutil.rmtree(root)
+                if final_root.exists():
+                    shutil.rmtree(final_root)
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            prepared_items = list(pool.map(prepare_one, enumerate(zip(packages, originals, strict=True))))
+        for selection, authenticated, snapshot_dir in prepared_items:
             final_records.append(authenticated)
-            if final_apps:
-                relative = Path(entry["selection"].replace(":", "-")) / entry["architecture"]
-                directory = prepared / relative
-                snapshots.build_catalog(
-                    list(final_apps.values()), directory,
-                    release_version=plan["version"], architecture=entry["architecture"],
-                    provenance=provenance, signing=signing,
-                )
-                groups.setdefault(entry["selection"], []).append(output / relative)
-            shutil.rmtree(root)
-            shutil.rmtree(final_root)
+            if snapshot_dir is not None:
+                groups.setdefault(selection, []).append(snapshot_dir)
         write_json(prepared / "release-record.json", {
             "format": "yuos.app-authenticated-release/v1", "plan": plan,
             "build_packages": sorted(originals, key=identity),

@@ -1,23 +1,26 @@
 """Create or refresh the signed App APT repository without discarding prior releases."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 import gzip
 import json
 import lzma
+import os
 from pathlib import Path
 import re
 import shutil
 import tempfile
 
 from release_common import (
-    ROOT, compare_versions, control_bytes, digest, fields, identity, package_record,
+    ROOT, compare_versions, control_bytes, digest, digests, fields, identity, package_record,
     relative_path, run, work_path, write_json,
 )
 from release_signing import Signing
 
 INDEX = b"<!doctype html><title>Yu OS Applications</title><h1>Yu OS Applications APT</h1>\n"
+WORKERS = min(8, os.cpu_count() or 4)
 
 
 def now_utc():
@@ -25,7 +28,8 @@ def now_utc():
 
 
 def hash_record(path):
-    return {"size": path.stat().st_size, "sha256": digest(path), "sha512": digest(path, "sha512")}
+    sha256, sha512 = digests(path)
+    return {"size": path.stat().st_size, "sha256": sha256, "sha512": sha512}
 
 
 def check_hash(root, name, expected):
@@ -118,10 +122,14 @@ def verify_repository(root, signing, *, now=None):
     records = catalog["packages"]
     if not isinstance(records, list) or len({identity(record) for record in records}) != len(records):
         raise ValueError("Duplicate or invalid catalog packages")
-    for record in records:
+
+    def verify_package(record):
         path = check_hash(root, record["filename"], record)
-        if package_record(path) != record:
+        if package_record(path, known_digests=(record["sha256"], record["sha512"])) != record:
             raise ValueError("Signed catalog does not describe the real Debian package")
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        list(pool.map(verify_package, records))
     for name, expected in catalog["indexes"].items():
         match = re.fullmatch(
             rf"{re.escape(settings['component'])}/binary-(?:amd64|arm64)/by-hash/(SHA256|SHA512)/([0-9a-f]+)",
@@ -161,13 +169,19 @@ def verify_repository(root, signing, *, now=None):
     if (root / "store").exists():
         from release_store import debian_apps, package_binding, verified_index
         store = verified_index(root / "store", signing, now=current)
-        inventory = []
         with tempfile.TemporaryDirectory(prefix=".apt-store-", dir=root.parent) as scratch:
-            for record in records:
-                extracted = Path(scratch) / "package"
+            def extract_store_binding(item):
+                index, record = item
+                extracted = Path(scratch) / f"package-{index}"
                 run(["dpkg-deb", "--extract", root / record["filename"], extracted])
-                inventory.append(package_binding(record, debian_apps(extracted, record)))
-                shutil.rmtree(extracted)
+                try:
+                    return package_binding(record, debian_apps(extracted, record))
+                finally:
+                    if extracted.exists():
+                        shutil.rmtree(extracted)
+
+            with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                inventory = list(pool.map(extract_store_binding, enumerate(records)))
         if sorted(inventory, key=identity) != sorted(store["packages"], key=identity):
             raise ValueError("App Store package inventory differs from the authenticated APT repository")
         allowed.update({"store/index.json", "store/index.json.asc"})
@@ -180,7 +194,8 @@ def verify_repository(root, signing, *, now=None):
     return catalog
 
 
-def compose(packages, output, signing, *, previous=None, initialize=False, now=None, store=None):
+def compose(packages, output, signing, *, previous=None, initialize=False, now=None, store=None,
+            verified_previous=None):
     output = work_path(Path(output))
     settings = signing.settings
     current = now or now_utc()
@@ -191,10 +206,11 @@ def compose(packages, output, signing, *, previous=None, initialize=False, now=N
     else:
         if initialize:
             raise ValueError("Cannot initialize over a previous repository")
-        old = verify_repository(previous, signing, now=current)
+        old = verified_previous if verified_previous is not None else verify_repository(previous, signing, now=current)
     if output.exists():
         raise ValueError("Refusing to overwrite a repository output directory")
-    additions = [package_record(Path(path)) for path in packages]
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        additions = list(pool.map(package_record, map(Path, packages)))
     if len({identity(record) for record in additions}) != len(additions):
         raise ValueError("Repeated package identity in publication input")
     existing = {identity(record): record for record in old["packages"]}

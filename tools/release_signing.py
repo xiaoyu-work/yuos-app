@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import threading
 
 from release_common import ROOT, config, relative_path, run, work_path
 
@@ -31,6 +32,7 @@ class Signing:
         self.fingerprint = self.settings["signing_fingerprint"]
         self.public_key = ROOT / relative_path(self.settings["signing_key"])
         self.passphrase = None
+        self._lock = threading.Lock()
 
     def __enter__(self):
         self.workspace.mkdir(parents=True, exist_ok=False)
@@ -78,7 +80,8 @@ class Signing:
         if armored:
             arguments.append("--armor")
         arguments.extend(["--clearsign" if clear else "--detach-sign", source])
-        run(self.gpg(*arguments), input=self.passphrase + b"\n")
+        with self._lock:
+            run(self.gpg(*arguments), input=self.passphrase + b"\n")
         if clear:
             if self.verify_clear(destination) != source.read_bytes():
                 raise ValueError("New InRelease signature does not reproduce Release")

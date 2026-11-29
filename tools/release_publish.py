@@ -1,6 +1,7 @@
 """Publish immutable App Releases and a separately authenticated APT snapshot."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,8 @@ from release_common import (
 )
 from release_signing import Signing
 from release_development import verify_archive
+
+WORKERS = min(8, os.cpu_count() or 4)
 
 
 class GitHub:
@@ -41,13 +44,20 @@ class GitHub:
             payload = json_bytes(data)
         settings_read = endpoint == "immutable-releases" and method == "GET"
         token = self.settings_token if settings_read else None
-        response = run(arguments, input=payload, env={"GH_TOKEN": token} if token else None, check=False)
-        parts = re.split(rb"\r?\n\r?\n", response.stdout, maxsplit=1)
-        status = re.match(rb"HTTP/\S+\s+([0-9]{3})", parts[0])
-        if not status or len(parts) != 2:
-            raise ValueError("GitHub transport failed; no authenticated HTTP response")
-        code = int(status[1])
-        if code not in allowed or (response.returncode and code < 400):
+        for attempt in range(5):
+            response = run(arguments, input=payload, env={"GH_TOKEN": token} if token else None, check=False)
+            parts = re.split(rb"\r?\n\r?\n", response.stdout, maxsplit=1)
+            status = re.match(rb"HTTP/\S+\s+([0-9]{3})", parts[0])
+            if not status or len(parts) != 2:
+                raise ValueError("GitHub transport failed; no authenticated HTTP response")
+            code = int(status[1])
+            if code in allowed and not (response.returncode and code < 400):
+                return code, json.loads(parts[1]) if parts[1].strip() else None
+            retry_after = re.search(rb"(?im)^retry-after:\s*([0-9]+)\s*$", parts[0])
+            if not settings_read and attempt < 4 and (code == 429 or (code == 403 and retry_after)):
+                delay = int(retry_after[1]) if retry_after else 2 ** attempt
+                time.sleep(max(1, min(delay, 120)))
+                continue
             if settings_read and code in (401, 403):
                 raise ValueError(
                     f"GitHub could not read immutable-release settings (HTTP {code}). "
@@ -55,7 +65,6 @@ class GitHub:
                     f"Administration: read access to {self.repository}."
                 )
             raise ValueError(f"GitHub {method} {endpoint} failed with HTTP {code}")
-        return code, json.loads(parts[1]) if parts[1].strip() else None
 
     def preflight(self):
         _, repository = self.api("")
@@ -86,7 +95,8 @@ def verify_artifacts(plan, directory):
     packages = sorted(directory.glob("*.deb"))
     if {path.name for path in packages} != set(expected):
         raise ValueError("Release artifacts do not exactly cover the selected packages and architectures")
-    records = {path.name: package_record(path) for path in packages}
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        records = dict(zip((path.name for path in packages), pool.map(package_record, packages)))
     for name, record in records.items():
         entry = expected[name]
         control = record["control"]
@@ -124,7 +134,12 @@ def verify_artifacts(plan, directory):
             for item, record in development.items():
                 if record.get("selection") != item:
                     raise ValueError("Development archive selection mismatch")
-                verify_archive(directory / relative_path(record["filename"]), record, plan)
+            if development:
+                with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                    list(pool.map(
+                        lambda record: verify_archive(directory / relative_path(record["filename"]), record, plan),
+                        development.values(),
+                    ))
         elif report.get("development"):
             raise ValueError("Architecture-independent fixture archives must be built once")
     if {path.name for path in directory.glob("*.tar.xz")} != {record["filename"] for record in development.values()}:
@@ -193,7 +208,7 @@ def previous_snapshot(github, destination, *, initialize):
 
 
 def release_assets(plan, selection, packages, directory, signing, *, development, artifact_directory,
-                   interfaces=None, snapshots=None, build_packages=None):
+                   interfaces=None, snapshots=None, build_packages=None, package_records=None):
     if interfaces not in (None, {}):
         raise ValueError("Retired App config/util interface archives cannot be signed or published")
     target = directory / release_tag(selection, plan["version"])
@@ -203,10 +218,17 @@ def release_assets(plan, selection, packages, directory, signing, *, development
     }
     selected = []
     for package in packages:
-        record = package_record(package)
+        path = Path(package)
+        if package_records is not None:
+            record = package_records[path]
+        elif path.name.split("_", 1)[0] not in names:
+            continue
+        else:
+            record = package_record(path)
         if record["package"] in names:
-            shutil.copy2(package, target / package.name)
-            if package_record(target / package.name) != record:
+            copied = target / path.name
+            shutil.copy2(path, copied)
+            if copied.is_symlink() or copied.stat().st_size != record["size"] or digest(copied) != record["sha256"]:
                 raise ValueError("Debian release payload changed while preparing immutable assets")
             selected.append(record)
     fixture = development.get(selection)
@@ -257,10 +279,12 @@ def existing_release(github, tag, revision):
 
 def check_published_versions(github, selections, requested):
     prefixes = {release_tag(selection, ""): selection for selection in selections}
+    seen_tags = set()
     page = 1
     while True:
         _, releases = github.api(f"releases?per_page=100&page={page}")
         for published in releases:
+            seen_tags.add(published["tag_name"])
             if published.get("draft") or not published.get("immutable"):
                 continue
             for prefix, selection in prefixes.items():
@@ -272,7 +296,7 @@ def check_published_versions(github, selections, requested):
                 if compare_versions(candidate, "gt", requested):
                     raise ValueError(f"A newer immutable release exists for {selection}; version regression refused")
         if len(releases) < 100:
-            return
+            return seen_tags
         page += 1
 
 
@@ -390,13 +414,23 @@ def main():
                 packages, snapshot_groups = prepare_release_snapshots(
                     plan, packages, snapshots_root, provenance, signing, options.app_signing_key,
                 )
-                build_packages = json.loads((snapshots_root / "release-record.json").read_bytes())["build_packages"]
+                report = json.loads((snapshots_root / "release-record.json").read_bytes())
+                build_packages = report["build_packages"]
             previous_store = previous / "store" if previous and (previous / "store").exists() else None
             next_store = None
+            package_records = {}
+            if plan:
+                package_paths = [Path(path) for path in packages]
+                if "packages" in report:
+                    by_name = {Path(item["filename"]).name: item for item in report["packages"]}
+                    package_records = {path: by_name[path.name] for path in package_paths}
+                else:
+                    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+                        package_records = dict(zip(package_paths, pool.map(package_record, package_paths)))
             if plan and (snapshot_groups or previous_store):
                 store_packages = list(packages)
                 if retained and not previous_store:
-                    keys = {identity(package_record(path)) for path in packages}
+                    keys = {identity(record) for record in package_records.values()}
                     store_packages.extend(previous / record["filename"] for record in retained["packages"]
                                           if identity(record) not in keys)
                 compose_store(
@@ -408,28 +442,42 @@ def main():
                 shutil.copytree(previous_store, store_output)
                 refresh(store_output, signing)
                 next_store = store_output
-            compose(packages, output, signing, previous=previous, initialize=previous is None, store=next_store)
+            compose_kwargs = {"previous": previous, "initialize": previous is None, "store": next_store}
+            if retained is not None:
+                compose_kwargs["verified_previous"] = retained
+            compose(packages, output, signing, **compose_kwargs)
             check_hosting_limits(output)
             if plan:
-                check_published_versions(github, plan["selections"], plan["version"])
+                seen_releases = check_published_versions(github, plan["selections"], plan["version"])
                 assets_root = output.parent / "immutable-app-releases"
                 assets_root.mkdir()
                 try:
-                    existing = {
-                        selection: existing_release(github, release_tag(selection, plan["version"]),
-                                                    plan["source_revision"])
-                        for selection in plan["selections"]
-                    }
-                    previous_write = 0.0
+                    if seen_releases is None:
+                        existing = {
+                            selection: existing_release(github, release_tag(selection, plan["version"]),
+                                                        plan["source_revision"])
+                            for selection in plan["selections"]
+                        }
+                    else:
+                        _, matching_refs = github.api("git/matching-refs/tags/yuos-")
+                        known_tags = seen_releases | {
+                            item["ref"].removeprefix("refs/tags/")
+                            for item in (matching_refs or [])
+                            if isinstance(item, dict) and isinstance(item.get("ref"), str)
+                        }
+                        existing = {
+                            selection: (
+                                existing_release(github, tag, plan["source_revision"])
+                                if (tag := release_tag(selection, plan["version"])) in known_tags
+                                else None
+                            )
+                            for selection in plan["selections"]
+                        }
                     for selection in plan["selections"]:
                         assets = release_assets(plan, selection, packages, assets_root, signing,
                                                 development=development, artifact_directory=options.artifacts,
                                                 interfaces=interfaces, snapshots=snapshot_groups.get(selection),
-                                                build_packages=build_packages)
-                        if not existing[selection]:
-                            # Bound small-package batches below GitHub's content-creation rate limit.
-                            time.sleep(max(0, 9 - (time.monotonic() - previous_write)))
-                            previous_write = time.monotonic()
+                                                build_packages=build_packages, package_records=package_records)
                         publish_release(github, release_tag(selection, plan["version"]),
                                         plan["source_revision"], assets, existing[selection], signing,
                                         prerelease="~" in plan["version"])
