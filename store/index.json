@@ -626,41 +626,41 @@
     },
     {
       "app_id": "email",
-      "app_version": "0.2.0",
+      "app_version": "0.3.0",
       "architecture": "all",
       "artifact": {
-        "file": "yuos-app-snapshot-cd25cec152b3f37e515e0444c64b31985fc66f4d53f1452d74f579792177d9ae.tar.gz",
+        "file": "yuos-app-snapshot-97dc242474e5605c3dd485c4280493746730b8293e9aa13fa0a5482022b0cf4f.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "cd25cec152b3f37e515e0444c64b31985fc66f4d53f1452d74f579792177d9ae",
-        "size": 38630
+        "sha256": "97dc242474e5605c3dd485c4280493746730b8293e9aa13fa0a5482022b0cf4f",
+        "size": 49184
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "ef6cfb03c2f3426a58e3218b2975ccc2ce13b229ab481580c7f586eb5f64e62c"
+        "package_sha256": "8cf768e9c2663837f5cada894159463d332166622bffc3a96550c146514ce84f"
       },
       "display": {
-        "description": "Email over the owner's existing Thunderbird accounts, shared with its GUI.",
+        "description": "Standalone headless-capable Yu Mail engine with Web UI, CLI, MCP, and AI tools.",
         "name": "Email",
         "source_kind": "product",
         "source_name": "mail"
       },
       "manifest": {
         "path": "app.json",
-        "sha256": "ade5ff935ead1266ab35b12a3613bdb050f6241db47d69de2561dad81ac889ca",
-        "size": 61176
+        "sha256": "b7162ed404ff54fde5483ac027eb60888f2ad024b787f3e99acb7c39b3293977",
+        "size": 68256
       },
       "provenance": {
-        "content_digest": "sha256:b4bc2c769b473c12434717fc05d4e76eb0340fa662f86c8f7b1b688fd9646ec9",
+        "content_digest": "sha256:548ffd8522b2ce29c15e95b764057d470edae0e8b47d11a847be103d13c7ca86",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "08739dca1f1a0be0aeaa0c2993a7d53d288ebe7e89ed628031fded25b52d56f1"
+        "sha256": "f67cd6a760152a7c49b45902ea162f35fe1510c9da531ac5794ff429a1531585"
       },
-      "release_tag": "yuos-app-mail-v0.1.0.dev2026112902",
-      "release_version": "0.1.0.dev2026112902",
+      "release_tag": "yuos-app-mail-v0.1.0.dev2026112903",
+      "release_version": "0.1.0.dev2026112903",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
-        "sha256": "3c552c3977a13da3595c8e4b941463e86ef6bc7039933c13be6272a89d195850"
+        "sha256": "0b5f4e77bef04fd098a4129c7d97f3b7168b3002d0c4acd5981df378b969e643"
       }
     },
     {
@@ -2809,9 +2809,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-13T10:13:46Z",
-  "generation": "1795947226",
-  "issued_at": "2026-11-29T10:13:46Z",
+  "expires_at": "2026-12-13T23:55:38Z",
+  "generation": "1795996538",
+  "issued_at": "2026-11-29T23:55:38Z",
   "packages": [
     {
       "apps": [
@@ -3349,6 +3349,16 @@
       "version": "0.1.0.dev2026112902"
     },
     {
+      "apps": [
+        "email"
+      ],
+      "architecture": "all",
+      "package": "yuos-app-mail",
+      "sha256": "8cf768e9c2663837f5cada894159463d332166622bffc3a96550c146514ce84f",
+      "size": 46776,
+      "version": "0.1.0.dev2026112903"
+    },
+    {
       "apps": [],
       "architecture": "all",
       "package": "yuos-app-mail-desktop",
@@ -3363,6 +3373,14 @@
       "sha256": "447ad0e541a76d2583c2293a57964e3920b1c09d96cbcab8c386e5115ec3f385",
       "size": 152944,
       "version": "0.1.0.dev2026112902"
+    },
+    {
+      "apps": [],
+      "architecture": "all",
+      "package": "yuos-app-mail-desktop",
+      "sha256": "21b8d2fd4f5c46374bb2eba468386328d0d234466d493f990b5b898d1cd2c58f",
+      "size": 5732,
+      "version": "0.1.0.dev2026112903"
     },
     {
       "apps": [

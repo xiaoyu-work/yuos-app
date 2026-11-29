@@ -836,6 +836,28 @@ Size: 116948
 SHA256: ef6cfb03c2f3426a58e3218b2975ccc2ce13b229ab481580c7f586eb5f64e62c
 SHA512: 0eaeda0cbed9126d789a40203e86a4b4384ca59b715c4b2b41754b537df2ae1002ad15e5eab52cd29a21204f13f115720179f518848914331e58f9340819536b
 
+Package: yuos-app-mail
+Version: 0.1.0.dev2026112903
+Architecture: all
+Depends: python3 (>= 3.11), yuos-app-support, yuos-core
+Description: Yu OS Applications - mail (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: email
+X-YuOS-Product: mail
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: a0375763ad86fa5987036239f1546b6148bc8001
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-mail/yuos-app-mail_0.1.0.dev2026112903_all.deb
+Size: 46776
+SHA256: 8cf768e9c2663837f5cada894159463d332166622bffc3a96550c146514ce84f
+SHA512: afcd88f6a54398852997f4fd4a3af691a73ed72a6c1c6f637ffadb817d4fe8acd52e2ee3622dd97e6477522ae03c19d97f55c9ea70cb519a94c6467d161885c0
+
 Package: yuos-app-mail-desktop
 Version: 0.1.0.dev2026112801
 Architecture: all
@@ -877,6 +899,27 @@ Filename: pool/main/yuos-app-mail-desktop/yuos-app-mail-desktop_0.1.0.dev2026112
 Size: 152944
 SHA256: 447ad0e541a76d2583c2293a57964e3920b1c09d96cbcab8c386e5115ec3f385
 SHA512: fdeadb59247b2216482c152c23f92b50d461ea14e4df3801f22b4ec082a46a06a99d0d6749c6063af502f9590c970f02a92c7ddaf05ba50a5ec774b51cd03988
+
+Package: yuos-app-mail-desktop
+Version: 0.1.0.dev2026112903
+Architecture: all
+Depends: python3 (>= 3.11), yuos-app-mail (= 0.1.0.dev2026112903), yuos-app-support, yuos-core
+Description: Yu OS Applications - mail (desktop)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-Product: mail
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: a0375763ad86fa5987036239f1546b6148bc8001
+X-YuOS-Variant: desktop
+Filename: pool/main/yuos-app-mail-desktop/yuos-app-mail-desktop_0.1.0.dev2026112903_all.deb
+Size: 5732
+SHA256: 21b8d2fd4f5c46374bb2eba468386328d0d234466d493f990b5b898d1cd2c58f
+SHA512: 07003a85e7d2f282e9e2600a31bd8b5cd497e0cde19358ebb3dd28c9c6cf173216ee42c4b1816e019c379c587c9babebc0fa75eb8eae0ee04cc73b7da99b832f
 
 Package: yuos-app-maintenance
 Version: 0.1.0.dev2026112801
