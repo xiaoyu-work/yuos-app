@@ -1,9 +1,8 @@
 # Browser Product
 
 Own the Browser product's search, headless and attached App implementations,
-MCP contracts, Helium-compatible extension and Native Messaging launchers.
-The [vendored Helium source](native/SOURCE.md) is distinct from the installed
-upstream `helium-bin` runtime.
+MCP contracts, Helium-compatible extension and Native Messaging launchers
+against the installed upstream `helium-bin` runtime.
 
 | Path | Responsibility |
 | --- | --- |

@@ -21,7 +21,6 @@ companion chat host when Yu OS Desktop is installed; it does not force-install
 the extension.
 
 Desktop and headless Helium use the same installed binary but never share
-profiles or cookies. The old raw CDP listener is not used. See the [vendored
-Helium source and licensing](native/SOURCE.md).
+profiles or cookies. The old raw CDP listener is not used.
 
 See [MODULE.md](MODULE.md) for source navigation and product commands.
