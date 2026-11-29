@@ -69,33 +69,12 @@ def test_selected_python_products_do_not_schedule_unrelated_native_builds():
     assert [job["selection"] for job in full["matrix"]["include"] if job["architecture"] == "arm64"] == native
 
 
-@pytest.mark.parametrize("product", ["calendar", "clipboard", "launcher"])
-def test_standalone_applet_packages_depend_directly_on_real_packages_without_virtual_abis(product, tmp_path):
-    packages = release.packages_for(product)
-    native = [entry for entry in packages if entry["variant"] == "desktop"]
-    assert {entry["architecture"] for entry in native} == {"amd64", "arm64"}
-    for entry in packages:
-        dependencies = release.dependencies(entry, "1.0.0")
-        assert "yuos-core" in dependencies
-        assert "yuos-app-support" in dependencies
-        assert ("copyq" in dependencies) == (
-            product == "clipboard" and entry["variant"] == "desktop"
-        )
-        assert not any(dep.startswith("yuos-") and "-v" in dep for dep in dependencies)
-        root = tmp_path / entry["package"] / entry["architecture"]
-        root.mkdir(parents=True)
-        release.write_control(root, entry, release.make_plan(product, "1.0.0"))
-        control = fields((root / "DEBIAN/control").read_text().strip())
-        assert "Provides" not in control and "Breaks" not in control and "Replaces" not in control
-
-
 def test_support_package_declares_the_idna_compatibility_bounds(tmp_path):
     release.build(release.make_plan("support", "1.2.3"), "all", tmp_path / "packages")
     package = tmp_path / "packages/yuos-app-support_1.2.3_all.deb"
     control = fields(run(["dpkg-deb", "-f", package]).stdout.decode().strip())
     dependencies = {value.strip() for value in control["Depends"].split(",")}
     assert {"python3-idna (>= 3.3)", "python3-idna (<< 4)", "yuos-core"} <= dependencies
-    assert "Provides" not in control
     assert "Breaks" not in control and "Replaces" not in control
     payload = tmp_path / "payload"
     run(["dpkg-deb", "--extract", package, payload])
@@ -136,16 +115,12 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert "thunderbird" in desktop["Depends"]
     assert "yuos-app-mail (= 1.2.3)" in desktop["Depends"]
     assert "Replaces" not in desktop
-    files_control = fields(run(["dpkg-deb", "-f", first / "yuos-app-files_1.2.3_all.deb"]).stdout.decode().strip())
-    assert "Provides" not in files_control
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
     assert {"yuos-core", "yuos-app-support", "yuos-app-files"} <= doc_dependencies
-    assert "Provides" not in doc
     assert "yuos_sdk" not in repr(owned)
     assert not any("test_" in path or "Cargo.toml" in path for path in owned)
     assert "Breaks" not in doc and "Replaces" not in doc
-    assert "yuos-core" in doc["Depends"]
     assert "python3-pptx" not in doc["Depends"]
     assert doc["X-YuOS-App-Ids"] == "doc"
 

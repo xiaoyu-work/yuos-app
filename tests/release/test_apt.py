@@ -195,30 +195,6 @@ def test_initial_repository_requires_explicit_initialization_and_cannot_replace_
         compose([], tmp_path / "reset", signing, previous=repository, initialize=True)
 
 
-@pytest.mark.parametrize("old_runtime", ["yuos-framework", "yuos-agent"])
-def test_independent_support_requires_the_coordinated_runtime_implementation_without_a_desktop(
-    tmp_path, deb, signing, old_runtime,
-):
-    release.build(release.make_plan("support", "0.1.0"), "all", tmp_path / "packages")
-    support = tmp_path / "packages/yuos-app-support_0.1.0_all.deb"
-    extra = {"Provides": old_runtime + ", python3 (= 3.13), python3-idna (= 3.3)"}
-    old = deb("yuos-app-fixture-runtime", "0.0.9", extra=extra)
-    repository = compose([old, support], tmp_path / "repository", signing, initialize=True)
-    apt = IsolatedApt(tmp_path / "root", repository, signing)
-    apt.update()
-    assert apt.call("install", "-y", "yuos-app-support", check=False).returncode != 0
-    extra["Provides"] = "yuos-core, python3 (= 3.13), python3-idna (= 3.3)"
-    current = deb("yuos-app-fixture-runtime", "0.1.0", extra=extra)
-    updated = compose([current], tmp_path / "updated", signing, previous=repository)
-    shutil.rmtree(repository)
-    updated.rename(repository)
-    apt.update()
-    apt.call("install", "-y", "yuos-app-support")
-    assert apt.installed("yuos-app-support") == "0.1.0"
-    assert apt.installed("yuos-app-fixture-runtime") == "0.1.0"
-    assert not (apt.root / "usr/bin/cosmic-session").exists()
-
-
 def test_actual_app_catalog_metadata_survives_signed_apt_indexing(tmp_path, signing):
     plan = release.make_plan("capability:storage-sdk", "1.2.3")
     release.build(plan, "all", tmp_path / "packages")

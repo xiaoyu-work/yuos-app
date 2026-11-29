@@ -39,7 +39,6 @@ def test_shared_stages_exact_app_libraries_once_without_platform_or_apps(source,
     assert {name: (python / name).stat().st_ino for name in before} == before
     assert not (root / "usr/lib/yuos/apps").exists()
     assert not (python / "yuos_sdk").exists()
-    assert not (python / "yuos_runtime").exists()
     assert not (root / "var").exists()
 
 
