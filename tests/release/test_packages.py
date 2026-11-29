@@ -30,7 +30,7 @@ def test_release_versions_cannot_inject_tags_paths_or_shell(value):
 @pytest.mark.parametrize("architecture", ["amd64", "arm64"])
 def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(architecture):
     plan = release.make_plan("all", "1.0.0")
-    assert len([item for item in plan["selections"] if item not in ("support", "sets")]) == 28
+    assert len([item for item in plan["selections"] if item not in ("support", "sets")]) == 27
     assert "desktop-widgets" not in plan["selections"]
     agent, desktop = {}, {}
     for entry in plan["packages"]:
@@ -41,13 +41,12 @@ def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(archi
             assert app_id not in destination
             destination[app_id] = entry["package"]
     assert len(agent) == 50
-    assert len(desktop) == 12
+    assert len(desktop) == 11
     assert "widget-rail" not in desktop
     assert "mail-ai" not in agent
     assert agent["email"] == "yuos-app-mail"
     assert not set(agent).intersection(desktop)
     assert desktop["yuos-files"] == "yuos-app-files-desktop"
-    assert desktop["yu-office"] == "yuos-app-office-desktop"
     assert agent["db"] == agent["kv"] == "yuos-cap-storage-sdk"
     (headless_set,) = release.packages_for("sets")
     assert headless_set["package"] == "yuos-apps-agent"

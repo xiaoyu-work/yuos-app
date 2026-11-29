@@ -17,8 +17,8 @@ partitions. KV is not Agent memory.
 SDK/runtime, network authority and the shared transport remain OS-owned.
 [`capabilities/ai-helpers`](capabilities/ai-helpers/MODULE.md) owns `summarize`,
 an explicit-text AI client, not a provider or another product's AI gateway.
-The independent App release selects **63 App identities**: **24 business product
-groups plus four shared-capability groups (51 Agent, 12 desktop)**. Eleven
+The independent App release selects **61 App identities**: **23 business product
+groups plus four shared-capability groups (50 Agent, 11 desktop)**. Eleven
 messaging connectors, the legacy `gateway-email` App and Widget Rail were
 retired. Retained identities, consent and user namespaces are not merged;
 source ownership is not backend consolidation or visual acceptance.
@@ -44,7 +44,6 @@ source ownership is not backend consolidation or visual acceptance.
 | Notification Delivery | [products/notification-delivery](products/notification-delivery/README.md) | One-shot `gateway-ntfy`, `gateway-pushover` and `gateway-webhook` have moved; durable notification service and Rust ntfy dispatcher stay OS-owned; service integration remains separate |
 | Home Integration | [products/home-integration](products/home-integration/README.md) | `gateway-homeassistant` REST adapter has moved; external server/device state, OS egress and credentials remain separate; no new UI |
 | Editor | [products/editor](products/editor/README.md) | Complete native UI, MCP, AI presentation, resources and build; filesystem/snapshot authority and AI providers remain OS-owned |
-| Yu Office | [products/office](products/office/MODULE.md) | LibreOffice source pin, ordered downstream patches, independent native build and signed App APT release path; no OS preinstallation |
 | Capture | [products/capture](products/capture/README.md) | Complete native portal client, MCP, translations/resources and original build; interactive UI stays in the OS portal, and non-interactive capture uses scoped OS authority |
 | Media Player | [products/media-player](products/media-player/README.md) | Complete native video/audio UI, MPRIS/MCP, resources and original build; UI/MCP share live playback under separate owner-bound OS grants |
 | Notifications | [products/notifications](products/notifications/README.md) | Complete native Layer Shell UI/crates/build and Python `notify` send/list; shared authoritative OS state/delivery with distinct producer grants; old JSON preserved in place, not imported |

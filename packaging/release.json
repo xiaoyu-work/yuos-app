@@ -31,7 +31,6 @@
     "media-player": ["pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
     "notifications": [],
     "store": ["appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
-    "office": ["fonts-liberation"],
     "settings": ["xkb-data"]
   },
   "desktop_assets": {
