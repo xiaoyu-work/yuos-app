@@ -81,3 +81,18 @@ def test_existing_atomic_create_remains_no_replace(tmp_path):
     assert target.read_bytes() == b"created"
     assert target.stat().st_mode & 0o777 == 0o600
     assert list(directory.iterdir()) == [target]
+
+
+def test_gateway_atomic_delegates_to_shared_atomic_with_private_default(tmp_path):
+    from gateway._shared import atomic as gateway_atomic
+
+    jsonl_target = tmp_path / "queue.jsonl"
+    gateway_atomic.atomic_write_jsonl(str(jsonl_target), [{"id": 1}, {"id": 2}])
+    assert [json.loads(line) for line in jsonl_target.read_text(encoding="utf-8").splitlines()] == [
+        {"id": 1},
+        {"id": 2},
+    ]
+    json_target = tmp_path / "state.json"
+    gateway_atomic.atomic_write_json(str(json_target), {"offset": 42})
+    assert json.loads(json_target.read_text(encoding="utf-8")) == {"offset": 42}
+

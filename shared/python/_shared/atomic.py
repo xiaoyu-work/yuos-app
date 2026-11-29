@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from typing import Any
+from typing import Any, Iterable
 
 
 def _fsync_dir(path: str, *, strict: bool = False) -> None:
@@ -122,8 +122,27 @@ def atomic_write_text(path: str, text: str, mode: int = 0o644, encoding: str = "
 
 
 def atomic_write_json(
-    path: str, obj: Any, *, indent: int = 2, mode: int = 0o644, strict: bool = False
+    path: str, obj: Any, *, indent: int | None = 2, mode: int = 0o644, strict: bool = False
 ) -> None:
     """Atomically replace ``path`` with ``json.dumps(obj)`` bytes."""
     payload = json.dumps(obj, indent=indent, ensure_ascii=False).encode("utf-8")
     atomic_write_bytes(path, payload, mode=mode, strict=strict)
+
+
+def atomic_write_jsonl(
+    path: str, records: Iterable[Any], *, mode: int = 0o644, strict: bool = False
+) -> None:
+    """Atomically replace ``path`` with one JSON line per record."""
+    lines = [json.dumps(rec, ensure_ascii=False) for rec in records]
+    blob = ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
+    atomic_write_bytes(path, blob, mode=mode, strict=strict)
+
+
+__all__ = [
+    "_fsync_dir",
+    "atomic_write_bytes",
+    "atomic_create_bytes",
+    "atomic_write_text",
+    "atomic_write_json",
+    "atomic_write_jsonl",
+]

@@ -61,6 +61,19 @@ class CredentialLoaderTests(unittest.TestCase):
                     ["/fixture/yu", "credential", "load", "TOKEN", "--namespace", "owner"],
                 )
 
+    @mock.patch("subprocess.run")
+    def test_sdk_credentials_entry_loads_value(self, run):
+        from yuos_sdk import credentials as sdk_credentials
+
+        run.return_value = mock.MagicMock(
+            returncode=0,
+            stdout=json.dumps({"value": "sdk-secret"}),
+            stderr="",
+        )
+        value, error = sdk_credentials.load_credential("TOKEN", namespace="default")
+        self.assertEqual(value, "sdk-secret")
+        self.assertIsNone(error)
+
 
 if __name__ == "__main__":
     unittest.main()
