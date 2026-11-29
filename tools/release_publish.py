@@ -125,8 +125,6 @@ def verify_artifacts(plan, directory):
             sorted(report["packages"], key=identity) != sorted(wanted, key=identity)
         ):
             raise ValueError("Matrix build records differ from the Debian artifacts")
-        if report.get("interfaces", {}) != {}:
-            raise ValueError("Retired App config/util interface archives are not release inputs")
         if architecture == "all":
             development = report.get("development", {})
             if set(development) != (set(plan["selections"]) if plan["include_fixtures"] else set()):
@@ -144,9 +142,7 @@ def verify_artifacts(plan, directory):
             raise ValueError("Architecture-independent fixture archives must be built once")
     if {path.name for path in directory.glob("*.tar.xz")} != {record["filename"] for record in development.values()}:
         raise ValueError("Unexpected or missing development fixture archives")
-    if any(directory.glob("*.tar.gz")):
-        raise ValueError("Retired App interface archives are not accepted as Debian release inputs")
-    return packages, development, {}
+    return packages, development
 
 
 def assert_initial_publication(github):
@@ -208,9 +204,7 @@ def previous_snapshot(github, destination, *, initialize):
 
 
 def release_assets(plan, selection, packages, directory, signing, *, development, artifact_directory,
-                   interfaces=None, snapshots=None, build_packages=None, package_records=None):
-    if interfaces not in (None, {}):
-        raise ValueError("Retired App config/util interface archives cannot be signed or published")
+                   snapshots=None, build_packages=None, package_records=None):
     target = directory / release_tag(selection, plan["version"])
     target.mkdir(parents=True)
     names = {
@@ -246,7 +240,6 @@ def release_assets(plan, selection, packages, directory, signing, *, development
         "version": plan["version"], "source_revision": plan["source_revision"],
         "packages": sorted(selected, key=identity),
         "development": fixture,
-        "interfaces": None,
     }
     if build_packages is not None:
         metadata["build_packages"] = sorted(
@@ -391,7 +384,7 @@ def main():
     if output.exists() or snapshots_root.exists() or store_output.exists():
         raise ValueError("Publication requires new APT, authenticated release and Store workspaces")
     plan = load_plan(options.plan) if options.command == "publish" else None
-    packages, development, interfaces = verify_artifacts(plan, options.artifacts) if plan else ([], {}, {})
+    packages, development = verify_artifacts(plan, options.artifacts) if plan else ([], {})
     previous, commit = previous_snapshot(
         github, output.parent / "apt-previous",
         initialize=options.command == "publish" and options.initialize,
@@ -476,7 +469,7 @@ def main():
                     for selection in plan["selections"]:
                         assets = release_assets(plan, selection, packages, assets_root, signing,
                                                 development=development, artifact_directory=options.artifacts,
-                                                interfaces=interfaces, snapshots=snapshot_groups.get(selection),
+                                                snapshots=snapshot_groups.get(selection),
                                                 build_packages=build_packages, package_records=package_records)
                         publish_release(github, release_tag(selection, plan["version"]),
                                         plan["source_revision"], assets, existing[selection], signing,

@@ -724,22 +724,6 @@ fn desktop_icon_handle(icon: &str, size: u16) -> widget::icon::Handle {
     }
 }
 
-#[cfg(feature = "desktop")]
-pub fn parse_desktop_file(path: &Path) -> (Option<String>, Option<String>) {
-    let locales = get_languages_from_env();
-    let entry = match DesktopEntry::from_path(path, Some(&locales)) {
-        Ok(ok) => ok,
-        Err(err) => {
-            log::warn!("failed to parse {}: {}", path.display(), err);
-            return (None, None);
-        }
-    };
-    (
-        entry.name(&locales).map(|s| s.into_owned()),
-        entry.icon().map(str::to_string),
-    )
-}
-
 fn display_name_for_file(path: &Path, name: &str, get_from_gvfs: bool, is_desktop: bool) -> String {
     if is_desktop {
         return get_desktop_file_display_name(path).map_or_else(
@@ -2956,10 +2940,6 @@ impl Tab {
 
     pub const fn items_opt(&self) -> Option<&Vec<Item>> {
         self.items_opt.as_ref()
-    }
-
-    pub const fn items_opt_mut(&mut self) -> Option<&mut Vec<Item>> {
-        self.items_opt.as_mut()
     }
 
     pub fn set_items(&mut self, mut items: Vec<Item>) {

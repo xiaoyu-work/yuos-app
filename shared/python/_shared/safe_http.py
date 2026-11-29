@@ -196,13 +196,6 @@ def resolve_public(parsed):
     return addresses
 
 
-def validate_and_authorize(url):
-    parsed = parse_url(url)
-    policy.require("net.dial", host=host_scope(parsed))
-    addresses = resolve_public(parsed)
-    return parsed, addresses
-
-
 def _connect(host, port, timeout, pinned_ip):
     """Open the transport for one hop.
 

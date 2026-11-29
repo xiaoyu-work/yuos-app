@@ -394,21 +394,6 @@ def _resolved_ips(host: str) -> list[str]:
     return out
 
 
-def _enforce_target(url: str) -> Tuple[str, str]:
-    """Validate ``url``. Returns ``(scheme, hostname)``.
-
-    Raises :class:`EgressBlocked` on any local rejection.
-    """
-    scheme, host, port, _path = _parse_target(url)
-    if not _allow_private() and _is_private_address(host):
-        raise EgressBlocked(
-            f"host {host!r} resolves to a private/loopback/link-local "
-            f"address; set {_PRIVATE_OK_ENV}=1 to override"
-        )
-    _resolve_targets(host, port)
-    return scheme, host
-
-
 # Public API ----------------------------------------------------------------
 
 

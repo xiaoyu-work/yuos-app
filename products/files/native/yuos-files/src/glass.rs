@@ -214,24 +214,6 @@ pub fn ai_drawer_surface(theme: &Theme) -> container::Style {
     }
 }
 
-pub fn ai_header_surface(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: None,
-        border: Border::default(),
-        snap: true,
-        ..Default::default()
-    }
-}
-
-pub fn ai_context_bar_surface(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: None,
-        border: Border::default(),
-        snap: true,
-        ..Default::default()
-    }
-}
-
 pub fn ai_pill_surface(theme: &Theme) -> container::Style {
     let is_dark = theme.cosmic().is_dark;
     let (bg, border_col, fg) = if is_dark {
@@ -283,15 +265,6 @@ pub fn ai_user_bubble(theme: &Theme) -> container::Style {
             width: 0.0,
             radius: 14.0.into(),
         },
-        snap: true,
-        ..Default::default()
-    }
-}
-
-pub fn ai_agent_card(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: None,
-        border: Border::default(),
         snap: true,
         ..Default::default()
     }
@@ -403,31 +376,6 @@ pub fn search_box_surface(theme: &Theme) -> container::Style {
             color: border_col,
             width: 1.0,
             radius: 7.0.into(),
-        },
-        snap: true,
-        ..Default::default()
-    }
-}
-
-pub fn ai_input_box_surface(theme: &Theme) -> container::Style {
-    let is_dark = theme.cosmic().is_dark;
-    let (bg, border_col) = if is_dark {
-        (
-            Color::from_rgb8(0x1b, 0x22, 0x30),
-            Color::from_rgb8(0x31, 0x3c, 0x4f),
-        )
-    } else {
-        (
-            Color::from_rgb8(0xfb, 0xfc, 0xfe),
-            Color::from_rgb8(0xcf, 0xd8, 0xe6),
-        )
-    };
-    container::Style {
-        background: Some(Background::Color(bg)),
-        border: Border {
-            color: border_col,
-            width: 1.0,
-            radius: 8.0.into(),
         },
         snap: true,
         ..Default::default()
@@ -806,37 +754,6 @@ fn dashboard_button_style(
     style.border_width = 1.0;
     style.border_color = hairline(theme, border_alpha);
     style.shadow_offset = Vector::new(0.0, if shadow_alpha > 0.0 { 2.0 } else { 0.0 });
-    if focused {
-        style.outline_width = 1.0;
-        style.outline_color = cosmic.accent_color().into();
-    }
-    style
-}
-
-pub fn ask_yu_button() -> theme::Button {
-    theme::Button::Custom {
-        active: Box::new(|focused, theme| ask_yu_style(theme, focused, 0.10, 0.22)),
-        hovered: Box::new(|focused, theme| ask_yu_style(theme, focused, 0.18, 0.34)),
-        pressed: Box::new(|focused, theme| ask_yu_style(theme, focused, 0.24, 0.44)),
-        disabled: Box::new(|theme| ask_yu_style(theme, false, 0.06, 0.10)),
-    }
-}
-
-fn ask_yu_style(
-    theme: &Theme,
-    focused: bool,
-    background_alpha: f32,
-    border_alpha: f32,
-) -> button::Style {
-    let cosmic = theme.cosmic();
-    let mut style = button::Style::new();
-    style.background = Some(Background::Color(accent(theme, background_alpha)));
-    style.icon_color = Some(cosmic.accent_color().into());
-    style.text_color = Some(cosmic.accent_text_color().into());
-    style.border_radius = cosmic.radius_m().into();
-    style.border_width = 1.0;
-    style.border_color = accent(theme, border_alpha);
-    style.shadow_offset = Vector::new(0.0, if background_alpha >= 0.18 { 1.0 } else { 0.0 });
     if focused {
         style.outline_width = 1.0;
         style.outline_color = cosmic.accent_color().into();

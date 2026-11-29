@@ -101,40 +101,9 @@ impl AiMiddleware {
         }
     }
 
-    pub fn config(&self) -> &AiConfig {
-        &self.config
-    }
-
-    pub fn set_config(&mut self, config: AiConfig) {
-        self.config = config;
-    }
-
     /// True if the middleware currently owns the input line.
     pub fn is_capturing(&self) -> bool {
         self.state == State::Capturing
-    }
-
-    /// Reset to Normal state. Call this when the terminal session resets,
-    /// the user clears the screen, or after submission completes.
-    pub fn reset(&mut self) {
-        self.state = State::Normal;
-        self.prompt.clear();
-        self.input_length = 0;
-        self.pasted_content.clear();
-    }
-
-    /// Called when PTY output reaches the terminal — used to keep
-    /// `input_length` in sync. A newline / CR means the cursor moved to a new
-    /// line so we're at line start again.
-    ///
-    /// This is intentionally simple — aterm uses the same heuristic
-    /// (`feedFromSession` line 380-382).
-    pub fn observe_output(&mut self, data: &[u8]) {
-        for &b in data {
-            if b == b'\n' || b == b'\r' {
-                self.input_length = 0;
-            }
-        }
     }
 
     /// Feed user input bytes through the state machine.

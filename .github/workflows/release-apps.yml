@@ -189,7 +189,6 @@ jobs:
           path: |
             build/release/*.deb
             build/release/yuos-app-development-*.tar.xz
-            build/release/yuos-app-interfaces-*.tar.gz
             build/release/build-record-*.json
           if-no-files-found: error
 

@@ -115,18 +115,6 @@ def _validate_config(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _effective_config() -> dict[str, Any]:
-    raw = _read_stored_config()
-    for env_name, key in {
-        ENV_ALLOWED_USERS: "allowed_users", ENV_ALLOWED_GUILDS: "allowed_guilds",
-        ENV_ALLOWED_CHANNELS: "allowed_channels", ENV_REQUIRE_MENTION: "require_mention",
-        ENV_RPM: "requests_per_minute",
-    }.items():
-        if env_name in os.environ:
-            raw[key] = os.environ[env_name]
-    return _validate_config(raw)
-
-
 def _configure(args: Any) -> dict[str, Any]:
     aliases = {
         "users": "allowed_users", "allowed_users": "allowed_users",

@@ -606,7 +606,7 @@ Debian's prerelease `~` becomes `-` in the Git tag (Git forbids `~` in refs).
 Such GitHub releases are marked prerelease, but publishing them still updates
 the same APT channel; choose a preview version only deliberately.
 
-Its assets are the actual `.deb` files, any selected development/interface archives,
+Its assets are the actual `.deb` files, any selected development archives,
 `release.json`, `SHA256SUMS` and `SHA256SUMS.asc`. Packages carry
 `X-YuOS-Product`, `X-YuOS-Source-Kind`,
 `X-YuOS-Variant`, `X-YuOS-App-Ids`, `X-YuOS-Runtime-ABI` and
@@ -624,14 +624,7 @@ than silently replacing its bytes.
 ## Retired Notifications config/util release input
 
 **Current product metadata declares no native library exports.** Notifications
-releases therefore emit no interface archive, and direct export requests fail
-explicitly instead of reintroducing product UI/config libraries. Earlier
-candidate archives are historical compatibility fixtures, not production inputs.
-The real release path records `interfaces: null` in signed `release.json` and
-does not include a config/util archive in the signed checksum set.
-Release build/signing modules no longer import the retired exporter. Nonempty
-legacy interface records and `.tar.gz` interface artifacts are rejected before
-publication, even when supplied explicitly. Restoring config/util
+releases emit no interface archive, and restoring config/util
 `native_libraries` declarations fails before package writes and also fails
 development-fixture preparation.
 
@@ -649,16 +642,6 @@ configuration/theme/markup/image preparation, and legacy protocol compatibility
 for old OS versions. New OS consumers require presentation v1. Private FD names
 and local `do_not_disturb` storage/meaning remain unchanged; this is not a core
 DND or user-data migration.
-
-The historical `release_interfaces.py` source and existing artifact bytes are
-preserved, but its CLI now fails explicitly without creating output. Positive
-release/fixture expectations for config/util exports have been replaced by
-retirement regressions; rehashed fixture metadata cannot reintroduce the
-declarations or payload trees. No `build/app-interfaces` alias is restored. Final SDK
-publication/pinning remains parent-owned. No source checkout, private library
-import, probe pin, cache mutation or unverified fallback is permitted.
-The existing business-name gate is a blocker above, not the final integration
-rule. No runtime package depends on or fetches an interface archive.
 
 ## Optional development and integration fixture archives
 

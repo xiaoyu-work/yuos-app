@@ -64,13 +64,6 @@ construction or a privileged updater.
 - `../tools/release_development.py` assembles the complete declared fixture
   staging closure and explicitly exported compatibility crates as a
   digest-addressed development archive; it is never a runtime dependency.
-- `../tools/release_interfaces.py` is disconnected from active build/signing
-  paths and its retired CLI fails explicitly. Config/util declarations,
-  interface release records and fixture payloads cannot restore the old export.
-  The replacement presentation protocol is OS-defined and travels in the
-  existing public Rust SDK export, not an App interface archive.
-  Historical candidates are not generic UI-free platform interfaces.
-  Source fixtures remain opt-in.
 - `../tests/release/` validates real dpkg/GnuPG/isolated APT behavior and packaged
   public MCP without modifying host packages or owner data.
 

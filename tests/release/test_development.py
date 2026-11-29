@@ -135,8 +135,7 @@ def test_fixture_tampering_and_missing_release_archives_are_refused(tmp_path):
     plan = release.make_plan("capability:http", "1.0.0", fixtures=True)
     directory = tmp_path / "release"
     release.build(plan, "all", directory)
-    packages, development, interfaces = verify_artifacts(plan, directory)
-    assert interfaces == {}
+    packages, development = verify_artifacts(plan, directory)
     assert [path.name for path in packages] == ["yuos-cap-http_1.0.0_all.deb"]
     record = development["capability:http"]
     archive = directory / record["filename"]

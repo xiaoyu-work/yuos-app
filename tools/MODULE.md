@@ -149,11 +149,7 @@ also scans ELF libraries in those private roots.
 See [native payloads and current runtime gates](../docs/native-payloads.md).
 `release_wheels.py` stages digest-pinned pure Python dependencies absent from
 Debian, preserving their licenses and one explicit product package owner.
-`release_interfaces.py` retains historical source only: active release builders
-and signing no longer import it, and its CLI refuses new output. Legacy
-interface records/archives and restored config/util declarations are rejected,
-including inside development fixtures. Retirement regressions replace positive
-publication expectations for those exports. `release_development.py` optionally
+`release_development.py` optionally
 emits content-addressed fixture source/staging archives
 and declared shared-crate compatibility exports. The all-architecture build
 records their digests; immutable Release assets/signatures cover them separately

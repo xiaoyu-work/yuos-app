@@ -588,20 +588,6 @@ impl Transaction<'_> {
     }
 }
 
-pub fn set_field<T: Serialize + PartialEq>(
-    config: &Config,
-    key: &str,
-    current: &mut T,
-    next: T,
-) -> Result<bool, Error> {
-    if *current == next {
-        return Ok(false);
-    }
-    config.set(key, &next)?;
-    *current = next;
-    Ok(true)
-}
-
 #[cfg(feature = "wayland")]
 pub fn panel(name: &str) -> Result<Config, Error> {
     Config::new(&format!("com.yuos.Panel.{name}"), 1)

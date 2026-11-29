@@ -126,13 +126,6 @@ pub fn page_title<Message: 'static>(page: &page::Info) -> Element<'_, Message> {
 }
 
 #[must_use]
-pub fn unimplemented_page<Message: Clone + 'static>() -> Element<'static, Message> {
-    yuos_section().title("")
-        .add(text::body("We haven't created that panel yet, and/or it is using a similar idea as current Pop! designs."))
-        .into()
-}
-
-#[must_use]
 pub fn display_container<'a, Message: 'a>(widget: Element<'a, Message>) -> Element<'a, Message> {
     container(widget)
         .class(crate::theme::display_container_screen())

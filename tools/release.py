@@ -426,7 +426,6 @@ def build(plan, architecture, output, selection=None):
     write_json(output / build_record_name(architecture, selection), {
         "format": "yuos.app-build/v1", "plan": plan, "packages": records,
         "development": development,
-        "interfaces": {},
     })
     return records
 

@@ -238,9 +238,9 @@ def bundle(tmp_path, public_signer, signing, app, deb):
     originals = [package_record(path) for path in sorted(ci.glob("*.deb"))]
     write_json(ci / "build-record-all.json", {
         "format": "yuos.app-build/v1", "plan": plan, "packages": originals,
-        "development": {}, "interfaces": {},
+        "development": {},
     })
-    packages, _, _ = release_publish.verify_artifacts(plan, ci)
+    packages, _ = release_publish.verify_artifacts(plan, ci)
     final, groups = store.prepare_release_snapshots(
         plan, packages, tmp_path / "prepared", verifier, signing, tmp_path / "package-key.json",
     )

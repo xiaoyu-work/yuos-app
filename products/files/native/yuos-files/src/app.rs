@@ -3792,49 +3792,6 @@ impl App {
         )
     }
 
-    fn finder_status_bar(&self) -> Option<Element<'_, Message>> {
-        if !self.config.show_status_bar {
-            return None;
-        }
-        let tab = self.tab_model.active_data::<Tab>()?;
-        let items = tab.items_opt()?;
-        let total = items.len();
-        let selected = items.iter().filter(|i| i.selected).count();
-
-        let total_text = fl!("status-bar-items", count = total);
-        let counts = if selected > 0 {
-            format!(
-                "{}  ·  {}",
-                total_text,
-                fl!("status-bar-selected", count = selected)
-            )
-        } else {
-            total_text
-        };
-        let label = match tab
-            .location
-            .path_opt()
-            .and_then(|p| finder_free_space(p.as_path()))
-        {
-            Some(bytes) => format!(
-                "{}  ·  {}",
-                counts,
-                fl!("status-bar-available", size = tab::format_size(bytes))
-            ),
-            None => counts,
-        };
-
-        Some(
-            widget::row::with_children(vec![
-                widget::space::horizontal().into(),
-                widget::text::body(label).into(),
-                widget::space::horizontal().into(),
-            ])
-            .align_y(Alignment::Center)
-            .into(),
-        )
-    }
-
     fn home_dashboard<'a>(&'a self, entity: Entity, tab: &'a Tab) -> Element<'a, Message> {
         widget::responsive(move |size| self.home_dashboard_responsive(entity, tab, size)).into()
     }

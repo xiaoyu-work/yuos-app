@@ -461,34 +461,11 @@ impl Terminal {
         self.scroll(TerminalScroll::Bottom);
     }
 
-    /// True if AI middleware is active for this terminal.
-    pub fn ai_enabled(&self) -> bool {
-        self.ai_state.is_some()
-    }
-
     /// True if AI middleware is currently capturing a `@`-prompt.
     pub fn ai_is_capturing(&self) -> bool {
         match &self.ai_state {
             Some(state) => state.lock().map(|s| s.is_capturing()).unwrap_or(false),
             None => false,
-        }
-    }
-
-    /// Update AI middleware config (e.g. on settings change).
-    pub fn ai_update_config(&self, config: AiConfig) {
-        if let Some(state) = &self.ai_state {
-            if let Ok(mut s) = state.lock() {
-                s.set_config(config);
-            }
-        }
-    }
-
-    /// Reset AI middleware state (e.g. on terminal reset).
-    pub fn ai_reset(&self) {
-        if let Some(state) = &self.ai_state {
-            if let Ok(mut s) = state.lock() {
-                s.reset();
-            }
         }
     }
 
@@ -531,16 +508,6 @@ impl Terminal {
             AiAction::Submit { id, prompt } => {
                 self.submit_ai(&id, &prompt);
                 true
-            }
-        }
-    }
-
-    /// Notify the AI middleware that PTY output bytes were observed — used to
-    /// keep `input_length` in sync (newlines reset to line-start).
-    pub fn ai_observe_output(&self, data: &[u8]) {
-        if let Some(state) = &self.ai_state {
-            if let Ok(mut s) = state.lock() {
-                s.observe_output(data);
             }
         }
     }
