@@ -80,7 +80,7 @@ already been published or that every physical device has been exercised.
 
 | Surface | Owner |
 | --- | --- |
-| `products/mail/` | Thunderbird source, Mail AI, native-account Email, extension UI and product packaging; legacy SMTP gateway retired |
+| `products/mail/` | Standalone headless-capable Yu Mail engine (`email`), Mail AI, three-pane Web UI and desktop launcher; legacy SMTP gateway and Thunderbird tree retired |
 | `products/calendar/` | Local events, Google/Outlook integration, Calendar MCP and the complete native panel UI library/assets |
 | `products/files/` | Complete native Files UI/library/companion, filesystem MCP and private reviewed file plans, owner-scoped Recoll, shared document parsing and SDK AI |
 | `capabilities/document-engine/` | Legacy `doc` facade, manifest, owning-client MCP bridge and tests; explicitly not another business product |
@@ -159,14 +159,11 @@ with its declared App fixture sources/staging. OS production must consume
 general versioned service interfaces, not compile product UI/private business
 libraries. Fixture archives are not runtime download or update dependencies.
 
-Mail preserves `mail-ai` and its six AI operations, plus the `email` identity
-now backed by Thunderbird's existing accounts through the account-scoped OS
-mail service. Independent Gmail/Outlook API and SMTP backends are not Email
-fallbacks. Native Thunderbird source is also owned
-here. The separate `gateway-email` delivery App has been explicitly retired
-without deleting credentials or installed user data. These source moves do not merge
-legacy identities or account state; completing that product cutover requires
-explicit account, consent and installation changes.
+Mail unifies its headless SQLite + IMAP/SMTP/Himalaya mailbox engine, six AI
+operations, three-pane Web UI, and desktop launcher under the `email` App
+identity without Thunderbird dependencies. The separate `gateway-email`
+delivery App remains retired without deleting credentials or installed user
+data.
 
 Development uses the checked-in `yuos-sdk/rust`, `yuos-sdk/python/src` and
 `shared/rust/toolkit`, never a sibling OS checkout or private OS providers.

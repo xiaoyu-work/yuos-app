@@ -1,10 +1,9 @@
-"""Shared Mail AI business functions for MCP and Thunderbird Native Messaging.
+"""Shared Mail AI business functions for the standalone Yu Mail App.
 
-Both transports call these typed functions in process. AI access goes through
-the kernel gate via ``yuos_sdk.ai``; credentials, consent, budgets, safety
-and audit stay there. Summary and notable-triage memory writes retain the
-existing ``mail-ai`` self scope. No mailbox ownership or App-to-App calls live
-here: this is the preparatory M1 foundation, not a unified Mail product yet.
+MCP tools call these typed functions in process. AI access goes through the
+kernel gate via ``yuos_sdk.ai``; credentials, consent, budgets, safety and
+audit stay in Yu OS. Summary and notable-triage memory writes stay in the
+``email`` self scope.
 
 Operations
 ----------
@@ -15,8 +14,7 @@ Operations
 - ``triage``        : sender + subject + snippet → category + tags
 - ``chat``          : question + context messages → grounded answer
 
-Every operation returns a JSON dict. The shape is stable enough that
-``native_host.py`` can forward the result unchanged to the extension.
+Every operation returns a structured JSON dict.
 """
 
 from __future__ import annotations
@@ -199,7 +197,7 @@ def _remember_summary(subject: str, sender: str, payload: dict) -> None:
         text = f"Summarized email from {sender} — {subject}: {summary}".strip()
         if action_items:
             text += " | actions: " + "; ".join(action_items[:3])
-        tags = ["mail-ai", "summary"]
+        tags = ["email", "summary"]
         sentiment = payload.get("sentiment")
         if sentiment:
             tags.append(sentiment)
@@ -227,7 +225,7 @@ def _remember_triage(subject: str, sender: str, payload: dict) -> None:
         text = f"Triaged email from {sender} — {subject}: {category} (priority={priority})"
         if reason:
             text += f" — {reason}"
-        tags = ["mail-ai", "triage", category, priority]
+        tags = ["email", "triage", category, priority]
         memory.remember(
             source="email",
             text=text,

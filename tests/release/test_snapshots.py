@@ -668,8 +668,8 @@ def test_complete_browser_and_mail_resources_remain_inside_signed_snapshots(tmp_
         if product == "browser":
             shutil.copytree(staged / "usr/share/yuos/extensions/yuos-agent-browser", resources / "extension")
         else:
-            shutil.copy2(staged / "usr/lib/thunderbird/distribution/extensions/yu-mail-ai@yuos.io.xpi",
-                         resources / "yu-mail-ai@yuos.io.xpi")
+            shutil.copy2(staged / "usr/share/applications/com.yuos.Mail.desktop",
+                         resources / "com.yuos.Mail.desktop")
         entries = tuple(sorted({
             entry for _, entry in snapshots.manifest_entries(snapshots.read_metadata(root / "app.json"))
         }))
@@ -686,7 +686,7 @@ def test_complete_browser_and_mail_resources_remain_inside_signed_snapshots(tmp_
     assert {path.name for path in (browser / "assets/extension").iterdir()} >= {
         "manifest.json", "background.js", "content.js", "popup.html", "popup.js", "README.md",
     }
-    assert (tmp_path / "extracted-email/assets/yu-mail-ai@yuos.io.xpi").is_file()
+    assert (tmp_path / "extracted-email/assets/com.yuos.Mail.desktop").is_file()
     shutil.copy2(signing.public_key, tmp_path / "archive-key.asc")
 
 

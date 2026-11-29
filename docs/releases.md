@@ -97,7 +97,7 @@ physical-device and public deployment qualifications are not App privileges.
 | --- | --- |
 | App lifecycle and AI independence | Ordinary App launchers, including UID 0, now register through authenticated `yuosd`; the local backend is an explicit unit fixture only. Apps remain independent of an active AI Agent, not of the OS service. Root install/update/rollback coordination and installed acceptance remain in progress; this does not establish publication approval. |
 | OS `core/src/worker/trusted_desktop.rs::verified_entrypoint` | Generic signed package-relative entry admission has replaced the fixed launch table. The nine native producer manifests/payload plans now use it; this does not establish runtime resource or provider integration. |
-| Mail opaque stdio integration | The existing stdin operation now uses the generic authenticated App Host and sandbox, with operation-only AI/memory needs and no native exemption. Protected launcher/interpreter/Thunderbird-parent admission and the OS-owned root-peer mailbox multiplexer remain. Legacy native registration cannot mint sessions. This does not establish full installed Mail/desktop acceptance or publication approval. |
+| Yu Mail standalone engine | `email` runs as an ordinary sandboxed Python/MCP App with private SQLite mailbox state (`mail`, `mail-sync`, `mail-requests`), brokered IMAP/SMTP (`yuos_sdk.egress`/`yuos_sdk.smtp`), three-pane Web UI, and desktop launcher (`yuos-app-mail-desktop`) without Thunderbird or special host exemptions. |
 | Browser Native Messaging transport | Socket ownership, kernel Root-peer admission, bounded frames and response correlation now live in the versioned OS browser transport. The App owns only its extension/MCP and unprivileged launchers; no App Host exemption or new identity is introduced. Every tool still uses normal authenticated App hosting and its own exact grants. Final installed browser/extension acceptance remains pending. |
 | OS `core/src/yuosd/packages.rs` | Fixed `pkg` client gating is replaced by the existing Critical `sys.package` authority, exact requested scope and authenticated owner/session. Each client retains its identity; global actions still require explicit wildcard authority and rollback must match recorded inverse state. Effects remain system-wide. No default App grants, installation-review bypass or publication readiness follows. |
 | OS App permission-management service | `system.app-permissions` now accepts independently authorized Apps through the existing High-risk `sys.permissions:manage` capability and authenticated owner, not a fixed Settings identity. It can inspect, request restoration and revoke supported permissions; trusted OS approval, target validation and checked retirement remain mandatory. This does not complete GUI permission acquisition or permit App-owned approval. |
@@ -391,12 +391,10 @@ package catalog from each explicitly kinded `package.json`:
 
 Native-only products such as Editor and Capture have only a `-desktop` package;
 installers should use the package catalog rather than assume a headless alias.
-Mail additionally has an architecture-independent `-desktop` asset package.
-Its existing XPI installs in Thunderbird's distribution extension
-directory and depends on system `thunderbird`. Its native Mozilla fork is **not**
-built or claimed as a completed replacement. The existing `yuos-mail-ai-host`
-authority launcher remains OS-owned, but its special integration is an unresolved
-contract above, not an approved privileged App category.
+Mail additionally has an architecture-independent `-desktop` asset package
+(`yuos-app-mail-desktop`) that installs `/usr/bin/yuos-mail`,
+`com.yuos.Mail.desktop`, and the Yu Mail icon while depending on `yuos-app-mail`
+without external mail-client dependencies.
 
 `yuos-app-browser` owns all three Browser Apps, the complete declared MV3
 extension at `/usr/share/yuos/extensions/yuos-agent-browser`, and executable
@@ -473,8 +471,7 @@ signed OS and App channels enforce the Yu OS runtime dependency and
 anti-downgrade checks on their own packages.
 
 `yuos-core` recommends `yuos-apps-agent`; `yuos-desktop` depends on
-`yuos-core`, the headless set, the independent graphical packages and Mail's
-Thunderbird integration.
+`yuos-core`, the headless set, and the independent graphical packages.
 `sets` builds only `yuos-apps-agent`. Bootstrap publishes the approved SDK
 artifact and independent App APT packages first, then the OS packages. OS release
 preparation authenticates the App APT indexes and complete selected package

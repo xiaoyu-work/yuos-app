@@ -25,7 +25,7 @@ source ownership is not backend consolidation or visual acceptance.
 
 | Product | Source | Migration state |
 | --- | --- | --- |
-| Mail | [products/mail](products/mail/README.md) | Native Thunderbird source, AI/UI and account-scoped Agent Email share native mailbox operations; the legacy SMTP gateway is retired; installed acceptance and identity consolidation remain pending |
+| Mail | [products/mail](products/mail/README.md) | Standalone headless SQLite + IMAP/SMTP/Himalaya Mail engine (`email`), Mail AI, three-pane Web UI and desktop launcher; Thunderbird dependency and legacy SMTP gateway retired |
 | Calendar | [products/calendar](products/calendar/README.md) | Event operations, provider integration and complete native panel UI/build have moved; OS policy and data paths remain unchanged |
 | Files | [products/files](products/files/README.md) | Complete native UI/library/companion, filesystem and Recoll MCP, shared document parsing and SDK AI; source moved, identities/data remain separate |
 | Browser | [products/browser](products/browser/README.md) | `search`, `web`, `browser-attached`, Native Host and MV3 extension have moved; native browser UI remains pending |
@@ -78,5 +78,4 @@ Third-party Store `.deb` submissions are staged in
 signing via `python3 tools/store_submission.py review` and `approve`.
 
 The root license covers first-party code imported from Yu OS; vendored
-products retain their own licenses and notices. Thunderbird is principally
-MPL-2.0. Its name/logo are not licensed for unrestricted reuse.
+products retain their own licenses and notices.

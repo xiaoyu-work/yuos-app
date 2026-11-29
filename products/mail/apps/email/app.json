@@ -1,33 +1,35 @@
 {
   "id": "email",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": {
-    "en": "Email"
+    "en": "Email",
+    "zh-CN": "Yu 邮件"
   },
   "summary": {
-    "en": "Email over the owner's existing Thunderbird accounts, shared with its GUI."
+    "en": "Standalone headless-capable Yu Mail engine with Web UI, CLI, MCP, and AI tools.",
+    "zh-CN": "独立无头可运行的 Yu 邮件客户端，统一支持云端 CLI、Agent MCP、Web 与桌面端。"
   },
   "icon": "✉️",
   "runtime": "python",
   "objects": {
-    "thunderbird-message": {
+    "mail-message": {
       "label": {
-        "en": "Thunderbird message"
+        "en": "Yu Mail message"
       },
       "summary": {
-        "en": "A profile/account/folder/RFC Message-ID reference; not a reusable session-local numeric id."
+        "en": "A stable account/folder/RFC Message-ID reference."
       },
       "resolve": {
         "operation": "native_message",
         "id_arg": "id"
       }
     },
-    "thunderbird-draft": {
+    "mail-draft": {
       "label": {
-        "en": "Thunderbird draft"
+        "en": "Yu Mail draft"
       },
       "summary": {
-        "en": "A saved native draft whose mailbox may differ from its sender account; resolution checks current draft state."
+        "en": "A saved Yu Mail draft whose resolution verifies current draft state and SHA-256 fingerprint."
       },
       "resolve": {
         "operation": "native_draft",
@@ -57,29 +59,97 @@
   "operations": {
     "accounts": {
       "label": {
-        "en": "List the owner's existing Thunderbird accounts and sender identities"
+        "en": "List or configure Yu Mail accounts and sender identities"
       },
-      "args": [],
-      "needs": [],
+      "args": [
+        {
+          "name": "email",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        },
+        {
+          "name": "name",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        },
+        {
+          "name": "backend",
+          "kind": "name",
+          "required": false,
+          "choices": [
+            "local",
+            "imap",
+            "himalaya"
+          ],
+          "binding": "flag"
+        },
+        {
+          "name": "imap-endpoint",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        },
+        {
+          "name": "smtp-endpoint",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        },
+        {
+          "name": "username",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        },
+        {
+          "name": "password",
+          "kind": "text",
+          "required": false,
+          "binding": "flag"
+        }
+      ],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read configured Yu Mail account metadata."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Initialize the default local mailbox or save configured account settings."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
           "label": {
-            "en": "Read the owner's configured Thunderbird account metadata."
+            "en": "Read the owner's configured Yu Mail accounts."
           },
           "recovery": "unknown"
         },
         {
-          "kind": "execute",
+          "kind": "update",
           "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
+            "en": "Initialize the default mailbox or persist supplied account configuration."
           },
           "recovery": "unknown"
         }
@@ -87,7 +157,7 @@
     },
     "folders": {
       "label": {
-        "en": "List folders in an explicitly selected Thunderbird account"
+        "en": "List folders in an explicitly selected Yu Mail account"
       },
       "args": [
         {
@@ -97,7 +167,21 @@
           "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read folders and unread counts in the selected mailbox."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -105,26 +189,12 @@
             "en": "Read folders in the selected mailbox."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "list": {
       "label": {
-        "en": "List messages from the selected Thunderbird inbox or folder"
+        "en": "List messages from the selected Yu Mail inbox or folder"
       },
       "args": [
         {
@@ -143,18 +213,32 @@
           "name": "max-results",
           "kind": "integer",
           "required": false,
-          "binding": "flag",
-          "default": 10
+          "default": 10,
+          "binding": "flag"
         },
         {
           "name": "unread",
           "kind": "bool",
           "required": false,
-          "binding": "flag",
-          "default": false
+          "default": false,
+          "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read message envelopes in the selected mailbox."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -162,26 +246,12 @@
             "en": "Read message metadata in the selected mailbox."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "search": {
       "label": {
-        "en": "Search Thunderbird mail text in one explicitly selected account"
+        "en": "Search Yu Mail message text in one explicitly selected account"
       },
       "args": [
         {
@@ -206,11 +276,25 @@
           "name": "max-results",
           "kind": "integer",
           "required": false,
-          "binding": "flag",
-          "default": 10
+          "default": 10,
+          "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Search message contents in the selected mailbox."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -218,26 +302,12 @@
             "en": "Search message contents in the selected mailbox."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "read": {
       "label": {
-        "en": "Read a stable Thunderbird message reference in its explicit account"
+        "en": "Read a stable Yu Mail message reference in its explicit account"
       },
       "args": [
         {
@@ -253,7 +323,21 @@
           "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read the selected message and attachment metadata."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -261,26 +345,12 @@
             "en": "Read the selected message and attachment metadata."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "native_message": {
       "label": {
-        "en": "Resolve a stable Thunderbird message reference using inherited mailbox rights"
+        "en": "Resolve a stable Yu Mail message reference"
       },
       "args": [
         {
@@ -290,7 +360,21 @@
           "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Resolve the message in its referenced mailbox."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -298,26 +382,12 @@
             "en": "Resolve the message in its referenced mailbox; the account is runtime-derived."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "native_draft": {
       "label": {
-        "en": "Read a saved Thunderbird draft and its complete review fingerprint"
+        "en": "Read a saved Yu Mail draft and its SHA-256 review fingerprint"
       },
       "args": [
         {
@@ -327,7 +397,21 @@
           "binding": "flag"
         }
       ],
-      "needs": [],
+      "needs": [
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read draft recipients, body and attachment fingerprints."
+          }
+        }
+      ],
       "effects": [
         {
           "kind": "read",
@@ -335,26 +419,12 @@
             "en": "Read draft recipients, body and attachment fingerprints; the mailbox is runtime-derived."
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
-          },
-          "recovery": "unknown"
         }
       ]
     },
     "send": {
       "label": {
-        "en": "Send mail through the explicitly selected Thunderbird account"
+        "en": "Send mail through the explicitly selected Yu Mail account"
       },
       "args": [
         {
@@ -405,7 +475,33 @@
             }
           },
           "why": {
-            "en": "Publish reported Mail effects in this App's own namespace."
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
+        },
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read sender account configuration."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Record the sent message in the mailbox store."
           }
         },
         {
@@ -460,21 +556,14 @@
         {
           "kind": "create",
           "label": {
-            "en": "Submit a new message and report the returned send outcome."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
+            "en": "Submit a new message and record it in Sent."
           },
           "recovery": "unknown"
         },
         {
           "kind": "external",
           "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
+            "en": "May transmit the message through the account's configured mail server."
           },
           "recovery": "unknown"
         }
@@ -482,7 +571,7 @@
     },
     "draft_save": {
       "label": {
-        "en": "Save a real Thunderbird draft without sending; replacing requires its source account"
+        "en": "Save a Yu Mail draft without sending; replacing requires its source account"
       },
       "args": [
         {
@@ -549,7 +638,33 @@
             }
           },
           "why": {
-            "en": "Publish reported Mail effects in this App's own namespace."
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
+        },
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read account metadata and any replaced source draft."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Save the draft in the selected account's Drafts folder."
           }
         },
         {
@@ -591,28 +706,14 @@
         {
           "kind": "create",
           "label": {
-            "en": "Save a new draft in the sender account's configured Drafts folder."
+            "en": "Save a draft in the selected account's Drafts folder."
           },
           "recovery": "unknown"
         },
         {
           "kind": "delete",
           "label": {
-            "en": "When replacing, remove only the unchanged source draft after successful saving."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
+            "en": "When replacing, remove only the source draft after saving."
           },
           "recovery": "unknown"
         }
@@ -620,7 +721,7 @@
     },
     "draft_send": {
       "label": {
-        "en": "Send the reviewed Thunderbird draft using an explicit sender account and confirmation"
+        "en": "Send a reviewed Yu Mail draft using an explicit sender account and confirmation"
       },
       "args": [
         {
@@ -674,7 +775,33 @@
             }
           },
           "why": {
-            "en": "Publish reported Mail effects in this App's own namespace."
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
+        },
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read the saved draft and verify its review fingerprint."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Record the sent message and remove the sent draft."
           }
         },
         {
@@ -710,34 +837,115 @@
             "kind": "arg-present",
             "arg": "request-id"
           }
+        },
+        {
+          "verb": "memory.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "self-ref",
+              "value": "email"
+            }
+          },
+          "why": {
+            "en": "Record a sent-message summary in this App's own memory namespace."
+          }
         }
       ],
       "effects": [
         {
           "kind": "external",
           "label": {
-            "en": "Submit the captured, reviewed message through Thunderbird."
+            "en": "Submit the reviewed message through the selected sender account."
           },
           "recovery": "unknown"
         },
         {
           "kind": "delete",
           "label": {
-            "en": "Remove only the unchanged source draft after successful sending."
+            "en": "Remove the unchanged source draft after sending."
           },
           "recovery": "unknown"
+        }
+      ]
+    },
+    "move": {
+      "label": {
+        "en": "Move a message between folders or mark it read in the selected Yu Mail account"
+      },
+      "args": [
+        {
+          "name": "account",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
         },
         {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
+          "name": "id",
+          "kind": "text",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "folder",
+          "kind": "text",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "mark-read",
+          "kind": "bool",
+          "required": false,
+          "default": false,
+          "binding": "flag"
+        }
+      ],
+      "needs": [
+        {
+          "verb": "ipc.publish",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "app:email"
+            }
           },
-          "recovery": "unknown"
+          "why": {
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
         },
         {
-          "kind": "external",
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Locate the selected message and target folder."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Update the message folder or unread state."
+          }
+        }
+      ],
+      "effects": [
+        {
+          "kind": "update",
           "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
+            "en": "Move the message to the requested folder or mark it read."
           },
           "recovery": "unknown"
         }
@@ -745,7 +953,7 @@
     },
     "attachment_download": {
       "label": {
-        "en": "Save a native Thunderbird MIME attachment to an explicitly authorized new file"
+        "en": "Save a Yu Mail MIME attachment to an explicitly authorized new file"
       },
       "args": [
         {
@@ -776,8 +984,8 @@
           "name": "max-bytes",
           "kind": "integer",
           "required": false,
-          "binding": "flag",
-          "default": 16777216
+          "default": 16777216,
+          "binding": "flag"
         }
       ],
       "needs": [
@@ -791,7 +999,20 @@
             }
           },
           "why": {
-            "en": "Publish reported Mail effects in this App's own namespace."
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
+        },
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read the selected message's MIME attachment payload."
           }
         },
         {
@@ -817,20 +1038,6 @@
           "kind": "create",
           "label": {
             "en": "Persist the attachment without overwriting an existing file."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
           },
           "recovery": "unknown"
         }
@@ -872,7 +1079,7 @@
     },
     "sync": {
       "label": {
-        "en": "Publish new Thunderbird inbox message references without calling a model"
+        "en": "Synchronize inbox arrivals and publish new Yu Mail message references without calling a model"
       },
       "args": [
         {
@@ -885,8 +1092,8 @@
           "name": "reset",
           "kind": "bool",
           "required": false,
-          "binding": "flag",
-          "default": false
+          "default": false,
+          "binding": "flag"
         }
       ],
       "needs": [
@@ -900,7 +1107,33 @@
             }
           },
           "why": {
-            "en": "Publish reported Mail effects in this App's own namespace."
+            "en": "Publish reported Yu Mail effects in this App's own namespace."
+          }
+        },
+        {
+          "verb": "data.db.read",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Read the selected mailbox and synchronize remote arrivals."
+          }
+        },
+        {
+          "verb": "data.db.write",
+          "scope": {
+            "kind": "fixed",
+            "scope": {
+              "kind": "name",
+              "value": "mail"
+            }
+          },
+          "why": {
+            "en": "Persist newly synchronized messages in the mailbox store."
           }
         },
         {
@@ -953,16 +1186,9 @@
           "recovery": "unknown"
         },
         {
-          "kind": "execute",
-          "label": {
-            "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-          },
-          "recovery": "unknown"
-        },
-        {
           "kind": "external",
           "label": {
-            "en": "May contact the account's existing mail server through Thunderbird."
+            "en": "May synchronize new inbox messages from the account's configured mail server."
           },
           "recovery": "unknown"
         }
@@ -983,13 +1209,13 @@
           "name": "style",
           "kind": "name",
           "required": false,
-          "binding": "flag",
           "default": "formal",
           "choices": [
             "formal",
             "casual",
             "short"
-          ]
+          ],
+          "binding": "flag"
         }
       ],
       "needs": [
@@ -1012,66 +1238,6 @@
           "recovery": "unknown"
         }
       ]
-    },
-    "native-host": {
-      "label": {
-        "en": "Mail Native Messaging"
-      },
-      "summary": {
-        "en": "Serve the six Mail AI actions over an opaque Native Messaging stream."
-      },
-      "stdin": true,
-      "args": [],
-      "needs": [
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "wild"
-            }
-          },
-          "why": {
-            "en": "Process explicitly supplied email content through the OS AI consent, safety and budget gate."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "email"
-            }
-          },
-          "why": {
-            "en": "Remember summaries and notable triage results only in Mail AI's own memory scope."
-          }
-        }
-      ],
-      "effects": [
-        {
-          "kind": "execute",
-          "label": {
-            "en": "Mail Native Messaging"
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "external",
-          "label": {
-            "en": "Request SDK AI processing under existing consent and budget"
-          },
-          "recovery": "unknown"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
-        }
-      ]
     }
   },
   "schema_version": 2,
@@ -1086,29 +1252,90 @@
       {
         "name": "email.accounts",
         "summary": {
-          "en": "List the owner's existing Thunderbird accounts and sender identities"
+          "en": "List or configure Yu Mail accounts and sender identities"
         },
-        "args": [],
-        "needs": [],
+        "args": [
+          {
+            "name": "email",
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "name",
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "backend",
+            "kind": "name",
+            "required": false,
+            "choices": [
+              "local",
+              "imap",
+              "himalaya"
+            ]
+          },
+          {
+            "name": "imap-endpoint",
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "smtp-endpoint",
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "username",
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "password",
+            "kind": "text",
+            "required": false
+          }
+        ],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read configured Yu Mail account metadata."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Initialize the default local mailbox or save configured account settings."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
-              "en": "Read the owner's configured Thunderbird account metadata."
+              "en": "Read the owner's configured Yu Mail accounts."
             },
             "recovery": "unknown"
           },
           {
-            "kind": "execute",
+            "kind": "update",
             "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
+              "en": "Initialize the default mailbox or persist supplied account configuration."
             },
             "recovery": "unknown"
           }
@@ -1117,7 +1344,7 @@
       {
         "name": "email.folders",
         "summary": {
-          "en": "List folders in an explicitly selected Thunderbird account"
+          "en": "List folders in an explicitly selected Yu Mail account"
         },
         "args": [
           {
@@ -1126,26 +1353,26 @@
             "required": true
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read folders and unread counts in the selected mailbox."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Read folders in the selected mailbox."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1154,7 +1381,7 @@
       {
         "name": "email.list",
         "summary": {
-          "en": "List messages from the selected Thunderbird inbox or folder"
+          "en": "List messages from the selected Yu Mail inbox or folder"
         },
         "args": [
           {
@@ -1180,26 +1407,26 @@
             "default": false
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read message envelopes in the selected mailbox."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Read message metadata in the selected mailbox."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1208,7 +1435,7 @@
       {
         "name": "email.search",
         "summary": {
-          "en": "Search Thunderbird mail text in one explicitly selected account"
+          "en": "Search Yu Mail message text in one explicitly selected account"
         },
         "args": [
           {
@@ -1233,26 +1460,26 @@
             "default": 10
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Search message contents in the selected mailbox."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Search message contents in the selected mailbox."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1261,7 +1488,7 @@
       {
         "name": "email.read",
         "summary": {
-          "en": "Read a stable Thunderbird message reference in its explicit account"
+          "en": "Read a stable Yu Mail message reference in its explicit account"
         },
         "args": [
           {
@@ -1275,26 +1502,26 @@
             "required": true
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read the selected message and attachment metadata."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Read the selected message and attachment metadata."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1303,7 +1530,7 @@
       {
         "name": "email.native_message",
         "summary": {
-          "en": "Resolve a stable Thunderbird message reference using inherited mailbox rights"
+          "en": "Resolve a stable Yu Mail message reference"
         },
         "args": [
           {
@@ -1312,26 +1539,26 @@
             "required": true
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Resolve the message in its referenced mailbox."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Resolve the message in its referenced mailbox; the account is runtime-derived."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1340,7 +1567,7 @@
       {
         "name": "email.native_draft",
         "summary": {
-          "en": "Read a saved Thunderbird draft and its complete review fingerprint"
+          "en": "Read a saved Yu Mail draft and its SHA-256 review fingerprint"
         },
         "args": [
           {
@@ -1349,26 +1576,26 @@
             "required": true
           }
         ],
-        "needs": [],
+        "needs": [
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read draft recipients, body and attachment fingerprints."
+            }
+          }
+        ],
         "effects": [
           {
             "kind": "read",
             "label": {
               "en": "Read draft recipients, body and attachment fingerprints; the mailbox is runtime-derived."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1377,7 +1604,7 @@
       {
         "name": "email.send",
         "summary": {
-          "en": "Send mail through the explicitly selected Thunderbird account"
+          "en": "Send mail through the explicitly selected Yu Mail account"
         },
         "args": [
           {
@@ -1422,7 +1649,33 @@
               }
             },
             "why": {
-              "en": "Publish reported Mail effects in this App's own namespace."
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
+          },
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read sender account configuration."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Record the sent message in the mailbox store."
             }
           },
           {
@@ -1477,21 +1730,14 @@
           {
             "kind": "create",
             "label": {
-              "en": "Submit a new message and report the returned send outcome."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
+              "en": "Submit a new message and record it in Sent."
             },
             "recovery": "unknown"
           },
           {
             "kind": "external",
             "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
+              "en": "May transmit the message through the account's configured mail server."
             },
             "recovery": "unknown"
           }
@@ -1500,7 +1746,7 @@
       {
         "name": "email.draft_save",
         "summary": {
-          "en": "Save a real Thunderbird draft without sending; replacing requires its source account"
+          "en": "Save a Yu Mail draft without sending; replacing requires its source account"
         },
         "args": [
           {
@@ -1559,7 +1805,33 @@
               }
             },
             "why": {
-              "en": "Publish reported Mail effects in this App's own namespace."
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
+          },
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read account metadata and any replaced source draft."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Save the draft in the selected account's Drafts folder."
             }
           },
           {
@@ -1601,28 +1873,14 @@
           {
             "kind": "create",
             "label": {
-              "en": "Save a new draft in the sender account's configured Drafts folder."
+              "en": "Save a draft in the selected account's Drafts folder."
             },
             "recovery": "unknown"
           },
           {
             "kind": "delete",
             "label": {
-              "en": "When replacing, remove only the unchanged source draft after successful saving."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
+              "en": "When replacing, remove only the source draft after saving."
             },
             "recovery": "unknown"
           }
@@ -1631,7 +1889,7 @@
       {
         "name": "email.draft_send",
         "summary": {
-          "en": "Send the reviewed Thunderbird draft using an explicit sender account and confirmation"
+          "en": "Send a reviewed Yu Mail draft using an explicit sender account and confirmation"
         },
         "args": [
           {
@@ -1679,7 +1937,33 @@
               }
             },
             "why": {
-              "en": "Publish reported Mail effects in this App's own namespace."
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
+          },
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read the saved draft and verify its review fingerprint."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Record the sent message and remove the sent draft."
             }
           },
           {
@@ -1715,34 +1999,112 @@
               "kind": "arg-present",
               "arg": "request-id"
             }
+          },
+          {
+            "verb": "memory.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "self-ref",
+                "value": "email"
+              }
+            },
+            "why": {
+              "en": "Record a sent-message summary in this App's own memory namespace."
+            }
           }
         ],
         "effects": [
           {
             "kind": "external",
             "label": {
-              "en": "Submit the captured, reviewed message through Thunderbird."
+              "en": "Submit the reviewed message through the selected sender account."
             },
             "recovery": "unknown"
           },
           {
             "kind": "delete",
             "label": {
-              "en": "Remove only the unchanged source draft after successful sending."
+              "en": "Remove the unchanged source draft after sending."
             },
             "recovery": "unknown"
+          }
+        ]
+      },
+      {
+        "name": "email.move",
+        "summary": {
+          "en": "Move a message between folders or mark it read in the selected Yu Mail account"
+        },
+        "args": [
+          {
+            "name": "account",
+            "kind": "name",
+            "required": true
           },
           {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
+            "name": "id",
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "folder",
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "mark-read",
+            "kind": "bool",
+            "required": false,
+            "default": false
+          }
+        ],
+        "needs": [
+          {
+            "verb": "ipc.publish",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "app:email"
+              }
             },
-            "recovery": "unknown"
+            "why": {
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
           },
           {
-            "kind": "external",
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Locate the selected message and target folder."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Update the message folder or unread state."
+            }
+          }
+        ],
+        "effects": [
+          {
+            "kind": "update",
             "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
+              "en": "Move the message to the requested folder or mark it read."
             },
             "recovery": "unknown"
           }
@@ -1751,7 +2113,7 @@
       {
         "name": "email.attachment_download",
         "summary": {
-          "en": "Save a native Thunderbird MIME attachment to an explicitly authorized new file"
+          "en": "Save a Yu Mail MIME attachment to an explicitly authorized new file"
         },
         "args": [
           {
@@ -1792,7 +2154,20 @@
               }
             },
             "why": {
-              "en": "Publish reported Mail effects in this App's own namespace."
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
+          },
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read the selected message's MIME attachment payload."
             }
           },
           {
@@ -1818,20 +2193,6 @@
             "kind": "create",
             "label": {
               "en": "Persist the attachment without overwriting an existing file."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "external",
-            "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
             },
             "recovery": "unknown"
           }
@@ -1874,7 +2235,7 @@
       {
         "name": "email.sync",
         "summary": {
-          "en": "Publish new Thunderbird inbox message references without calling a model"
+          "en": "Synchronize inbox arrivals and publish new Yu Mail message references without calling a model"
         },
         "args": [
           {
@@ -1900,7 +2261,33 @@
               }
             },
             "why": {
-              "en": "Publish reported Mail effects in this App's own namespace."
+              "en": "Publish reported Yu Mail effects in this App's own namespace."
+            }
+          },
+          {
+            "verb": "data.db.read",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Read the selected mailbox and synchronize remote arrivals."
+            }
+          },
+          {
+            "verb": "data.db.write",
+            "scope": {
+              "kind": "fixed",
+              "scope": {
+                "kind": "name",
+                "value": "mail"
+              }
+            },
+            "why": {
+              "en": "Persist newly synchronized messages in the mailbox store."
             }
           },
           {
@@ -1953,16 +2340,9 @@
             "recovery": "unknown"
           },
           {
-            "kind": "execute",
-            "label": {
-              "en": "May start the authenticated owner's Thunderbird through the OS service manager."
-            },
-            "recovery": "unknown"
-          },
-          {
             "kind": "external",
             "label": {
-              "en": "May contact the account's existing mail server through Thunderbird."
+              "en": "May synchronize new inbox messages from the account's configured mail server."
             },
             "recovery": "unknown"
           }

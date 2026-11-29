@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -x /usr/local/bin/yu ]; then
+    exec /usr/local/bin/yu app email --gui "$@"
+fi
+exec yu app email --gui "$@"

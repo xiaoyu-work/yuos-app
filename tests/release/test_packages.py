@@ -107,12 +107,14 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert owned["usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE"].startswith("yuos-app-files_")
     assert owned["usr/lib/yuos/python/_shared/atomic.py"].startswith("yuos-app-support_")
     assert owned["usr/lib/yuos/python/canonical_argv.py"].startswith("yuos-app-support_")
-    xpi = "usr/lib/thunderbird/distribution/extensions/yu-mail-ai@yuos.io.xpi"
-    assert owned[xpi].startswith("yuos-app-mail-desktop_")
+    launcher = "usr/bin/yuos-mail"
+    desktop_entry = "usr/share/applications/com.yuos.Mail.desktop"
+    assert owned[launcher].startswith("yuos-app-mail-desktop_")
+    assert owned[desktop_entry].startswith("yuos-app-mail-desktop_")
     mail = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail_1.2.3_all.deb"]).stdout.decode().strip())
     assert "thunderbird" not in mail["Depends"]
     desktop = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail-desktop_1.2.3_all.deb"]).stdout.decode().strip())
-    assert "thunderbird" in desktop["Depends"]
+    assert "thunderbird" not in desktop["Depends"]
     assert "yuos-app-mail (= 1.2.3)" in desktop["Depends"]
     assert "Replaces" not in desktop
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())

@@ -2,400 +2,847 @@ YuOsApp.ready.then((app) => {
   "use strict";
   const ui = YuOsUi;
   const $ = (selector) => document.querySelector(selector);
-  const accounts = $("#accounts");
-  const folders = $("#folders");
-  const messages = $("#messages");
+  const has = (name) => YuOsApp.tool(app, name);
+
+  const I18N = {
+    "zh-CN": {
+      brand: "Yu 邮件",
+      write: "写信",
+      searchPlaceholder: "搜索邮件",
+      searchBtn: "搜索",
+      searchResults: "搜索结果",
+      addAccount: "添加账户",
+      unreadOnly: "仅未读",
+      selectTitle: "选择一封邮件阅读",
+      selectSub: "可随时点击左上角「写信」发送新邮件或保存草稿。",
+      emptyInbox: "没有新邮件",
+      emptyFolder: "暂无邮件",
+      emptySearch: "未找到匹配的邮件",
+      inbox: "收件箱",
+      drafts: "草稿",
+      sent: "已发送",
+      archives: "归档",
+      trash: "废件箱",
+      reply: "回复",
+      fwd: "转发",
+      archive: "归档",
+      del: "删除",
+      summary: "摘要",
+      smartReply: "智能回复",
+      noSubject: "（无主题）",
+      unknownSender: "未知发件人",
+      saveAttachment: "另存附件",
+      savedDraft: "已保存草稿",
+      editDraft: "编辑草稿",
+      sendDraft: "确认发送",
+      send: "发送",
+      saveDraft: "存草稿",
+      aiPolish: "AI 助写",
+      to: "收件人",
+      cc: "抄送",
+      subject: "主题",
+      bodyPlaceholder: "输入邮件正文…",
+      intentPlaceholder: "输入写作意图，例如：礼貌确认周三上午参会",
+      styleFormal: "正式",
+      styleCasual: "自然",
+      styleShort: "简短",
+      generate: "生成",
+      addAccountTitle: "添加邮箱账户",
+      setupLead: "支持本地独立邮箱与标准 IMAP/SMTP 或 Himalaya 账户。",
+      emailAddress: "邮箱地址",
+      displayName: "显示名称",
+      acctType: "账户模式",
+      modeLocal: "本地邮箱（无外部服务器开箱即用）",
+      modeImap: "标准 IMAP / SMTP",
+      modeHimalaya: "Himalaya CLI 账户",
+      incomingServer: "收信服务器 (IMAP)",
+      outgoingServer: "发信服务器 (SMTP)",
+      acctUser: "登录用户名",
+      acctPass: "密码 / 应用专用口令",
+      cancel: "取消",
+      confirmSetup: "确认设置",
+      sentOk: "邮件已发送。",
+      draftSavedOk: "草稿已保存。",
+      syncedOk: "收件箱已同步。",
+      movedOk: "邮件已移动。",
+      accountAddedOk: "邮箱账户已保存。",
+      bytes: "字节",
+    },
+    en: {
+      brand: "Yu Mail",
+      write: "Write",
+      searchPlaceholder: "Search mail",
+      searchBtn: "Search",
+      searchResults: "Search results",
+      addAccount: "Add account",
+      unreadOnly: "Unread only",
+      selectTitle: "Select a message to read",
+      selectSub: "Click Write in the top bar anytime to compose or save a draft.",
+      emptyInbox: "You’re all caught up",
+      emptyFolder: "No messages yet",
+      emptySearch: "No matching messages",
+      inbox: "Inbox",
+      drafts: "Drafts",
+      sent: "Sent",
+      archives: "Archive",
+      trash: "Trash",
+      reply: "Reply",
+      fwd: "Forward",
+      archive: "Archive",
+      del: "Delete",
+      summary: "Summary",
+      smartReply: "Smart reply",
+      noSubject: "(No subject)",
+      unknownSender: "Unknown sender",
+      saveAttachment: "Save",
+      savedDraft: "Saved draft",
+      editDraft: "Edit draft",
+      sendDraft: "Confirm & send",
+      send: "Send",
+      saveDraft: "Save draft",
+      aiPolish: "AI compose",
+      to: "To",
+      cc: "Cc",
+      subject: "Subject",
+      bodyPlaceholder: "Write your message…",
+      intentPlaceholder: "Describe what to write, e.g. confirm Wednesday morning",
+      styleFormal: "Formal",
+      styleCasual: "Casual",
+      styleShort: "Short",
+      generate: "Generate",
+      addAccountTitle: "Add an email account",
+      setupLead: "Supports standalone local mailboxes, IMAP/SMTP, and Himalaya CLI.",
+      emailAddress: "Email address",
+      displayName: "Display name",
+      acctType: "Account mode",
+      modeLocal: "Local mailbox (ready offline)",
+      modeImap: "Standard IMAP / SMTP",
+      modeHimalaya: "Himalaya CLI account",
+      incomingServer: "Incoming server (IMAP)",
+      outgoingServer: "Outgoing server (SMTP)",
+      acctUser: "Username",
+      acctPass: "Password / App password",
+      cancel: "Cancel",
+      confirmSetup: "Confirm settings",
+      sentOk: "Message sent.",
+      draftSavedOk: "Draft saved.",
+      syncedOk: "Inbox synchronized.",
+      movedOk: "Message moved.",
+      accountAddedOk: "Account saved.",
+      bytes: "bytes",
+    },
+  };
+
+  let lang = (navigator.language || "").toLowerCase().startsWith("en") ? "en" : "zh-CN";
+  const t = (key) => (I18N[lang] || I18N["zh-CN"])[key] || key;
+
+  const accountsSelect = $("#accounts");
+  const foldersRoot = $("#folders");
+  const messagesRoot = $("#messages");
   const notice = $("#notice");
   const accountItems = new Map();
-  const has = (name) => YuOsApp.tool(app, name);
-  const dateLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-  let selected = null;
+
   let folder = null;
   let folderItems = [];
-  let foldersReady = false;
+  let selected = null;
   let activeQuery = "";
   let generation = 0;
   let readGeneration = 0;
-  const addresses = (value) => Array.isArray(value) ? value.join(", ") : value || "";
-  const defaults = () => ({ account: selected?.account || accounts.value,
-    folder: folder?.id, id: selected?.id });
-  const fields = {
-    account: { label: "Account", hidden: true },
-    "source-account": { label: "Draft mailbox account", hidden: true },
-    "sender-account": { label: "Sender account", type: "text" },
-    id: { label: "Saved draft", hidden: true },
-    "request-id": { label: "Submission receipt", hidden: true },
-    review: { label: "Reviewed draft fingerprint", readOnly: true },
-    to: { label: "To", type: "text", placeholder: "alice@example.com, bob@example.com" },
-    cc: { label: "Cc", type: "text" },
-    subject: { label: "Subject", type: "text" },
-    body: { label: "Message", type: "textarea", rows: 10 },
-    confirm: { label: "I have reviewed this draft and confirm it may be sent." },
-  };
-  function icon(name) {
-    const namespace = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(namespace, "svg");
-    const use = document.createElementNS(namespace, "use");
-    svg.setAttribute("class", "mail-icon");
+  let editingDraft = null;
+
+  function svgIcon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const use = document.createElementNS(ns, "use");
+    svg.setAttribute("class", "icon");
     svg.setAttribute("aria-hidden", "true");
     use.setAttribute("href", `#icon-${name}`);
     svg.append(use);
     return svg;
   }
-  function action(label, symbol) {
-    const button = ui.node("button", null, { type: "button", class: "mail-button" });
-    button.append(icon(symbol), label);
+
+  function actionBtn(label, iconName, cls = "btn") {
+    const button = ui.node("button", null, { type: "button", class: cls });
+    if (iconName) button.append(svgIcon(iconName));
+    button.append(ui.node("span", label));
     return button;
   }
-  function setNotice(text, error = false) {
-    notice.textContent = text;
-    notice.classList.toggle("error", error);
+
+  function setNotice(text, isError = false) {
+    notice.textContent = text || "";
+    notice.classList.toggle("error", Boolean(isError));
   }
-  async function mailboxRequest(command, args, current, onResult) {
-    try {
-      const result = await YuOsApp.call(command, args);
-      if (!current()) return false;
-      onResult(result);
-      return true;
-    } catch (error) {
-      if (current()) setNotice(error.message, true);
-      return false;
+
+  function folderDisplayName(entry) {
+    if (!entry) return t("inbox");
+    const uses = entry.special_use || [];
+    for (const key of ["inbox", "drafts", "sent", "archives", "trash"]) {
+      if (uses.includes(key)) return t(key);
     }
+    return entry.name || entry.id;
   }
-  function resetMessage(hint = "Select a message to read it.") {
+
+  function folderIconName(entry) {
+    const uses = entry?.special_use || [];
+    if (uses.includes("inbox")) return "inbox";
+    if (uses.includes("drafts")) return "drafts";
+    if (uses.includes("sent")) return "sent";
+    if (uses.includes("archives")) return "archive";
+    if (uses.includes("trash")) return "trash";
+    return "folder";
+  }
+
+  function formatRowDate(iso) {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    const now = new Date();
+    const sameDay = date.toDateString() === now.toDateString();
+    return sameDay
+      ? date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hour12: false })
+      : date.toLocaleDateString(lang, { month: "short", day: "numeric" });
+  }
+
+  function parseSender(raw) {
+    const text = (raw || "").trim();
+    if (!text) return { name: t("unknownSender"), addr: "" };
+    const match = text.match(/^(.*?)<([^>]+)>$/);
+    if (match) {
+      const name = match[1].trim().replace(/^"|"$/g, "");
+      return { name: name || match[2].trim(), addr: match[2].trim() };
+    }
+    return { name: text, addr: text.includes("@") ? text : "" };
+  }
+
+  function addresses(value) {
+    return Array.isArray(value) ? value.join(", ") : value || "";
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.title = t("brand");
+    $("#brand-title").textContent = t("brand");
+    $("#query").placeholder = t("searchPlaceholder");
+    $("#query").setAttribute("aria-label", t("searchPlaceholder"));
+    $("#compose-body").placeholder = t("bodyPlaceholder");
+    $("#compose-ai-intent").placeholder = t("intentPlaceholder");
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll(".lang-switch [data-lang]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.lang === lang));
+    });
+    renderFolderButtons();
+    $("#folder-title").textContent = activeQuery ? t("searchResults") : folderDisplayName(folder);
+    if (selected) displayMessage(selected);
+  }
+
+  function resetReader() {
     selected = null;
     ++readGeneration;
-    $("#subject").textContent = "Message";
-    $("#message-meta").hidden = true;
-    $("#message").textContent = hint;
-    $("#message").classList.add("muted");
-    $("#message-actions").replaceChildren();
-    $("#attachments").replaceChildren();
-    $("#draft").hidden = true;
-    messages.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    $("#reader-pane").hidden = true;
+    $("#reader-empty").hidden = false;
+    $("#ai-panel").hidden = true;
+    $("#draft-banner").hidden = true;
+    messagesRoot.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
   }
-  function aiResult(result) {
-    const target = document.querySelector("#ai-result");
-    if (typeof result === "string") {
-      ui.replace(target, [ui.node("p", result, { class: "prose" })]);
-      return;
-    }
-    const items = [];
-    for (const [key, value] of Object.entries(result || {})) {
-      if (["usage", "budget", "model", "provider"].includes(key)) continue;
-      const section = ui.node("section", null, { class: "card stack" });
-      section.append(ui.node("h3", key.replace(/[-_]/g, " ")));
-      const values = Array.isArray(value) ? value : [value];
-      for (const item of values) {
-        if (item && typeof item === "object") {
-          for (const [label, text] of Object.entries(item)) section.append(ui.node("p",
-            `${label.replace(/[-_]/g, " ")}: ${Array.isArray(text) ? text.join("; ") : text}`, { class: "prose" }));
-        } else section.append(ui.node("p", item, { class: "prose" }));
-      }
-      items.push(section);
-    }
-    if (result && result.model) items.push(ui.node("p", `Model: ${result.model}`, { class: "small muted" }));
-    ui.replace(target, items);
-  }
-  function compose(values, replacing) {
-    const command = has("draft_save") ? "draft_save" : "send";
-    const context = { account: accounts.value, "request-id": crypto.randomUUID(), ...values };
-    const request = readGeneration;
-    ui.command(app, command, context, async (result) => {
-      if (result.draft && request === readGeneration) {
-        resetMessage("Review the draft before sending it.");
-        await reviewDraft(result.draft);
-      } else if (!result.draft) setNotice(result.sent ?
-        "Submitted to Thunderbird. Delivery is not confirmed." : "Mail operation returned.");
-    }, {
-      title: replacing ? "Edit saved draft" : "Compose email",
-      submitLabel: command === "draft_save" ? "Save draft" : "Send email",
-      description: replacing ? "Save the edited plain-text body in Thunderbird. Existing attachments and other recipients are retained; HTML formatting is replaced by plain text. This does not send mail." :
-        command === "draft_save" ? "Save in the selected sender's Thunderbird Drafts folder. This does not send mail." :
-        "Review the recipients and complete message before sending.",
-      fields,
-    });
-  }
-  function showDraft(draft) {
-    const message = draft.message;
-    const target = document.querySelector("#draft-content");
-    const details = ui.node("dl", null, { class: "detail-grid" });
-    for (const [label, value] of [["From", message.from], ["To", addresses(message.to)],
-      ["Cc", addresses(message.cc)], ["Bcc", addresses(message.bcc)], ["Subject", message.subject],
-      ["Mailbox account", message.account]]) details.append(ui.node("dt", label), ui.node("dd", value || "(None)"));
-    const content = [details, ui.node("p", message.body || "(Empty message)", { class: "prose" })];
-    if (message.html) {
-      const html = ui.node("details");
-      html.append(ui.node("summary", "Complete HTML source included in this review"),
-        ui.node("pre", message.html));
-      content.push(html);
-    }
-    for (const attachment of message.attachments || []) content.push(ui.node("p",
-      `${attachment.name} - ${attachment.size} bytes - ${attachment.sha256 || ""}`, { class: "small" }));
-    content.push(ui.node("p", `Review: ${draft.review}`, { class: "small muted" }));
-    ui.replace(target, content);
-    const actions = document.querySelector("#draft-actions");
-    actions.replaceChildren();
-    const account = message.account;
-    if (YuOsApp.tool(app, "draft_save")) {
-      const edit = ui.node("button", "Edit draft");
-      edit.onclick = () => compose({ account: accounts.value, id: draft.id,
-        "source-account": account, to: addresses(message.to), cc: addresses(message.cc),
-        subject: message.subject, body: message.body }, true);
-      actions.append(edit);
-    }
-    if (YuOsApp.tool(app, "draft_send")) {
-      const senders = ui.node("select", null, { "aria-label": "Send draft from account" });
-      for (const item of accountItems.values()) {
-        if (item.can_send && item.id.split(":")[0] === account.split(":")[0]) {
-          senders.append(ui.node("option", item.name || item.id, { value: item.id }));
-        }
-      }
-      if (Array.from(senders.options).some((option) => option.value === accounts.value)) senders.value = accounts.value;
-      const send = ui.node("button", "Send reviewed draft", { class: "primary" });
-      send.disabled = !senders.options.length;
-      send.onclick = () => ui.command(app, "draft_send", {
-        account, id: draft.id, "sender-account": senders.value, review: draft.review,
-        "request-id": crypto.randomUUID(),
-      }, (result) => {
-        document.querySelector("#draft").hidden = true;
-        document.querySelector("#message").textContent = result.sent ?
-          "Submitted to Thunderbird. Delivery is not confirmed." : "Draft operation returned.";
-        if (result.draft_removed === false) document.querySelector("#message").textContent +=
-          " The source draft was retained; do not send it again.";
-      }, { title: "Send reviewed draft?", submitLabel: "Confirm and send", fields: {
-        ...fields, "sender-account": { label: "Sender account", readOnly: true },
-      }, description: "Send the unchanged reviewed content above, including all recipients and attachments. Sending is not delivery proof." });
-      actions.append(senders, send);
-    }
-    document.querySelector("#draft").hidden = false;
-  }
-  function reviewDraft(draft) {
-    if (!has("native_draft")) return;
-    const request = readGeneration;
-    setNotice("Loading saved draft...");
-    return mailboxRequest("native_draft", { id: draft.id }, () => request === readGeneration, (result) => {
-      setNotice("");
-      showDraft(result.draft);
-      revealReader(true);
-    });
-  }
-  function revealReader(draft = false) {
-    if (draft || window.matchMedia("(max-width: 690px)").matches) {
-      $(draft ? "#draft" : ".mail-reader").scrollIntoView({ block: "nearest" });
-    }
-  }
-  function displayMessage(value, item) {
-    selected = value;
-    $("#subject").textContent = value.subject || item.subject || "(No subject)";
-    $("#sender").textContent = value.from || "Unknown sender";
-    const senderName = (value.from || "").split("<")[0].trim();
-    $(".mail-avatar").textContent = senderName.match(/[\p{L}\p{N}]/u)?.[0].toLocaleUpperCase() || "?";
-    $("#message-date").textContent = value.date ? new Date(value.date).toLocaleString() : "";
-    $("#message-meta").hidden = false;
-    $("#message").textContent = value.body || "(No plain-text body)";
-    $("#message").classList.toggle("muted", !value.body);
-    $("#ai-input").value = value.body || "";
-    const attachments = $("#attachments");
-    if (value.truncated) attachments.append(ui.node("p", "The displayed message is truncated.", { class: "notice" }));
-    for (const attachment of value.attachments || []) {
-      const row = ui.node("div", null, { class: "mail-attachment" });
-      row.append(icon("clip"), ui.node("span", `${attachment.name} - ${attachment.size} bytes`, { class: "small" }));
-      if (has("attachment_download")) {
-        const download = ui.node("button", "Save attachment");
-        download.onclick = () => ui.command(app, "attachment_download", {
-          account: value.account || accounts.value, id: value.id, attachment: attachment.id,
-        }, (result) => {
-          row.append(ui.node("span", `Saved ${result.bytes} bytes to ${result.path}`, { class: "small muted" }));
-          download.disabled = true;
-        }, { title: `Save ${attachment.name}`, submitLabel: "Save attachment", fields: {
-          ...fields, attachment: { label: "Attachment", hidden: true },
-          output: { label: "Absolute destination path", type: "text", placeholder: "/home/user/Downloads/attachment.pdf" },
-        }, description: "Choose an existing destination directory. An existing file is never overwritten." });
-        row.append(download);
-      }
-      attachments.append(row);
-    }
-    const actions = $("#message-actions");
-    if (!$("#compose").disabled) {
-      const reply = action("Reply", "reply");
-      reply.onclick = () => compose({ to: value.from, subject: /^re:/i.test(value.subject || "") ?
-        value.subject : `Re: ${value.subject || ""}`, body: `\n\n${value.body || ""}` });
-      actions.append(reply);
-    }
-    const source = folderItems.find((entry) => entry.id === value.folder);
-    if (source?.special_use?.includes("drafts") && has("native_draft")) {
-      const review = action("Review saved draft", "drafts");
-      review.onclick = () => { void reviewDraft(value); };
-      actions.append(review);
-    }
-    revealReader();
-  }
-  function list(result) {
-    const items = ui.rows(result);
-    const limit = Number($("#limit").value);
-    $("#message-count").textContent = `${items.length} shown${items.length === limit ? ` (limit ${limit})` : ""}`;
-    ui.replace(messages, items.length ? items.map((item) => {
-      const subject = item.subject || "(No subject)";
-      const sender = item.from || "Unknown sender";
-      const button = ui.node("button", null, {
-        type: "button", class: item.unread ? "mail-message unread" : "mail-message",
-        "aria-pressed": "false", "aria-label": `${item.unread ? "Unread: " : ""}${sender}, ${subject}`,
+
+  function renderFolderButtons() {
+    const buttons = folderItems.map((entry) => {
+      const btn = ui.node("button", null, {
+        type: "button",
+        class: "f",
+        "aria-pressed": String(folder && folder.id === entry.id && !activeQuery),
       });
-      const heading = ui.node("span", null, { class: "mail-row-heading" });
-      heading.append(ui.node("span", sender, { class: "mail-from", title: sender }));
-      if (item.date) {
-        const date = new Date(item.date);
-        if (!Number.isNaN(date.getTime())) heading.append(ui.node("time", dateLabel.format(date),
-          { datetime: date.toISOString(), title: date.toLocaleString() }));
+      btn.append(svgIcon(folderIconName(entry)), ui.node("span", folderDisplayName(entry)));
+      if (entry.unread_count > 0) {
+        btn.append(ui.node("span", String(entry.unread_count), { class: "n" }));
       }
-      button.append(heading, ui.node("span", subject, { class: "mail-subject-line", title: subject }));
-      button.disabled = !has("read");
-      button.onclick = () => {
-        resetMessage("Loading message...");
-        const request = readGeneration;
-        button.setAttribute("aria-pressed", "true");
-        setNotice("");
-        const read = mailboxRequest("read", { account: item.account || accounts.value, id: item.id },
-          () => request === readGeneration, (value) => displayMessage(value, item));
-        void read.then((shown) => {
-          if (request === readGeneration && !shown) resetMessage("Could not open this message.");
+      btn.onclick = () => selectFolder(entry);
+      return btn;
+    });
+    foldersRoot.replaceChildren(...buttons);
+  }
+
+  async function refreshFoldersQuietly() {
+    if (!accountsSelect.value || !has("folders")) return;
+    try {
+      const result = await YuOsApp.call("folders", { account: accountsSelect.value });
+      folderItems = ui.rows(result, ["folders"]);
+      if (folder) {
+        folder = folderItems.find((item) => item.id === folder.id) || folder;
+      }
+      renderFolderButtons();
+    } catch {
+      // Keep existing folder state on background refresh error.
+    }
+  }
+
+  function renderAiSummary(result) {
+    const out = $("#ai-output");
+    out.replaceChildren();
+    if (result.summary) {
+      out.append(ui.node("p", result.summary));
+    }
+    if (Array.isArray(result.key_points) && result.key_points.length) {
+      const ul = ui.node("ul");
+      for (const pt of result.key_points) ul.append(ui.node("li", pt));
+      out.append(ul);
+    }
+    if (Array.isArray(result.action_items) && result.action_items.length) {
+      const ul = ui.node("ul");
+      for (const act of result.action_items) ul.append(ui.node("li", `→ ${act}`));
+      out.append(ul);
+    }
+    if (!out.children.length && result.raw) {
+      out.append(ui.node("p", result.raw));
+    }
+    $("#ai-panel").hidden = false;
+  }
+
+  function renderSmartReplies(result) {
+    const out = $("#ai-output");
+    out.replaceChildren();
+    const suggestions = result.suggestions || {};
+    const wrap = ui.node("div", null, { class: "ai-reply-chips" });
+    for (const [styleKey, text] of Object.entries(suggestions)) {
+      if (!text) continue;
+      const btn = ui.node("button", `${styleKey}: ${text}`, { type: "button", class: "btn subtle" });
+      btn.onclick = () => {
+        const sender = parseSender(selected?.from);
+        openCompose({
+          to: sender.addr || selected?.from || "",
+          subject: /^re:/i.test(selected?.subject || "") ? selected.subject : `Re: ${selected?.subject || ""}`,
+          body: text,
         });
       };
-      return button;
-    }) : [ui.node("p", activeQuery ? "No messages match this search." : "No messages to show.", { class: "mail-empty" })]);
+      wrap.append(btn);
+    }
+    out.append(wrap);
+    $("#ai-panel").hidden = false;
   }
-  function listHint(text) {
-    $("#message-count").textContent = "";
-    ui.replace(messages, text ? [ui.node("p", text, { class: "mail-empty" })] : []);
+
+  async function moveSelected(targetFolder) {
+    if (!selected || !has("move")) return;
+    try {
+      await YuOsApp.call("move", {
+        account: selected.account || accountsSelect.value,
+        id: selected.id,
+        folder: targetFolder,
+        "mark-read": true,
+      });
+      setNotice(t("movedOk"));
+      resetReader();
+      await refreshFoldersQuietly();
+      await loadMessages();
+    } catch (error) {
+      setNotice(error.message, true);
+    }
   }
-  function syncControls() {
-    const canList = foldersReady && !!folder && has("list");
-    const canSearch = foldersReady && has("search");
-    $("#query").disabled = $("#search").disabled = !canSearch;
-    $("#refresh").disabled = !(activeQuery ? canSearch : canList);
-    $("#unread").disabled = !canList || !!activeQuery;
-    $("#limit").disabled = !(canList || canSearch);
+
+  async function loadDraftBanner(messageVal) {
+    const banner = $("#draft-banner");
+    const actions = $("#draft-actions");
+    banner.hidden = true;
+    actions.replaceChildren();
+    if (!has("native_draft")) return;
+    const req = readGeneration;
+    try {
+      const res = await YuOsApp.call("native_draft", { id: messageVal.id });
+      if (req !== readGeneration || !res.draft) return;
+      const draft = res.draft;
+      $("#draft-fingerprint").textContent = draft.review;
+      const editBtn = actionBtn(t("editDraft"), "pen", "btn subtle");
+      editBtn.onclick = () => openCompose({
+        to: addresses(draft.message.to),
+        cc: addresses(draft.message.cc),
+        subject: draft.message.subject || "",
+        body: draft.message.body || "",
+      }, draft);
+      actions.append(editBtn);
+
+      if (has("draft_send")) {
+        const sendBtn = actionBtn(t("sendDraft"), "sent", "btn primary");
+        sendBtn.onclick = async () => {
+          sendBtn.disabled = true;
+          try {
+            await YuOsApp.call("draft_send", {
+              account: draft.account,
+              id: draft.id,
+              "sender-account": accountsSelect.value || draft.account,
+              review: draft.review,
+              confirm: true,
+              "request-id": crypto.randomUUID(),
+            });
+            setNotice(t("sentOk"));
+            resetReader();
+            await refreshFoldersQuietly();
+            await loadMessages();
+          } catch (error) {
+            setNotice(error.message, true);
+            sendBtn.disabled = false;
+          }
+        };
+        actions.append(sendBtn);
+      }
+      banner.hidden = false;
+    } catch (error) {
+      setNotice(error.message, true);
+    }
   }
-  function load() {
+
+  function displayMessage(value) {
+    selected = value;
+    $("#reader-empty").hidden = true;
+    $("#reader-pane").hidden = false;
+    $("#ai-panel").hidden = true;
+
+    const sender = parseSender(value.from);
+    $("#subject").textContent = value.subject || t("noSubject");
+    $("#sender-name").textContent = sender.name;
+    const recipLine = addresses(value.to);
+    $("#sender-detail").textContent = [sender.addr, recipLine ? `→ ${recipLine}` : ""].filter(Boolean).join(" · ");
+    $("#avatar").textContent = (sender.name.match(/[\p{L}\p{N}]/u)?.[0] || "?").toLocaleUpperCase();
+    $("#message-date").textContent = value.date ? new Date(value.date).toLocaleString(lang) : "";
+    $("#message-body").textContent = value.body || "";
+
+    const actions = $("#message-actions");
+    actions.replaceChildren();
+    if (!$("#compose-btn").disabled) {
+      const replyBtn = actionBtn(t("reply"), "reply");
+      replyBtn.onclick = () => openCompose({
+        to: sender.addr || value.from || "",
+        subject: /^re:/i.test(value.subject || "") ? value.subject : `Re: ${value.subject || ""}`,
+        body: `\n\n--- ${sender.name} ---\n${value.body || ""}`,
+      });
+      const fwdBtn = actionBtn(t("fwd"), "fwd");
+      fwdBtn.onclick = () => openCompose({
+        to: "",
+        subject: /^fwd:/i.test(value.subject || "") ? value.subject : `Fwd: ${value.subject || ""}`,
+        body: `\n\n--- Forwarded ---\n${value.body || ""}`,
+      });
+      actions.append(replyBtn, fwdBtn);
+    }
+
+    if (has("move")) {
+      if (value.folder !== "Archive") {
+        const archBtn = actionBtn(t("archive"), "archive");
+        archBtn.onclick = () => { void moveSelected("Archive"); };
+        actions.append(archBtn);
+      }
+      if (value.folder !== "Trash") {
+        const delBtn = actionBtn(t("del"), "trash");
+        delBtn.onclick = () => { void moveSelected("Trash"); };
+        actions.append(delBtn);
+      }
+    }
+
+    if (has("summarize") && value.body) {
+      const sumBtn = actionBtn(t("summary"), "ai");
+      sumBtn.onclick = async () => {
+        sumBtn.disabled = true;
+        try {
+          const res = await YuOsApp.call("summarize", {
+            body: value.body,
+            subject: value.subject || "",
+            sender: value.from || "",
+            lang: lang === "zh-CN" ? "zh" : "en",
+          });
+          renderAiSummary(res);
+        } catch (error) {
+          setNotice(error.message, true);
+        } finally {
+          sumBtn.disabled = false;
+        }
+      };
+      actions.append(sumBtn);
+    }
+
+    if (has("smart_reply") && value.body) {
+      const srBtn = actionBtn(t("smartReply"), "ai");
+      srBtn.onclick = async () => {
+        srBtn.disabled = true;
+        try {
+          const res = await YuOsApp.call("smart_reply", {
+            thread: value.body,
+            subject: value.subject || "",
+            sender: value.from || "",
+            lang: lang === "zh-CN" ? "zh" : "en",
+          });
+          renderSmartReplies(res);
+        } catch (error) {
+          setNotice(error.message, true);
+        } finally {
+          srBtn.disabled = false;
+        }
+      };
+      actions.append(srBtn);
+    }
+
+    const attContainer = $("#attachments");
+    attContainer.replaceChildren();
+    for (const att of value.attachments || []) {
+      const chip = ui.node("div", null, { class: "att" });
+      chip.append(svgIcon("clip"), ui.node("span", `${att.name} · ${att.size} ${t("bytes")}`));
+      if (has("attachment_download")) {
+        const saveBtn = ui.node("button", t("saveAttachment"), { type: "button", class: "btn subtle" });
+        saveBtn.onclick = () => ui.command(app, "attachment_download", {
+          account: value.account || accountsSelect.value,
+          id: value.id,
+          attachment: att.id,
+        }, (res) => {
+          setNotice(`${res.path} (${res.bytes} ${t("bytes")})`);
+        }, {
+          title: `${t("saveAttachment")}: ${att.name}`,
+          submitLabel: t("saveAttachment"),
+          fields: {
+            account: { hidden: true },
+            id: { hidden: true },
+            attachment: { hidden: true },
+            output: { label: "Path", type: "text", placeholder: `/tmp/${att.name}` },
+          },
+        });
+        chip.append(saveBtn);
+      }
+      attContainer.append(chip);
+    }
+
+    const srcFolder = folderItems.find((entry) => entry.id === value.folder);
+    if (srcFolder?.special_use?.includes("drafts")) {
+      void loadDraftBanner(value);
+    } else {
+      $("#draft-banner").hidden = true;
+    }
+  }
+
+  function renderMessageList(result) {
+    const items = ui.rows(result, ["messages"]);
+    $("#message-count").textContent = items.length ? String(items.length) : "";
+    if (!items.length) {
+      const emptyKey = activeQuery
+        ? "emptySearch"
+        : folder?.special_use?.includes("inbox")
+          ? "emptyInbox"
+          : "emptyFolder";
+      messagesRoot.replaceChildren(ui.node("p", t(emptyKey), { class: "list-empty" }));
+      return;
+    }
+    const nodes = items.map((item) => {
+      const sender = parseSender(item.from);
+      const row = ui.node("button", null, {
+        type: "button",
+        class: item.unread ? "row u" : "row",
+        "aria-pressed": String(selected && selected.id === item.id),
+      });
+      const head = ui.node("div", null, { class: "a" });
+      head.append(
+        ui.node("span", sender.name, { class: "s" }),
+        ui.node("span", formatRowDate(item.date), { class: "d" }),
+      );
+      const subj = ui.node("div", item.subject || t("noSubject"), { class: "t" });
+      const prev = ui.node("div", null, { class: "p" });
+      prev.append(ui.node("span", item.snippet || "", { class: "p-text" }));
+      if (item.has_attachments) prev.append(svgIcon("clip"));
+      row.append(head, subj, prev);
+      row.onclick = async () => {
+        messagesRoot.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+        row.setAttribute("aria-pressed", "true");
+        const req = ++readGeneration;
+        try {
+          const full = await YuOsApp.call("read", {
+            account: item.account || accountsSelect.value,
+            id: item.id,
+          });
+          if (req !== readGeneration) return;
+          displayMessage(full);
+          if (item.unread && has("move")) {
+            row.classList.remove("u");
+            item.unread = false;
+            void YuOsApp.call("move", {
+              account: item.account || accountsSelect.value,
+              id: item.id,
+              folder: item.folder || folder?.id || "INBOX",
+              "mark-read": true,
+            }).then(() => refreshFoldersQuietly()).catch(() => {});
+          }
+        } catch (error) {
+          if (req === readGeneration) setNotice(error.message, true);
+        }
+      };
+      return row;
+    });
+    messagesRoot.replaceChildren(...nodes);
+  }
+
+  async function loadMessages() {
     const command = activeQuery ? "search" : "list";
-    if (!foldersReady || !has(command) || (!activeQuery && !folder)) return;
-    const request = ++generation;
-    resetMessage();
-    $("#folder-title").textContent = activeQuery ? "Search results" : folder.name || folder.id;
-    listHint("Loading messages...");
-    setNotice("");
-    const args = { account: accounts.value, "max-results": Number($("#limit").value) };
+    if (!accountsSelect.value || !has(command) || (!activeQuery && !folder)) return;
+    const req = ++generation;
+    $("#folder-title").textContent = activeQuery ? t("searchResults") : folderDisplayName(folder);
+    const args = { account: accountsSelect.value, "max-results": 50 };
     if (folder) args.folder = folder.id;
     if (activeQuery) args.query = activeQuery;
-    else args.unread = $("#unread").checked;
-    const loading = mailboxRequest(command, args, () => request === generation, list);
-    return loading.then((shown) => {
-      if (request === generation && !shown) listHint("Could not load messages.");
-    });
-  }
-  function selectFolder(entry, button) {
-    folder = entry;
-    folders.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
-    button?.setAttribute("aria-pressed", "true");
-    $("#query").value = activeQuery = "";
-    $("#query").placeholder = $("#query").ariaLabel = folder ? "Search current folder" : "Search mailbox";
-    $("#folder-title").textContent = folder ? folder.name || folder.id : "Messages";
-    syncControls();
-    if (folder && has("list")) void load();
-    else {
-      ++generation;
-      setNotice("");
-      resetMessage();
-      listHint(folder ? "" : "This account has no folders.");
+    else if ($("#unread-only").checked) args.unread = true;
+    try {
+      const result = await YuOsApp.call(command, args);
+      if (req !== generation) return;
+      renderMessageList(result);
+    } catch (error) {
+      if (req === generation) setNotice(error.message, true);
     }
   }
+
+  function selectFolder(entry) {
+    folder = entry;
+    activeQuery = "";
+    $("#query").value = "";
+    resetReader();
+    renderFolderButtons();
+    $("#query").disabled = $("#search-btn").disabled = !has("search");
+    $("#unread-only").disabled = !has("list");
+    $("#sync-btn").disabled = !has("sync") && !has("list");
+    void loadMessages();
+  }
+
   async function selectAccount() {
-    const request = ++generation;
-    resetMessage();
+    const req = ++generation;
+    resetReader();
     setNotice("");
-    foldersReady = false;
-    folder = null;
-    folderItems = [];
-    folders.replaceChildren();
-    $("#query").value = activeQuery = "";
-    $("#folder-title").textContent = "Messages";
-    syncControls();
-    listHint("Loading folders...");
-    const item = accountItems.get(accounts.value);
-    $("#compose").disabled = !item?.can_send || !(has("draft_save") || has("send"));
-    if (!item || !has("folders")) {
-      listHint("No mailbox folders are available.");
+    const acct = accountItems.get(accountsSelect.value);
+    $("#compose-btn").disabled = !acct?.can_send || !(has("send") || has("draft_save"));
+    if (!acct || !has("folders")) return;
+    try {
+      const result = await YuOsApp.call("folders", { account: acct.id });
+      if (req !== generation) return;
+      folderItems = ui.rows(result, ["folders"]);
+      const inboxIdx = Math.max(
+        folderItems.findIndex((entry) => entry.special_use?.includes("inbox")),
+        0,
+      );
+      if (folderItems.length) selectFolder(folderItems[inboxIdx]);
+      else renderFolderButtons();
+    } catch (error) {
+      if (req === generation) setNotice(error.message, true);
+    }
+  }
+
+  function openCompose(defaults = {}, draftToReplace = null) {
+    editingDraft = draftToReplace;
+    $("#compose-to").value = defaults.to || "";
+    $("#compose-cc").value = defaults.cc || "";
+    $("#cc-row").hidden = !defaults.cc;
+    $("#compose-subject").value = defaults.subject || "";
+    $("#compose-body").value = defaults.body || "";
+    $("#compose-ai-bar").hidden = true;
+    $("#compose-notice").textContent = "";
+    $("#compose-notice").classList.remove("error");
+    $("#compose-dialog").showModal();
+    ($("#compose-to").value ? $("#compose-body") : $("#compose-to")).focus();
+  }
+
+  async function submitCompose(asDraft) {
+    const noticeEl = $("#compose-notice");
+    noticeEl.textContent = "";
+    noticeEl.classList.remove("error");
+    const to = $("#compose-to").value.trim();
+    const cc = $("#compose-cc").value.trim();
+    const subject = $("#compose-subject").value.trim();
+    const body = $("#compose-body").value;
+    if (!to || !subject || !body.trim()) {
+      noticeEl.textContent = lang === "zh-CN" ? "请填写收件人、主题与正文。" : "Please enter recipient, subject, and message body.";
+      noticeEl.classList.add("error");
       return;
     }
-    await mailboxRequest("folders", { account: item.id }, () => request === generation, (result) => {
-      foldersReady = true;
-      folderItems = ui.rows(result, ["folders"]);
-      const folderIcons = { inbox: "inbox", drafts: "drafts", sent: "sent", archives: "archive", trash: "trash", junk: "junk" };
-      const buttons = folderItems.map((entry) => {
-        const symbol = Object.keys(folderIcons).find((key) => entry.special_use?.includes(key));
-        const button = ui.node("button", null, { type: "button", class: "folder-button", "aria-pressed": "false" });
-        button.append(icon(folderIcons[symbol] || "folder"), ui.node("span", entry.name || entry.id));
-        button.onclick = () => selectFolder(entry, button);
-        return button;
-      });
-      folders.replaceChildren(...buttons);
-      const inbox = folderItems.findIndex((entry) => entry.special_use?.includes("inbox"));
-      const index = Math.max(inbox, 0);
-      selectFolder(folderItems[index], buttons[index]);
-    });
-    if (request === generation && !foldersReady) listHint("Could not load folders.");
+    const args = {
+      account: accountsSelect.value,
+      to,
+      subject,
+      body,
+      "request-id": crypto.randomUUID(),
+    };
+    if (cc) args.cc = cc;
+    if (asDraft && editingDraft) {
+      args.id = editingDraft.id;
+      args["source-account"] = editingDraft.account;
+    }
+    const command = asDraft ? "draft_save" : "send";
+    const btn = asDraft ? $("#compose-save-draft") : $("#compose-send");
+    btn.disabled = true;
+    try {
+      await YuOsApp.call(command, args);
+      $("#compose-dialog").close();
+      editingDraft = null;
+      setNotice(asDraft ? t("draftSavedOk") : t("sentOk"));
+      await refreshFoldersQuietly();
+      await loadMessages();
+    } catch (error) {
+      noticeEl.textContent = error.message;
+      noticeEl.classList.add("error");
+    } finally {
+      btn.disabled = false;
+    }
   }
-  accounts.onchange = () => { void selectAccount(); };
-  $("#refresh").onclick = () => { void load(); };
-  $("#unread").onchange = () => { void load(); };
-  $("#limit").onchange = () => { void load(); };
-  $("#search").onclick = () => {
+
+  async function loadAccounts(preferredId = null) {
+    if (!has("accounts")) return;
+    try {
+      const result = await YuOsApp.call("accounts");
+      const list = ui.rows(result, ["accounts"]);
+      accountItems.clear();
+      for (const item of list) accountItems.set(item.id, item);
+      accountsSelect.replaceChildren(
+        ...list.map((item) =>
+          ui.node("option", item.email ? `${item.name} (${item.email})` : item.name || item.id, {
+            value: item.id,
+          })
+        )
+      );
+      accountsSelect.disabled = !list.length;
+      if (preferredId && accountItems.has(preferredId)) {
+        accountsSelect.value = preferredId;
+      }
+      if (list.length) await selectAccount();
+    } catch (error) {
+      setNotice(error.message, true);
+    }
+  }
+
+  // Wire top-level controls
+  document.querySelectorAll(".lang-switch [data-lang]").forEach((btn) => {
+    btn.onclick = () => {
+      lang = btn.dataset.lang;
+      applyLanguage();
+      void loadMessages();
+    };
+  });
+
+  accountsSelect.onchange = () => { void selectAccount(); };
+  $("#unread-only").onchange = () => { void loadMessages(); };
+  $("#search-btn").onclick = () => {
     activeQuery = $("#query").value.trim();
     if (!activeQuery) {
-      selectFolder(folder, folders.querySelector('[aria-pressed="true"]'));
+      selectFolder(folder);
       return;
     }
-    syncControls();
-    void load();
+    renderFolderButtons();
+    void loadMessages();
   };
   $("#query").oninput = () => {
-    if (activeQuery && !$("#query").value.trim()) $("#search").click();
+    if (activeQuery && !$("#query").value.trim()) selectFolder(folder);
   };
-  $("#query").onkeydown = (event) => {
-    if (event.key === "Enter") { event.preventDefault(); $("#search").click(); }
+  $("#query").onkeydown = (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      $("#search-btn").click();
+    }
   };
-  $("#compose").onclick = () => compose();
-  const aiCommands = { summarize: "Summarize message", smart_reply: "Suggest replies",
-    smart_compose: "Help compose", translate: "Translate", triage: "Triage", chat: "Ask about mail", draft: "Draft from context" };
-  for (const [command, label] of Object.entries(aiCommands)) {
-    if (!YuOsApp.tool(app, command)) continue;
-    const button = ui.node("button", label);
-    button.onclick = () => ui.command(app, command, {
-      body: document.querySelector("#ai-input").value, context: document.querySelector("#ai-input").value,
-      subject: selected && selected.subject, sender: selected && selected.from,
-    }, aiResult, { title: label, submitLabel: label, fields: {
-      subject: fields.subject, body: fields.body, context: { label: "Writing context", type: "textarea", rows: 8 },
-      sender: { label: "Message sender", type: "text" }, lang: { label: "Output language", type: "text" },
-      question: { label: "Your question", type: "textarea" }, intent: { label: "What do you want to say?", type: "textarea" },
-    } });
-    document.querySelector("#ai-actions").append(button);
-  }
-  document.querySelector("#ai").hidden = !document.querySelector("#ai-actions").children.length;
-  ui.allTools($("#more"), app, (value) => ui.output($("#tool-result"), value), defaults);
-  if (has("accounts")) {
-    void ui.run(null, () => YuOsApp.call("accounts"), (result) => {
-      const values = ui.rows(result, ["accounts", "items"]);
-      for (const item of values) accountItems.set(item.id, item);
-      ui.replace(accounts, values.map((item) => ui.node("option", item.name || item.id, { value: item.id })));
-      accounts.disabled = !values.length;
-      if (values.length) void selectAccount();
-      else listHint("No accounts yet. Add an account in Thunderbird to open a mailbox.");
-    }, notice);
-  } else {
-    $("#mail-search").hidden = true;
-    $("#mail-toolbar").hidden = true;
-    $("#mailbox").hidden = true;
-    setNotice("Mail AI processes only the content you supply. It does not read another App's mailbox.");
-  }
+
+  $("#sync-btn").onclick = async () => {
+    if (!accountsSelect.value) return;
+    $("#sync-btn").disabled = true;
+    try {
+      if (has("sync")) {
+        await YuOsApp.call("sync", { account: accountsSelect.value });
+        setNotice(t("syncedOk"));
+      }
+      await refreshFoldersQuietly();
+      await loadMessages();
+    } catch (error) {
+      setNotice(error.message, true);
+    } finally {
+      $("#sync-btn").disabled = false;
+    }
+  };
+
+  $("#ai-close").onclick = () => { $("#ai-panel").hidden = true; };
+
+  // Compose dialog wiring
+  $("#compose-btn").onclick = () => openCompose();
+  $("#compose-close").onclick = () => $("#compose-dialog").close();
+  $("#toggle-cc").onclick = () => { $("#cc-row").hidden = !$("#cc-row").hidden; };
+  $("#compose-save-draft").onclick = () => { void submitCompose(true); };
+  $("#compose-form").onsubmit = (ev) => {
+    ev.preventDefault();
+    void submitCompose(false);
+  };
+  $("#compose-ai-btn").onclick = () => {
+    $("#compose-ai-bar").hidden = !$("#compose-ai-bar").hidden;
+    if (!$("#compose-ai-bar").hidden) $("#compose-ai-intent").focus();
+  };
+  $("#compose-ai-run").onclick = async () => {
+    const intent = $("#compose-ai-intent").value.trim();
+    const style = $("#compose-ai-style").value;
+    if (!intent) return;
+    $("#compose-ai-run").disabled = true;
+    try {
+      if (has("smart_compose")) {
+        const res = await YuOsApp.call("smart_compose", {
+          intent,
+          subject: $("#compose-subject").value.trim(),
+          recipient: $("#compose-to").value.trim(),
+          draft: $("#compose-body").value,
+          style,
+          lang: lang === "zh-CN" ? "zh" : "en",
+        });
+        if (res.body) $("#compose-body").value = res.body;
+        if (res.subject && !$("#compose-subject").value.trim()) {
+          $("#compose-subject").value = res.subject;
+        }
+      } else if (has("draft")) {
+        const res = await YuOsApp.call("draft", { context: intent, style });
+        if (res.draft) $("#compose-body").value = res.draft;
+      }
+    } catch (error) {
+      $("#compose-notice").textContent = error.message;
+      $("#compose-notice").classList.add("error");
+    } finally {
+      $("#compose-ai-run").disabled = false;
+    }
+  };
+
+  // Account setup dialog wiring
+  $("#add-account-btn").onclick = () => {
+    $("#account-form").reset();
+    $("#acct-server-fields").hidden = true;
+    $("#account-notice").textContent = "";
+    $("#account-dialog").showModal();
+    $("#acct-email").focus();
+  };
+  $("#acct-backend").onchange = () => {
+    $("#acct-server-fields").hidden = $("#acct-backend").value !== "imap";
+  };
+  $("#account-close").onclick = () => $("#account-dialog").close();
+  $("#account-cancel").onclick = () => $("#account-dialog").close();
+  $("#account-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const noticeEl = $("#account-notice");
+    noticeEl.textContent = "";
+    noticeEl.classList.remove("error");
+    const args = {
+      email: $("#acct-email").value.trim(),
+      backend: $("#acct-backend").value,
+    };
+    if ($("#acct-name").value.trim()) args.name = $("#acct-name").value.trim();
+    if (args.backend === "imap") {
+      if ($("#acct-imap").value.trim()) args["imap-endpoint"] = $("#acct-imap").value.trim();
+      if ($("#acct-smtp").value.trim()) args["smtp-endpoint"] = $("#acct-smtp").value.trim();
+      if ($("#acct-user").value.trim()) args.username = $("#acct-user").value.trim();
+      if ($("#acct-pass").value) args.password = $("#acct-pass").value;
+    }
+    $("#account-submit").disabled = true;
+    try {
+      const res = await YuOsApp.call("accounts", args);
+      $("#account-dialog").close();
+      setNotice(t("accountAddedOk"));
+      await loadAccounts(res.account?.id || null);
+    } catch (error) {
+      noticeEl.textContent = error.message;
+      noticeEl.classList.add("error");
+    } finally {
+      $("#account-submit").disabled = false;
+    }
+  };
+
+  applyLanguage();
+  void loadAccounts();
 });

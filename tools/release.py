@@ -198,7 +198,6 @@ def licenses(root, entry):
         kind, name = source_selection(entry["selection"])
         source, _ = stage.load_package(name, kind)
     if source and source.exists():
-        # Mail's unbuilt Mozilla tree is not part of the extension release.
         roots = [source / "native"] if entry["architecture"] != "all" else [
             path for path in source.iterdir() if path.name != "native"
         ]
@@ -218,15 +217,16 @@ def stage_payload(root, entry):
         return
     kind, name = source_selection(selection)
     source, package = stage.load_package(name, kind)
-    # Mail's existing staging entrypoint builds the XPI together with mail-ai.
+    # Mail splits its headless email App and desktop launcher into separate packages.
     installed = entry["apps"] if name != "mail" or entry["variant"] == "agent" else ["email"]
     stage.stage(name, root, installed, kind=kind)
     if name == "mail":
         if entry["variant"] == "agent":
-            shutil.rmtree(root / "usr/lib/thunderbird")
-            shutil.rmtree(root / "usr/share/thunderbird")
+            shutil.rmtree(root / "usr/bin")
+            shutil.rmtree(root / "usr/share/applications")
+            shutil.rmtree(root / "usr/share/icons")
         else:
-            shutil.rmtree(root / "usr/lib/yuos/apps")
+            shutil.rmtree(root / "usr/lib")
     python = root / "usr/lib/yuos/python"
     own = package.get("python_library", {})
     keep = own.get("name") if set(own.get("apps", [])).intersection(entry["apps"]) else None

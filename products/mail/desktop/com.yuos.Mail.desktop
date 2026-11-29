@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.5
+Type=Application
+Name=Yu Mail
+Name[zh_CN]=Yu 邮件
+GenericName=Mail Client
+GenericName[zh_CN]=邮件客户端
+Comment=Send, receive, and manage email in Yu Mail
+Comment[zh_CN]=使用 Yu 邮件收发与管理邮件
+Exec=/usr/bin/yuos-mail %u
+Icon=com.yuos.Mail
+Terminal=false
+Categories=YuOS;Network;Email;Office;
+MimeType=x-scheme-handler/mailto;message/rfc822;
+StartupNotify=true

@@ -1,14 +1,12 @@
-"""Shared Mail business behavior, validation, authority and manifest contract."""
+"""Shared Yu Mail AI business behavior, validation, authority and MCP contract."""
 
 from __future__ import annotations
 
 import inspect
-import io
 import json
 import os
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 from unittest.mock import Mock
@@ -20,7 +18,7 @@ from test_support import load_local_module, stage_source_platform_fixture
 HERE = Path(__file__).parent
 PROCESS_APP = HERE
 main = load_local_module(HERE / "ai_helpers.py", "yuos_test_mail_ai_main")
-MANIFEST = json.loads((HERE / "app.json").read_text())
+MANIFEST = json.loads((HERE / "app.json").read_text(encoding="utf-8"))
 CASES = [
     ("summarize", {"body": "Please review by Friday.", "subject": "Q3", "sender": "alex"},
      '{"summary":"Review Q3","key_points":["Plan"],"action_items":["Review"],"sentiment":"urgent"}', 3000),
@@ -42,7 +40,7 @@ def native_source_fixture(tmp_path_factory):
     stage_source_platform_fixture(root)
     app = root / "products/mail/apps/email"
     app.mkdir(parents=True)
-    for name in ("main.py", "ai_helpers.py", "native_host.py", "server.py", "app.json"):
+    for name in ("main.py", "ai_helpers.py", "transport.py", "server.py", "app.json"):
         shutil.copy2(HERE / name, app / name)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(sys.modules[__name__], "PROCESS_APP", app)
@@ -230,15 +228,7 @@ def test_prompt_limits_and_quoted_text(effects):
 def test_manifest_is_single_schema_and_headless():
     assert MANIFEST["id"] == "email"
     assert MANIFEST["mcp"]["entry"] == "server.py"
-    assert "native-host" in MANIFEST["operations"]
-    native_host = MANIFEST["operations"]["native-host"]
-    assert native_host["stdin"] is True
-    assert native_host["args"] == []
-    assert [(need["verb"], need["scope"]) for need in native_host["needs"]] == [
-        ("ai.chat.untrusted", {"kind": "fixed", "scope": {"kind": "wild"}}),
-        ("memory.write", {"kind": "fixed", "scope": {"kind": "self-ref", "value": "email"}}),
-    ]
-    assert all(need["why"]["en"].strip() for need in native_host["needs"])
+    assert "native-host" not in MANIFEST["operations"]
     assert "thunderbird" not in MANIFEST.get("dependencies", {}).get("binaries", [])
     assert MANIFEST["ai"] == {"safety": "strict", "origins": ["trusted", "external-content"]}
     assert len([t for t in MANIFEST["mcp"]["tools"] if t["name"].split(".")[1] in main.HANDLERS]) == len(main.HANDLERS) == 6
@@ -264,19 +254,18 @@ def test_manifest_is_single_schema_and_headless():
             }
         else:
             assert len(needs) == 1
-    source = (HERE / "ai_helpers.py").read_text() + (HERE / "native_host.py").read_text()
+    source = (HERE / "ai_helpers.py").read_text(encoding="utf-8")
     for obsolete in ("argparse", "def run(", "cmd_", "_args_to_argv", "serve_manifest_operations",
                      "_on_call_tool", "_resolve_manifest_arguments", "_call_context"):
         assert obsolete not in source
 
 
-# Injection lives only in the test driver. Both production transports run in a
-# separate isolated interpreter with their real framing and public SDK binding.
 DRIVER = r"""
 import json, os, pathlib, runpy, sys
-root, mode, text, failure = sys.argv[1:]
-host = runpy.run_path(str(pathlib.Path(root) / "native_host.py"), run_name="mail_native_fixture")
-mail = host["mail_ai"]
+root, text, failure = sys.argv[1:]
+os.environ["YUOS_APP_MANIFEST"] = str(pathlib.Path(root) / "app.json")
+server = runpy.run_path(str(pathlib.Path(root) / "server.py"))
+mail = server["mail"]
 effects = []
 def require(verb, **kwargs):
     effects.append(["policy", verb, kwargs])
@@ -292,7 +281,6 @@ def chat(**kwargs):
         "consent": mail.ai.AiDenied({"error": "no consent"}),
         "unavailable": mail.ai.AiUnavailable("offline"),
         "ai-error": mail.ai.AiError("failed"),
-        "unexpected": RuntimeError("SECRET EMAIL BODY"),
     }
     if failure in errors:
         raise errors[failure]
@@ -305,36 +293,13 @@ def chat(**kwargs):
 def remember(**kwargs):
     effects.append(["memory", kwargs])
 mail.policy.require, mail.ai.chat, mail.memory.remember = require, chat, remember
-if mode == "native":
-    status = host["main"]()
-elif mode == "probe":
-    sys.argv = [str(pathlib.Path(root) / "native_host.py"), "--probe"]
-    try:
-        runpy.run_path(sys.argv[0], run_name="__main__")
-    except SystemExit as exc:
-        status = exc.code
-else:
-    os.environ["YUOS_APP_MANIFEST"] = str(pathlib.Path(root) / "app.json")
-    server = runpy.run_path(str(pathlib.Path(root) / "server.py"))
-    server["create_app"]().serve()
-    status = 0
+server["create_app"]().serve()
 print("TEST_EFFECTS=" + json.dumps(effects), file=sys.stderr)
-sys.exit(status)
+sys.exit(0)
 """
 
 
-def frame(value):
-    raw = json.dumps(value, ensure_ascii=False).encode("utf-8")
-    return struct.pack("<I", len(raw)) + raw
-
-
-def native_request(verb, args, rid="request"):
-    return {"id": rid, "verb": verb, "args": args}
-
-
 def mcp_request(verb, args, rid="request"):
-    # Test fixture for the authenticated metadata normally attached by core.
-    # Production Native Messaging never constructs this metadata.
     return {
         "jsonrpc": "2.0", "id": rid, "method": "tools/call",
         "params": {
@@ -348,159 +313,65 @@ def mcp_request(verb, args, rid="request"):
     }
 
 
-def drive(mode, requests=(), *, text="Hello", failure="", raw=None):
-    if raw is None:
-        if mode == "native":
-            raw = b"".join(frame(request) for request in requests)
-        else:
-            raw = b"".join((json.dumps(request) + "\n").encode() for request in requests)
+def drive(requests=(), *, text="Hello", failure=""):
+    raw = b"".join((json.dumps(request) + "\n").encode("utf-8") for request in requests)
     process = subprocess.run(
-        [sys.executable, "-I", "-c", DRIVER, str(PROCESS_APP.resolve()), mode, text, failure],
+        [sys.executable, "-I", "-c", DRIVER, str(PROCESS_APP.resolve()), text, failure],
         input=raw, capture_output=True, timeout=20, cwd=PROCESS_APP,
         env={key: value for key, value in os.environ.items() if key not in ("YUOS_APP_MANIFEST", "YUOS_SESSION")},
     )
-    stderr = process.stderr.decode()
+    stderr = process.stderr.decode("utf-8")
     effect_line = next((line for line in stderr.splitlines() if line.startswith("TEST_EFFECTS=")), None)
     assert effect_line is not None, f"Mail process fixture failed before reporting effects: {stderr}"
     effects = json.loads(effect_line.removeprefix("TEST_EFFECTS="))
     diagnostics = "\n".join(line for line in stderr.splitlines() if not line.startswith("TEST_EFFECTS="))
-    replies = []
-    if mode == "native":
-        stream = io.BytesIO(process.stdout)
-        while header := stream.read(4):
-            assert len(header) == 4
-            length, = struct.unpack("<I", header)
-            body = stream.read(length)
-            assert len(body) == length
-            replies.append(json.loads(body))
-    else:
-        replies = [json.loads(line) for line in process.stdout.splitlines()]
+    replies = [json.loads(line) for line in process.stdout.decode("utf-8").splitlines()]
     return process.returncode, replies, effects, diagnostics
 
 
 @pytest.mark.parametrize("verb,args,text,units", CASES)
-def test_real_native_and_sdk_mcp_roundtrip_match(verb, args, text, units):
-    native = drive("native", [native_request(verb, args)], text=text)
-    mcp = drive("mcp", [mcp_request(verb, args)], text=text)
-    assert native[0] == mcp[0] == 0
-    assert native[3] == mcp[3] == ""
-    assert native[1][0]["ok"] is True
-    assert native[1][0]["result"] == mcp[1][0]["result"]["structuredContent"]
-    assert native[2] == mcp[2]
-    assert native[2][0] == ["policy", "ai.chat.untrusted", {"wild": True}]
-    assert native[2][1][1]["max_units"] == units
-    assert native[2][1][1]["origin"] == "external-content"
-    assert len(native[2]) == (3 if verb in ("summarize", "triage") else 2)
+def test_sdk_mcp_roundtrip(verb, args, text, units):
+    status, replies, effects, diagnostics = drive([mcp_request(verb, args)], text=text)
+    assert status == 0
+    assert diagnostics == ""
+    assert "structuredContent" in replies[0]["result"]
+    assert effects[0] == ["policy", "ai.chat.untrusted", {"wild": True}]
+    assert effects[1][1]["max_units"] == units
+    assert effects[1][1]["origin"] == "external-content"
+    assert len(effects) == (3 if verb in ("summarize", "triage") else 2)
 
 
-@pytest.mark.parametrize("mode", ["native", "mcp"])
-def test_all_invalid_requests_rejected_before_any_effect(mode):
-    builder = native_request if mode == "native" else mcp_request
+def test_all_invalid_requests_rejected_before_any_effect():
     cases = list(invalid_cases())
-    # Stay below the SDK's bounded pending queue; the business validation is
-    # still exercised for every declared argument and both boolean values.
     for start in range(0, len(cases), 16):
         batch = cases[start:start + 16]
         status, replies, effects, diagnostics = drive(
-            mode, [builder(verb, args, str(i)) for i, (verb, args) in enumerate(batch)],
+            [mcp_request(verb, args, str(i)) for i, (verb, args) in enumerate(batch)],
         )
         assert status == 0
         assert diagnostics == ""
         assert effects == []
         assert len(replies) == len(batch)
         for reply in replies:
-            if mode == "native":
-                assert reply["ok"] is False
-                assert "error" in reply
-            else:
-                result = reply["result"]
-                assert result["isError"] is True
+            assert reply["result"]["isError"] is True
 
 
 @pytest.mark.parametrize("failure", [
     "policy", "unavailable-policy", "budget", "safety", "consent", "unavailable", "ai-error",
 ])
-def test_real_ingress_error_shapes_match(failure):
+def test_mcp_error_shapes(failure):
     args = {"text": "Bonjour", "target": "English"}
-    native = drive("native", [native_request("translate", args)], failure=failure)
-    mcp = drive("mcp", [mcp_request("translate", args)], failure=failure)
-    assert native[0] == mcp[0] == 0
-    assert native[1][0]["ok"] is False
-    assert native[1][0]["detail"] == mcp[1][0]["result"]["structuredContent"]
-    assert mcp[1][0]["result"]["isError"] is True
-    assert native[2] == mcp[2]
-    assert len(native[2]) == (1 if failure in ("policy", "unavailable-policy") else 2)
-
-
-def test_native_bad_envelopes_keep_host_healthy():
-    malformed = [
-        None, [], "text", 42, {}, {"id": "a", "verb": "triage"},
-        {"id": False, "verb": "triage", "args": {}},
-        {"id": "", "verb": "triage", "args": {}},
-        {"id": "a", "verb": False, "args": {}},
-        {"id": "a", "verb": " ", "args": {}},
-        {"id": "a", "verb": "triage", "args": [], "extra": True},
-        *[native_request("triage", value) for value in (None, False, 1, [], "")],
-        native_request("unknown", {}),
-    ]
-    valid = native_request("translate", {"text": "Bonjour", "target": "English"}, "last")
-    status, replies, effects, diagnostics = drive("native", [*malformed, valid])
+    status, replies, effects, _ = drive([mcp_request("translate", args)], failure=failure)
     assert status == 0
-    assert diagnostics == ""
-    assert len(replies) == len(malformed) + 1
-    assert all(reply["ok"] is False for reply in replies[:-1])
-    assert replies[-1]["ok"] is True and replies[-1]["id"] == "last"
-    assert len(effects) == 2
-
-
-@pytest.mark.parametrize("raw,message", [
-    (b"\x01", "header"),
-    (struct.pack("<I", 0), "length"),
-    (struct.pack("<I", 8 * 1024 * 1024 + 1), "length"),
-    (struct.pack("<I", 10) + b"{}", "body"),
-    (struct.pack("<I", 1) + b"\xff", "UTF-8"),
-    (struct.pack("<I", 1) + b"{", "JSON"),
-    (struct.pack("<I", 3) + b"NaN", "JSON"),
-])
-def test_real_native_malformed_frames_are_not_eof(raw, message):
-    status, replies, effects, diagnostics = drive("native", raw=raw)
-    assert status == 1
-    assert replies == effects == []
-    assert message in diagnostics
-    assert "Traceback" not in diagnostics
-
-
-def test_native_eof_and_probe_are_side_effect_free():
-    assert drive("native", raw=b"") == (0, [], [], "")
-    status, replies, effects, diagnostics = drive("probe")
-    assert status == 0
-    assert effects == [] and diagnostics == ""
-    assert replies == [{"ok": True, "verbs": sorted(main.HANDLERS)}]
-    process = subprocess.run(
-        [sys.executable, "-I", str(PROCESS_APP / "native_host.py"), "--probe"],
-        capture_output=True, timeout=10, cwd=PROCESS_APP,
-        env={**os.environ, "PYTHONPATH": "/nonexistent-path"},
-    )
-    assert process.returncode == 0, process.stderr
-    assert json.loads(process.stdout)["verbs"] == sorted(main.HANDLERS)
-
-
-def test_native_unexpected_error_does_not_leak_email_or_traceback():
-    status, replies, effects, diagnostics = drive(
-        "native", [native_request("translate", {"text": "Bonjour", "target": "English"})],
-        failure="unexpected",
-    )
-    assert status == 0 and replies[0]["ok"] is False
-    assert len(effects) == 2
-    for output in (json.dumps(replies), diagnostics):
-        assert "SECRET EMAIL BODY" not in output
-        assert "Traceback" not in output
+    assert replies[0]["result"]["isError"] is True
+    assert "error" in replies[0]["result"]["structuredContent"]
+    assert len(effects) == (1 if failure in ("policy", "unavailable-policy") else 2)
 
 
 def test_sdk_requires_authenticated_mcp_metadata():
     request = mcp_request("translate", {"text": "Hi", "target": "French"})
     del request["params"]["_meta"]
-    status, replies, effects, _ = drive("mcp", [request])
+    status, replies, effects, _ = drive([request])
     assert status == 0
     assert effects == []
     assert "authenticated" in replies[0]["error"]["message"]
@@ -508,7 +379,7 @@ def test_sdk_requires_authenticated_mcp_metadata():
 
 def test_sdk_tools_list_matches_business_arguments():
     status, replies, effects, diagnostics = drive(
-        "mcp", [{"jsonrpc": "2.0", "id": "list", "method": "tools/list", "params": {}}],
+        [{"jsonrpc": "2.0", "id": "list", "method": "tools/list", "params": {}}],
     )
     assert status == 0
     assert effects == [] and diagnostics == ""
@@ -519,65 +390,3 @@ def test_sdk_tools_list_matches_business_arguments():
         schema = tool["inputSchema"]
         assert schema["additionalProperties"] is False
         assert set(schema["properties"]) == set(inspect.signature(main.HANDLERS[verb]).parameters)
-
-
-def test_native_host_operation_does_not_add_a_seventh_business_action():
-    status, replies, effects, diagnostics = drive(
-        "native", [native_request("native-host", {}, "transport-is-not-business")],
-    )
-    assert status == 0 and diagnostics == ""
-    assert effects == []
-    assert replies[0]["ok"] is False
-    assert replies[0]["error"] == "unknown Mail AI verb"
-
-
-def test_declared_native_host_answers_fragmented_frames_before_input_eof():
-    import select
-    import time
-
-    process = subprocess.Popen(
-        [sys.executable, "-I", "-c", DRIVER, str(PROCESS_APP.resolve()), "native", "Hello", ""],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        bufsize=0, cwd=PROCESS_APP,
-        env={key: value for key, value in os.environ.items() if key not in ("YUOS_APP_MANIFEST", "YUOS_SESSION")},
-    )
-
-    def read_output(length):
-        deadline = time.monotonic() + 10
-        result = b""
-        while len(result) < length:
-            timeout = deadline - time.monotonic()
-            assert timeout > 0, "incomplete native reply before input EOF"
-            assert select.select([process.stdout], [], [], timeout)[0], "no reply before input EOF"
-            chunk = os.read(process.stdout.fileno(), length - len(result))
-            assert chunk, "native host exited before completing its reply"
-            result += chunk
-        return result
-
-    try:
-        for rid in ("first", "second"):
-            payload = frame(native_request("translate", {"text": "Bonjour", "target": "English"}, rid))
-            for chunk in (payload[:2], payload[2:4], payload[4:9], payload[9:]):
-                process.stdin.write(chunk)
-                process.stdin.flush()
-            header = read_output(4)
-            length, = struct.unpack("<I", header)
-            assert 0 < length <= 8 * 1024 * 1024
-            reply = json.loads(read_output(length))
-            assert reply["id"] == rid and reply["ok"] is True
-            assert reply["result"]["translation"] == "Hello"
-            assert process.poll() is None
-        process.stdin.close()
-        process.wait(timeout=10)
-        assert process.returncode == 0
-        assert process.stdout.read() == b""
-        stderr = process.stderr.read().decode()
-        assert stderr.startswith("TEST_EFFECTS=")
-        effects = json.loads(stderr.removeprefix("TEST_EFFECTS="))
-        assert [effect[0] for effect in effects] == ["policy", "ai", "policy", "ai"]
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=10)
-        for stream in (process.stdin, process.stdout, process.stderr):
-            stream.close()

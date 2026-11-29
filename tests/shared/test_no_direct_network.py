@@ -142,6 +142,12 @@ EXCEPTIONS: dict[str, set[str]] = {
         "http.client.HTTPSConnection",
         "urllib.request.build_opener",
     },
+    # transport: Mail's IMAP client chooses yuos_sdk.egress inside a sandbox
+    # and stdlib IMAP outside one.
+    "products/mail/apps/email/transport.py": {
+        "imaplib.IMAP4",
+        "imaplib.IMAP4_SSL",
+    },
 }
 
 

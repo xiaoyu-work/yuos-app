@@ -787,8 +787,11 @@ def test_mail_stage_contains_matching_app_and_ui_without_os_runtime(tmp_path):
     email = tmp_path / "usr/lib/yuos/apps/email"
     assert (email / "main.py").is_file()
     assert (email / "server.py").is_file()
-    assert (email / "native_host.py").is_file()
-    assert json.loads((email / "mail-private-protocol.json").read_bytes()) == {"version": 2}
+    assert (email / "ai_helpers.py").is_file()
+    assert (email / "transport.py").is_file()
+    assert (email / "web-ui.json").is_file()
+    assert (email / "web/index.html").is_file()
+    assert not (email / "native_host.py").exists()
     assert not (email / "test_main.py").exists()
     assert not (tmp_path / "usr/lib/yuos/apps/_shared").exists()
     gateway = tmp_path / "usr/lib/yuos/apps/gateway/email"
@@ -796,12 +799,10 @@ def test_mail_stage_contains_matching_app_and_ui_without_os_runtime(tmp_path):
     assert not (tmp_path / "usr/lib/yuos/apps/gateway-email").exists()
     assert not (tmp_path / "usr/lib/yuos/apps/gateway/_shared").exists()
     assert not (tmp_path / "usr/lib/yuos/python").exists()
-    assert not (tmp_path / "usr/lib/yuos/yuos-mail-ai-host").exists()
-    manifest = json.loads((email / "app.json").read_text())
-    xpi = tmp_path / "usr/lib/thunderbird/distribution/extensions/yu-mail-ai@yuos.io.xpi"
-    with zipfile.ZipFile(xpi) as archive:
-        assert json.loads(archive.read("manifest.json"))["version"] == manifest["version"]
-        assert "test_contract.py" not in archive.namelist()
+    assert not (tmp_path / "usr/lib/thunderbird").exists()
+    assert (tmp_path / "usr/bin/yuos-mail").is_file()
+    assert (tmp_path / "usr/share/applications/com.yuos.Mail.desktop").is_file()
+    assert (tmp_path / "usr/share/icons/hicolor/scalable/apps/com.yuos.Mail.svg").is_file()
     with pytest.raises(ValueError, match="Conflicting staged installed asset"):
         stage.stage("mail", tmp_path)
 

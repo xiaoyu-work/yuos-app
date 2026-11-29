@@ -151,12 +151,13 @@ def test_fixture_tampering_and_missing_release_archives_are_refused(tmp_path):
     ))
 
 
-def test_mail_fixture_preserves_the_working_extension_without_the_mozilla_fork(tmp_path):
+def test_mail_fixture_stages_standalone_app_and_desktop_assets(tmp_path):
     plan = release.make_plan("mail", "1.0.0")
     record = build_archive(plan, "mail", tmp_path / "archives")
     root = tmp_path / "extracted"
     extract(tmp_path / "archives" / record["filename"], root)
-    assert (root / "products/mail/build-extension.py").is_file()
-    assert (root / "products/mail/extension/manifest.json").is_file()
-    assert (root / "payload/usr/lib/thunderbird/distribution/extensions/yu-mail-ai@yuos.io.xpi").is_file()
-    assert not (root / "products/mail/native").exists()
+    assert (root / "payload/usr/lib/yuos/apps/email/main.py").is_file()
+    assert (root / "payload/usr/lib/yuos/apps/email/web/index.html").is_file()
+    assert (root / "payload/usr/bin/yuos-mail").is_file()
+    assert (root / "payload/usr/share/applications/com.yuos.Mail.desktop").is_file()
+    assert not (root / "products/mail/comm").exists()

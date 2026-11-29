@@ -1,4 +1,4 @@
-"""Authenticated MCP binding for the unified Thunderbird Email + AI App."""
+"""Authenticated MCP binding for the standalone Yu Mail + AI App."""
 
 from functools import wraps
 import json
@@ -39,8 +39,6 @@ def create_app() -> App:
     app = App.from_manifest(manifest_path)
     operations = manifest.get("operations", {})
     for op_name, op_decl in operations.items():
-        if op_name == "native-host":
-            continue
         tool_name = f"email.{op_name}"
         def _bind(_op_name=op_name, _op_decl=op_decl):
             def invoke(**arguments):

@@ -1,5 +1,5 @@
 * text=auto
-products/mail/comm/** -text
+products/mail/desktop/yuos-mail text eol=lf
 products/calendar/native/LICENSE whitespace=-blank-at-eof
 products/clipboard/native/LICENSE whitespace=-blank-at-eof
 products/editor/native/yuos-edit/.github/PULL_REQUEST_TEMPLATE.md whitespace=-blank-at-eof

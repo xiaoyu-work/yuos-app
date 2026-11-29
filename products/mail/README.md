@@ -1,81 +1,33 @@
-# Mail
+# Yu Mail
 
-This product owns the complete Thunderbird **153.2.0esr** source at `comm/`,
-the existing shared Mail AI business implementation at `apps/mail-ai/`,
-its Thunderbird UI at `extension/`, and the Thunderbird-backed Agent
-client at `apps/email/`. The separate legacy SMTP delivery gateway is retired.
+Standalone headless-capable Mail product (`email`) unifying CLI, Agent MCP,
+three-pane Web UI, and desktop entry without external GUI dependencies.
 
-The source moved from Yu OS commit
-`0492ea6c13cca3213b1b1bafabeed5e6074ebb44`. See
-[PROVENANCE.md](PROVENANCE.md) for the original upstream revisions and licenses.
-The native source is not a submodule or a second IMAP/SMTP client.
+## Features
 
-## Current boundary
-
-The six existing AI operations share one implementation between UI and MCP.
-Their installed identity remains `mail-ai`; moving repositories does not
-change user consent, accounts, installed paths or native-host authority.
-The Agent client retains the installed `email` identity but now reads and sends
-through Thunderbird's existing accounts. `email.accounts` lists profile-qualified
-account IDs; account-specific operations still use explicit account bindings,
-without credential detection or Gmail/Outlook API/SMTP fallback. The `email`
-adapter alone uses the private Mail broker route; other Apps cannot request
-mailbox access as permissions. Existing login and profile state stay in place.
-`gateway-email` source and its active App selection are removed explicitly.
-Its old credentials and installed user data remain untouched; it is not an
-Email fallback or another source-owned mailbox.
-The OS broker starts the owner's Thunderbird through its user-session service
-manager when necessary. The extension uses native background send/save APIs,
-not a model request or a compose-window automation loop.
-Product branding, identity consolidation and installed native/GUI acceptance
-remain separate; this source change does not publish or install a release.
+- **Headless SQLite mailbox engine** under `$YUOS_DATA_DIR/mail`: accounts,
+  standard folders (`INBOX`, `Drafts`, `Sent`, `Archive`, `Trash`), full-text
+  search, SHA-256 reviewed drafts, exclusive MIME attachment downloads, arrival
+  sync cursors, and idempotent `request-id` submission receipts.
+- **Standard mail protocols**: brokered-first IMAP/SMTP (`yuos_sdk.egress` +
+  `yuos_sdk.smtp`), optional `himalaya` CLI integration, and zero-config local
+  mailbox bootstrap for immediate cloud/offline operation.
+- **Integrated Mail AI**: `summarize`, `smart_reply`, `smart_compose`,
+  `translate`, `triage`, `chat`, and `draft` gated through `yuos_sdk.ai`.
+- **Unified three-pane Web & desktop UI**: bilingual (`zh-CN` / `en`) interface
+  in `web/` plus `com.yuos.Mail.desktop` and `/usr/bin/yuos-mail` in
+  `yuos-app-mail-desktop`.
 
 ```bash
 yu app email accounts
 yu app email folders --account ACCOUNT_ID
 yu app email list --account ACCOUNT_ID --unread --max-results 10
-yu app email read --account ACCOUNT_ID --id MESSAGE_REFERENCE_ID
-yu app email draft_save --account SENDER_ACCOUNT_ID \
-  --to user@example.com --subject "Report" --body "Please review."
+yu app email send --account ACCOUNT_ID --to user@example.com --subject "Hello" --body "Ready."
 ```
 
-Copy returned IDs rather than Thunderbird's session-local numeric message IDs.
-`native_draft --id DRAFT_REFERENCE_ID` returns a complete review fingerprint.
-Sending it requires the draft's mailbox `--account`, an explicit
-`--sender-account`, the current `--review` and `--confirm`.
-These accounts can differ within one profile when Thunderbird stores drafts
-in Local Folders. See [MODULE.md](MODULE.md).
-
-The OS repository retains the native authority launcher, SDK/runtime,
-Thunderbird registration and signed package installation. It pins this
-repository's revision instead of keeping a second copy of product source.
-
-## Build and test
-
-From this repository root on Linux/WSL:
+## Validation
 
 ```bash
 python3 tools/test.py mail
 python3 tools/stage.py mail --root build/stage
-python3 products/mail/build.py prepare
-python3 products/mail/build.py bootstrap --application-choice=browser --no-system-changes
-python3 products/mail/build.py configure
-python3 products/mail/build.py build -j 8
-python3 products/mail/build.py package
 ```
-
-Product contracts use the checked-in `yuos-sdk/python/src`, never a sibling OS
-checkout. Native source and objects
-must be on the Linux filesystem. The upstream desktop toolchain choice is
-called `browser`; `mozconfig` explicitly selects `comm/mail`, not Firefox
-artifact mode. Linux `zip` and `unzip` are required.
-
-The native builder refuses a mismatched or modified Firefox platform and
-links the product source into `build/mail/gecko/comm`. Toolchain state and
-objects stay in ignored `build/mail/`. The build uses unofficial branding and
-disables the upstream binary updater; it does not install or modify an
-existing Thunderbird profile.
-
-`tools/stage.py` currently assembles the existing Python App and matching XPI,
-not an unbuilt native binary. OS packaging adds its authority launcher and
-runtime, then applies the existing signing/provenance pipeline.

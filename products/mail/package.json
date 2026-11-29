@@ -1,12 +1,10 @@
 {
   "web_ui": {"source": "web", "apps": ["email"]},
   "apps": ["apps/email"],
-  "extension": "extension",
   "installed_assets": [
-    {"source": "thunderbird/yuos-mail.js", "destination": "usr/share/thunderbird/defaults/pref/yuos-mail.js", "apps": ["email"]},
-    {"source": "thunderbird/yuos-mail.cfg", "destination": "usr/lib/thunderbird/yuos-mail.cfg", "apps": ["email"]},
-    {"source": "thunderbird/yuos-mail.css", "destination": "usr/lib/thunderbird/distribution/yuos-mail.css", "apps": ["email"]},
-    {"source": "thunderbird/icons", "destination": "usr/lib/thunderbird/distribution/yuos-mail-icons", "apps": ["email"]}
+    {"source": "desktop/yuos-mail", "destination": "usr/bin/yuos-mail", "apps": ["email"]},
+    {"source": "desktop/com.yuos.Mail.desktop", "destination": "usr/share/applications/com.yuos.Mail.desktop", "apps": ["email"]},
+    {"source": "desktop/icons/com.yuos.Mail.svg", "destination": "usr/share/icons/hicolor/scalable/apps/com.yuos.Mail.svg", "apps": ["email"]}
   ],
-  "tests": ["apps/email/test_ai.py", "extension/test_contract.py", "test_build.py", "test_extension_package.py"]
+  "tests": ["apps/email/test_ai.py"]
 }

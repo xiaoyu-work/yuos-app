@@ -238,20 +238,6 @@ def stage(product: str, destination: Path, app_ids: list[str] | None = None,
         target = destination / "usr/lib/yuos/apps" / app.relative_to(source / "apps")
         shutil.copytree(app, target, symlinks=True, ignore=IGNORE)
         stage_ui(source, package, app_id, target, kind=kind)
-    extension = package.get("extension")
-    if extension and ("email" in installed or "mail-ai" in installed):
-        specification = importlib.util.spec_from_file_location(
-            "product_extension_builder", source / "build-extension.py"
-        )
-        builder = importlib.util.module_from_spec(specification)
-        specification.loader.exec_module(builder)
-        extension_source = source / extension
-        extension_manifest = json.loads((extension_source / "manifest.json").read_text())
-        app_manifest = json.loads((source / package["apps"][0] / "app.json").read_text())
-        if extension_manifest["version"] != app_manifest["version"]:
-            raise ValueError("Mail App and extension versions must match")
-        target = destination / "usr/lib/thunderbird/distribution/extensions"
-        builder.build_extension(extension_source, target / f"{builder.EXTENSION_ID}.xpi")
     return installed
 
 

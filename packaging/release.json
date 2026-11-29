@@ -23,7 +23,7 @@
     "http": ["curl", "ca-certificates"]
   },
   "desktop_dependencies": {
-    "mail": ["thunderbird"],
+    "mail": [],
     "launcher": [],
     "calendar": [],
     "clipboard": ["copyq"],
