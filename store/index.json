@@ -1221,7 +1221,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "36c9b018ad9dc9acf8e3222e53d0aeef261f98719d3afb9aa5bcc9ba21256ff0"
+        "package_sha256": "7230cc844d0207d1568a84c4caaa36849b2cf997d576f3ea36eba6b265ac1ab0"
       },
       "display": {
         "description": "Find and launch installed desktop (GUI) applications by name or AppID.",
@@ -1240,8 +1240,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "31bce9722e7cec168a3cbfe5dfde47aece387522d0e2a2280f24b4e2a64a242c"
       },
-      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112801",
-      "release_version": "0.1.0.dev2026112801",
+      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112901",
+      "release_version": "0.1.0.dev2026112901",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2267,14 +2267,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-9b51153b9d34b33c3eee38d590cbba95191e0856a7c54590145e581b7f772996.tar.gz",
+        "file": "yuos-app-snapshot-4ec7f58cdf25f5376eaf58956e88c6f93b1dbdc7cc201d10692690ca6761a270.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "9b51153b9d34b33c3eee38d590cbba95191e0856a7c54590145e581b7f772996",
-        "size": 10936003
+        "sha256": "4ec7f58cdf25f5376eaf58956e88c6f93b1dbdc7cc201d10692690ca6761a270",
+        "size": 10936128
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "ff42ce5c04c827b31ef5433eb7f67451e4ee0d55a3812207f7cc6e56b2913a73"
+        "package_sha256": "84e1b7d78910af1338ca20f75059df286fa47b27a37dd49ed38b56dfde399de4"
       },
       "display": {
         "description": "Search and launch installed desktop applications through the native launcher.",
@@ -2288,13 +2288,13 @@
         "size": 7945
       },
       "provenance": {
-        "content_digest": "sha256:75793aa96c0fa07fc593243f0721a0140cf94a5f718df5fec460eccc36cf6ded",
+        "content_digest": "sha256:cd8a1bd51c1a17ebebd7cba19e2c478440d0ebec8dca5504c26f8b74c11e25be",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "a70b3503c367ea4090f0a46a70351a0743938e649210e85c84134aaea27c5fc5"
+        "sha256": "798928a35daf53eaad5a69fb7f4d37d5f8724711ddbf644c9d1b132b62687ef4"
       },
-      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112801",
-      "release_version": "0.1.0.dev2026112801",
+      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112901",
+      "release_version": "0.1.0.dev2026112901",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2306,14 +2306,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-cb94f1adfe0912a605c9c3a8435192c183cea1be2a6145e78f7e89403d928262.tar.gz",
+        "file": "yuos-app-snapshot-fcb756f4c1d97c2260766596f468746723c5da05a378485a95eb9d9fdb3c035d.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "cb94f1adfe0912a605c9c3a8435192c183cea1be2a6145e78f7e89403d928262",
-        "size": 10260740
+        "sha256": "fcb756f4c1d97c2260766596f468746723c5da05a378485a95eb9d9fdb3c035d",
+        "size": 10260761
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "7ab053dd94a5c3a045a8582a2154630191e7ed406364985f5923640e0c4d9705"
+        "package_sha256": "5bd7a65d5411459c7a8306584f91f513ede6355327a0e2dc490230df48ac3f85"
       },
       "display": {
         "description": "Search and launch installed desktop applications through the native launcher.",
@@ -2327,13 +2327,13 @@
         "size": 7945
       },
       "provenance": {
-        "content_digest": "sha256:063f65fc522e696858a9d32e49c76817b7d0c09d7d52dbc40a3e866e49630e98",
+        "content_digest": "sha256:ec5eba97a902830ad419d2e6d2b19897fa1227ecff5b37bd19e74f935d5b2647",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "50908447ade84f12aa8c3ff96ee3cabc254e8127aacb6517375d6a248621f052"
+        "sha256": "a5f91db7331df12377eb5d9e16fffd4fe7c726712cfa9977002e51d628e35522"
       },
-      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112801",
-      "release_version": "0.1.0.dev2026112801",
+      "release_tag": "yuos-app-launcher-v0.1.0.dev2026112901",
+      "release_version": "0.1.0.dev2026112901",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2809,9 +2809,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-12T03:29:44Z",
-  "generation": "1795836584",
-  "issued_at": "2026-11-28T03:29:44Z",
+  "expires_at": "2026-12-13T07:23:30Z",
+  "generation": "1795937010",
+  "issued_at": "2026-11-29T07:23:30Z",
   "packages": [
     {
       "apps": [
@@ -3053,6 +3053,16 @@
     },
     {
       "apps": [
+        "launcher"
+      ],
+      "architecture": "all",
+      "package": "yuos-app-launcher",
+      "sha256": "7230cc844d0207d1568a84c4caaa36849b2cf997d576f3ea36eba6b265ac1ab0",
+      "size": 21064,
+      "version": "0.1.0.dev2026112901"
+    },
+    {
+      "apps": [
         "yuos-launcher"
       ],
       "architecture": "amd64",
@@ -3070,6 +3080,26 @@
       "sha256": "7ab053dd94a5c3a045a8582a2154630191e7ed406364985f5923640e0c4d9705",
       "size": 6052164,
       "version": "0.1.0.dev2026112801"
+    },
+    {
+      "apps": [
+        "yuos-launcher"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-launcher-desktop",
+      "sha256": "84e1b7d78910af1338ca20f75059df286fa47b27a37dd49ed38b56dfde399de4",
+      "size": 6845208,
+      "version": "0.1.0.dev2026112901"
+    },
+    {
+      "apps": [
+        "yuos-launcher"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-launcher-desktop",
+      "sha256": "5bd7a65d5411459c7a8306584f91f513ede6355327a0e2dc490230df48ac3f85",
+      "size": 6051524,
+      "version": "0.1.0.dev2026112901"
     },
     {
       "apps": [

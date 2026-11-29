@@ -374,6 +374,28 @@ Size: 21072
 SHA256: 36c9b018ad9dc9acf8e3222e53d0aeef261f98719d3afb9aa5bcc9ba21256ff0
 SHA512: b366c76882b39b99e57d93aa9ad9ea54a827abe811cce304050f75d2cd2b2c4eca29ca9d3a171cda02f789abbf8ccd1f0cd235bd3f0b5bd2da0033fa4cd14b24
 
+Package: yuos-app-launcher
+Version: 0.1.0.dev2026112901
+Architecture: all
+Depends: python3 (>= 3.11), yuos-app-runtime-v1 (>= 0.1.0), yuos-app-support-v1
+Description: Yu OS Applications - launcher (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: launcher
+X-YuOS-Product: launcher
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 4b485df4e92fb71de3acf227b7678648777b75ba
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-launcher/yuos-app-launcher_0.1.0.dev2026112901_all.deb
+Size: 21064
+SHA256: 7230cc844d0207d1568a84c4caaa36849b2cf997d576f3ea36eba6b265ac1ab0
+SHA512: dd05ac0a3cc54da28601c8a018f116c4310e46667414b16ef0e0a7033903f842d5fca73b659b302f016f7719630ebd594b1670d3d4da9b0f382159efd7fd668f
+
 Package: yuos-app-launcher-desktop
 Version: 0.1.0.dev2026112801
 Architecture: arm64
@@ -395,6 +417,28 @@ Filename: pool/main/yuos-app-launcher-desktop/yuos-app-launcher-desktop_0.1.0.de
 Size: 6052164
 SHA256: 7ab053dd94a5c3a045a8582a2154630191e7ed406364985f5923640e0c4d9705
 SHA512: b8e3cc9cc6fa50ca5c1288aa5b2f58bc3a63f7b38e9e5f918588e60730a3e281971fb3d14eec87508205c69cea81b4ec3a39ec75ad9c5a4f8cfd99639c9403cf
+
+Package: yuos-app-launcher-desktop
+Version: 0.1.0.dev2026112901
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-launcher (= 0.1.0.dev2026112901), yuos-app-runtime-v1 (>= 0.1.0), yuos-app-support-v1, yuos-launcher-backend-v2 (>= 1)
+Description: Yu OS Applications - launcher (desktop)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: yuos-launcher
+X-YuOS-Product: launcher
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 4b485df4e92fb71de3acf227b7678648777b75ba
+X-YuOS-Variant: desktop
+Filename: pool/main/yuos-app-launcher-desktop/yuos-app-launcher-desktop_0.1.0.dev2026112901_arm64.deb
+Size: 6051524
+SHA256: 5bd7a65d5411459c7a8306584f91f513ede6355327a0e2dc490230df48ac3f85
+SHA512: 8e5aacaec1d28f7711afff8ad0ce024a2df6283e00cd3b80c457192d40752b93172e90320c8e22de2c6c42fe2d660bebc22cdc293d3cebadb1e6db598e760082
 
 Package: yuos-app-mail
 Version: 0.1.0.dev2026112801
