@@ -156,7 +156,7 @@ from payload transactions, then reloads the installed and candidate versions.
 The Updates view separates Yu App releases from Linux and system updates.
 Update All applies to the Linux and system section, with separate reviews
 for Flatpak apps. Yu App upgrades are selected individually.
-These features use the paired `yuos-software-store-v1` provider. The Agent
+These features use the OS store service in `yuos-core` directly. The Agent
 Web Store remains a separate Web-only catalog and does not present Linux packages.
 
 The separate clean-CI Store lane at OS source

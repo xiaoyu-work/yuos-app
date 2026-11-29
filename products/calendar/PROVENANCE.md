@@ -21,5 +21,5 @@ Its source licenses and origin notices remain in that dependency. The
 [`../../tools/native-patches.toml`](../../tools/native-patches.toml) mapping preserves the original
 desktop workspace's toolkit patches, now carried by the standalone manifest.
 No toolkit or OS authority implementation is copied. Independent native App
-packages require the OS `yuos-applet-services-v1 (= 1)` ABI, preserving
+packages depend directly on `yuos-core`, preserving
 identities, user data and the original GPL terms.

@@ -20,5 +20,4 @@ Architecture: amd64 arm64
 Depends:
   ${misc:Depends},
   ${shlibs:Depends},
-  yuos-launcher-backend-v2 (>= 1),
 Description: Cosmic Launcher

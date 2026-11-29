@@ -12,29 +12,27 @@
   "signing_fingerprint": "298947DD10F7AA7B826CB5E955F6681DBB421765",
   "signing_key": "packaging/apt/archive-key.asc",
   "runtime_dependency": "yuos-core",
-  "support_abi": 1,
-  "python_library_abi": 1,
   "headless_set": "yuos-apps-agent",
   "retired_store_apps": ["widget-rail"],
   "dependencies": {
-    "browser": ["yuos-browser-bridge-v1 (= 1)", "yuos-browser-render-v1 (= 1)", "helium-bin (>= 0.22.1.1-1)"],
+    "browser": ["helium-bin (>= 0.22.1.1-1)"],
     "files": ["coreutils", "ripgrep", "recollcmd", "python3-fitz", "python3-docx", "python3-openpyxl", "python3-lxml", "python3-pil", "python3-xlsxwriter", "python3-typing-extensions (>= 4.9)"],
     "terminal": ["bash"],
-    "notifications": ["yuos-notifications-v1"],
+    "notifications": [],
     "document-engine": [],
     "http": ["curl", "ca-certificates"]
   },
   "desktop_dependencies": {
     "mail": ["thunderbird"],
-    "launcher": ["yuos-launcher-backend-v2 (>= 1)"],
-    "calendar": ["yuos-calendar-read-v1 (= 1)"],
-    "clipboard": ["copyq", "yuos-clipboard-history-v1 (= 1)"],
-    "capture": ["yuos-capture-v1", "xdg-desktop-portal"],
-    "media-player": ["yuos-media-player-v1", "pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
-    "notifications": ["yuos-notifications-v1"],
-    "store": ["yuos-software-store-v1 (= 1)", "appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
+    "launcher": [],
+    "calendar": [],
+    "clipboard": ["copyq"],
+    "capture": ["xdg-desktop-portal"],
+    "media-player": ["pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
+    "notifications": [],
+    "store": ["appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
     "office": ["fonts-liberation"],
-    "settings": ["yuos-app-permissions-v1", "xkb-data"]
+    "settings": ["xkb-data"]
   },
   "desktop_assets": {
     "mail": {}

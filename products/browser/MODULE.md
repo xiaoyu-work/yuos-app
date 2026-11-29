@@ -46,8 +46,9 @@ installs the complete extension at `/usr/share/yuos/extensions/yuos-agent-browse
 and the executable `/usr/lib/yuos/yuos-browser-host`. That launcher selects the
 OS-owned `/usr/lib/yuos/browser-native-host.py` with isolated system Python.
 The old package-local `native_host.py` is only a compatibility launcher, not a
-socket server or authority implementation. `yuos-browser-bridge-v1 (= 1)`
-is a `yuos-core` service dependency, not an installed App identity or grant.
+socket server or authority implementation. `yuos-core` supplies the OS browser
+bridge directly without a separate virtual package; package dependencies never
+confer an installed App identity or grant.
 No duplicate transport is installed under `/usr/lib/yuos/browser-agent`.
 Canonical `stage.py` invokes the asset helper once;
 release assembly does not repeat it. Selecting only Search or Web does not add these

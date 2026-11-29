@@ -55,10 +55,6 @@ def package_name(name, kind):
     return f"yuos-{'cap' if kind == 'capability' else 'app'}-{name}"
 
 
-def library_interface(name):
-    return f"yuos-app-python-{name.replace('_', '-')}-v{config()['python_library_abi']}"
-
-
 def require_repository_sdk():
     if not (ROOT / "yuos-sdk/rust/Cargo.toml").is_file() or not (
         ROOT / "yuos-sdk/python/src/yuos_sdk/__init__.py"
@@ -146,7 +142,7 @@ def dependencies(entry, release_version):
     result = [settings["runtime_dependency"], "python3 (>= 3.11)"]
     if selection == "support":
         return [*result, "python3-idna (>= 3.3)", "python3-idna (<< 4)"]
-    result.append(f"yuos-app-support-v{settings['support_abi']}")
+    result.append("yuos-app-support")
     kind, name = source_selection(selection)
     source, package = stage.load_package(name, kind)
     selected = set(entry["apps"])
@@ -154,10 +150,7 @@ def dependencies(entry, release_version):
     stage.python_libraries(source, package, entry["apps"])
     for dependency in package.get("python_dependencies", []):
         if selected.intersection(dependency["apps"]):
-            result.extend([
-                package_name(dependency["name"], dependency["kind"]),
-                library_interface(dependency["library"]),
-            ])
+            result.append(package_name(dependency["name"], dependency["kind"]))
     if variant == "desktop":
         result.extend(settings["desktop_dependencies"].get(name, []))
         if any(item["variant"] == "agent" for item in packages_for(selection)):
@@ -168,7 +161,6 @@ def dependencies(entry, release_version):
 
 
 def write_control(root, entry, plan, extra_dependencies=()):
-    settings = config()
     selection = entry["selection"]
     kind, name = source_selection(selection) if selection not in ("support", "sets") else (selection, selection)
     control = {
@@ -185,13 +177,6 @@ def write_control(root, entry, plan, extra_dependencies=()):
     }
     if entry["apps"]:
         control["X-YuOS-App-Ids"] = ", ".join(entry["apps"])
-    if selection == "support":
-        control["Provides"] = f"yuos-app-support-v{settings['support_abi']}"
-    elif selection != "sets":
-        _, package = stage.load_package(name, kind)
-        library = package.get("python_library")
-        if library and set(library["apps"]).intersection(entry["apps"]):
-            control["Provides"] = library_interface(library["name"])
     (root / "DEBIAN").mkdir()
     (root / "DEBIAN/control").write_bytes(control_bytes(control))
     write_json(root / "usr/share/yuos-app/packages" / f"{entry['package']}.json", {

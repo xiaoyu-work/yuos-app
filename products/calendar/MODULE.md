@@ -171,9 +171,9 @@ profile/target build and refuses missing, foreign or ambiguous output.
 Installation is build-time staging and requires an explicit non-root `rootdir`.
 It installs files only, not permissions or installed-system hooks.
 
-The binary no longer depends on `yuos-applet-provider`; shared release
-metadata requires the `yuos-core`-provided `yuos-calendar-read-v1 (= 1)` interface,
-not the Desktop-only applet provider. The OS shell
+The binary no longer depends on `yuos-applet-provider`; `yuos-core` supplies
+the Calendar read service directly rather than through a Desktop-only applet
+provider or virtual ABI package. The OS shell
 neither links this UI nor generates its resources. Native tests
 retain selected-day injection, stale generations, queued refreshes and visible
 denial, exercise synthetic public CLI/MCP reads and execute the actual standalone

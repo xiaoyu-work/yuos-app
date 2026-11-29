@@ -132,8 +132,8 @@ Browser's base package owns its declared WebExtension and unprivileged
 canonical-host launcher together with its Apps. OS integration only configures
 Chromium Native Messaging/policy registration from those installed assets; it
 does not fetch product source or duplicate the Native Host. The owner-bound
-socket transport is an OS service supplied by `yuos-core` through its versioned
-browser-bridge ABI, not privileged App code. Updating Browser updates its extension and launchers
+socket transport is an OS service supplied by `yuos-core`, not privileged App
+code. Updating Browser updates its extension and launchers
 through the same APT transaction, without moving profiles,
 grants or privileged browser authority.
 See [Independent App releases](docs/releases.md) for package ownership, public

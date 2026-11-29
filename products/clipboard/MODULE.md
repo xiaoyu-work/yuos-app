@@ -93,8 +93,8 @@ installed-system hook or permission installer.
 The product declares the real `bin/yuos-applet-clipboard` as both primary and
 MCP entry and uses the existing native payload builder/signer contract. Its
 original ELF, resources and GPL license are preserved; source staging does not
-invent a binary. Shared release metadata requires the `yuos-core`-provided
-`yuos-clipboard-history-v1 (= 1)` interface instead of the Desktop-only applet helper.
+invent a binary. `yuos-core` supplies the clipboard history service directly instead of a
+Desktop-only applet helper or virtual ABI package.
 The native integration test executes the actual ELF without desktop transports.
 These fixtures are not live installed CopyQ, Wayland or GUI acceptance, and
 publication gates remain unchanged.

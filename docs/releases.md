@@ -111,7 +111,7 @@ physical-device and public deployment qualifications are not App privileges.
 | OS App permission-management service | `system.app-permissions` now accepts independently authorized Apps through the existing High-risk `sys.permissions:manage` capability and authenticated owner, not a fixed Settings identity. It can inspect, request restoration and revoke supported permissions; trusted OS approval, target validation and checked retirement remain mandatory. This does not complete GUI permission acquisition or permit App-owned approval. |
 | OS media-player route | Any independently authorized client uses exact observation/control scopes. Root selects the actual signed running GUI instance; its original UI supplies live status and commands. Caller revocation, ambiguous-window refusal, protected media/thumbnail access, real output-only PCM and checked retirement are verified without an owner bus or compatibility-executable identity. |
 | App persistent storage | The OS binds the existing owner/App data partition through exact-App private idmapped views for service Hosts and, after Root registration authorization, task-host ordinary operations. Host/UID replacement does not copy, chown or delete backing files. Calendar reads now use the owner-scoped OS broker service and a bounded read-only helper, not the consumer's private directory; this does not complete installed-App or GUI resource acceptance. |
-| Native Calendar and Clipboard panels | Both identities have real MCP-first package-local native binaries and product-owned Web workflows. Clean OS fixtures verify bounded original read-only panels, normal protected review and checked Host/resource retirement; `yuos-core` virtual ABI dependencies replace the Desktop-only applet-provider requirement. Full installed/provider/hardware acceptance remains pending; no new identity, grant or SDK pin is introduced. |
+| Native Calendar and Clipboard panels | Both identities have real MCP-first package-local native binaries and product-owned Web workflows. Clean OS fixtures verify bounded original read-only panels, normal protected review and checked Host/resource retirement; `yuos-core` services replace the Desktop-only applet-provider requirement. Full installed/provider/hardware acceptance remains pending; no new identity, grant or SDK pin is introduced. |
 | Clipboard history service | The [bounded native UI proofs](../products/clipboard/MODULE.md) cover the pinned CopyQ data relay, independent lifetime, two painted synthetic texts, delete/confirmed-clear effects and Restore into an authenticated Root headless display with real plain-text/HTML MIME transfers. Restore spends the original compound rights once; no selection-read union, owner-socket fallback or new collector is introduced. Matching `yuos-core`/`yuos-desktop` 0.2.1 is required for the private OS effect protocol; the public SDK pin is unchanged. Physical display/hardware and full installed/publication acceptance remain separate. The Debian `copyq` dependency is availability only. |
 | Native payload/runtime integration | Actual signed original native programs pass the common Host's software display/resource and checked-retirement lanes. Named auxiliary entries remain independently declared; no default-GUI/MCP grant union is introduced. Physical desktop layout and installed-image qualification remain separate; see [the bounded contract](native-payloads.md). |
 | Settings authority ownership | OS-owned desktop/first-boot policy is preserved. The native UI uses closed Root owner-preference, regional, Network, Bluetooth, Power and Location providers, plus independent file selection. Public config-ID normalization, exact Parent path admission, empty mandatory authority and ungranted optional startup are verified; no App-owned consent or global config mount is added. |
@@ -435,24 +435,20 @@ owner-scoped data. A product group is a distribution unit, not a merged identity
 Packages contain no user-data payload or data-migration/deletion maintainer
 scripts.
 
-Files alone owns `/usr/lib/yuos/python/yuos_files`; Document Engine depends on
-`yuos-app-files` and its exact `yuos-app-python-yuos-files-v1` library ABI.
-Consumers do not duplicate the export, even though standalone development
-staging can materialize the dependency. Common support similarly provides
-`yuos-app-support-v1`. Keep these ABI names while compatible; introducing a
-breaking library ABI requires an explicit consumer change, not a silent merge.
-Neither ABI is an exact product or OS release-version lock.
+Files alone owns `/usr/lib/yuos/python/yuos_files`; Document Engine depends
+directly on `yuos-app-files`. Consumers do not duplicate the export, even
+though standalone development staging can materialize the dependency. Shared
+App Python helpers are owned by `yuos-app-support`, which App packages depend
+on directly without virtual ABI intermediate packages.
 Common safe HTTP/IDNA helpers require Debian `python3-idna (>= 3.3)` and
 `python3-idna (<< 4)` through `yuos-app-support`; consumers do not vendor a
 separate IDNA implementation or install it dynamically.
 
-Apps depend directly on the unified `yuos-core` package, with additional
-permission, capture, media-player and
-notification service interfaces where required. Only packages that call the OS
-permission-management interface (`yu __app-permissions`), which is currently
-Settings Desktop, depend on `yuos-app-permissions-v1`; ordinary desktop
-packages do not, and their own capability checks remain enforced by the
-runtime. The system Agent ships integrally inside `yuos-core` rather than as an
+Apps depend directly on the unified `yuos-core` package alongside
+`yuos-app-support` and any required real system packages; there are no virtual
+`yuos-*-v1` or `yuos-*-v2` package layers. Capability checks and OS services
+(such as `yu __app-permissions`) remain enforced by `yuos-core` at runtime.
+The system Agent ships integrally inside `yuos-core` rather than as an
 optional package; on headless `yuos-core` installations without the desktop
 Agent UI, invoking the Ask Yu OS overlay reports its explicit launch error.
 Native runtime library dependencies are computed from the actual installed ELF
@@ -809,8 +805,8 @@ Before dispatching the first release:
 
 1. Validate the checked-in SDK against the target runtime and verify the
    approved provenance CLI pin in `packaging/provenance-tools.lock.json`.
-2. Coordinate the `1:0.2.1` file-ownership boundary and versioned virtual
-   runtime/service `Provides` in the OS packages.
+2. Coordinate the `1:0.2.1` file-ownership boundary and direct `yuos-core`
+   package ownership in the OS packages.
 3. Enable **immutable releases** in the App repository. The workflow verifies
    GitHub's setting before writing release content and verifies each published
    release is immutable. In the `app-release` environment, set

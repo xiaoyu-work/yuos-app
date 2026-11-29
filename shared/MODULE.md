@@ -32,7 +32,7 @@ Native callers observe GUI mode through the existing SDK 1.0.0
 reconstruct it from `YUOS_ARGS_JSON` or treat the mode marker as authentication.
 Notifications has no argv consumer and needs no unused adapter dependency.
 The eight consumers compile this App-owned crate into their own binaries;
-there is no shared native runtime package, new support ABI or SDK pin.
+there is no shared native runtime package or SDK pin.
 `tools/native_build.py` resolves its checked-in relative Cargo path for flat
 and nested prepared workspaces. Native payload preparation preserves the root
 Apache-2.0 license under `licenses/yuos-app-gui-argv/LICENSE` in each consuming
@@ -101,8 +101,8 @@ authenticated manifest/Host/session, capability and sandbox contract regardless
 of App language or origin. Identity binds ownership, sessions and audit; a
 business name is not an authorization grant.
 
-The common support dependency exposes ABI v1 separately from the OS's versioned
-App runtime interface. Package authenticity, an import path, a signed artifact
+`yuos-app-support` owns shared App Python helpers separately from `yuos-core`.
+Package authenticity, an import path, a signed artifact
 or the delivery format grants no runtime permissions. Helpers must preserve
 provider denials and existing authorization checks; they do not install grants
 or execute App-supplied hooks as privileged integration.

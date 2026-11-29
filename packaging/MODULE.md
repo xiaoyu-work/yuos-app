@@ -3,7 +3,7 @@
 This directory owns the independent App distribution contract, not OS image
 construction or a privileged updater.
 
-- `release.json` is the package/channel, native toolchain, public service ABI,
+- `release.json` is the package/channel, native toolchain,
   Python dependency and bounded first-ownership-transfer policy.
   The approved 0.2.1 source cutover bounds former OS owners at `(<< 1:0.2.1)`
   and requires `yuos-core`, not a new ABI or a new

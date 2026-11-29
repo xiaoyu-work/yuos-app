@@ -21,5 +21,5 @@ Native development uses the repository's shared
 through [`tools/native_build.py`](../../tools/native_build.py) and the original
 [toolkit patches](../../tools/native-patches.toml), carried by the standalone
 manifest. Installed identity, data and grants remain unchanged. The independent
-native App package requires `yuos-applet-services-v1 (= 1)` and contains its
+native App package depends directly on `yuos-core` and `copyq`, and contains its
 actual compiled binary and resources, not an OS shell symlink.

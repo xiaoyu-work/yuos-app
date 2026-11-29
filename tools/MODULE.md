@@ -77,8 +77,7 @@ their upstream workspaces. `stage_native.py` copies declared native assets
 from the same product (including Launcher's compiled-in shared Python backend).
 Binary preparation also resolves the App-owned `shared/rust/gui-argv` Cargo
 dependency, including Settings' nested manifest. This std-only parser helper
-comes from this repository and does not change the SDK or Python runtime
-support ABI. Native payload preparation detects
+comes from this repository and does not change the SDK or `yuos-app-support`. Native payload preparation detects
 its actual Cargo consumers and preserves the root Apache-2.0 license alongside
 their original licenses. Flat/nested mapping and missing-license refusal are
 covered in `tests/release/test_native_payload.py`.
@@ -164,8 +163,8 @@ No native product implementation, OS source
 checkout, or installed-system archive dependency is introduced.
 The release layer delegates source staging but removes dependency-owned Python
 trees from consumer packages; `yuos-app-support` and named library owners alone
-install those shared paths. Runtime dependencies are public versioned service/
-library ABIs, not an OS source revision. See
+install those shared paths. Runtime dependencies target `yuos-core`, `yuos-app-support` and real system
+packages directly rather than virtual ABI packages or an OS source revision. See
 [release commands and prerequisites](../docs/releases.md) and
 `tests/release/` for real dpkg, GnuPG, isolated APT and packaged MCP coverage.
 
