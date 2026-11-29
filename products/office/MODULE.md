@@ -12,7 +12,7 @@ the distribution's LibreOffice remains a separate Linux Apps entry.
 | `patches/series`, `patches/*.patch` | Complete ordered downstream changes; initially the Yu Office product name |
 | `source.py` | Verify the cached/downloaded archive, extract a fresh tree and apply every listed patch |
 | `native/` | Configure and compile the patched source, smoke-check its identity, and stage the private runtime and Host launcher |
-| `apps/yu-office/app.json` | GUI-only App contract; no Agent dependency or MCP authority |
+| `apps/yu-office/app.json` | GUI-only App contract under `yuos-core`; no MCP surface or AI authority |
 
 ## Patch and build
 

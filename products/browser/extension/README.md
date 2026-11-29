@@ -51,7 +51,7 @@ extension allowlist and Native Messaging registration. The package owns this
 complete directory at `/usr/share/yuos/extensions/yuos-agent-browser` and
 `/usr/lib/yuos/yuos-browser-host`, which executes the OS-owned transport at
 `/usr/lib/yuos/browser-native-host.py` with isolated `/usr/bin/python3`.
-The matching Agent provides `yuos-browser-bridge-v1`; this is transport
+The matching `yuos-core` package provides `yuos-browser-bridge-v1`; this is transport
 availability, not an App grant. Independent Browser APT upgrades update the
 extension and its launcher together; the OS registration
 command never clones App source or copies a second Native Host. It does not

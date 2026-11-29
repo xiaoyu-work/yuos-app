@@ -93,7 +93,7 @@ installed-system hook or permission installer.
 The product declares the real `bin/yuos-applet-clipboard` as both primary and
 MCP entry and uses the existing native payload builder/signer contract. Its
 original ELF, resources and GPL license are preserved; source staging does not
-invent a binary. Shared release metadata requires the Agent-provided
+invent a binary. Shared release metadata requires the `yuos-core`-provided
 `yuos-clipboard-history-v1 (= 1)` interface instead of the Desktop-only applet helper.
 The native integration test executes the actual ELF without desktop transports.
 These fixtures are not live installed CopyQ, Wayland or GUI acceptance, and
@@ -117,7 +117,7 @@ calls spent only their respective history read, read/write, read, write and
 read rights; selection rights were not borrowed. The provider retained zero
 items after GUI retirement and then exited explicitly.
 
-The coordinated Agent package, not Desktop or this App, owns the original
+The coordinated `yuos-core` package, not `yuos-desktop` or this App, owns the original
 shared Cosmic icon theme and its attribution. Root converts CopyQ's hexadecimal
 SHA-256 hashes to the unchanged public base64 raw-digest identities.
 The [authenticated Root restore run](https://github.com/xiaoyu-work/Yu-OS/actions/runs/43431495753)
@@ -132,7 +132,7 @@ is no owner-socket discovery or CopyQ clipboard fallback.
 
 The OS-owned selection source belongs to the display, not the App GUI or AI
 runtime. Root acknowledges applied selection state; acknowledgement loss is an
-indeterminate outcome, not success or a retry. The coordinated Agent/Desktop
+indeterminate outcome, not success or a retry. The coordinated `yuos-core`/`yuos-desktop`
 0.2.1 compatibility floor covers this internal protocol, without changing the
 public SDK pin. These headless software proofs do not establish physical
 display/hardware acceptance or full publication readiness.

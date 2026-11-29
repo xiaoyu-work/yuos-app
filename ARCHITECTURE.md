@@ -55,9 +55,10 @@ Recovery stays unknown unless an existing contract explicitly declares more.
 ## App lifecycle and AI independence
 
 An App must run without opening the Agent UI, running an AI Agent task or
-making a model request. `yuosd` is the OS service responsible for App lifetime,
-permissions and system resources; it is not the `yuos-agentd` model/tool loop.
-Both terminal-only and desktop installations use that OS service.
+making a model request. `yuos-core` ships `yuosd` and the system Agent together
+across both terminal-only and desktop installations; `yuosd` is the OS service
+responsible for App lifetime, permissions and system resources rather than the
+`yuos-agentd` model/tool loop.
 
 The accepted lifecycle contract requires `yuosd` to be available for managed
 App startup and lifetime operations. Stopping that system service is different
@@ -131,8 +132,8 @@ Browser's base package owns its declared WebExtension and unprivileged
 canonical-host launcher together with its Apps. OS integration only configures
 Chromium Native Messaging/policy registration from those installed assets; it
 does not fetch product source or duplicate the Native Host. The owner-bound
-socket transport is an OS service supplied by the versioned Agent ABI, not
-privileged App code. Updating Browser updates its extension and launchers
+socket transport is an OS service supplied by `yuos-core` through its versioned
+browser-bridge ABI, not privileged App code. Updating Browser updates its extension and launchers
 through the same APT transaction, without moving profiles,
 grants or privileged browser authority.
 See [Independent App releases](docs/releases.md) for package ownership, public

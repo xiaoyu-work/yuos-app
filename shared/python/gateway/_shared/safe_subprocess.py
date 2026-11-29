@@ -1,8 +1,7 @@
 """Hardened :mod:`subprocess` wrappers for gateway apps.
 
-Every external command a gateway runs (``yu credential load``,
-``yu agent ask``, ``taskkill``, …) must come through here. The
-wrappers enforce:
+Every external command a gateway runs (such as ``yu credential load``)
+must come through here. The wrappers enforce:
 
 * **Mandatory timeouts.** Raw :func:`subprocess.run` without a
   ``timeout=`` parameter has bitten us once already — the telegram

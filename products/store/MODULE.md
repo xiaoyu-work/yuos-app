@@ -123,7 +123,7 @@ Only a matching authenticated Root `applied` record with confirmed completion
 can report applied; even the codec helper cannot turn acceptance into success.
 Unknown `/usr` readers still require the separate protected global-impact
 review in top-level OS Approvals (`yu agent serve --open`). The same Root
-controller still refuses changes to the active `yuosd` package.
+controller still refuses changes to the active `yuos-core` package.
 
 The upstream `packagekit` backend/source identifier stays stable, but Debian
 metadata no longer uses a system D-Bus connection or PackageKit daemon.

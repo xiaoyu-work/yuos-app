@@ -15,9 +15,6 @@ audited blast radius:
                           ``stdin=DEVNULL`` so a hung helper can never
                           pin the gateway forever or inherit ambient
                           credentials.
-* :mod:`inbound`       — sender allowlists, in-process rate limiters,
-                          and HMAC signature verification helpers for
-                          gateways that accept inbound traffic.
 * :mod:`atomic`        — ``tmp + fsync + replace + fsync(parent)``
                           atomic file writes for gateway state files
                           (JSONL offsets, PID files, etc).
@@ -33,7 +30,6 @@ from __future__ import annotations
 __all__ = [
     "safe_egress",
     "safe_subprocess",
-    "inbound",
     "atomic",
     "gateway_memory",
     "websocket",

@@ -111,8 +111,8 @@ physical-device and public deployment qualifications are not App privileges.
 | OS App permission-management service | `system.app-permissions` now accepts independently authorized Apps through the existing High-risk `sys.permissions:manage` capability and authenticated owner, not a fixed Settings identity. It can inspect, request restoration and revoke supported permissions; trusted OS approval, target validation and checked retirement remain mandatory. This does not complete GUI permission acquisition or permit App-owned approval. |
 | OS media-player route | Any independently authorized client uses exact observation/control scopes. Root selects the actual signed running GUI instance; its original UI supplies live status and commands. Caller revocation, ambiguous-window refusal, protected media/thumbnail access, real output-only PCM and checked retirement are verified without an owner bus or compatibility-executable identity. |
 | App persistent storage | The OS binds the existing owner/App data partition through exact-App private idmapped views for service Hosts and, after Root registration authorization, task-host ordinary operations. Host/UID replacement does not copy, chown or delete backing files. Calendar reads now use the owner-scoped OS broker service and a bounded read-only helper, not the consumer's private directory; this does not complete installed-App or GUI resource acceptance. |
-| Native Calendar and Clipboard panels | Both identities have real MCP-first package-local native binaries and product-owned Web workflows. Clean OS fixtures verify bounded original read-only panels, normal protected review and checked Host/resource retirement; Agent virtual ABI dependencies replace the Desktop-only applet-provider requirement. Full installed/provider/hardware acceptance remains pending; no new identity, grant or SDK pin is introduced. |
-| Clipboard history service | The [bounded native UI proofs](../products/clipboard/MODULE.md) cover the pinned CopyQ data relay, independent lifetime, two painted synthetic texts, delete/confirmed-clear effects and Restore into an authenticated Root headless display with real plain-text/HTML MIME transfers. Restore spends the original compound rights once; no selection-read union, owner-socket fallback or new collector is introduced. Matching Agent/Desktop 0.2.1 is required for the private OS effect protocol; the public SDK pin is unchanged. Physical display/hardware and full installed/publication acceptance remain separate. The Debian `copyq` dependency is availability only. |
+| Native Calendar and Clipboard panels | Both identities have real MCP-first package-local native binaries and product-owned Web workflows. Clean OS fixtures verify bounded original read-only panels, normal protected review and checked Host/resource retirement; `yuos-core` virtual ABI dependencies replace the Desktop-only applet-provider requirement. Full installed/provider/hardware acceptance remains pending; no new identity, grant or SDK pin is introduced. |
+| Clipboard history service | The [bounded native UI proofs](../products/clipboard/MODULE.md) cover the pinned CopyQ data relay, independent lifetime, two painted synthetic texts, delete/confirmed-clear effects and Restore into an authenticated Root headless display with real plain-text/HTML MIME transfers. Restore spends the original compound rights once; no selection-read union, owner-socket fallback or new collector is introduced. Matching `yuos-core`/`yuos-desktop` 0.2.1 is required for the private OS effect protocol; the public SDK pin is unchanged. Physical display/hardware and full installed/publication acceptance remain separate. The Debian `copyq` dependency is availability only. |
 | Native payload/runtime integration | Actual signed original native programs pass the common Host's software display/resource and checked-retirement lanes. Named auxiliary entries remain independently declared; no default-GUI/MCP grant union is introduced. Physical desktop layout and installed-image qualification remain separate; see [the bounded contract](native-payloads.md). |
 | Settings authority ownership | OS-owned desktop/first-boot policy is preserved. The native UI uses closed Root owner-preference, regional, Network, Bluetooth, Power and Location providers, plus independent file selection. Public config-ID normalization, exact Parent path admission, empty mandatory authority and ungranted optional startup are verified; no App-owned consent or global config mount is added. |
 | Notifications presentation boundary | The published 0.2.1 SDK carries the public presentation contract; config/util stay App-private. Real original popup rendering/reopen, descriptor, mute, durable dismiss/acknowledge, revocation and checked helper/GUI/PAM retirement pass. Root alone owns the desktop delivery consumer, DND and retries; a transport close never acknowledges notification data. |
@@ -426,7 +426,7 @@ packages do not terminate user processes or enable a force-install policy.
 
 `yuos-apps-agent` has no dependency on the desktop set, native graphical App
 packages, Thunderbird or Chromium. On minimal hosts, `--no-install-recommends`
-also avoids optional recommendations from the OS runtime package. Mixed products'
+also avoids optional recommendations from `yuos-core`. Mixed products'
 desktop subpackages depend on the same product's matching headless version;
 unrelated products retain independent versions.
 
@@ -446,24 +446,27 @@ Common safe HTTP/IDNA helpers require Debian `python3-idna (>= 3.3)` and
 `python3-idna (<< 4)` through `yuos-app-support`; consumers do not vendor a
 separate IDNA implementation or install it dynamically.
 
-Apps depend on `yuos-app-runtime-v1 (>= 0.1.0)`, with additional permission, capture,
-media-player and notification service interfaces where required. Only packages
-that call the OS permission-management interface (`yu __app-permissions`), which
-is currently Settings Desktop, depend on `yuos-app-permissions-v1`; ordinary
-desktop packages do not, and their own capability checks remain enforced by the
-runtime. No App package depends on the Yu Agent: an absent Agent only makes the
-optional Ask Yu OS action report its explicit launch error. Native runtime
-library dependencies are computed from the actual installed ELF binaries with
-`dpkg-shlibdeps`. Python/system package mappings remain explicit in the release
-configuration.
+Apps depend on `yuos-app-runtime-v1 (>= 0.1.0)`, provided by the unified
+`yuos-core` package, with additional permission, capture, media-player and
+notification service interfaces where required. Only packages that call the OS
+permission-management interface (`yu __app-permissions`), which is currently
+Settings Desktop, depend on `yuos-app-permissions-v1`; ordinary desktop
+packages do not, and their own capability checks remain enforced by the
+runtime. The system Agent ships integrally inside `yuos-core` rather than as an
+optional package; on headless `yuos-core` installations without the desktop
+Agent UI, invoking the Ask Yu OS overlay reports its explicit launch error.
+Native runtime library dependencies are computed from the actual installed ELF
+binaries with `dpkg-shlibdeps`. Python/system package mappings remain explicit
+in the release configuration.
 These dependencies express public interface availability, never a grant, a
 special caller class or a sandbox exemption.
 The standalone Calendar and Clipboard packages use the OS Calendar and
 clipboard history interfaces respectively. Neither has a hard dependency on
 the full OS Desktop package. The OS retains policy and service
 implementations; App packages install only their own presentation
-binaries/resources. Agent-only Ubuntu/WSL installations can select native App
-packages explicitly, subject to the same GUI resources and permissions.
+binaries/resources. Headless `yuos-core` Ubuntu/WSL installations can select
+native App packages explicitly, subject to the same GUI resources and
+permissions.
 
 Debian trixie does not provide `python3-pptx`. Files therefore owns the explicitly
 SHA256/size-pinned pure `python-pptx` wheel, including its upstream MIT license
@@ -481,8 +484,9 @@ file. App packages do not take ownership from earlier distributions. The
 signed OS and App channels enforce the Yu OS runtime dependency and
 anti-downgrade checks on their own packages.
 
-OS Agent recommends `yuos-apps-agent`; Desktop depends on the headless set,
-the independent graphical packages and Mail's Thunderbird integration.
+`yuos-core` recommends `yuos-apps-agent`; `yuos-desktop` depends on
+`yuos-core`, the headless set, the independent graphical packages and Mail's
+Thunderbird integration.
 `sets` builds only `yuos-apps-agent`. Bootstrap publishes the approved SDK
 artifact and independent App APT packages first, then the OS packages. OS release
 preparation authenticates the App APT indexes and complete selected package

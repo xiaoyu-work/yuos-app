@@ -137,7 +137,7 @@ assertion against the iCalendar organizer; the arguments contain no authority
 or caller bindings. Calendar does not add a CLI operation or a desktop entry
 for this tool.
 
-The shipped Framework App-call contract binds the caller to its signed package
+The shipped `yuos-core` App-call contract binds the caller to its signed package
 and authorizes the target from its own needs, without inheriting Mail grants.
 Built-in App calls do not show an additional OS prompt. Actual end-to-end use
 requires the matching SDK/runtime, Mail's `app_calls` declaration and confirmed
@@ -172,7 +172,7 @@ Installation is build-time staging and requires an explicit non-root `rootdir`.
 It installs files only, not permissions or installed-system hooks.
 
 The binary no longer depends on `yuos-applet-provider`; shared release
-metadata requires the Agent-provided `yuos-calendar-read-v1 (= 1)` interface,
+metadata requires the `yuos-core`-provided `yuos-calendar-read-v1 (= 1)` interface,
 not the Desktop-only applet provider. The OS shell
 neither links this UI nor generates its resources. Native tests
 retain selected-day injection, stale generations, queued refreshes and visible
