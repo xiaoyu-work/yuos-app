@@ -2721,7 +2721,7 @@ impl App {
             "view-grid-active" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#005cfe" stroke-width="1.95" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg>"##,
             "sort" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#465264" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4L4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>"##,
             "search" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7688" stroke-width="2.0" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>"##,
-            "win-min" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="1" y="1" width="22" height="22" stroke="none"/><path d="M5 12L19 12.01" stroke="#525f73" stroke-width="2.2" stroke-linecap="round"/></svg>"##,
+            "win-min" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#525f73" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>"##,
             "win-max" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#525f73" stroke-width="1.9" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>"##,
             "win-close" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#525f73" stroke-width="2.0" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>"##,
             "send-up" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>"##,
@@ -3236,19 +3236,25 @@ impl App {
         .height(Length::Fixed(18.0))
         .padding([0, 4]);
 
-        let min_btn = widget::button::custom(Self::toolbar_svg_icon("win-min", 13))
-            .padding([5, 6])
-            .class(crate::glass::toolbar_icon_button(false))
+        let min_btn = widget::icon::from_name("window-minimize-symbolic")
+            .apply(widget::button::icon)
+            .padding(8)
+            .class(theme::Button::HeaderBar)
+            .icon_size(16)
             .on_press(Message::WindowMinimize);
 
-        let max_btn = widget::button::custom(Self::toolbar_svg_icon("win-max", 13))
-            .padding([5, 6])
-            .class(crate::glass::toolbar_icon_button(false))
+        let max_btn = widget::icon::from_name("window-maximize-symbolic")
+            .apply(widget::button::icon)
+            .padding(8)
+            .class(theme::Button::HeaderBar)
+            .icon_size(16)
             .on_press(Message::WindowToggleMaximize);
 
-        let close_btn = widget::button::custom(Self::toolbar_svg_icon("win-close", 13))
-            .padding([5, 6])
-            .class(crate::glass::toolbar_icon_button(false))
+        let close_btn = widget::icon::from_name("window-close-symbolic")
+            .apply(widget::button::icon)
+            .padding(8)
+            .class(theme::Button::HeaderBar)
+            .icon_size(16)
             .on_press(Message::WindowClose);
 
         row = row

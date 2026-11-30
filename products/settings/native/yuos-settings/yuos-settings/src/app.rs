@@ -985,13 +985,6 @@ impl cosmic::Application for SettingsApp {
             return self.page_container(cosmic::widget::space());
         };
 
-        if let Some(error) = crate::owner_config::failure() {
-            return cosmic::widget::column::with_capacity(2)
-                .spacing(cosmic::theme::spacing().space_s)
-                .push(cosmic::widget::text::body(fl!("owner-preferences-error", detail = error.as_str())))
-                .push(view)
-                .into();
-        }
         container(view).into()
     }
 
