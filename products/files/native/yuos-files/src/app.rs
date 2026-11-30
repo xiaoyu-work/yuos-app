@@ -3236,22 +3236,19 @@ impl App {
         .height(Length::Fixed(18.0))
         .padding([0, 4]);
 
-        let min_btn = widget::icon::from_name("window-minimize-symbolic")
-            .apply(widget::button::icon)
+        let min_btn = widget::button::icon(icon::from_name("window-minimize-symbolic"))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)
             .on_press(Message::WindowMinimize);
 
-        let max_btn = widget::icon::from_name("window-maximize-symbolic")
-            .apply(widget::button::icon)
+        let max_btn = widget::button::icon(icon::from_name("window-maximize-symbolic"))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)
             .on_press(Message::WindowToggleMaximize);
 
-        let close_btn = widget::icon::from_name("window-close-symbolic")
-            .apply(widget::button::icon)
+        let close_btn = widget::button::icon(icon::from_name("window-close-symbolic"))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)

@@ -148,6 +148,11 @@ EXCEPTIONS: dict[str, set[str]] = {
         "imaplib.IMAP4",
         "imaplib.IMAP4_SSL",
     },
+    # AF_UNIX only: Chromium Native Messaging host bridges stdio to the local
+    # owner-only Unix domain socket for yuosd.
+    "products/browser/apps/browser-attached/native_host.py": {
+        "socket.socket",
+    },
 }
 
 
