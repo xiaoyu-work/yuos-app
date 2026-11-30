@@ -1,12 +1,5 @@
 {
-  "web_ui": {"source": "web", "apps": ["calendar", "panel-calendar"]},
-  "apps": ["apps/calendar", "apps/panel-calendar"],
-  "tests": ["native/test_build.py"],
-  "native": {"yuos-applet-calendar": "native/yuos-applet-calendar"},
-  "native_kind": "binary",
-  "native_payload": {"app": "panel-calendar", "program": "yuos-applet-calendar"},
-  "native_assets": {"yuos-applet-calendar": {
-    "Cargo.lock": "native/Cargo.lock", "LICENSE": "native/LICENSE",
-    "app.json": "apps/panel-calendar/app.json"
-  }}
+  "web_ui": {"source": "web", "apps": ["calendar"]},
+  "apps": ["apps/calendar"],
+  "tests": []
 }

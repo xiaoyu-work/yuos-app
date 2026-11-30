@@ -1,25 +1,6 @@
 # Calendar provenance
 
-The `panel-calendar` launcher, manifest and native `yuos-applet-calendar`
-presentation were moved from Yu OS commit
-`bd99720f99ea411df6833d6acccad1bf47d676ee`.
-The native presentation is a Yu OS GPL-3.0-only addition to its COSMIC
-applets fork. That fork originated at `pop-os/cosmic-applets` commit
-`89a149034d06`; its unmodified GPL license is preserved in
-[`native/LICENSE`](native/LICENSE), along with the source SPDX notices.
-
-This repository owns the complete standalone Calendar executable, UI library,
-localization, desktop entry, icon and native build/installer. The OS
-`cosmic-applets` dispatcher no longer links the product or reads its resources.
-The original callback seam now uses the public SDK's fixed, versioned OS
-applet provider. Provider implementation and policy remain OS-owned.
-Calendar does not call another App.
-
-Development links the repository's shared Yu OS toolkit (including its vendored
-iced tree) from [`shared/rust/toolkit`](../../shared/rust/toolkit).
-Its source licenses and origin notices remain in that dependency. The
-[`../../tools/native-patches.toml`](../../tools/native-patches.toml) mapping preserves the original
-desktop workspace's toolkit patches, now carried by the standalone manifest.
-No toolkit or OS authority implementation is copied. Independent native App
-packages depend directly on `yuos-core`, preserving
-identities, user data and the original GPL terms.
+The `calendar` application, manifest, iCalendar invitation parser and Web UI
+were moved from Yu OS without changing the installed `calendar` identity,
+provider scopes or local SQLite layout. The legacy COSMIC panel applet has
+been retired.

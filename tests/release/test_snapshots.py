@@ -795,29 +795,6 @@ def test_real_native_package_local_signed_acceptance(
     })
 
 
-def test_real_panel_elf_and_original_resources_are_preserved(tmp_path, runtime, signing, app):
-    _, sign = runtime
-    installed = ROOT / "build/native-boundary-install/calendar"
-    binary = installed / "usr/bin/yuos-applet-calendar"
-    if not binary.is_file():
-        pytest.skip("Explicit candidate panel installer output is unavailable; this is not a native build substitute")
-    root = app()
-    (root / "bin").mkdir()
-    shutil.copy2(binary, root / "bin/yuos-applet-calendar")
-    shutil.copytree(installed / "usr/share", root / "assets")
-    sign(root, entries=("server.py", "bin/yuos-applet-calendar"))
-    original = snapshots.tree_inventory(root, "amd64")
-    catalog = build(root, tmp_path / "output", runtime, signing, architecture="amd64")
-    archive = tmp_path / "output" / catalog["apps"][0]["artifact"]["file"]
-    extracted = tmp_path / "extracted"
-    snapshots.extract_archive(archive, extracted)
-    assert snapshots.tree_inventory(extracted, "amd64") == original
-    assert (extracted / "bin/yuos-applet-calendar").stat().st_mode & 0o777 == 0o755
-    assert digest(extracted / "bin/yuos-applet-calendar") == digest(binary)
-    assert (extracted / "assets/applications/com.yuos.PanelCalendarButton.desktop").is_file()
-    assert (extracted / "assets/icons/hicolor/scalable/actions/com.yuos.PanelCalendarButton-symbolic.svg").is_file()
-
-
 @pytest.mark.parametrize("name", ["DEBIAN/postinst", "postinst", "../escape", "/absolute", "bad\\path", ".", "a/../b"])
 def test_generic_snapshot_paths_cannot_be_root_hooks_or_escape(name):
     with pytest.raises(ValueError, match="root hooks|Unsafe App-relative path"):

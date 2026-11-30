@@ -404,7 +404,6 @@ def test_additional_gui_declaration_cannot_authorize_dbus_activation(relative, i
 
 @pytest.mark.parametrize("product,gui_entry,selector", [
     ("settings", None, "--gui"), ("files", "applet", "--gui:applet"),
-    ("clipboard", None, "open"),
     ("settings", None, "one literal selector; $(never-executed)"),
 ])
 def test_wrapper_preserves_public_cli_arguments_and_host_error_without_executing_an_app(

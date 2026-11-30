@@ -116,10 +116,6 @@ YuOsApp.ready.then((app) => {
   const view = calendarView(ui, T);
   const { $, key, icon } = view;
   ui.showApp(app);
-  if (app.id === "panel-calendar") {
-    panelCalendar(app, ui, T, view);
-    return;
-  }
   let selectedDay = new Date();
   let month = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), 1);
   let events = [];
@@ -416,84 +412,3 @@ YuOsApp.ready.then((app) => {
   view.hint($("details"), T.select);
   void load();
 });
-
-function panelCalendar(app, ui, T, view) {
-  "use strict";
-  const { $, key } = view;
-  let selected = new Date();
-  let month = new Date(selected.getFullYear(), selected.getMonth(), 1);
-  let selectedEvent = null;
-  let generation = 0;
-  const dateKey = (date) => `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  $("app").classList.add("panel");
-  $("app").style.setProperty("--provider", "var(--c-local)");
-  for (const id of ["provider", "create", "invite", "more-button"]) $(id).hidden = true;
-  $("app-label").hidden = false;
-  $("app-label").textContent = T.panelLabel;
-  $("day-count").textContent = T.readOnly;
-  view.weekdays($("weekdays"), "narrow");
-
-  function renderMonth() {
-    $("month").textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-    $("day-title").textContent = selected.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    const first = view.monthStart(month);
-    ui.replace($("calendar"), Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(first); date.setDate(first.getDate() + index);
-      const cell = ui.node("div", null, {
-        class: `day${key(date) === key(selected) ? " selected" : ""}${date.getMonth() !== month.getMonth() ? " outside" : ""}${key(date) === key(new Date()) ? " today" : ""}`,
-      });
-      const button = ui.node("button", date.getDate(), { type: "button", class: "day-number",
-        "aria-label": date.toLocaleDateString(), "aria-pressed": String(key(date) === key(selected)) });
-      button.onclick = () => { selected = date; void load(); };
-      cell.append(button);
-      return cell;
-    }));
-  }
-  function show(events) {
-    ui.replace($("agenda"), events.length ? events.map((event, index) => view.agendaRow(event, index === selectedEvent, () => {
-      selectedEvent = index;
-      show(events);
-    })) : [ui.node("p", T.noEvents, { class: "empty-note" })]);
-    const event = events[selectedEvent];
-    if (event) ui.replace($("details"), [ui.node("h2", event.title || T.untitled), view.detailGrid(event)]);
-    else view.hint($("details"), T.select);
-  }
-  async function load() {
-    const request = ++generation;
-    selectedEvent = null;
-    renderMonth();
-    $("refresh").disabled = true;
-    $("notice").textContent = "";
-    $("notice").classList.remove("error");
-    ui.replace($("agenda"), [ui.node("p", T.loading, { class: "empty-note" })]);
-    view.hint($("details"), T.select);
-    try {
-      if (!YuOsApp.tool(app, "panel-calendar.day")) throw new Error(T.noDayService);
-      const result = await YuOsApp.call("panel-calendar.day", { date: dateKey(selected) });
-      if (request !== generation) return;
-      if (!Array.isArray(result.events)) throw new Error(T.invalidAgenda);
-      show(result.events);
-    } catch (error) {
-      if (request !== generation) return;
-      $("notice").textContent = `${T.unavailable}: ${error.message}`;
-      $("notice").classList.add("error");
-      ui.replace($("agenda"), [ui.node("p", T.agendaUnavailable, { class: "empty-note" })]);
-    } finally {
-      if (request === generation) $("refresh").disabled = false;
-    }
-  }
-  function move(offset) {
-    month = new Date(month.getFullYear(), month.getMonth() + offset, 1);
-    selected = new Date(month);
-    void load();
-  }
-  $("previous").onclick = () => move(-1);
-  $("next").onclick = () => move(1);
-  $("today").onclick = () => {
-    selected = new Date();
-    month = new Date(selected.getFullYear(), selected.getMonth(), 1);
-    void load();
-  };
-  $("refresh").onclick = load;
-  void load();
-}

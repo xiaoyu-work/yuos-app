@@ -153,7 +153,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
 
 def test_calendar_stage_is_separate_and_preserves_its_manifest(tmp_path):
     assert {"mail", "calendar"} <= set(stage.products())
-    assert stage.stage("calendar", tmp_path) == ["calendar", "panel-calendar"]
+    assert stage.stage("calendar", tmp_path) == ["calendar"]
     app = tmp_path / "usr/lib/yuos/apps/calendar"
     source = ROOT / "products/calendar/apps/calendar"
     assert (app / "app.json").read_bytes() == (source / "app.json").read_bytes()
@@ -763,7 +763,7 @@ def test_terminal_stage_preserves_exec_without_process_services(tmp_path):
     ("maintenance", ["config-editor", "systemd"]),
     ("events-audit", ["event-center", "log"]),
     ("launcher", ["launcher", "yuos-launcher"]),
-    ("clipboard", ["clipboard-manager", "panel-clipboard"]),
+    ("clipboard", ["clipboard-manager"]),
     ("settings", ["accessibility-manager", "audio-manager", "bluetooth-manager", "camera-manager", "display-manager", "desktop-manager", "location-manager", "network-manager", "power-manager", "printer-manager", "user-manager", "yuos-settings"]),
 ])
 def test_broker_products_stage_without_os_services(tmp_path, product, app_ids):
@@ -772,7 +772,7 @@ def test_broker_products_stage_without_os_services(tmp_path, product, app_ids):
     for app_id in app_ids:
         app = tmp_path / "usr/lib/yuos/apps" / app_id
         source = ROOT / "products" / product / "apps" / app_id
-        filenames = (("app.json",) if app_id in ("yuos-launcher", "yuos-store", "yuos-settings", "panel-clipboard") else
+        filenames = (("app.json",) if app_id in ("yuos-launcher", "yuos-store", "yuos-settings") else
                      ("app.json", "main.py", "server.py"))
         for filename in filenames:
             assert (app / filename).read_bytes() == (source / filename).read_bytes()

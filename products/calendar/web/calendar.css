@@ -188,27 +188,3 @@ dialog .toolbar button { height: 26px; padding: 0 14px; border: 0; border-radius
   box-shadow: inset 0 0 0 .5px var(--cal-field); }
 dialog .toolbar button.primary { background: var(--cal-accent); color: #fff; box-shadow: none; }
 dialog .toolbar button.primary:hover { background: var(--cal-accent-strong); }
-
-/* panel-calendar: read-only popup layout */
-.cal-app.panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; max-width: 380px; height: auto; min-height: 100vh; margin: 0 auto; overflow: visible; }
-.panel .side { display: none; }
-.panel .bar { height: auto; flex-wrap: wrap; padding: 12px 10px 0 16px; }
-.panel .bar .title { order: -2; margin: 0; }
-.panel .bar .flex { order: -1; }
-.panel .bar .app-label { order: 9; flex-basis: 100%; padding: 2px 0 6px; }
-.panel .bar .separator { display: none; }
-.panel .bar button { height: 24px; min-width: 24px; }
-.panel .bar button svg { width: 15px; height: 15px; }
-.panel .bar #today { box-shadow: none; }
-.panel .weekdays { border: 0; text-align: center; font-size: 10.5px; font-weight: 600; color: var(--cal-text-3); padding: 0 12px; }
-.panel .weekdays span { padding: 0; }
-.panel .calendar { grid-template-rows: none; padding: 0 12px 10px; flex: none; }
-.panel .calendar .day { border: 0; padding: 1px 0; align-items: center; background: none; }
-.panel .calendar .day.weekend { background: none; }
-.cal-app.panel .calendar .day-number { align-self: center; width: 26px; height: 26px; min-width: 26px; padding: 0; border-radius: 50%; font-size: 12.5px; }
-.cal-app.panel .calendar .today .day-number { background: none; color: var(--cal-accent); }
-.cal-app.panel .calendar .selected .day-number { background: var(--cal-accent); color: #fff; font-weight: 600; }
-.panel .foot { border: 0; min-height: 0; padding: 0 16px; }
-.panel .inspector { border: 0; border-top: .5px solid var(--cal-hair); }
-.panel .day-head { padding-top: 12px; }
-.panel .day-head h3 { font-size: 13px; }

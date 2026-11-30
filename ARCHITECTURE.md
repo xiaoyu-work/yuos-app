@@ -81,7 +81,7 @@ already been published or that every physical device has been exercised.
 | Surface | Owner |
 | --- | --- |
 | `products/mail/` | Standalone headless-capable Yu Mail engine (`email`), Mail AI, three-pane Web UI and desktop launcher; legacy SMTP gateway and Thunderbird tree retired |
-| `products/calendar/` | Local events, Google/Outlook integration, Calendar MCP and the complete native panel UI library/assets |
+| `products/calendar/` | Local events, Google/Outlook integration, Calendar MCP and Web UI |
 | `products/files/` | Complete native Files UI/library/companion, filesystem MCP and private reviewed file plans, owner-scoped Recoll, shared document parsing and SDK AI |
 | `capabilities/document-engine/` | Legacy `doc` facade, manifest, owning-client MCP bridge and tests; explicitly not another business product |
 | `capabilities/storage-sdk/` | Legacy `db` SQLite and `kv` JSON clients, independent MCP/CLI contracts and state; separate from the Storage business product and OS SDK/providers |
@@ -103,7 +103,7 @@ already been published or that every physical device has been exercised.
 | `products/capture/` | Complete native screenshot CLI/MCP/resources and managed GUI status client; portal I/O/UI, session/capture authority and durable output remain OS-owned |
 | `products/media-player/` | Complete native GStreamer UI/MPRIS/MCP/resources; live playback stays product-owned, and owner-bound observation/control authority stays OS-owned |
 | `products/notifications/` | Complete original Layer Shell UI/MCP/config/util and build; explicit signed-GUI presentation IPC resources, durable records, single desktop delivery consumer, shell descriptor and checked cleanup stay OS-owned |
-| `products/clipboard/` | Selection App contract and complete native CopyQ history panel; separate selection/history grants, with policy and Wayland authority OS-owned |
+| `products/clipboard/` | Selection App contract and Web selection UI; policy and Wayland authority stay OS-owned |
 | `products/notification-delivery/` | One-shot ntfy/Pushover/Webhook App sources; durable notification state, DND, delivery leases/retries and the separate Rust ntfy adapter/dispatcher remain OS-owned |
 | `tools/stage.py` | Kind-aware assembly of declared App assets and named shared Python library dependencies |
 | `tools/package_assets.py` | Owner-scoped extra product assets invoked once by canonical staging, without changing common-library ownership |
@@ -199,7 +199,7 @@ commands retain their meaning; capability selection is explicit, never a
 filesystem fallback. Names cannot collide across kinds. Document Engine owns
 `doc`; Storage SDK owns `db` and `kv`; HTTP owns `net`; AI Helpers owns
 `summarize`. Independent App releases select 61 identities across 23 business
-products and four shared-capability groups: 50 Agent and 11 desktop. Native
+products and four shared-capability groups: 50 Agent and 9 desktop. Native
 preparation remains product-only.
 Source completion does not complete shared-state/backend or identity cutovers,
 new UI work, or installed visual/hardware acceptance. Eleven messaging connectors were explicitly
@@ -288,30 +288,10 @@ cross-repository fixtures alone are not production deployment or native
 interactive acceptance. See
 [Storage SDK's dependency contract](capabilities/storage-sdk/MODULE.md#dependency-contracts-and-independent-evolution).
 
-The native Calendar library accepts an `AgendaProvider` callback rather than
-depending on another App. Its independent panel reads the OS Calendar service
-through the public SDK, with policy checks before database access. UI resources
-and build inputs are product-owned; native development uses the verified
-platform's toolkit and SDK. The OS shell does not link the Calendar UI. The
-panel retains its manifest and grants, and Calendar's data and App APT
-ownership do not change.
-
-Clipboard's complete native popup and resources use the same native
-staging/build mechanism. The existing `panel-clipboard` identity owns its
-MCP-first real binary and Web history workflow, separate from
-`clipboard-manager`'s selection UI/grants. Its public SDK client sends closed
-history operations to the OS clipboard service; only Root validates the owner
-endpoint/process and executes CopyQ. The installed native client has no separate
-authorization preflight; the legacy linked shell's optional callback cannot
-bypass actual Root enforcement. History list needs only
-history read; restore additionally requires independently authorized selection
-write. No grants, installed identity, user history or other App state move.
-
 `tools/native_build.py <product> test` is the shared native development/CI runner.
 It uses each product's checked-in lock and the common toolkit patch mapping,
 with generated inputs under `build/<product>-native` and a shared native target
-cache. CI compiles and tests the Calendar and Clipboard libraries
-and the complete Launcher, Editor, Files, Terminal, Store, Settings, Capture,
+cache. CI compiles and tests the complete Launcher, Editor, Files, Terminal, Store, Settings, Capture,
 Media Player and Notifications binaries.
 Notifications keeps its original git toolkit/panel graph, config/util crates
 and optional systemd feature. `native_libraries` explicitly exports those two

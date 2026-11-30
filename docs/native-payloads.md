@@ -1,19 +1,9 @@
 # Package-local native App payloads
 
 This is the producer contract for Editor, Files, Terminal, Launcher, Store,
-Media Player, Capture, Settings, Notifications, Calendar and Clipboard History.
+Media Player, Capture, Settings and Notifications.
 It is not permission to publish or an assertion of
 GUI/resource integration acceptance.
-
-Clipboard History preserves `panel-clipboard` and its `open` desktop selector.
-Its real `bin/yuos-applet-clipboard` serves both the unchanged native popup and
-four manifest-bound history MCP tools. Its original installer exports the
-program name; compatibility preparation replaces that command with the common
-Host launcher while preserving the original ELF, desktop resource and GPL
-license. Root, not the App, executes CopyQ. The history-read tool never acquires
-selection rights; restore and the compound interactive GUI declare selection
-write separately through ordinary OS review/consent. Old grants are never
-silently widened. See [Clipboard](../products/clipboard/MODULE.md).
 
 Each product's `package.json` declares `native_payload.app`, its real
 `program`, and any `auxiliary_programs`. These are build ownership declarations,

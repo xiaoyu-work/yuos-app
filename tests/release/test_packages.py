@@ -41,7 +41,7 @@ def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(archi
             assert app_id not in destination
             destination[app_id] = entry["package"]
     assert len(agent) == 50
-    assert len(desktop) == 11
+    assert len(desktop) == 9
     assert "widget-rail" not in desktop
     assert "mail-ai" not in agent
     assert agent["email"] == "yuos-app-mail"

@@ -25,8 +25,6 @@
   "desktop_dependencies": {
     "mail": [],
     "launcher": [],
-    "calendar": [],
-    "clipboard": ["copyq"],
     "capture": ["xdg-desktop-portal"],
     "media-player": ["pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
     "notifications": [],

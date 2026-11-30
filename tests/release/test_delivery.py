@@ -11,7 +11,7 @@ from release_common import config, package_record
 
 
 @pytest.mark.parametrize(("name", "architecture"), [
-    ("yuos-app-calendar-desktop", "amd64"),
+    ("yuos-app-capture-desktop", "amd64"),
     ("yuos-app-independent-example", "all"),
 ])
 @pytest.mark.parametrize("hook", ["preinst", "postinst", "prerm", "postrm", "config", "triggers"])
@@ -89,7 +89,7 @@ def test_app_installer_cannot_create_debian_metadata(tmp_path):
 
 
 @pytest.mark.parametrize(("name", "architecture", "runtime"), [
-    ("yuos-app-calendar-desktop", "amd64", "binary"),
+    ("yuos-app-capture-desktop", "amd64", "binary"),
     ("yuos-app-independent-example", "all", "python"),
 ])
 def test_manifest_needs_remain_declarations_not_installed_grants(deb, name, architecture, runtime):

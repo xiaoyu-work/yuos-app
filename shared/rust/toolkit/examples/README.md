@@ -1,13 +1,5 @@
 # Examples
 
-## `applet`
-
-Demonstrates how to create an applet.
-
-```sh
-just run applet
-```
-
 ## `application`
 
 Start here as a template for creating an application with libcosmic's application API.
