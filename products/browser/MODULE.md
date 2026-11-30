@@ -13,9 +13,9 @@ against the installed upstream `helium-bin` runtime.
 | `apps/web/app.json` | Existing five-operation CLI and matching MCP schemas |
 | `apps/web/main.py`, `apps/web/server.py` | Headless reads, scraping, screenshots, forms and gated AI summaries |
 | `apps/web/test_main.py` | URL canonicalization, MCP dispatch and existing engine/AI behavior |
-| `apps/browser-attached/` | Attached-browser MCP tools and a compatibility launcher for the OS transport |
+| `apps/browser-attached/` | Attached-browser MCP tools and the canonical Native Messaging host |
 | `extension/` | MV3 service worker, top-frame DOM helpers and native browser chat side panel |
-| `packaging/yuos-browser-host` | Unprivileged executable selecting the versioned OS browser transport |
+| `packaging/yuos-browser-host` | Unprivileged executable launching `apps/browser-attached/native_host.py` |
 | `package.json` | Product-owned staging and test inputs |
 
 Use the immutable platform dependency for SDK/runtime and
@@ -42,10 +42,9 @@ separately approved HTTP path.
 `package.json` binds both `installed_assets` to `browser-attached`. The same
 staging contract used by the independent `yuos-app-browser` Debian package
 installs the complete extension at `/usr/share/yuos/extensions/yuos-agent-browser`
-and the executable `/usr/lib/yuos/yuos-browser-host`. That launcher selects the
-OS-owned `/usr/lib/yuos/browser-native-host.py` with isolated system Python.
-The old package-local `native_host.py` is only a compatibility launcher, not a
-socket server or authority implementation. `yuos-core` supplies the OS browser
+and the executable `/usr/lib/yuos/yuos-browser-host`. That launcher executes the
+canonical `/usr/lib/yuos/apps/browser-attached/native_host.py` with isolated system Python.
+`yuos-core` supplies the OS browser
 bridge directly without a separate virtual package; package dependencies never
 confer an installed App identity or grant.
 No duplicate transport is installed under `/usr/lib/yuos/browser-agent`.

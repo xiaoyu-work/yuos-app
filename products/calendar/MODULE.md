@@ -26,11 +26,10 @@ migration, policy and credential authority. App-owned support comes from
 `bin/yuos-applet-calendar` ELF for GUI and lazy stdio MCP. The compatibility
 command is exported through the common Host, not `cosmic-applets`.
 The binary retains the existing UI and internal `AgendaProvider` seam. Both
-surfaces use the published SDK 0.2.1 generic wire client with the fixed
-`/usr/local/bin/yu __calendar day <year> <month> <day>` OS command and SDK
-`CalendarEvent` records. No Desktop-only applet-provider, other App, raw
-database, user bus or process-global credential override is used.
-The existing read-only `data.db.read:Name(calendar)` provider stays OS-owned.
+surfaces use the published SDK generic wire client to check the read-only
+`data.db.read:Name(calendar)` policy via `/usr/local/bin/yu __policy check data.db.read --name calendar`
+before reading the local SQLite calendar store. No Desktop-only applet-provider, other App,
+user bus or process-global credential override is used.
 Denial and missing/broken service errors remain
 visible. No identity, grant or data partition is merged.
 

@@ -23,7 +23,7 @@ RESOURCES = {
     "manifest.json", "background.js", "content.js",
     "popup.html", "popup.js", "README.md", "icon.png",
 }
-HOST_COMMAND = '#!/bin/sh\nexec /usr/bin/python3 -I /usr/lib/yuos/browser-native-host.py "$@"\n'
+HOST_COMMAND = '#!/bin/sh\nexec /usr/bin/python3 -I /usr/lib/yuos/apps/browser-attached/native_host.py "$@"\n'
 
 
 @pytest.fixture

@@ -49,8 +49,8 @@ The OS-owned
 checks the installed `yuos-app-browser` package assets and configures the
 extension allowlist and Native Messaging registration. The package owns this
 complete directory at `/usr/share/yuos/extensions/yuos-agent-browser` and
-`/usr/lib/yuos/yuos-browser-host`, which executes the OS-owned transport at
-`/usr/lib/yuos/browser-native-host.py` with isolated `/usr/bin/python3`.
+`/usr/lib/yuos/yuos-browser-host`, which executes the canonical Native Messaging host at
+`/usr/lib/yuos/apps/browser-attached/native_host.py` with isolated `/usr/bin/python3`.
 The matching `yuos-core` package supplies the browser bridge transport
 directly; this is transport availability, not an App grant. Independent Browser APT upgrades update the
 extension and its launcher together; the OS registration

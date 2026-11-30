@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/bin/python3 -I /usr/lib/yuos/browser-native-host.py "$@"
+exec /usr/bin/python3 -I /usr/lib/yuos/apps/browser-attached/native_host.py "$@"

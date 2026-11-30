@@ -7,7 +7,7 @@ use yuos_sdk::mcp::{App, AppError, CallContext, Tool, ToolResult};
 use jiff::civil::Date;
 use serde_json::{Value, json};
 
-use crate::service::Client;
+use crate::service::{Client, event_to_value};
 
 struct Day(Client);
 
@@ -36,8 +36,11 @@ impl Tool for Day {
             biased;
             _ = context.cancelled() => ToolResult::error("Calendar call cancelled or deadline exceeded."),
             result = self.0.calendar_day(day) => match result {
-                Ok(events) => ToolResult::structured(json!({"date": day.to_string(), "events": events}))
-                    .unwrap_or_else(|error| ToolResult::error(error.to_string())),
+                Ok(events) => {
+                    let events: Vec<Value> = events.iter().map(event_to_value).collect();
+                    ToolResult::structured(json!({"date": day.to_string(), "events": events}))
+                        .unwrap_or_else(|error| ToolResult::error(error.to_string()))
+                }
                 Err(error) => ToolResult::error(error),
             },
         }

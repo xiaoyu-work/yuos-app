@@ -16,7 +16,7 @@ import json, sys
 from pathlib import Path
 root = Path(__file__).parent
 control = json.loads((root / "response.json").read_text())
-assert sys.argv[1:] == ["--wire=1", "__calendar", "day", "2032", "2", "29"], sys.argv
+assert sys.argv[1:] == ["--wire=1", "__policy", "check", "data.db.read", "--name", "calendar"], sys.argv
 with (root / "calls.jsonl").open("a") as out:
     out.write(json.dumps(sys.argv[1:]) + "\n")
 print(json.dumps(control["response"]))
