@@ -383,13 +383,18 @@ impl Page {
     pub fn update(&mut self, message: Message) -> Task<app::Message> {
         match message {
             Message::RandrResult(result) => {
+                let mut is_restore = false;
                 if let Ok(value) = result.as_ref() {
-                    self.backup_token = value["backup_token"]
-                        .as_str()
-                        .filter(|token| {
-                            token.len() == 32 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
-                        })
-                        .map(str::to_owned);
+                    is_restore = value["restored"].as_bool() == Some(true);
+                    if !is_restore && self.dialog.is_some() {
+                        self.backup_token = value["backup_token"]
+                            .as_str()
+                            .filter(|token| {
+                                token.len() == 32
+                                    && token.bytes().all(|byte| byte.is_ascii_hexdigit())
+                            })
+                            .map(str::to_owned);
+                    }
                 }
                 if let Some(Err(why)) = Arc::into_inner(result) {
                     tracing::error!(why = why.to_string(), "cosmic-randr error");
@@ -422,27 +427,86 @@ impl Page {
                         }
                     }
                 }
+                if is_restore || self.randr_handle.is_none() {
+                    return page::Page::on_enter(self).map(app::Message::PageMessage);
+                }
             }
 
             Message::DialogCancel => {
-                self.dialog = None;
+                let revert = self.dialog.take();
                 self.dialog_countdown = 0;
-                let Some(token) = self.backup_token.take() else {
-                    yuos_settings_provider_client::refused(
-                        "No confirmed OS display rollback receipt is available; refresh before retrying.",
-                    );
-                    return Task::none();
-                };
-                return cosmic::Task::future(async move {
-                    let result = yuos_settings_provider_client::call_async(
-                        "display",
-                        "restore",
-                        vec!["--token".into(), token, "--confirm".into()],
-                    )
-                    .await
-                    .map_err(std::io::Error::other);
-                    app::Message::from(Message::RandrResult(Arc::new(result)))
-                });
+                if let Some((canceller, handle)) = self.randr_handle.take() {
+                    _ = canceller.send(());
+                    handle.abort();
+                }
+                match revert {
+                    Some(Randr::Scale(old_scale)) => {
+                        self.config.scale = old_scale;
+                        if let Some(output) = self.list.outputs.get_mut(self.active_display) {
+                            output.scale = f64::from(old_scale) / 100.0;
+                        }
+                        let selected_scale = DPI_SCALES
+                            .iter()
+                            .position(|scale| self.config.scale <= *scale)
+                            .unwrap_or(DPI_SCALES.len() - 1);
+                        self.adjusted_scale =
+                            ((self.config.scale % 25).min(20) as f32 / 5.0).round() as u32 * 5;
+                        self.cache.scale_selected =
+                            Some(if self.adjusted_scale != 0 && selected_scale > 0 {
+                                selected_scale - 1
+                            } else {
+                                selected_scale
+                            });
+                    }
+                    Some(Randr::Resolution(width, height)) => {
+                        self.config.resolution = Some((width, height));
+                        self.cache.resolution_selected = self
+                            .cache
+                            .modes
+                            .keys()
+                            .rev()
+                            .position(|&res| res == (width, height));
+                    }
+                    Some(Randr::RefreshRate(rate)) => {
+                        self.config.refresh_rate = Some(rate);
+                    }
+                    Some(Randr::Toggle(enable)) => {
+                        if let Some(output) = self.list.outputs.get_mut(self.active_display) {
+                            output.enabled = enable;
+                        }
+                    }
+                    Some(Randr::Transform(transform)) => {
+                        if let Some(output) = self.list.outputs.get_mut(self.active_display) {
+                            output.transform = Some(transform);
+                        }
+                        self.cache.orientation_selected = match transform {
+                            Transform::Normal => Some(0),
+                            Transform::Rotate90 => Some(1),
+                            Transform::Rotate180 => Some(2),
+                            _ => Some(3),
+                        };
+                    }
+                    _ => {}
+                }
+                if let Some(token) = self.backup_token.take() {
+                    return cosmic::Task::future(async move {
+                        let result = yuos_settings_provider_client::call_async(
+                            "display",
+                            "restore",
+                            vec!["--token".into(), token, "--confirm".into()],
+                        )
+                        .await
+                        .map_err(std::io::Error::other);
+                        app::Message::from(Message::RandrResult(Arc::new(result)))
+                    });
+                }
+                if let (Some(revert_request), Some(output)) = (
+                    revert,
+                    self.list.outputs.get(self.active_display).cloned(),
+                ) {
+                    return self.exec_randr(&output, revert_request);
+                }
+                return page::Page::on_enter(self).map(app::Message::PageMessage);
             }
 
             Message::DialogComplete => {
@@ -562,7 +626,9 @@ impl Page {
             Message::Update { randr } => {
                 match Arc::into_inner(randr) {
                     Some(Ok(outputs)) => {
-                        self.update_displays(outputs);
+                        if self.dialog.is_none() {
+                            self.update_displays(outputs);
+                        }
                     }
 
                     Some(Err(why)) => {
@@ -684,7 +750,7 @@ impl Page {
         self.config.refresh_rate = None;
         self.config.resolution = None;
         self.config.vrr = output.adaptive_sync;
-        self.config.scale = (output.scale * 100.0) as u32;
+        self.config.scale = (output.scale * 100.0).round() as u32;
 
         self.cache.modes.clear();
         self.cache.refresh_rates.clear();
@@ -956,17 +1022,27 @@ impl Page {
 
     /// Set the scale of the active display.
     pub fn set_scale(&mut self, option: usize) -> Task<app::Message> {
-        let Some(output) = self.list.outputs.get(self.active_display) else {
+        let Some(output) = self.list.outputs.get_mut(self.active_display) else {
             return Task::none();
         };
 
         let mut tasks = Vec::with_capacity(2);
 
         let scale = (option * 25 + 50) as u32 + self.adjusted_scale.min(20);
+        let revert_request = match self.dialog {
+            Some(Randr::Scale(old_scale)) => Randr::Scale(old_scale),
+            _ => Randr::Scale(self.config.scale),
+        };
+        let request = Randr::Scale(scale);
 
         self.cache.scale_selected = Some(option);
-        self.config.scale = scale;
-        tasks.push(self.exec_randr(output, Randr::Scale(scale)));
+        if self.config.scale != scale {
+            self.config.scale = scale;
+            output.scale = f64::from(scale) / 100.0;
+            let output = &self.list.outputs[self.active_display];
+            tasks.push(self.exec_randr(output, request));
+            tasks.push(self.set_dialog(revert_request, &request));
+        }
         Task::batch(tasks)
     }
 
