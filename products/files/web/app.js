@@ -218,7 +218,10 @@ YuOsApp.ready.then((app) => {
           command === "recent" ? display : report, notice);
       }
     };
-    actions.append(button);
+    if (["index", "status", "configure"].includes(command)) {
+      document.querySelector("#index-actions").append(button);
+      document.querySelector("#index-options").hidden = false;
+    } else actions.append(button);
   }
   ui.allTools(document.querySelector("#more"), app, (value) => ui.output(document.querySelector("#result"), value), defaults);
   if (app.id === "docs") {
