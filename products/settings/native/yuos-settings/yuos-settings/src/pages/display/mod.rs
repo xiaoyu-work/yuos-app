@@ -256,9 +256,13 @@ impl page::Page<crate::pages::Message> for Page {
         }
 
         let (cancel, cancelled) = oneshot::channel::<()>();
+        let dialog_active = self.dialog.is_some();
         let (task, handle) = Task::stream(stream::channel(
             1,
-            |mut emitter: futures::channel::mpsc::Sender<pages::Message>| async move {
+            move |mut emitter: futures::channel::mpsc::Sender<pages::Message>| async move {
+                if !dialog_active {
+                    crate::display_settings::sync_owner_hypr_from_current_idle().await;
+                }
                 let poll = async move {
                     loop {
                         if emitter.send(on_enter().await).await.is_err() {
@@ -427,7 +431,7 @@ impl Page {
                         }
                     }
                 }
-                if is_restore || self.randr_handle.is_none() {
+                if is_restore || (self.dialog.is_none() && self.randr_handle.is_none()) {
                     return page::Page::on_enter(self).map(app::Message::PageMessage);
                 }
             }
@@ -624,11 +628,12 @@ impl Page {
             }
 
             Message::Update { randr } => {
+                if self.dialog.is_some() {
+                    return Task::none();
+                }
                 match Arc::into_inner(randr) {
                     Some(Ok(outputs)) => {
-                        if self.dialog.is_none() {
-                            self.update_displays(outputs);
-                        }
+                        self.update_displays(outputs);
                     }
 
                     Some(Err(why)) => {

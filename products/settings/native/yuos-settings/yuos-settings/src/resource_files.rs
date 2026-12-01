@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 async fn call(action: &str, request: Value) -> Result<Value, String> {
-    let input = serde_json::to_vec(&request).map_err(yuos_settings_provider_client::refused)?;
+    let input = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
     yuos_sdk::yu_call_json_async_with_stdin_binary(
         "/usr/local/bin/yu",
         "filesystem",
@@ -15,15 +15,13 @@ async fn call(action: &str, request: Value) -> Result<Value, String> {
         &input,
     )
     .await
-    .map_err(yuos_settings_provider_client::refused)
+    .map_err(|error| error.to_string())
 }
 
 fn path(path: &Path) -> Result<&str, String> {
     path.to_str()
         .filter(|value| path.is_absolute() && !value.contains('\0'))
-        .ok_or_else(|| {
-            yuos_settings_provider_client::refused("resource path must be absolute UTF-8")
-        })
+        .ok_or_else(|| "resource path must be absolute UTF-8".to_string())
 }
 
 pub async fn read_text(source: &Path) -> Result<String, String> {
@@ -35,12 +33,9 @@ pub async fn read_text(source: &Path) -> Result<String, String> {
     }
     let source = path(source)?;
     let value = call("read", json!({"action":"read","path":source})).await?;
-    let result: Read =
-        serde_json::from_value(value).map_err(yuos_settings_provider_client::refused)?;
+    let result: Read = serde_json::from_value(value).map_err(|error| error.to_string())?;
     if result.path != source {
-        return Err(yuos_settings_provider_client::refused(
-            "OS file read returned a different resource",
-        ));
+        return Err("OS file read returned a different resource".to_string());
     }
     Ok(result.content)
 }
@@ -58,12 +53,9 @@ pub async fn write_text(target: &Path, content: &str) -> Result<(), String> {
         json!({"action":"write","path":target,"content":content}),
     )
     .await?;
-    let result: Written =
-        serde_json::from_value(value).map_err(yuos_settings_provider_client::refused)?;
+    let result: Written = serde_json::from_value(value).map_err(|error| error.to_string())?;
     if result.path != target || usize::try_from(result.bytes).ok() != Some(content.len()) {
-        return Err(yuos_settings_provider_client::refused(
-            "OS file write did not confirm the requested resource and bytes",
-        ));
+        return Err("OS file write did not confirm the requested resource and bytes".to_string());
     }
     Ok(())
 }

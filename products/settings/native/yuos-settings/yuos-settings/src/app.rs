@@ -256,6 +256,10 @@ impl cosmic::Application for SettingsApp {
             cosmic::command::set_theme(crate::owner_config::theme()
                 .unwrap_or_else(|_| cosmic::theme::system_preference())),
             app.activate_page(active_id),
+            cosmic::Task::future(async {
+                crate::display_settings::sync_owner_hypr_from_current_idle().await;
+            })
+            .discard(),
         ]);
         (app, task)
     }
