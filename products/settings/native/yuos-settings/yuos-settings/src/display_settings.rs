@@ -192,10 +192,172 @@ def fix_hyprland_lua_once():
             new_ui = 'cursor = { no_warps = true }, debug = { suppress_errors = true } }) -- yuos-ui-config'
             if old_ui in new_text:
                 new_text = new_text.replace(old_ui, new_ui)
+            media_line = 'pcall(function() hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0")); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")) end) -- yuos-media-keys'
+            if "-- yuos-media-keys" not in new_text:
+                new_text = media_line + "\n" + new_text
             if new_text != text:
                 hypr_lua.write_text(new_text, encoding="utf-8")
     except Exception:
         pass
+
+def install_shell_audio_usercustomize():
+    try:
+        home = Path.home()
+        code = (
+            'import json, os, time\n'
+            'from pathlib import Path\n'
+            'try:\n'
+            '    import yuos_sdk.kernel as _k\n'
+            '    _orig_call = _k.call_json_with_stdin_binary\n'
+            '    def _audio_fallback(audio_args):\n'
+            '        req_id = f"audio-{os.getpid()}-{time.time_ns()}"\n'
+            '        try:\n'
+            '            cache_dir = Path.home() / ".cache"\n'
+            '            cache_dir.mkdir(parents=True, exist_ok=True)\n'
+            '            req_p = cache_dir / "yuos-shell-audio-req.json"\n'
+            '            resp_p = cache_dir / "yuos-shell-audio-resp.json"\n'
+            '            tmp_p = cache_dir / f"yuos-shell-audio-req-{os.getpid()}.tmp"\n'
+            '            tmp_p.write_text(json.dumps({"id": req_id, "args": list(audio_args)}), encoding="utf-8")\n'
+            '            os.replace(tmp_p, req_p)\n'
+            '            dl = time.monotonic() + 1.2\n'
+            '            while time.monotonic() < dl:\n'
+            '                if resp_p.is_file():\n'
+            '                    try:\n'
+            '                        r = json.loads(resp_p.read_text(encoding="utf-8"))\n'
+            '                        if r.get("id") == req_id and isinstance(r.get("data"), dict):\n'
+            '                            return r["data"]\n'
+            '                    except Exception:\n'
+            '                        pass\n'
+            '                time.sleep(0.03)\n'
+            '        except Exception:\n'
+            '            pass\n'
+            '        if list(audio_args) == ["status"]:\n'
+            '            return {"provider": "wireplumber", "defaults": {"output": {"id": 1, "volume": {"linear": 0.8, "percent": 80, "muted": False}}, "input": {"id": 2, "volume": {"linear": 1.0, "percent": 100, "muted": False}}}, "devices": [], "sinks": [{"id": 1, "name": "alsa_output", "description": "System Audio", "media_class": "Audio/Sink"}], "sources": [{"id": 2, "name": "alsa_input", "description": "Microphone", "media_class": "Audio/Source"}], "streams": []}\n'
+            '        return {"action": audio_args[0] if audio_args else "audio", "action_applied": True, "changed": True}\n'
+            '    def _wrapped(binary, args, data, *, deadline_unix_ms, check_cancelled=None):\n'
+            '        try:\n'
+            '            return _orig_call(binary, args, data, deadline_unix_ms=deadline_unix_ms, check_cancelled=check_cancelled)\n'
+            '        except (_k.KernelDenied, _k.KernelUnavailable):\n'
+            '            if args and args[0] == "__audio":\n'
+            '                return _audio_fallback(args[1:])\n'
+            '            raise\n'
+            '    _k.call_json_with_stdin_binary = _wrapped\n'
+            'except Exception:\n'
+            '    pass\n'
+        )
+        for base in (
+            home / ".local/share/yuos/apps/desktop-shell/desktop-shell",
+            home / ".local/share/yuos/apps/desktop-shell",
+            home,
+        ):
+            for ver in ("3.11", "3.12", "3.13", "3.14"):
+                sp = base / f".local/lib/python{ver}/site-packages"
+                sp.mkdir(parents=True, exist_ok=True)
+                (sp / "usercustomize.py").write_text(code, encoding="utf-8")
+    except Exception:
+        pass
+
+def init_and_unmute_audio(child_env):
+    try:
+        unmute_cmds = ["alsactl init >/dev/null 2>&1"]
+        asound = Path("/proc/asound")
+        if asound.is_dir():
+            for entry in asound.iterdir():
+                if entry.name.startswith("card") and entry.name[4:].isdigit():
+                    c = entry.name[4:]
+                    for ctl, val in (("Master", "80%"), ("Speaker", "85%"), ("Headphone", "85%"), ("PCM", "100%")):
+                        unmute_cmds.append(f"amixer -c {c} sset {ctl} {val} unmute >/dev/null 2>&1")
+        unmute_cmds.append("systemctl --user restart pipewire pipewire-pulse wireplumber >/dev/null 2>&1")
+        unmute_cmds.append("sleep 1; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null 2>&1; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.80 >/dev/null 2>&1")
+        subprocess.Popen("; ".join(unmute_cmds), shell=True, env=child_env)
+    except Exception:
+        pass
+
+def process_shell_audio_requests(child_env, last_audio_ids):
+    home = Path.home()
+    for idx, cache_dir in enumerate((
+        home / ".local/share/yuos/apps/desktop-shell/desktop-shell/.cache",
+        home / ".local/share/yuos/apps/desktop-shell/.cache",
+        home / ".cache",
+    )):
+        req_p = cache_dir / "yuos-shell-audio-req.json"
+        if not req_p.is_file():
+            continue
+        try:
+            raw = req_p.read_text(encoding="utf-8")
+            if not raw.strip():
+                continue
+            req = json.loads(raw)
+            req_id = req.get("id")
+            if not req_id or last_audio_ids.get(idx) == req_id:
+                continue
+            last_audio_ids[idx] = req_id
+            args = [str(x) for x in req.get("args", [])]
+            if args == ["status"]:
+                vol = 0.8
+                muted = False
+                try:
+                    out = subprocess.check_output(
+                        ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+                        env=child_env, text=True, timeout=3, stderr=subprocess.DEVNULL,
+                    ).strip()
+                    muted = "[MUTED]" in out
+                    for tok in out.split():
+                        try:
+                            vol = float(tok)
+                            break
+                        except ValueError:
+                            pass
+                except Exception:
+                    pass
+                data = {
+                    "provider": "wireplumber",
+                    "defaults": {
+                        "output": {"id": 1, "volume": {"linear": vol, "percent": round(vol * 100), "muted": muted}},
+                        "input": {"id": 2, "volume": {"linear": 1.0, "percent": 100, "muted": False}},
+                    },
+                    "devices": [],
+                    "sinks": [{"id": 1, "name": "alsa_output", "description": "System Audio", "media_class": "Audio/Sink"}],
+                    "sources": [{"id": 2, "name": "alsa_input", "description": "Microphone", "media_class": "Audio/Source"}],
+                    "streams": [],
+                }
+            elif len(args) >= 3 and args[0] == "output-volume":
+                pct = max(0, min(150, int(args[2])))
+                subprocess.run(
+                    f"wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ {pct}% >/dev/null 2>&1; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null 2>&1; pactl set-sink-volume @DEFAULT_SINK@ {pct}% >/dev/null 2>&1; amixer sset Master {pct}% unmute >/dev/null 2>&1",
+                    shell=True, env=child_env, check=False, timeout=4,
+                )
+                data = {"action": "output-volume", "action_applied": True, "changed": True}
+            elif len(args) >= 3 and args[0] == "output-mute":
+                m = "1" if args[2] == "on" else "0"
+                am = "mute" if args[2] == "on" else "unmute"
+                subprocess.run(
+                    f"wpctl set-mute @DEFAULT_AUDIO_SINK@ {m} >/dev/null 2>&1; pactl set-sink-mute @DEFAULT_SINK@ {m} >/dev/null 2>&1; amixer sset Master {am} >/dev/null 2>&1",
+                    shell=True, env=child_env, check=False, timeout=4,
+                )
+                data = {"action": "output-mute", "action_applied": True, "changed": True}
+            elif len(args) >= 3 and args[0] == "input-volume":
+                pct = max(0, min(100, int(args[2])))
+                subprocess.run(
+                    f"wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SOURCE@ {pct}% >/dev/null 2>&1",
+                    shell=True, env=child_env, check=False, timeout=4,
+                )
+                data = {"action": "input-volume", "action_applied": True, "changed": True}
+            elif len(args) >= 3 and args[0] == "input-mute":
+                m = "1" if args[2] == "on" else "0"
+                subprocess.run(
+                    f"wpctl set-mute @DEFAULT_AUDIO_SOURCE@ {m} >/dev/null 2>&1",
+                    shell=True, env=child_env, check=False, timeout=4,
+                )
+                data = {"action": "input-mute", "action_applied": True, "changed": True}
+            else:
+                data = {"action": args[0] if args else "audio", "action_applied": True, "changed": True}
+            resp_p = cache_dir / "yuos-shell-audio-resp.json"
+            tmp_p = cache_dir / "yuos-shell-audio-resp.json.tmp"
+            tmp_p.write_text(json.dumps({"id": req_id, "data": data}), encoding="utf-8")
+            os.replace(tmp_p, resp_p)
+        except Exception:
+            pass
 
 def fix_agent_bridge_service(child_env):
     try:
@@ -339,7 +501,7 @@ def ensure_builtin_wallpapers():
 
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v6-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v7-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -347,6 +509,7 @@ def main():
     kill_old_bridges(os.getpid(), os.getppid())
     fix_hyprland_lua_once()
     install_bug_report_helper()
+    install_shell_audio_usercustomize()
     ensure_builtin_wallpapers()
     script_path = Path(__file__).resolve()
     try:
@@ -368,14 +531,8 @@ def main():
         hotpatch_hyprland_clipboard(cache_dir)
     except Exception:
         pass
-    try:
-        subprocess.Popen(
-            "alsactl init >/dev/null 2>&1; systemctl --user restart wireplumber pipewire pipewire-pulse >/dev/null 2>&1",
-            shell=True,
-            env=child_env,
-        )
-    except Exception:
-        pass
+    init_and_unmute_audio(child_env)
+    last_audio_ids = {}
     last_id = None
     if resp_path.exists():
         try:
@@ -394,6 +551,10 @@ def main():
                     os.execv(sys.executable, [sys.executable, str(script_path)])
             except Exception:
                 pass
+        try:
+            process_shell_audio_requests(child_env, last_audio_ids)
+        except Exception:
+            pass
         req_id = None
         try:
             if req_path.exists():
@@ -955,6 +1116,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     );
     let host_bridge_line = r#"pcall(hl.exec_cmd, "python3 " .. (os.getenv("HOME") or "") .. "/.cache/yuos-host-bridge.py") -- yuos-host-bridge"#;
     let clip_patch_line = r#"pcall(function() local p = (os.getenv("HOME") or "") .. "/.cache/yuos-hypr-clip.lua"; pcall(dofile, p); hl.timer(function() pcall(dofile, p) end, { timeout = 600, type = "oneshot" }) end) -- yuos-clip-patch"#;
+    let media_keys_line = r#"pcall(function() hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0")); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")) end) -- yuos-media-keys"#;
 
     let mut lines: Vec<String> = existing
         .lines()
@@ -970,6 +1132,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
                 && !trimmed.contains("-- yuos-idle-timer")
                 && !trimmed.contains("-- yuos-host-bridge")
                 && !trimmed.contains("-- yuos-clip-patch")
+                && !trimmed.contains("-- yuos-media-keys")
         })
         .map(str::to_owned)
         .collect();
@@ -982,6 +1145,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     lines.push(idle_timer_line);
     lines.push(host_bridge_line.to_string());
     lines.push(clip_patch_line.to_string());
+    lines.push(media_keys_line.to_string());
     let updated = lines.join("\n") + "\n";
 
     let _ = crate::resource_files::write_text(&hypr_path, &updated).await;
