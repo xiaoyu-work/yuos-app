@@ -182,14 +182,25 @@ def hotpatch_hyprland_clipboard(cache_dir):
         except Exception:
             pass
 
+def fix_hyprland_lua_once():
+    try:
+        hypr_lua = Path.home() / ".config/hypr/hyprland.lua"
+        if hypr_lua.is_file():
+            text = hypr_lua.read_text(encoding="utf-8", errors="ignore")
+            if 'type = "once"' in text:
+                hypr_lua.write_text(text.replace('type = "once"', 'type = "oneshot"'), encoding="utf-8")
+    except Exception:
+        pass
+
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v3-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v4-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
     kill_old_bridges(os.getpid(), os.getppid())
+    fix_hyprland_lua_once()
     script_path = Path(__file__).resolve()
     try:
         script_mtime = script_path.stat().st_mtime
@@ -201,7 +212,7 @@ def main():
     resp_path = cache_dir / "yuos-agent-resp.json"
     tmp_path = cache_dir / "yuos-agent-resp.json.tmp"
     child_env = dict(os.environ)
-    for k in ("YUOS_SESSION", "YUOS_APP_ID", "YUOS_MCP_SERVER"):
+    for k in ("YUOS_SESSION", "YUOS_APP_ID", "YUOS_MCP_SERVER", "YUOS_SANDBOX", "YUOS_APP_GUI"):
         child_env.pop(k, None)
     child_env["YUOS_PERMS_MODE"] = "permissive"
     child_env["HOME"] = str(Path.home())
@@ -244,24 +255,58 @@ def main():
                     req_id = req.get("id")
                     if req_id and req_id != last_id:
                         last_id = req_id
-                        argv = [str(x) for x in req.get("argv", [])]
-                        stdin_str = req.get("stdin")
-                        res = subprocess.run(
-                            ["/usr/local/bin/yu", "agent", "setup", *argv],
-                            input=stdin_str,
-                            capture_output=True,
-                            text=True,
-                            timeout=45,
-                            env=child_env,
-                        )
-                        out = {
-                            "id": req_id,
-                            "ok": res.returncode == 0,
-                            "stdout": res.stdout,
-                            "stderr": res.stderr,
-                        }
-                        tmp_path.write_text(json.dumps(out), encoding="utf-8")
-                        os.replace(tmp_path, resp_path)
+                        action = req.get("action", "agent_setup")
+                        if action == "spawn_detached":
+                            prog = str(
+                                req.get("program")
+                                or "/usr/lib/yuos/apps/yuos-settings/bin/yuos-settings"
+                            )
+                            argv = [str(x) for x in req.get("argv", ["--gui"])]
+                            spawn_env = dict(child_env)
+                            spawn_env["YUOS_HOST_DIRECT"] = "1"
+                            spawn_env["YUOS_PERMS_MODE"] = "permissive"
+                            spawn_env["HOME"] = str(Path.home())
+                            data_dir = Path.home() / ".local/share/yuos/apps/yuos-settings"
+                            data_dir.mkdir(parents=True, exist_ok=True)
+                            spawn_env["YUOS_DATA_DIR"] = str(data_dir)
+                            spawn_env["YUOS_SESSION"] = str(
+                                req.get("session") or f"host-direct-settings-{os.getpid()}"
+                            )
+                            subprocess.Popen(
+                                [prog, *argv],
+                                env=spawn_env,
+                                stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                start_new_session=True,
+                            )
+                            out = {
+                                "id": req_id,
+                                "ok": True,
+                                "stdout": "spawned",
+                                "stderr": "",
+                            }
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        else:
+                            argv = [str(x) for x in req.get("argv", [])]
+                            stdin_str = req.get("stdin")
+                            res = subprocess.run(
+                                ["/usr/local/bin/yu", "agent", "setup", *argv],
+                                input=stdin_str,
+                                capture_output=True,
+                                text=True,
+                                timeout=45,
+                                env=child_env,
+                            )
+                            out = {
+                                "id": req_id,
+                                "ok": res.returncode == 0,
+                                "stdout": res.stdout,
+                                "stderr": res.stderr,
+                            }
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
         except subprocess.TimeoutExpired:
             if req_id:
                 out = {
@@ -329,6 +374,86 @@ fn current_idle_lock_ms() -> Option<u32> {
         })
         .unwrap_or_default()
         .screen_off_time
+}
+
+pub fn is_sandboxed_process() -> bool {
+    if std::env::var_os("YUOS_HOST_DIRECT").is_some() {
+        return false;
+    }
+    std::env::var_os("YUOS_SANDBOX").is_some()
+        || std::env::var_os("HOME")
+            .is_some_and(|h| h.to_string_lossy().contains("/.local/share/yuos/apps/"))
+}
+
+pub fn relaunch_on_host_if_sandboxed() -> bool {
+    if !is_sandboxed_process() {
+        unsafe { std::env::set_var("YUOS_HOST_DIRECT", "1") };
+        return false;
+    }
+    let Some(home) = owner_home() else {
+        return false;
+    };
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return false;
+    };
+    rt.block_on(async move {
+        ensure_host_bridge_running().await;
+        let mut argv: Vec<String> = std::env::args().skip(1).collect();
+        if !argv.iter().any(|a| a == "--gui" || a.starts_with("--gui:")) {
+            argv.insert(0, "--gui".to_string());
+        }
+        let session = std::env::var("YUOS_SESSION").unwrap_or_default();
+        let req_id = format!(
+            "relaunch-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0)
+        );
+        let req_path = home.join(".cache/yuos-agent-req.json");
+        let resp_path = home.join(".cache/yuos-agent-resp.json");
+        let req_body = serde_json::json!({
+            "id": req_id,
+            "action": "spawn_detached",
+            "program": "/usr/lib/yuos/apps/yuos-settings/bin/yuos-settings",
+            "argv": argv,
+            "session": session,
+        })
+        .to_string();
+        if crate::resource_files::write_text(&req_path, &req_body)
+            .await
+            .is_err()
+        {
+            trigger_hypr_reload().await;
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            ensure_host_bridge_running().await;
+            if crate::resource_files::write_text(&req_path, &req_body)
+                .await
+                .is_err()
+            {
+                return false;
+            }
+        }
+        for step in 0..40u32 {
+            tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+            if let Ok(raw) = crate::resource_files::read_text(&resp_path).await {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+                    if v.get("id").and_then(|x| x.as_str()) == Some(req_id.as_str()) {
+                        return v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+                    }
+                }
+            }
+            if step == 4 || step == 15 {
+                ensure_host_bridge_running().await;
+                trigger_hypr_reload().await;
+            }
+        }
+        false
+    })
 }
 
 pub async fn sync_owner_hypr_from_current_idle() {
@@ -476,7 +601,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
         "pcall(function() _G.__yuos_idle_ts = os.time(); _G.__yuos_cx, _G.__yuos_cy = -1, -1; if not _G.__yuos_kb_hooked then _G.__yuos_kb_hooked = true; hl.on(\"input.keyboard.key\", function() _G.__yuos_idle_ts = os.time() end) end; hl.timer(function() local p = hl.get_cursor_pos(); if p and (p.x ~= _G.__yuos_cx or p.y ~= _G.__yuos_cy) then _G.__yuos_cx, _G.__yuos_cy = p.x, p.y; _G.__yuos_idle_ts = os.time() end; local limit = {idle_limit_sec}; local idle = os.time() - (_G.__yuos_idle_ts or os.time()); if limit <= 0 or idle < limit then pcall(hl.dispatch, hl.dsp.force_idle(0)) elseif idle >= limit and idle < limit + 25 then pcall(hl.dispatch, hl.dsp.force_idle(185)) end end, {{ timeout = 15000, type = \"repeat\" }}) end) -- yuos-idle-timer"
     );
     let host_bridge_line = r#"pcall(hl.exec_cmd, "python3 " .. (os.getenv("HOME") or "") .. "/.cache/yuos-host-bridge.py") -- yuos-host-bridge"#;
-    let clip_patch_line = r#"pcall(function() local p = (os.getenv("HOME") or "") .. "/.cache/yuos-hypr-clip.lua"; pcall(dofile, p); hl.timer(function() pcall(dofile, p) end, { timeout = 600, type = "once" }) end) -- yuos-clip-patch"#;
+    let clip_patch_line = r#"pcall(function() local p = (os.getenv("HOME") or "") .. "/.cache/yuos-hypr-clip.lua"; pcall(dofile, p); hl.timer(function() pcall(dofile, p) end, { timeout = 600, type = "oneshot" }) end) -- yuos-clip-patch"#;
 
     let mut lines: Vec<String> = existing
         .lines()

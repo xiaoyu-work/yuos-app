@@ -8,6 +8,8 @@ from test_support import authenticated_mcp_params, mcp_process
 
 
 def install_development_runtime(root):
+    release.stage.stage("files", root, ["fs"])
+    release.stage_wheels("files", root, owner="yuos-app-files")
     source = ROOT / "yuos-sdk/python/src/yuos_sdk"
     shutil.copytree(source, root / "usr/lib/yuos/python/yuos_sdk",
                     ignore=shutil.ignore_patterns("__pycache__", "test_*.py"))

@@ -196,6 +196,10 @@ pub fn main() -> color_eyre::Result<()> {
         return mcp::run().map_err(|e| color_eyre::eyre::eyre!("{e}"));
     }
 
+    if crate::display_settings::relaunch_on_host_if_sandboxed() {
+        return Ok(());
+    }
+
     let args = Args::parse_from(yuos_app_gui_argv::normalize(
         std::env::args_os(),
         yuos_sdk::gui::is_gui_launch(),

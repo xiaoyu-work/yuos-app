@@ -32,22 +32,20 @@ def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(archi
     plan = release.make_plan("all", "1.0.0")
     assert len([item for item in plan["selections"] if item not in ("support", "sets")]) == 27
     assert "desktop-widgets" not in plan["selections"]
-    agent, desktop = {}, {}
+    assert not any(entry["package"].endswith("-desktop") for entry in plan["packages"])
+    owned = {}
     for entry in plan["packages"]:
         if entry["architecture"] not in ("all", architecture):
             continue
         for app_id in entry["apps"]:
-            destination = agent if entry["variant"] == "agent" else desktop
-            assert app_id not in destination
-            destination[app_id] = entry["package"]
-    assert len(agent) == 50
-    assert len(desktop) == 9
-    assert "widget-rail" not in desktop
-    assert "mail-ai" not in agent
-    assert agent["email"] == "yuos-app-mail"
-    assert not set(agent).intersection(desktop)
-    assert desktop["yuos-files"] == "yuos-app-files-desktop"
-    assert agent["db"] == agent["kv"] == "yuos-cap-storage-sdk"
+            assert app_id not in owned
+            owned[app_id] = entry["package"]
+    assert len(owned) == 59
+    assert "widget-rail" not in owned
+    assert "mail-ai" not in owned
+    assert owned["email"] == "yuos-app-mail"
+    assert owned["fs"] == owned["yuos-files"] == "yuos-app-files"
+    assert owned["db"] == owned["kv"] == "yuos-cap-storage-sdk"
     (headless_set,) = release.packages_for("sets")
     assert headless_set["package"] == "yuos-apps-agent"
     headless = release.dependencies(headless_set, "1.0.0")
@@ -62,7 +60,8 @@ def test_selected_python_products_do_not_schedule_unrelated_native_builds():
     plan = release.make_plan("files", "1.2.3")
     assert [job["architecture"] for job in plan["matrix"]["include"]] == ["all", "amd64", "arm64"]
     assert [job.get("selection") for job in plan["matrix"]["include"]] == [None, "files", "files"]
-    assert {entry["package"] for entry in plan["packages"]} == {"yuos-app-files", "yuos-app-files-desktop"}
+    assert {entry["package"] for entry in plan["packages"]} == {"yuos-app-files"}
+    assert {entry["architecture"] for entry in plan["packages"]} == {"amd64", "arm64"}
     full = release.make_plan("all", "1.2.3")
     native = sorted({entry["selection"] for entry in full["packages"] if entry["architecture"] == "amd64"})
     assert [job["selection"] for job in full["matrix"]["include"] if job["architecture"] == "amd64"] == native
@@ -102,21 +101,23 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
             if entry.isfile() or entry.issym():
                 assert path not in owned, (package.name, owned.get(path), path)
                 owned[path] = package.name
-    assert owned["usr/lib/yuos/python/yuos_files/document.py"].startswith("yuos-app-files_")
-    assert owned["usr/lib/yuos/python/pptx/__init__.py"].startswith("yuos-app-files_")
-    assert owned["usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE"].startswith("yuos-app-files_")
+    files_stage = tmp_path / "files-stage"
+    files_entry = release.packages_for("files")[0]
+    release.stage_payload(files_stage, files_entry)
+    assert (files_stage / "usr/lib/yuos/python/yuos_files/document.py").is_file()
+    assert (files_stage / "usr/lib/yuos/python/pptx/__init__.py").is_file()
+    assert (files_stage / "usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE").is_file()
     assert owned["usr/lib/yuos/python/_shared/atomic.py"].startswith("yuos-app-support_")
     assert owned["usr/lib/yuos/python/canonical_argv.py"].startswith("yuos-app-support_")
     launcher = "usr/bin/yuos-mail"
     desktop_entry = "usr/share/applications/com.yuos.Mail.desktop"
-    assert owned[launcher].startswith("yuos-app-mail-desktop_")
-    assert owned[desktop_entry].startswith("yuos-app-mail-desktop_")
+    assert owned[launcher].startswith("yuos-app-mail_")
+    assert owned[desktop_entry].startswith("yuos-app-mail_")
     mail = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail_1.2.3_all.deb"]).stdout.decode().strip())
     assert "thunderbird" not in mail["Depends"]
-    desktop = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail-desktop_1.2.3_all.deb"]).stdout.decode().strip())
-    assert "thunderbird" not in desktop["Depends"]
-    assert "yuos-app-mail (= 1.2.3)" in desktop["Depends"]
-    assert "Replaces" not in desktop
+    assert mail["Replaces"] == "yuos-app-mail-desktop"
+    assert mail["Breaks"] == "yuos-app-mail-desktop"
+    assert mail["Provides"] == "yuos-app-mail-desktop"
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
     assert {"yuos-core", "yuos-app-support", "yuos-app-files"} <= doc_dependencies
@@ -128,7 +129,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
 
 
 def test_build_refuses_to_overwrite_a_version_and_publish_requires_every_architecture(tmp_path):
-    plan = release.make_plan("files", "1.2.3")
+    plan = release.make_plan("files,support", "1.2.3")
     release.build(plan, "all", tmp_path / "packages")
     with pytest.raises(ValueError, match="every|exactly"):
         verify_artifacts(plan, tmp_path / "packages")

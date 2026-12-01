@@ -65,6 +65,12 @@ def require_repository_sdk():
         raise ValueError("Missing checked-in Yu OS SDK")
 
 
+REPLACED_DESKTOP_PRODUCTS = {
+    "calendar", "capture", "clipboard", "editor", "files", "launcher",
+    "mail", "media-player", "notifications", "settings", "store", "terminal",
+}
+
+
 def packages_for(selection):
     settings = config()
     if selection == "support":
@@ -85,21 +91,19 @@ def packages_for(selection):
     }
     if any(manifest["runtime"] not in ("python", "binary", "shell") for manifest in manifests.values()):
         raise ValueError("App runtime needs an explicit release partition")
-    agent = [app_id for app_id, manifest in manifests.items() if manifest["runtime"] == "python"]
-    desktop = [app_id for app_id in manifests if app_id not in agent]
-    result = []
+    desktop = [app_id for app_id, manifest in manifests.items() if manifest["runtime"] != "python"]
+    if desktop and not package.get("native"):
+        raise ValueError(f"Desktop identities have no real native build: {name}")
+    apps = list(manifests.keys())
     base = package_name(name, kind)
-    if agent:
-        result.append({"package": base, "variant": "agent", "architecture": "all",
-                       "selection": selection, "apps": agent})
-    if desktop or name in settings["desktop_assets"]:
-        if desktop and not package.get("native"):
-            raise ValueError(f"Desktop identities have no real native build: {name}")
-        architectures = settings["architectures"] if package.get("native") else ["all"]
-        for architecture in architectures:
-            result.append({"package": base + "-desktop", "variant": "desktop",
-                           "architecture": architecture, "selection": selection, "apps": desktop})
-    return result
+    if package.get("native"):
+        return [
+            {"package": base, "variant": "unified", "architecture": architecture,
+             "selection": selection, "apps": apps}
+            for architecture in settings["architectures"]
+        ]
+    return [{"package": base, "variant": "agent", "architecture": "all",
+             "selection": selection, "apps": apps}]
 
 
 def make_plan(selected, release_version, *, fixtures=False):
@@ -134,12 +138,12 @@ def load_plan(path):
 
 def dependencies(entry, release_version):
     settings = config()
-    selection, variant = entry["selection"], entry["variant"]
+    selection = entry["selection"]
     if selection == "sets":
         other = [
             item["package"]
             for selected in selections("all") if selected not in ("support", "sets")
-            for item in packages_for(selected) if item["variant"] == "agent"
+            for item in packages_for(selected)
         ]
         return sorted(set(["yuos-app-support", *other]))
     result = [settings["runtime_dependency"], "python3 (>= 3.11)"]
@@ -154,12 +158,8 @@ def dependencies(entry, release_version):
     for dependency in package.get("python_dependencies", []):
         if selected.intersection(dependency["apps"]):
             result.append(package_name(dependency["name"], dependency["kind"]))
-    if variant == "desktop":
-        result.extend(settings["desktop_dependencies"].get(name, []))
-        if any(item["variant"] == "agent" for item in packages_for(selection)):
-            result.append(f"{package_name(name, kind)} (= {release_version})")
-    else:
-        result.extend(settings["dependencies"].get(name, []))
+    result.extend(settings["dependencies"].get(name, []))
+    result.extend(settings.get("desktop_dependencies", {}).get(name, []))
     return sorted(set(result))
 
 
@@ -178,6 +178,11 @@ def write_control(root, entry, plan, extra_dependencies=()):
                        " Independently updated application payload; authority remains in Yu OS.\n"
                        " Installed App identities, grants and user data remain separate.",
     }
+    if kind == "product" and (entry["variant"] == "unified" or name in REPLACED_DESKTOP_PRODUCTS):
+        desktop_pkg = f"{entry['package']}-desktop"
+        control["Replaces"] = desktop_pkg
+        control["Breaks"] = desktop_pkg
+        control["Provides"] = desktop_pkg
     if entry["apps"]:
         control["X-YuOS-App-Ids"] = ", ".join(entry["apps"])
     (root / "DEBIAN").mkdir()
@@ -198,7 +203,7 @@ def licenses(root, entry):
         kind, name = source_selection(entry["selection"])
         source, _ = stage.load_package(name, kind)
     if source and source.exists():
-        roots = [source / "native"] if entry["architecture"] != "all" else [
+        roots = [source] if entry["architecture"] != "all" else [
             path for path in source.iterdir() if path.name != "native"
         ]
         for selected in roots:
@@ -217,16 +222,8 @@ def stage_payload(root, entry):
         return
     kind, name = source_selection(selection)
     source, package = stage.load_package(name, kind)
-    # Mail splits its headless email App and desktop launcher into separate packages.
-    installed = entry["apps"] if name != "mail" or entry["variant"] == "agent" else ["email"]
+    installed = entry["apps"]
     stage.stage(name, root, installed, kind=kind)
-    if name == "mail":
-        if entry["variant"] == "agent":
-            shutil.rmtree(root / "usr/bin")
-            shutil.rmtree(root / "usr/share/applications")
-            shutil.rmtree(root / "usr/share/icons")
-        else:
-            shutil.rmtree(root / "usr/lib")
     python = root / "usr/lib/yuos/python"
     own = package.get("python_library", {})
     keep = own.get("name") if set(own.get("apps", [])).intersection(entry["apps"]) else None
@@ -242,13 +239,11 @@ def stage_payload(root, entry):
                 shutil.rmtree(path)
             else:
                 path.unlink()
-    if entry["variant"] == "desktop":
-        for relative, destination in config()["desktop_assets"].get(name, {}).items():
-            origin = source / relative_path(relative)
-            target = root / relative_path(destination)
-            shutil.copytree(origin, target, symlinks=True, ignore=stage.IGNORE)
-    else:
-        stage_wheels(name, root, owner=entry["package"])
+    for relative, destination in config().get("desktop_assets", {}).get(name, {}).items():
+        origin = source / relative_path(relative)
+        target = root / relative_path(destination)
+        shutil.copytree(origin, target, symlinks=True, ignore=stage.IGNORE)
+    stage_wheels(name, root, owner=entry["package"])
 
 
 def native_payload(root, entry):

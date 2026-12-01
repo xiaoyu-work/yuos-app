@@ -47,7 +47,9 @@ def app_id(value):
 def validate_packages(packages):
     if not isinstance(packages, list) or not packages or len(packages) > 10_000:
         raise ValueError("App Store requires its complete Debian package inventory")
-    tuples, checksums, owners, assignments, latest = set(), {}, {}, set(), {}
+    tuples, checksums, owners, owner_versions, base_owners, assignments, latest = (
+        set(), {}, {}, {}, {}, set(), {},
+    )
     for package in packages:
         if not isinstance(package, dict) or set(package) != PACKAGE_FIELDS or (
             not isinstance(package["package"], str)
@@ -73,17 +75,35 @@ def validate_packages(packages):
             apps != sorted(set(apps))
         ):
             raise ValueError("Package App IDs must be sorted and unique")
+        base_pkg = package["package"].removesuffix("-desktop")
         for value in apps:
+            if base_owners.get(value, base_pkg) != base_pkg:
+                raise ValueError("Conflicting App/package assignments")
+            base_owners[value] = base_pkg
             owner = value, package["architecture"]
             assignment = *owner, package["version"]
-            if assignment in assignments or owners.get(owner, package["package"]) != package["package"]:
+            if assignment in assignments:
                 raise ValueError("Conflicting App/package assignments")
             assignments.add(assignment)
-            owners[owner] = package["package"]
-    for value, architecture in owners:
-        if architecture != "all" and (value, "all") in owners:
+            prior_ver = owner_versions.get(owner)
+            if prior_ver is None or compare_versions(package["version"], "gt", prior_ver):
+                owner_versions[owner] = package["version"]
+                owners[owner] = package["package"]
+            elif compare_versions(package["version"], "eq", prior_ver) and owners[owner] != package["package"]:
+                raise ValueError("Conflicting App/package assignments")
+    max_app_versions = {}
+    for (value, _arch), ver in owner_versions.items():
+        cur = max_app_versions.get(value)
+        if cur is None or compare_versions(ver, "gt", cur):
+            max_app_versions[value] = ver
+    active_owners = {
+        owner: pkg for owner, pkg in owners.items()
+        if compare_versions(owner_versions[owner], "eq", max_app_versions[owner[0]])
+    }
+    for value, architecture in active_owners:
+        if architecture != "all" and (value, "all") in active_owners:
             raise ValueError("Conflicting all/native App package assignments")
-    return checksums, owners, latest
+    return checksums, active_owners, latest
 
 
 def utc(value):
@@ -360,6 +380,12 @@ def compose(directories, output, provenance, signing, *, packages, previous=None
     if bound != set(additions):
         raise ValueError("App snapshot has no containing final Debian package")
     for app_key, record in additions.items():
+        app_name, arch = app_key
+        if arch != "all":
+            records.pop((app_name, "all"), None)
+        else:
+            records.pop((app_name, "amd64"), None)
+            records.pop((app_name, "arm64"), None)
         existing = records.get(app_key)
         if existing and (
             compare_versions(record["release_version"], "lt", existing["release_version"]) or (

@@ -122,6 +122,111 @@ struct Snapshot {
     entries: Vec<Entry>,
 }
 
+fn namespace_config_id(namespace: &str) -> Option<&'static str> {
+    Some(match namespace {
+        "compositor" => "com.yuos.Comp",
+        "workspaces" => "com.yuos.Workspaces",
+        "toolkit" => "com.yuos.Tk",
+        "theme-mode" => "com.yuos.Theme.Mode",
+        "theme-light" => "com.yuos.Theme.Light",
+        "theme-dark" => "com.yuos.Theme.Dark",
+        "theme-builder-light" => "com.yuos.Theme.Light.Builder",
+        "theme-builder-dark" => "com.yuos.Theme.Dark.Builder",
+        "panel" => "com.yuos.Panel.Panel",
+        "dock" => "com.yuos.Panel.Dock",
+        "panel-container" => "com.yuos.Panel",
+        "idle" => "com.yuos.Idle",
+        "audio" => "com.yuos.Audio",
+        "daemon" => "com.yuos.SettingsDaemon",
+        "time" => "com.yuos.AppletTime",
+        "shortcuts" => "com.yuos.Settings.Shortcuts",
+        "window-rules" => "com.yuos.Settings.WindowRules",
+        "background" | "background-state" => "com.yuos.Background",
+        "regional" => "com.yuos.Settings",
+        _ => return None,
+    })
+}
+
+fn call_preferences_host_direct(
+    namespace: &str,
+    action: &str,
+    entries: &[Entry],
+) -> Option<Result<Vec<Entry>, Error>> {
+    if std::env::var_os("YUOS_HOST_DIRECT").is_none()
+        || std::env::var_os("YUOS_KERNEL_BIN").is_some()
+    {
+        return None;
+    }
+    let home = crate::display_settings::owner_home()?;
+    if namespace == "keyboard-catalog" {
+        if action != "read" {
+            return None;
+        }
+        let mut out = Vec::new();
+        for (key, rel) in [
+            ("xdg", ".config/xkb/rules/evdev.extras.xml"),
+            ("legacy", ".xkb/rules/evdev.extras.xml"),
+        ] {
+            let p = home.join(rel);
+            if let Ok(value) = std::fs::read_to_string(&p) {
+                out.push(Entry {
+                    key: key.to_string(),
+                    value,
+                });
+            }
+        }
+        return Some(Ok(out));
+    }
+    let config_id = namespace_config_id(namespace)?;
+    let dir = if namespace == "background-state" {
+        home.join(".local/state/cosmic").join(config_id).join("v1")
+    } else {
+        home.join(".config/cosmic").join(config_id).join("v1")
+    };
+    match action {
+        "read" => {
+            if !dir.is_dir() {
+                return Some(Ok(Vec::new()));
+            }
+            let mut out = Vec::new();
+            let rd = match std::fs::read_dir(&dir) {
+                Ok(rd) => rd,
+                Err(e) => return Some(Err(Error::from(e))),
+            };
+            for item in rd.flatten() {
+                let Ok(ft) = item.file_type() else { continue };
+                if !ft.is_file() {
+                    continue;
+                }
+                let key = item.file_name().to_string_lossy().into_owned();
+                if !valid_key(&key) {
+                    continue;
+                }
+                if let Ok(value) = std::fs::read_to_string(item.path()) {
+                    out.push(Entry { key, value });
+                }
+            }
+            out.sort_by(|a, b| a.key.cmp(&b.key));
+            Some(Ok(out))
+        }
+        "write" => {
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                return Some(Err(Error::from(e)));
+            }
+            for entry in entries {
+                if !valid_key(&entry.key) {
+                    return Some(Err(Error::InvalidName(entry.key.clone())));
+                }
+                if let Err(e) = std::fs::write(dir.join(&entry.key), &entry.value) {
+                    return Some(Err(Error::from(e)));
+                }
+            }
+            Some(Ok(entries.to_vec()))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(unix)]
 fn call_preferences_socket(
     namespace: &str,
@@ -228,6 +333,21 @@ fn call(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec<Entry>, 
             .lock()
             .unwrap()
             .remove(namespace);
+    }
+
+    if let Some(direct_res) = call_preferences_host_direct(namespace, action, entries) {
+        let res = direct_res?;
+        if action == "read" {
+            SNAPSHOT_CACHE
+                .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+                .lock()
+                .unwrap()
+                .insert(
+                    namespace.to_string(),
+                    (std::time::Instant::now(), res.clone()),
+                );
+        }
+        return Ok(res);
     }
 
     let response = if let Some(sock_res) = call_preferences_socket(namespace, action, entries) {
@@ -360,7 +480,17 @@ impl Config {
         if version != 1 {
             return Err(Error::InvalidName(format!("{id}/v{version}")));
         }
-        let Some(data) = std::env::var_os("YUOS_DATA_DIR").map(PathBuf::from) else {
+        let data = std::env::var_os("YUOS_DATA_DIR")
+            .map(PathBuf::from)
+            .or_else(|| {
+                if std::env::var_os("YUOS_HOST_DIRECT").is_some() {
+                    crate::display_settings::owner_home()
+                        .map(|h| h.join(".local/share/yuos/apps/yuos-settings"))
+                } else {
+                    None
+                }
+            });
+        let Some(data) = data else {
             let _ = failed("owner preferences require the authenticated App data binding");
             return Ok(Self {
                 local: local::Config::system(id, version)?,

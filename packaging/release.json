@@ -16,21 +16,19 @@
   "retired_store_apps": ["widget-rail"],
   "dependencies": {
     "browser": ["helium-bin (>= 0.22.1.1-1)"],
+    "capture": ["xdg-desktop-portal"],
     "files": ["coreutils", "ripgrep", "recollcmd", "python3-fitz", "python3-docx", "python3-openpyxl", "python3-lxml", "python3-pil", "python3-xlsxwriter", "python3-typing-extensions (>= 4.9)"],
-    "terminal": ["bash"],
+    "launcher": [],
+    "mail": [],
+    "media-player": ["pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
     "notifications": [],
+    "settings": ["xkb-data"],
+    "store": ["appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
+    "terminal": ["bash"],
     "document-engine": [],
     "http": ["curl", "ca-certificates"]
   },
-  "desktop_dependencies": {
-    "mail": [],
-    "launcher": [],
-    "capture": ["xdg-desktop-portal"],
-    "media-player": ["pipewire-bin", "libvulkan1", "mesa-vulkan-drivers", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"],
-    "notifications": [],
-    "store": ["appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
-    "settings": ["xkb-data"]
-  },
+  "desktop_dependencies": {},
   "desktop_assets": {
     "mail": {}
   },

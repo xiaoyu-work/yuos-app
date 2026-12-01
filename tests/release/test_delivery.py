@@ -11,7 +11,7 @@ from release_common import config, package_record
 
 
 @pytest.mark.parametrize(("name", "architecture"), [
-    ("yuos-app-capture-desktop", "amd64"),
+    ("yuos-app-capture", "amd64"),
     ("yuos-app-independent-example", "all"),
 ])
 @pytest.mark.parametrize("hook", ["preinst", "postinst", "prerm", "postrm", "config", "triggers"])
@@ -50,7 +50,7 @@ def test_app_asset_symlink_cannot_redirect_to_authority_configuration(deb):
 
 
 def test_settings_package_origin_does_not_exempt_polkit_configuration(deb):
-    package = deb("yuos-app-settings-desktop", architecture="amd64", files={
+    package = deb("yuos-app-settings", architecture="amd64", files={
         "usr/share/polkit-1/rules.d/yuos-settings.rules": b"fixture only\n",
         "usr/share/polkit-1/actions/com.yuos.Settings.Users.policy": b"fixture only\n",
     })
@@ -89,7 +89,7 @@ def test_app_installer_cannot_create_debian_metadata(tmp_path):
 
 
 @pytest.mark.parametrize(("name", "architecture", "runtime"), [
-    ("yuos-app-capture-desktop", "amd64", "binary"),
+    ("yuos-app-capture", "amd64", "binary"),
     ("yuos-app-independent-example", "all", "python"),
 ])
 def test_manifest_needs_remain_declarations_not_installed_grants(deb, name, architecture, runtime):

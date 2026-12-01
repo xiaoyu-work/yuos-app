@@ -112,7 +112,7 @@ def test_every_native_plan_binds_primary_and_explicit_additional_gui_entries(pro
     ]
     assert selected.record()["unsigned_preparation_only"] is True
     packages = release.packages_for(product)
-    assert {entry["architecture"] for entry in packages if entry["variant"] == "desktop"} == {"amd64", "arm64"}
+    assert {entry["architecture"] for entry in packages if entry["variant"] == "unified"} == {"amd64", "arm64"}
 
 
 @pytest.mark.parametrize("product", PRODUCTS)

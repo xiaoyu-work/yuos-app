@@ -1388,6 +1388,9 @@ static BRIDGE_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::Onc
 static BRIDGE_REQ_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn sandbox_owner_home() -> Option<std::path::PathBuf> {
+    if std::env::var_os("YUOS_HOST_DIRECT").is_some() {
+        return None;
+    }
     if let Some(home) = std::env::var_os("YUOS_OWNER_HOME").filter(|v| !v.is_empty()) {
         return Some(std::path::PathBuf::from(home));
     }
@@ -1534,6 +1537,12 @@ async fn yu_setup(extra_argv: &[&str], stdin_input: Option<String>) -> Result<St
     }
 
     let mut cmd = Command::new("yu");
+    if std::env::var_os("YUOS_HOST_DIRECT").is_some() {
+        cmd.env_remove("YUOS_SESSION")
+            .env_remove("YUOS_APP_ID")
+            .env_remove("YUOS_MCP_SERVER")
+            .env("YUOS_PERMS_MODE", "permissive");
+    }
     cmd.arg("agent")
         .arg("setup")
         .args(extra_argv)

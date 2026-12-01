@@ -109,6 +109,11 @@ fn path(path: &Path) -> Result<&str, String> {
 }
 
 pub async fn read_text(source: &Path) -> Result<String, String> {
+    if std::env::var_os("YUOS_HOST_DIRECT").is_some()
+        && std::env::var_os("YUOS_KERNEL_BIN").is_none()
+    {
+        return std::fs::read_to_string(source).map_err(|error| error.to_string());
+    }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Read {
@@ -125,6 +130,14 @@ pub async fn read_text(source: &Path) -> Result<String, String> {
 }
 
 pub async fn write_text(target: &Path, content: &str) -> Result<(), String> {
+    if std::env::var_os("YUOS_HOST_DIRECT").is_some()
+        && std::env::var_os("YUOS_KERNEL_BIN").is_none()
+    {
+        if let Some(parent) = target.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        return std::fs::write(target, content).map_err(|error| error.to_string());
+    }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Written {
