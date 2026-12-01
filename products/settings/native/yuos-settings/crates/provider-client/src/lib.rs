@@ -586,6 +586,11 @@ fn fallback_call(
 }
 
 pub fn call(service: &str, action: &str, options: Vec<String>) -> Result<Value, String> {
+    if service == "systemd" {
+        if let Some(res) = fallback_call(service, action, &options, None) {
+            return res;
+        }
+    }
     if service == "display" {
         if let Some(result) = call_display_socket(action, &options) {
             return result;
@@ -637,6 +642,11 @@ pub async fn call_async(
     action: &str,
     options: Vec<String>,
 ) -> Result<Value, String> {
+    if service == "systemd" {
+        if let Some(res) = fallback_call(service, action, &options, None) {
+            return res;
+        }
+    }
     if service == "display" {
         if let Some(result) = call_display_socket(action, &options) {
             return result;

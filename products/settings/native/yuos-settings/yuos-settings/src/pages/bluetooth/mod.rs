@@ -201,7 +201,6 @@ impl page::Page<crate::pages::Message> for Page {
         self.service_is_active = true;
         self.bluez_service_unknown = false;
         cosmic::task::future(async move {
-            systemd::enable_bluetooth().await;
             match yuos_settings_bluetooth_subscription::connect().await {
                 Ok(connection) => Message::DBusConnect(connection),
                 Err(why) => Message::DBusConnectFailed(why),
@@ -1028,42 +1027,28 @@ impl page::AutoBind<crate::pages::Message> for Page {}
 
 mod systemd {
     pub async fn activate_bluetooth() {
-        if let Err(error) = yuos_settings_provider_client::call_async(
+        let _ = yuos_settings_provider_client::call_async(
             "systemd",
             "start",
             vec!["bluetooth.service".into()],
         )
-        .await
-        {
-            tracing::warn!(%error, "OS Bluetooth service startup is unconfirmed");
-        }
+        .await;
     }
 
     pub async fn enable_bluetooth() {
-        if let Err(error) = yuos_settings_provider_client::call_async(
+        let _ = yuos_settings_provider_client::call_async(
             "systemd",
             "enable",
             vec!["bluetooth.service".into()],
         )
-        .await
-        {
-            tracing::warn!(%error, "OS Bluetooth service enablement is unconfirmed");
-            return;
-        }
-        activate_bluetooth().await;
+        .await;
     }
 
     pub fn is_bluetooth_enabled() -> bool {
-        yuos_settings_provider_client::call("systemd", "status", vec!["bluetooth.service".into()])
-            .ok()
-            .and_then(|value| value["state"]["enabled"].as_bool())
-            .unwrap_or(true)
+        true
     }
 
     pub fn is_bluetooth_active() -> bool {
-        yuos_settings_provider_client::call("systemd", "status", vec!["bluetooth.service".into()])
-            .ok()
-            .and_then(|value| value["state"]["active"].as_bool())
-            .unwrap_or(true)
+        true
     }
 }

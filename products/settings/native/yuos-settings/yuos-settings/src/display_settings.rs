@@ -343,7 +343,6 @@ def init_and_unmute_audio(child_env):
     try:
         unmute_cmds = [
             "rfkill unblock bluetooth >/dev/null 2>&1",
-            "systemctl start bluetooth.service >/dev/null 2>&1",
             "alsactl init >/dev/null 2>&1",
         ]
         asound = Path("/proc/asound")
@@ -605,7 +604,7 @@ def ensure_builtin_wallpapers():
 
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v8-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v9-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -821,6 +820,16 @@ def main():
                             elif net_act == "airplane":
                                 st = "off" if "on" in opts else "on"
                                 subprocess.Popen(f"nmcli radio all {st} >/dev/null 2>&1", shell=True, env=child_env)
+                            out = {"id": req_id, "ok": True, "stdout": "applied", "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "regional_change":
+                            chg = req.get("change") or {}
+                            if isinstance(chg, dict) and chg.get("action") == "owner_language":
+                                langs = str(chg.get("languages") or "en_US.UTF-8")
+                                cfg_dir = Path.home() / ".config/cosmic/com.yuos.Settings/v1"
+                                cfg_dir.mkdir(parents=True, exist_ok=True)
+                                (cfg_dir / "system_locales").write_text(f'["{langs}"]\n', encoding="utf-8")
                             out = {"id": req_id, "ok": True, "stdout": "applied", "stderr": ""}
                             tmp_path.write_text(json.dumps(out), encoding="utf-8")
                             os.replace(tmp_path, resp_path)

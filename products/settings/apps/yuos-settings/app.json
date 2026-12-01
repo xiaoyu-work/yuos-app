@@ -12,8 +12,7 @@
   "entry": "bin/yuos-settings",
   "desktop": {
     "exec": "--gui",
-    "needs": [],
-    "optional_needs": [
+    "needs": [
       {
         "verb": "sys.observe",
         "scope": {"kind": "fixed", "scope": {"kind": "name", "value": "identities"}},
@@ -295,6 +294,13 @@
         "why": {"en": "Save only this owner's ordered language preference list; system locale and account language remain separate effects."}
       },
       {
+        "verb": "ui.prompt",
+        "scope": {"kind": "fixed", "scope": {"kind": "wild"}},
+        "why": {"en": "Present the original OS file chooser for this live Settings window. Its metadata-only result grants no file access or account authority."}
+      }
+    ],
+    "optional_needs": [
+      {
         "verb": "fs.read",
         "scope": {"kind": "owner-path", "path": "**"},
         "why": {"en": "Read only exact resources already delegated by this launcher's bounded file authority. A file-picker result is metadata, never a read grant."}
@@ -303,11 +309,6 @@
         "verb": "fs.write",
         "scope": {"kind": "owner-path", "path": "**"},
         "why": {"en": "Export a theme only within this launcher's existing bounded write authority. The picker cannot grant or widen file access."}
-      },
-      {
-        "verb": "ui.prompt",
-        "scope": {"kind": "fixed", "scope": {"kind": "wild"}},
-        "why": {"en": "Present the original OS file chooser for this live Settings window. Its metadata-only result grants no file access or account authority."}
       }
     ]
   },
