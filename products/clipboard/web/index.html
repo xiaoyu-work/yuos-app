@@ -4,18 +4,18 @@
 <header><div><h1 id="title">Clipboard</h1><p data-app-label>Selection access and native history keep separate grants</p></div></header>
 <main class="stack"><p id="notice" class="notice" role="status" aria-live="polite"></p>
 <div id="selection-workspace" class="stack" hidden>
-<section class="card stack"><h2>Choose a selection</h2><p>No clipboard contents are read on page load or selection. Primary selection is opt-in. Read and write permissions are independent.</p>
+<section class="card stack"><h2>Read a selection</h2><p>No clipboard contents are read on page load or selection. Primary selection is opt-in. Read and write permissions are independent.</p>
 <label>Selection<select id="selection"><option value="clipboard">Clipboard selection</option><option value="primary">Primary selection</option></select></label>
 <label>MIME type (optional; blank keeps the OS default)<input id="mime" placeholder="text/plain;charset=utf-8" maxlength="255" autocomplete="off"></label>
 <div class="toolbar"><button id="status">Inspect selection status</button><button id="load-types">Load available formats</button><button id="read" class="primary">Read content explicitly</button></div>
-<div id="types" class="toolbar"><p class="muted">Formats are not loaded. Choosing a format does not read it.</p></div></section>
-<section class="card stack"><div class="row"><h2 id="content-label">Private content preview</h2><button id="hide-content">Hide local preview</button></div>
+<div id="types" class="toolbar"><p class="muted">Formats are not loaded. Choosing a format does not read it.</p></div>
+<section class="stack"><div class="row"><h3 id="content-label">Private content preview</h3><button id="hide-content">Hide local preview</button></div>
 <p>Text is shown safely, never interpreted as HTML. Hiding this preview does not clear the system selection.</p>
-<pre id="content">No selection content is displayed.</pre></section>
-<section class="card stack"><h2>Replace selection from a file</h2><p>Needs clipboard.write:selection and exact source-file read permission. There is no browser clipboard bridge, arbitrary text write or history permission fallback.</p>
+<pre id="content">No selection content is displayed.</pre></section></section>
+<details class="card"><summary id="write-label">Change clipboard selection</summary><div class="stack"><p>Needs clipboard.write:selection and exact source-file read permission. There is no browser clipboard bridge, arbitrary text write or history permission fallback.</p>
 <form id="write-form"><label>Canonical source file<input id="source" required placeholder="/home/user/clip.txt" autocomplete="off"></label>
 <button type="submit">Review source-file write...</button></form>
-<div class="toolbar"><button id="clear" class="danger">Clear selected selection...</button></div></section>
+<div class="toolbar"><button id="clear" class="danger">Clear clipboard selection...</button></div></div></details>
 <section class="card stack"><h2 id="result-title">Clipboard evidence</h2><div id="result"><p class="muted">No service request has been made.</p></div></section></div>
 <div id="native-history" class="stack" hidden>
 <section class="card stack"><h2>Existing CopyQ history</h2>

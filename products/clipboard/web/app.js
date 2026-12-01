@@ -60,9 +60,15 @@ YuOsApp.ready.then((app) => {
     $("content").textContent = "No selection content is displayed.";
     $("content-label").textContent = "Private content preview";
   }
+  function labelSelection() {
+    const name = selectionName(selection()).toLowerCase();
+    $("write-label").textContent = `Change ${name}`;
+    $("clear").textContent = `Clear ${name}...`;
+  }
   function reset() {
     selectionVersion++;
     clearPreview();
+    labelSelection();
     ui.replace($("types"), [ui.node("p", "Formats have not been loaded for this selection.", { class: "muted" })]);
     evidence("Clipboard evidence", "Selection or MIME changed. Read again explicitly; no clipboard access occurred.");
   }
@@ -142,6 +148,7 @@ YuOsApp.ready.then((app) => {
     } catch (error) { $("notice").textContent = error.message; }
   };
   $("clear").onclick = () => review("clear", selection());
+  labelSelection();
 }).catch((error) => {
   document.getElementById("notice").textContent = `Clipboard UI unavailable: ${error.message}`;
 });
