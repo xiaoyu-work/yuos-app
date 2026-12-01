@@ -4,9 +4,11 @@ YuOsApp.ready.then((app) => {
   const root = document.getElementById("workspace");
   const notice = document.getElementById("notice");
   const list = ui.node("div", null, { class: "scroll" });
+  const snapshotContext = ui.node("div", "No snapshot selected.", { class: "stack", "aria-live": "polite" });
   let busy = false;
   let reviewing = false;
   let repositoryVersion = 0;
+  let invalidateSnapshots = () => {};
   ui.showApp(app);
 
   function detail(value) {
@@ -87,6 +89,7 @@ YuOsApp.ready.then((app) => {
       if (["restore", "forget", "retention", "rollback"].includes(command)) callArgs.confirm = true;
       await request(execute, command, callArgs, (value) => {
         evidence(title, value);
+        invalidateSnapshots();
         notice.textContent = "Response received. Reload snapshots or inspect status before another operation. No automatic retry.";
         dialog.close();
       }, status);
@@ -101,6 +104,8 @@ YuOsApp.ready.then((app) => {
     document.body.append(dialog); dialog.showModal();
   }
   function renderSnapshots(value, selection) {
+    selection.value = "";
+    snapshotContext.textContent = "No snapshot selected from this result.";
     const items = value && (Array.isArray(value.snapshots) ? value.snapshots : Array.isArray(value.items) ? value.items : null);
     if (!items) {
       ui.replace(list, [ui.node("p", "The service did not supply a structured snapshot list. Inspect its evidence or enter a known exact ID.", { class: "muted" }), detail(value)]);
@@ -111,9 +116,12 @@ YuOsApp.ready.then((app) => {
     ui.table(list, items, [
       { label: "Snapshot ID", value: (item) => item.id || item.short_id || "Not reported" },
       { label: "Created", value: (item) => item.time || item.created_at || "Not reported" },
+      { label: "Source / scope", value: (item) => Array.isArray(item.paths) ? item.paths.join(", ") : item.source || "Not reported" },
+      { label: "Host / backend", value: (item) => item.hostname || item.backend || "Not reported" },
       { label: "Description / tags", value: (item) => item.description || (Array.isArray(item.tags) ? item.tags.join(", ") : item.tags) || "Not reported" },
     ], { label: "Select", run: (item) => {
       selection.value = item.id || item.short_id || "";
+      ui.replace(snapshotContext, [ui.node("h3", `Selected snapshot: ${selection.value}`), detail(item)]);
       evidence("Selected snapshot record (not a restore preview)", item);
     } });
   }
@@ -130,6 +138,12 @@ YuOsApp.ready.then((app) => {
     const history = section("Repository snapshots", "Loading snapshots does not create, restore or remove data.");
     history.append(list); ui.replace(list, [ui.node("p", "No repository has been loaded.", { class: "empty" })]);
     const selected = field(history, "Snapshot ID", { placeholder: "Select an exact snapshot ID; latest is allowed only for restore", autocomplete: "off" });
+    history.append(snapshotContext);
+    selected.oninput = () => {
+      snapshotContext.textContent = selected.value.trim() === "latest" ?
+        "Latest is resolved by the OS at execution time; date, source and exact ID are not established here." :
+        "Typed snapshot ID: date and source scope have not been inspected.";
+    };
     function snapshot(allowLatest) {
       const value = selected.value.trim();
       if (!(allowLatest && value === "latest") && !/^[0-9a-fA-F]{8,64}$/.test(value)) throw new Error("Select an exact 8-64 hexadecimal snapshot ID." + (allowLatest ? " Restore also accepts latest." : ""));
@@ -138,9 +152,11 @@ YuOsApp.ready.then((app) => {
     const invalidate = () => {
       repositoryVersion++;
       selected.value = "";
-      ui.replace(list, [ui.node("p", "Repository or credential changed. Load snapshots again.", { class: "empty" })]);
+      snapshotContext.textContent = "No snapshot selected for this repository.";
+      ui.replace(list, [ui.node("p", "Repository snapshot state requires a fresh query.", { class: "empty" })]);
     };
     repo.oninput = invalidate; credential.oninput = invalidate;
+    invalidateSnapshots = invalidate;
     button(repoActions, "Load snapshots", (control) => {
       const args = repository(); const version = repositoryVersion;
       void request(control, "snapshots", args, (value) => { if (version === repositoryVersion) renderSnapshots(value, selected); });
@@ -149,7 +165,8 @@ YuOsApp.ready.then((app) => {
       const args = repository();
       void request(control, "check", args, (value) => evidence(`Repository check: ${args.repo}`, value));
     });
-    const backupCard = section("Back up a source", "The OS validates repository and source permissions. No schedule or background backup is created.");
+    const backupCard = ui.node("details", null, { class: "card stack" });
+    backupCard.append(ui.node("summary", "Create a data backup"), ui.node("p", "The OS validates repository and source permissions. No schedule or background backup is created."));
     const source = field(backupCard, "Source path", { placeholder: "/home/user/Documents", autocomplete: "off" });
     const tag = field(backupCard, "Optional backup tag", { placeholder: "documents", maxlength: "128" });
     button(backupCard, "Review backup...", () => {
@@ -164,7 +181,8 @@ YuOsApp.ready.then((app) => {
     const destination = field(restoreCard, "Restore destination", { placeholder: "/home/user/Restore", autocomplete: "off" });
     button(restoreCard, "Review restore...", () => review("restore", {
       ...repository(), snapshot: snapshot(true), destination: absolute(destination.value.trim(), "Destination"),
-    }, "Restore backup", "Review the repository, snapshot and destination carefully. Exact destination backup authority is required."));
+    }, "Restore backup", "Review the repository, snapshot and destination carefully. Exact destination backup authority is required. If latest was entered, the OS resolves it at execution; no exact dated snapshot has been previewed."));
+    root.append(backupCard);
     const advanced = ui.node("details", null, { class: "card stack" });
     advanced.append(ui.node("summary", "Repository setup and destructive retention"));
     button(advanced, "Initialize repository...", () => review("init", repository(), "Initialize repository", "Creates a repository at the chosen path. This does not discover or import another App's backups."));
@@ -191,17 +209,26 @@ YuOsApp.ready.then((app) => {
     const history = section("System snapshots", "No recovery point is created or activated on page load or selection.");
     history.append(list); ui.replace(list, [ui.node("p", "System snapshots have not been loaded.", { class: "empty" })]);
     const selected = field(history, "Exact system snapshot ID", { placeholder: "snap_<32 lowercase hex digits>", autocomplete: "off" });
+    history.append(snapshotContext);
+    selected.oninput = () => { snapshotContext.textContent = "Typed recovery point: date, backend and machine-wide scope have not been inspected."; };
+    invalidateSnapshots = () => {
+      selected.value = "";
+      snapshotContext.textContent = "Recovery point selection cleared. Reload the snapshot list after this request.";
+      ui.replace(list, [ui.node("p", "Recovery points require a fresh query.", { class: "empty" })]);
+    };
     function systemId() {
       if (!/^snap_[0-9a-f]{32}$/.test(selected.value.trim())) throw new Error("System snapshot IDs use snap_ followed by 32 lowercase hexadecimal digits.");
       return selected.value.trim();
     }
     button(actions, "Load recovery points", (control) => void request(control, "list", {}, (value) => renderSnapshots(value, selected)), "primary");
-    const create = section("Create a recovery point", "A recovery point is machine-wide and needs system snapshot authority.");
+    const create = ui.node("details", null, { class: "card stack" });
+    create.append(ui.node("summary", "Create a recovery point"), ui.node("p", "A recovery point is machine-wide and needs system snapshot authority."));
     const description = field(create, "Description (optional)", { placeholder: "Before a planned system change" });
     button(create, "Review creation...", () => review("create", description.value.trim() ? { description: description.value.trim() } : {}, "Create system snapshot", "Create a whole-system recovery point using the available OS backend."), "primary");
     const recovery = section("Selected recovery point", "Rollback is not an immediate verified restore and may be scheduled by the OS. Save work and inspect returned scheduling evidence.");
     button(recovery, "Review rollback...", () => review("rollback", { id: systemId() }, "Request system rollback", "This can replace machine-wide state. Read the OS response for scheduling and any further required steps."), "danger");
     button(recovery, "Delete recovery point...", () => review("delete", { id: systemId() }, "Delete system snapshot", "This permanently removes the selected recovery point. It is not a rollback operation."), "danger");
+    root.append(create);
   } else {
     root.append(ui.node("p", "This identity has no supported backup or system-recovery interface.", { class: "empty" }));
   }

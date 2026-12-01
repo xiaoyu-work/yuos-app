@@ -5,6 +5,8 @@ YuOsApp.ready.then((app) => {
   const notice = document.getElementById("notice");
   const entries = document.getElementById("events");
   const count = document.getElementById("count");
+  let loaded = null;
+  let loadedOrder = "";
   let busy = false;
   let reviewing = false;
   ui.showApp(app);
@@ -57,7 +59,7 @@ YuOsApp.ready.then((app) => {
     if (busy) return;
     busy = true;
     try {
-      await ui.run(control, () => {
+      return await ui.run(control, () => {
         const tool = YuOsApp.tool(app, command);
         if (!tool) throw new Error(`This entry does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
@@ -65,21 +67,29 @@ YuOsApp.ready.then((app) => {
     } finally { busy = false; }
   }
   function render(value, order) {
+    loaded = value; loadedOrder = order;
+    evidence("Record details", "No record selected from this result.");
     const items = value && (Array.isArray(value.entries) ? value.entries : Array.isArray(value.events) ? value.events : Array.isArray(value.records) ? value.records : null);
     if (!items) {
       count.textContent = "No structured record list supplied.";
       ui.replace(entries, [detail(value)]); return;
     }
     if (items.some((item) => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("The service returned an unrecognized event record. No watch or write was made.");
-    count.textContent = `${items.length} returned${Number.isInteger(value.total) ? ` / ${value.total} matching` : ""}. ${order}`;
+    const dated = items.every((item) => typeof (item.timestamp || item.time) === "string" && Number.isFinite(Date.parse(item.timestamp || item.time)));
+    const rows = dated ? [...items].sort((a, b) => (Date.parse(a.timestamp || a.time) - Date.parse(b.timestamp || b.time)) * (ordering.value === "newest" ? -1 : 1)) : items;
+    count.textContent = `${items.length} returned${Number.isInteger(value.total) ? ` / ${value.total} matching` : ""}. ${
+      dated ? ordering.value === "newest" ? "Newest first." : "Oldest first." : `Unrecognized or missing times; ${order}`}`;
     if (!items.length) { ui.replace(entries, [ui.node("p", "No records matched this query. This is not a claim that the system audit trail is empty.", { class: "empty" })]); return; }
-    ui.table(entries, items, [
+    ui.table(entries, rows, [
       { label: "Time", value: (item) => item.timestamp || item.time || "Not reported" },
       { label: "Source / App", value: (item) => item.source || item.app || "Not reported" },
       { label: "Event", value: (item) => typeof item.message === "string" ? item.message : item.kind || item.event || "Open details" },
       { label: "Level / status", value: (item) => item.level || item.status || "Not reported" },
     ], { label: "Details", run: (item) => evidence("Selected event record", item) });
   }
+  const ordering = choose(entries.parentElement, "Chronology of loaded records", [["newest", "Newest first"], ["oldest", "Oldest first"]]);
+  entries.before(ordering.parentElement);
+  ordering.onchange = () => { if (loaded) render(loaded, loadedOrder); };
   function review(command, args, title, explanation) {
     if (busy || reviewing) return;
     reviewing = true;
@@ -116,15 +126,33 @@ YuOsApp.ready.then((app) => {
     button(filters, "Load recent events", (control) => {
       const args = { limit: bounded(limit, "Event limit") };
       if (source.value) args.source = source.value;
-      void request(control, "recent", args, (value) => render(value, "Order is supplied by the event service."));
+      const scope = source.value || "All declared sources";
+      void request(control, "recent", args, (value) => {
+        document.getElementById("source-scope").textContent = `OS event service | ${scope} | Up to ${args.limit} records`;
+        render(value, "Order is supplied by the event service.");
+      });
     }, "primary");
-    button(filters, "Inspect source health", (control) => void request(control, "status", {}, (value) => evidence("Event service and source health", value)));
+    button(document.getElementById("source-health"), "Inspect source health", (control) => {
+      if (busy) return;
+      const state = document.getElementById("source-health").querySelector("p");
+      state.hidden = false; state.textContent = "Checking source health...";
+      document.getElementById("health-report").replaceChildren();
+      void request(control, "status", {}, (value) => {
+        state.hidden = true;
+        ui.replace(document.getElementById("health-report"), [detail(value)]);
+      }).then((result) => {
+        if (result === undefined) { state.hidden = false; state.textContent = "Source health unavailable. See the request error."; }
+      });
+    });
+    document.getElementById("source-health").append(ui.node("div", null, { id: "health-report", class: "stack" }));
     const watch = ui.node("details", null, { class: "card stack" });
     watch.append(ui.node("summary", "Explicit process-exit watch"), ui.node("p", "Register a watch for one live PID. The OS validates it and owns the watch lifetime. This does not start, stop or observe an Agent task."));
     const pid = field(watch, "Process ID", { type: "number", min: "1", max: "4294967295", step: "1", placeholder: "Exact live PID" });
     button(watch, "Review process watch...", () => review("watch-pid", { pid: bounded(pid, "PID", 4294967295) }, "Register process watch", "Record a process-exit watch through the existing event service. There is no automatic registration or polling."));
-    root.append(watch);
+    document.getElementById("secondary-actions").append(watch);
   } else if (app.id === "log") {
+    document.getElementById("source-scope").textContent = "App-local JSONL only; not the authoritative system audit trail.";
+    document.getElementById("source-health").textContent = "No system source-health tool is declared by this App.";
     const filters = section("App-local activity log", "This legacy JSONL log lives in the App Host's isolated data directory. It is not the authoritative system audit trail; typed owner-scoped audit-service integration remains pending.");
     const appFilter = field(filters, "App ID filter (optional)", { placeholder: "Exact app ID", autocomplete: "off" });
     const status = choose(filters, "Read status filter", [["", "Any status"], ["ok", "OK"], ["error", "Error"]]);
@@ -156,7 +184,7 @@ YuOsApp.ready.then((app) => {
       if (!message.value.trim()) throw new Error("Enter a non-empty manual note.");
       review("write", { message: message.value, level: level.value }, "Append manual note", "Append one user-authored record to this App-local legacy log. Existing records are not rewritten.");
     });
-    root.append(manual);
+    document.getElementById("secondary-actions").append(manual);
   } else root.append(ui.node("p", "This identity has no supported event or log interface.", { class: "empty" }));
 }).catch((error) => {
   document.getElementById("notice").textContent = `Events UI unavailable: ${error.message}`;
