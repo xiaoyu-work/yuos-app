@@ -17,6 +17,7 @@ YuOsApp.ready.then((app) => {
   }
   function update() {
     const background = $("#mode").value === "start";
+    $("#run-title").textContent = background ? "Start a background job" : "Run once and capture output";
     $("#run").textContent = background ? "Start background job" : $("#shell").checked ? "Execute shell command" : "Run program";
     $("#timeout").disabled = busy || background;
     $("#shell").disabled = busy || background;
@@ -224,6 +225,7 @@ YuOsApp.ready.then((app) => {
   $("#jobs").append(ui.node("p", has("ps") ? "Refresh to inspect registered jobs." : "Job controls are unavailable for this entry.", { class: "empty" }));
   $("#history").append(ui.node("p", "No requests completed in this page.", { class: "empty" }));
   $("#desktop").hidden = !has("open");
+  $("#native-launch").hidden = !has("open");
   $("#desktop").onclick = () => ui.command(app, "open", {}, (value) => {
     ui.output($("#raw"), value);
     $("#outcome").textContent = value.opened === true ? "Native terminal activation reported. No command was sent to it." : "Native activation was not confirmed.";

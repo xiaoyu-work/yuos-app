@@ -35,8 +35,8 @@ YuOsApp.ready.then((app) => {
   }
   function render(value) {
     if (!value || !["Playing", "Paused", "Stopped"].includes(value.status)) throw new Error("The service returned no recognized live playback state.");
-    $("#state").textContent = value.status;
-    $("#observation").textContent = "Latest native playback observation";
+    $("#state").textContent = `${value.status} (last confirmed)`;
+    $("#observation").textContent = "Last confirmed native playback";
     $("#title").textContent = value.title || (value.url ? "Untitled media" : "No current media reported");
     $("#artist").textContent = Array.isArray(value.artist) ? value.artist.join(", ") : "";
     $("#album").textContent = value.album ? `Album: ${value.album}` : "";
