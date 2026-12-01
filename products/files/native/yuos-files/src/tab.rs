@@ -36,7 +36,7 @@ use std::error::Error;
 use std::fmt::{self, Display};
 use std::fs::{self, File, Metadata};
 use std::hash::Hash;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader};
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{self, Path, PathBuf};
@@ -1059,6 +1059,10 @@ pub fn item_from_path<P: Into<PathBuf>>(path: P, sizes: IconSizes) -> Result<Ite
 }
 
 pub fn scan_path(tab_path: &PathBuf, sizes: IconSizes) -> Vec<Item> {
+    scan_path_checked(tab_path, sizes).unwrap_or_default()
+}
+
+fn scan_path_checked(tab_path: &PathBuf, sizes: IconSizes) -> io::Result<Vec<Item>> {
     let mut items = Vec::new();
     let mut hidden_files = Box::from([]);
     let mut remote_scannable = false;
@@ -1156,6 +1160,7 @@ pub fn scan_path(tab_path: &PathBuf, sizes: IconSizes) -> Vec<Item> {
             }
             Err(err) => {
                 log::warn!("failed to read directory {}: {}", tab_path.display(), err);
+                return Err(err);
             }
         }
     }
@@ -1169,7 +1174,7 @@ pub fn scan_path(tab_path: &PathBuf, sizes: IconSizes) -> Vec<Item> {
             item.hidden = true;
         }
     }
-    items
+    Ok(items)
 }
 
 pub fn scan_search<F: Fn(SearchItem) -> bool + Sync>(
@@ -1661,12 +1666,16 @@ impl Location {
         }
     }
 
-    pub fn scan(&self, sizes: IconSizes) -> (Option<Box<Item>>, Vec<Item>) {
+    pub fn scan(&self, sizes: IconSizes) -> (Option<Box<Item>>, Vec<Item>, Option<io::ErrorKind>) {
+        let mut error_opt = None;
         let items = match self {
             Self::Desktop(path, display, desktop_config) => {
                 scan_desktop(path, display, *desktop_config, sizes)
             }
-            Self::Path(path) => scan_path(path, sizes),
+            Self::Path(path) => scan_path_checked(path, sizes).unwrap_or_else(|err| {
+                error_opt = Some(err.kind());
+                Vec::new()
+            }),
             Self::Search(..) => {
                 // Search is done incrementally
                 Vec::new()
@@ -1686,7 +1695,7 @@ impl Location {
             //TODO: support other locations?
             None => None,
         };
-        (parent_item_opt, items)
+        (parent_item_opt, items, error_opt)
     }
 
     pub fn title(&self) -> String {
@@ -2796,6 +2805,7 @@ pub struct Tab {
     pub gallery: bool,
     pub(crate) parent_item_opt: Option<Box<Item>>,
     pub(crate) items_opt: Option<Vec<Item>>,
+    pub(crate) scan_error_opt: Option<io::ErrorKind>,
     pub dnd_hovered: Option<(Location, Instant)>,
     pub(crate) scrollable_id: widget::Id,
     select_focus: Option<usize>,
@@ -2917,6 +2927,7 @@ impl Tab {
             gallery: false,
             parent_item_opt: None,
             items_opt: None,
+            scan_error_opt: None,
             scrollable_id,
             select_focus: None,
             select_range: None,
@@ -3417,6 +3428,7 @@ impl Tab {
         self.context_menu = None;
         self.edit_location = None;
         self.items_opt = None;
+        self.scan_error_opt = None;
         //TODO: remember scroll by location?
         self.scroll_opt = None;
         self.select_focus = None;
@@ -5491,16 +5503,23 @@ impl Tab {
         mouse_area::MouseArea::new(widget::column::with_children([widget::container(
             match self.mode {
                 Mode::App | Mode::Dialog(_) => widget::column::with_children([
-                    widget::icon::from_name("folder-symbolic")
-                        .size(64)
-                        .icon()
-                        .into(),
-                    widget::text::body(if has_hidden {
-                        fl!("empty-folder-hidden")
-                    } else if matches!(self.location, Location::Search(..)) {
-                        fl!("no-results")
+                    widget::icon::from_name(if self.scan_error_opt.is_some() {
+                        "dialog-warning-symbolic"
                     } else {
-                        fl!("empty-folder")
+                        "folder-symbolic"
+                    })
+                    .size(64)
+                    .icon()
+                    .into(),
+                    widget::text::body(match self.scan_error_opt {
+                        Some(io::ErrorKind::PermissionDenied) => fl!("folder-permission-denied"),
+                        Some(io::ErrorKind::NotFound) => fl!("folder-not-found"),
+                        Some(_) => fl!("folder-read-error"),
+                        None if has_hidden => fl!("empty-folder-hidden"),
+                        None if matches!(self.location, Location::Search(..)) => {
+                            fl!("no-results")
+                        }
+                        None => fl!("empty-folder"),
                     })
                     .into(),
                 ]),

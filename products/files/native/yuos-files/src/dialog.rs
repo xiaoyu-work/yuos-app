@@ -473,6 +473,7 @@ enum Message {
         Location,
         Option<Box<tab::Item>>,
         Vec<tab::Item>,
+        Option<std::io::ErrorKind>,
         Option<Vec<PathBuf>>,
     ),
     TabView(tab::View),
@@ -732,7 +733,7 @@ impl App {
         Task::future(async move {
             let location2 = location.clone();
             match tokio::task::spawn_blocking(move || location2.scan(icon_sizes)).await {
-                Ok((parent_item_opt, mut items)) => {
+                Ok((parent_item_opt, mut items, scan_error_opt)) => {
                     #[cfg(feature = "gvfs")]
                     {
                         let mounter_paths: Box<[_]> = mounter_items
@@ -751,6 +752,7 @@ impl App {
                         location,
                         parent_item_opt,
                         items,
+                        scan_error_opt,
                         selection_paths,
                     ))
                 }
@@ -1881,7 +1883,13 @@ impl Application for App {
                 }
                 return Task::batch(commands);
             }
-            Message::TabRescan(location, parent_item_opt, mut items, selection_paths) => {
+            Message::TabRescan(
+                location,
+                parent_item_opt,
+                mut items,
+                scan_error_opt,
+                selection_paths,
+            ) => {
                 if location == self.tab.location {
                     // Filter
                     if let Some(filter_i) = self.filter_selected
@@ -1931,6 +1939,7 @@ impl Application for App {
                     }
 
                     self.tab.parent_item_opt = parent_item_opt;
+                    self.tab.scan_error_opt = scan_error_opt;
                     self.tab.set_items(items);
 
                     if let Some(mut selection_paths) = selection_paths {

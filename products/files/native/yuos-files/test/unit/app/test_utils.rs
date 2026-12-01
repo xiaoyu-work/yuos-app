@@ -175,7 +175,7 @@ pub fn tab_click_new(
 
     // New tab with items
     let location = Location::Path(path.to_owned());
-    let (parent_item_opt, items) = location.scan(IconSizes::default());
+    let (parent_item_opt, items, _scan_error_opt) = location.scan(IconSizes::default());
     let mut tab = Tab::new(
         location,
         TabConfig::default(),

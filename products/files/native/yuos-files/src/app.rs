@@ -502,6 +502,7 @@ pub enum Message {
         Location,
         Option<Box<tab::Item>>,
         Vec<tab::Item>,
+        Option<io::ErrorKind>,
         Option<Vec<PathBuf>>,
     ),
     TabView(Option<Entity>, tab::View),
@@ -1706,7 +1707,7 @@ impl App {
         Task::future(async move {
             let location2 = location.clone();
             match tokio::task::spawn_blocking(move || location2.scan(icon_sizes)).await {
-                Ok((parent_item_opt, mut items)) => {
+                Ok((parent_item_opt, mut items, scan_error_opt)) => {
                     #[cfg(feature = "gvfs")]
                     {
                         let mounter_paths: Box<[_]> = mounter_items
@@ -1727,6 +1728,7 @@ impl App {
                         location,
                         parent_item_opt,
                         items,
+                        scan_error_opt,
                         selection_paths,
                     ))
                 }
@@ -3058,7 +3060,11 @@ impl App {
             trash_active,
         ));
 
-        let sb_width = self.sidebar_width;
+        let sb_width = if self.core.is_condensed() {
+            Length::Fill
+        } else {
+            Length::Fixed(self.sidebar_width)
+        };
         let sidebar_col = widget::column::with_children([
             header.into(),
             header_rule.into(),
@@ -3067,11 +3073,11 @@ impl App {
                 .height(Length::Fill)
                 .into(),
         ])
-        .width(Length::Fixed(sb_width))
+        .width(sb_width)
         .height(Length::Fill);
 
         let sidebar_box = widget::container(sidebar_col)
-            .width(Length::Fixed(sb_width))
+            .width(sb_width)
             .height(Length::Fill)
             .class(theme::Container::custom(crate::glass::sidebar_surface));
 
@@ -3096,6 +3102,21 @@ impl App {
     }
 
     fn finder_toolbar(&self) -> Element<'_, Message> {
+        let toolbar = widget::container(widget::responsive(move |size| {
+            // Below this width the full toolbar would push the window controls out of view.
+            self.finder_toolbar_row(size.width < 600.0)
+        }))
+        .height(Length::Fixed(44.0))
+        .padding([0, 10])
+        .width(Length::Fill)
+        .class(theme::Container::custom(crate::glass::top_toolbar_surface));
+        let hairline = cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule());
+        widget::column::with_children([toolbar.into(), hairline.into()])
+            .width(Length::Fill)
+            .into()
+    }
+
+    fn finder_toolbar_row(&self, compact: bool) -> Element<'_, Message> {
         let tab_opt = self.tab_model.active_data::<Tab>();
         let view = tab_opt.map(|t| t.config.view).unwrap_or(tab::View::List);
         let (can_back, can_forward, can_up, folder_title) = match tab_opt {
@@ -3224,7 +3245,12 @@ impl App {
             );
         }
         let search_input = widget::container(search_row)
-            .width(Length::Fixed(196.0))
+            .width(if compact {
+                Length::Fill
+            } else {
+                Length::Fixed(196.0)
+            })
+            .max_width(196.0)
             .height(Length::Fixed(28.0))
             .align_y(Alignment::Center)
             .padding([0, 9])
@@ -3258,25 +3284,26 @@ impl App {
             .push(back)
             .push(forward)
             .push(up_btn)
-            .push(title_drag)
-            .push(new_folder)
-            .push(view_group)
-            .push(sort_btn)
+            .push(title_drag);
+        // New folder and sort remain in the action strip, context menu and shortcuts.
+        if !compact {
+            row = row.push(new_folder);
+        }
+        row = row.push(view_group);
+        if !compact {
+            row = row.push(sort_btn);
+        }
+        row = row
             .push(search_input)
             .push(sep)
             .push(min_btn)
             .push(max_btn)
             .push(close_btn);
 
-        let toolbar = widget::container(row)
-            .height(Length::Fixed(44.0))
+        widget::container(row)
+            .width(Length::Fill)
+            .height(Length::Fill)
             .align_y(Alignment::Center)
-            .padding([0, 10])
-            .width(Length::Fill)
-            .class(theme::Container::custom(crate::glass::top_toolbar_surface));
-        let hairline = cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule());
-        widget::column::with_children([toolbar.into(), hairline.into()])
-            .width(Length::Fill)
             .into()
     }
 
@@ -3668,16 +3695,23 @@ impl App {
             let total = items.len();
             let selected = items.iter().filter(|i| i.selected).count();
             let counts = if selected > 0 {
-                format!("{selected} of {total} selected")
+                format!(
+                    "{}, {}",
+                    fl!("status-bar-selected", count = selected),
+                    fl!("status-bar-items", count = total)
+                )
             } else {
-                format!("{total} items")
+                fl!("status-bar-items", count = total)
             };
             let label = match tab
                 .location
                 .path_opt()
                 .and_then(|p| finder_free_space(p.as_path()))
             {
-                Some(bytes) => format!("{counts}, {} available", tab::format_size(bytes)),
+                Some(bytes) => format!(
+                    "{counts}, {}",
+                    fl!("status-bar-available", size = tab::format_size(bytes))
+                ),
                 None => counts,
             };
             widget::text::text(label)
@@ -4381,6 +4415,11 @@ impl Application for App {
 
     fn nav_bar(&self) -> Option<Element<'_, cosmic::Action<Self::Message>>> {
         if matches!(self.mode, Mode::App) {
+            // view() draws the sidebar, but a condensed window with the sidebar open hides
+            // view(), so the sidebar must replace the content here instead.
+            if self.core.is_condensed() && self.core.nav_bar_active() {
+                return Some(self.finder_sidebar().map(cosmic::Action::App));
+            }
             return None;
         }
         if !self.core.nav_bar_active() {
@@ -4895,7 +4934,11 @@ impl Application for App {
                 }
             }
             Message::SidebarToggleMenu => {
-                self.core.nav_bar_toggle();
+                if self.core.is_condensed() {
+                    self.core.nav_bar_toggle_condensed();
+                } else {
+                    self.core.nav_bar_toggle();
+                }
             }
             Message::SidebarToggleExpand(path) => {
                 if !self.sidebar_expanded.remove(&path) {
@@ -6709,6 +6752,14 @@ impl Application for App {
             Message::TabMessage(entity_opt, tab_message) => {
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
 
+                // A condensed sidebar covers the content, so reveal the chosen location.
+                if matches!(tab_message, tab::Message::Location(_))
+                    && self.core.is_condensed()
+                    && self.core.nav_bar_active()
+                {
+                    self.core.nav_bar_toggle_condensed();
+                }
+
                 let tab_commands = match self.tab_model.data_mut::<Tab>(entity) {
                     Some(tab) => tab.update(tab_message, self.modifiers),
                     _ => Vec::new(),
@@ -6928,12 +6979,20 @@ impl Application for App {
                 };
                 return self.open_tab(location, true, None);
             }
-            Message::TabRescan(entity, mut location, parent_item_opt, items, selection_paths) => {
+            Message::TabRescan(
+                entity,
+                mut location,
+                parent_item_opt,
+                items,
+                scan_error_opt,
+                selection_paths,
+            ) => {
                 location = location.normalize();
                 if let Some(tab) = self.tab_model.data_mut::<Tab>(entity) {
                     tab.location = tab.location.normalize();
                     if location == tab.location {
                         tab.parent_item_opt = parent_item_opt;
+                        tab.scan_error_opt = scan_error_opt;
                         tab.set_items(items);
                         let location_str = location.to_string();
                         let sort = self
@@ -7024,7 +7083,7 @@ impl Application for App {
                     match tokio::task::spawn_blocking(move || Location::Trash.scan(icon_sizes))
                         .await
                     {
-                        Ok((_parent_item_opt, items)) => {
+                        Ok((_parent_item_opt, items, _scan_error_opt)) => {
                             for path in &*recently_trashed {
                                 for item in &items {
                                     if let ItemMetadata::Trash { ref entry, .. } = item.metadata {
