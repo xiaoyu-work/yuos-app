@@ -3,6 +3,7 @@ YuOsApp.ready.then((app) => {
   const ui = YuOsUi;
   const root = document.getElementById("workspace");
   const notice = document.getElementById("notice");
+  const selectionContext = ui.node("section", null, { class: "card stack", hidden: "" });
   const names = {
     "accessibility-manager": "Accessibility", "audio-manager": "Audio", "bluetooth-manager": "Bluetooth",
     "camera-manager": "Camera", "display-manager": "Displays", "desktop-manager": "Desktop Windows",
@@ -34,6 +35,14 @@ YuOsApp.ready.then((app) => {
   function evidence(title, value) {
     document.getElementById("result-title").textContent = title;
     ui.replace(document.getElementById("result"), [detail(value)]);
+    if (title.startsWith("Selected")) {
+      selectionContext.hidden = false;
+      const record = ui.node("details");
+      record.append(ui.node("summary", "Inventory record"), detail(value));
+      const summary = Object.entries(value).filter(([, item]) => item !== null && typeof item !== "object")
+        .map(([key, item]) => `${key.replaceAll("_", " ")}: ${item}`).join(" | ");
+      ui.replace(selectionContext, [ui.node("h2", title), ui.node("p", summary, { class: "prose" }), record]);
+    }
   }
   function section(title, text, parent = root) {
     const card = ui.node("section", null, { class: "card stack" });
@@ -104,7 +113,15 @@ YuOsApp.ready.then((app) => {
       ui.replace(parent, [ui.node("p", "The service returned unrecognized list records. No selection or action was inferred.", { class: "muted" }), detail(items)]);
       return;
     }
-    ui.table(parent, items, columns, { label: "Select", run: select });
+    const selection = ui.node("p", "No record selected.", { class: "notice", "aria-live": "polite" });
+    ui.table(parent, items, columns, { label: "Select", run: (item) => {
+      selection.textContent = `Selected: ${columns.map((column) => {
+        const value = column.value ? column.value(item) : item[column.key];
+        return `${column.label}: ${value ?? "Not reported"}`;
+      }).join(" | ")}`;
+      select(item);
+    } });
+    parent.append(selection);
   }
   async function request(control, command, args, done, status = notice) {
     if (busy) return;
@@ -151,9 +168,14 @@ YuOsApp.ready.then((app) => {
   }
   function statusCard(title, description, command = "status", onResult = null) {
     const card = section(title, description);
+    card.dataset.observation = "true";
     const state = ui.node("div", "State has not been loaded.", { class: "stack muted" });
     button(card, `Inspect ${title.toLowerCase()}`, (control) => void request(control, command, {}, (value) => {
-      ui.replace(state, [detail(value)]); if (onResult) onResult(value);
+      const summary = Object.fromEntries(Object.entries(value).filter(([, item]) => item === null || typeof item !== "object"));
+      const raw = ui.node("details");
+      raw.append(ui.node("summary", "Full status evidence"), detail(value));
+      ui.replace(state, [Object.keys(summary).length ? detail(summary) : ui.node("p", "Observation returned. Device records are shown in the applicable task below."), raw]);
+      if (onResult) onResult(value);
     }), "primary");
     card.append(state); return card;
   }
@@ -197,6 +219,8 @@ YuOsApp.ready.then((app) => {
       for (const [target, key, input] of [[outputList, "outputs", outputNode], [inputList, "inputs", inputNode]]) list(target, value, [key], [
         { label: "Node", value: (item) => item.node_id ?? item.id ?? "Not reported" },
         { label: "Device", value: (item) => item.description || item.name || "Not reported" },
+        { label: "Volume", value: (item) => item.volume ?? "Not reported" },
+        { label: "Muted", value: (item) => item.muted ?? "Not reported" },
       ], (item) => { input.value = item.node_id ?? item.id ?? ""; evidence("Selected audio inventory record", item); });
     };
     const routes = advanced("Advanced audio routes and device profiles");
@@ -230,11 +254,13 @@ YuOsApp.ready.then((app) => {
       { label: "Device", value: (item) => item.address || item.device || "Not reported" },
       { label: "Name", value: (item) => item.name || item.alias || "Not reported" },
       { label: "Connected", value: (item) => item.connected === undefined ? "Not reported" : String(item.connected) },
+      { label: "Paired / trusted", value: (item) => `${item.paired ?? "Not reported"} / ${item.trusted ?? "Not reported"}` },
     ], (item) => { device.value = item.address || item.device || ""; evidence("Selected Bluetooth record", item); });
     update = (value) => {
       list(adapters, value, ["adapters"], [
         { label: "Address", value: (item) => item.address || item.adapter || "Not reported" },
         { label: "Name", value: (item) => item.name || "Not reported" },
+        { label: "Powered", value: (item) => item.powered ?? "Not reported" },
       ], (item) => { adapter.value = item.address || item.adapter || ""; evidence("Selected Bluetooth adapter", item); });
       renderDevices(value);
     };
@@ -293,6 +319,8 @@ YuOsApp.ready.then((app) => {
     update = (value) => list(outputs, value, ["outputs"], [
       { label: "Output", value: (item) => item.output || item.name || "Not reported" },
       { label: "Enabled", value: (item) => item.enabled === undefined ? "Not reported" : String(item.enabled) },
+      { label: "Mode", value: (item) => typeof item.mode === "object" ? JSON.stringify(item.mode) : item.mode || "Not reported" },
+      { label: "Scale", value: (item) => item.scale ?? "Not reported" },
     ], (item) => { output.value = item.output || item.name || ""; evidence("Selected output record", item); });
     const width = field(mode, "Desired width", { type: "number", min: "1", max: "16384", step: "1" });
     const height = field(mode, "Desired height", { type: "number", min: "1", max: "16384", step: "1" });
@@ -351,9 +379,13 @@ YuOsApp.ready.then((app) => {
 
   function location() {
     const card = section("Explicit location request", "Both operations use this identity's device.location grant. No location request runs on page load. GeoClue access and consent remain with the OS.");
+    const state = ui.node("p", "Current fix: not requested. Returned fixes are not live tracking.", { class: "muted" });
+    card.append(state);
     const accuracy = choose(card, "Requested accuracy (not a current fix)", ["country", "city", "neighborhood", "street", "exact"], "city");
-    button(card, "Review location request...", () => review("locate", { accuracy: accuracy.value }, "Request location", "This requests a location fix at the selected accuracy and may disclose sensitive location data."));
-    button(card, "Review timezone suggestion...", () => review("timezone", { accuracy: accuracy.value }, "Suggest timezone", "The OS may obtain location to produce an offline timezone suggestion. It does not change the system timezone."));
+    button(card, "Review location request...", () => review("locate", { accuracy: accuracy.value }, "Request location", "This requests a location fix at the selected accuracy and may disclose sensitive location data.", false,
+      () => { state.textContent = "Location response received. Inspect request evidence below; this is not live tracking."; }));
+    button(card, "Review timezone suggestion...", () => review("timezone", { accuracy: accuracy.value }, "Suggest timezone", "The OS may obtain location to produce an offline timezone suggestion. It does not change the system timezone.", false,
+      () => { state.textContent = "Timezone suggestion response received. System timezone was not changed by this request."; }));
   }
 
   function network() {
@@ -478,6 +510,7 @@ YuOsApp.ready.then((app) => {
     update = (value) => list(accounts, value, ["users"], [
       { label: "User", value: (item) => item.user || item.name || "Not reported" },
       { label: "Full name", value: (item) => item.full_name || "Not reported" }, { label: "Shell", key: "shell" },
+      { label: "Locked", value: (item) => item.locked ?? "Not reported" },
     ], (item) => { user.value = item.user || item.name || ""; evidence("Selected local account record", item); });
     for (const [command, label, message, confirm] of [
       ["lock-user", "Lock account", "Lock this local account. This may prevent future authentication; it is not a promise to end existing sessions.", false],
@@ -525,7 +558,10 @@ YuOsApp.ready.then((app) => {
   }
 
   function nativeSettings() {
-    const pages = section("Native settings pages", "This identity discovers and opens the fixed native Settings target. It does not inherit the eleven management Apps' device or account grants.");
+    const pagesTask = ui.node("div", null, { class: "stack", "data-task": "Settings directory" });
+    const permissionsTask = ui.node("div", null, { class: "stack", "data-task": "App permissions" });
+    root.append(pagesTask, permissionsTask);
+    const pages = section("Native settings pages", "This identity discovers and opens the fixed native Settings target. It does not inherit the eleven management Apps' device or account grants.", pagesTask);
     const pageList = ui.node("div", null, { class: "scroll" }); pages.append(pageList);
     ui.replace(pageList, [ui.node("p", "Page catalog has not been loaded.", { class: "empty" })]);
     let selectedPage = null;
@@ -547,13 +583,13 @@ YuOsApp.ready.then((app) => {
     });
     button(pages, "Open native Settings...", () => review("open", {}, "Open native Settings", "Explicitly launch the fixed native Settings target under proc.spawn:yuos-settings."));
 
-    const catalog = section("Verified installed Apps", "Permission management uses sys.permissions:manage only. Inspecting another App's declarations never invokes that App or borrows its grants.");
+    const catalog = section("Verified installed Apps", "Permission management uses sys.permissions:manage only. Inspecting another App's declarations never invokes that App or borrows its grants.", permissionsTask);
     const catalogEvidence = ui.node("div", null, { class: "stack" }); catalog.append(catalogEvidence);
     const selected = choose(catalog, "Verified App to inspect", [["", "Load and select a verified App"]]);
     let verified = new Set();
     let detailsEpoch = 0;
     let currentDetails = null;
-    const permissions = section("Declared and effective permission state", "Only a fresh OS query can establish enablement or live daemon grants. Restoration requests remain pending for human OS review; an acknowledgement never means enabled.");
+    const permissions = section("Declared and effective permission state", "Only a fresh OS query can establish enablement or live daemon grants. Restoration requests remain pending for human OS review; an acknowledgement never means enabled.", permissionsTask);
     const permissionList = ui.node("div", "No App permission state loaded.", { class: "stack" }); permissions.append(permissionList);
     const reason = field(permissions, "Reason for a restoration request (not an approval)", { rows: "3", placeholder: "Why this declared permission is needed" }, "textarea");
     function invalidate() {
@@ -626,6 +662,18 @@ YuOsApp.ready.then((app) => {
     case "user-manager": users(); break;
     case "yuos-settings": nativeSettings(); break;
     default: root.append(ui.node("p", "This identity has no supported Settings interface. No other entry's tools are exposed.", { class: "empty" }));
+  }
+  const tasks = Array.from(root.children).filter((item) => !item.dataset.observation);
+  if (tasks.length) root.insertBefore(selectionContext, tasks[0]);
+  if (tasks.length > 1) {
+    const navigation = ui.node("section", null, { class: "card" });
+    const task = choose(navigation, "Current task", tasks.map((item, index) => [
+      String(index), item.dataset.task || item.querySelector("h2, summary")?.textContent || "Settings",
+    ]), "0");
+    const show = () => tasks.forEach((item, index) => { item.hidden = index !== Number(task.value); });
+    task.onchange = show;
+    root.insertBefore(navigation, tasks[0]);
+    show();
   }
 }).catch((error) => {
   document.getElementById("notice").textContent = `Settings UI unavailable: ${error.message}`;
