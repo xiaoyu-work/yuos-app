@@ -177,6 +177,21 @@ fn refresh(graph: &mut Graph, value: &Value, event: &mut impl FnMut(Event)) -> R
     }
     for (key, class) in [("sinks", MediaClass::Sink), ("sources", MediaClass::Source)] {
         for object in array(value, key)? {
+            let node_name: String = object["name"]
+                .as_str()
+                .ok_or("OS audio node has no name")?
+                .into();
+            let description: String = object["description"]
+                .as_str()
+                .or_else(|| object["name"].as_str())
+                .unwrap_or_default()
+                .into();
+            if node_name.starts_with("auto_null")
+                || description.eq_ignore_ascii_case("Dummy Output")
+                || description.contains("Dummy Output")
+            {
+                continue;
+            }
             let object_id = id(&object["id"])?;
             let parameters = &object["parameters"];
             let properties = &object["properties"];
@@ -193,11 +208,7 @@ fn refresh(graph: &mut Graph, value: &Value, event: &mut impl FnMut(Event)) -> R
                 card_profile_device: properties["card_profile_device"]
                     .as_u64()
                     .and_then(|value| u32::try_from(value).ok()),
-                description: object["description"]
-                    .as_str()
-                    .or_else(|| object["name"].as_str())
-                    .unwrap_or_default()
-                    .into(),
+                description,
                 device_id: properties["device_id"]
                     .as_u64()
                     .and_then(|value| u32::try_from(value).ok()),
@@ -208,10 +219,7 @@ fn refresh(graph: &mut Graph, value: &Value, event: &mut impl FnMut(Event)) -> R
                 device_profile_pro: properties["profile_pro"].as_str() == Some("true"),
                 icon_name: properties["icon_name"].as_str().unwrap_or_default().into(),
                 media_class: class.clone(),
-                node_name: object["name"]
-                    .as_str()
-                    .ok_or("OS audio node has no name")?
-                    .into(),
+                node_name,
                 state: match object["state"].as_str() {
                     Some("running") => node::State::Running,
                     Some("suspended") => node::State::Suspended,
@@ -240,11 +248,26 @@ fn refresh(graph: &mut Graph, value: &Value, event: &mut impl FnMut(Event)) -> R
         event(update);
     }
     for (direction, sink) in [("output", true), ("input", false)] {
-        if let Some(name) = value["defaults"][direction]["properties"]["node.name"].as_str() {
+        let name = value["defaults"][direction]["properties"]["node.name"]
+            .as_str()
+            .filter(|n| !n.is_empty() && !n.starts_with("auto_null"))
+            .map(str::to_owned)
+            .or_else(|| {
+                let target_class = if sink {
+                    MediaClass::Sink
+                } else {
+                    MediaClass::Source
+                };
+                next.nodes
+                    .values()
+                    .find(|(n, _)| n.media_class == target_class)
+                    .map(|(n, _)| n.node_name.clone())
+            });
+        if let Some(name) = name {
             event(if sink {
-                Event::DefaultSink(name.into())
+                Event::DefaultSink(name)
             } else {
-                Event::DefaultSource(name.into())
+                Event::DefaultSource(name)
             });
         }
     }

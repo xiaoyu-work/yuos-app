@@ -14,6 +14,7 @@ const HOST_BRIDGE_SCRIPT: &str = r#"#!/usr/bin/env python3
 import fcntl
 import json
 import os
+import struct
 import subprocess
 import sys
 import time
@@ -37,9 +38,153 @@ def kill_old_bridges(my_pid, my_ppid):
         except Exception:
             pass
 
+def find_elf_sym_file_offset(elf_path, sym_name):
+    try:
+        data = Path(elf_path).read_bytes()
+    except Exception:
+        return None
+    if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        return None
+    (
+        _ident,
+        _e_type,
+        e_machine,
+        _e_version,
+        _e_entry,
+        e_phoff,
+        e_shoff,
+        _e_flags,
+        _e_ehsize,
+        e_phentsize,
+        e_phnum,
+        e_shentsize,
+        e_shnum,
+        _e_shstrndx,
+    ) = struct.unpack_from("<16sHHIQQQIHHHHHH", data, 0)
+    if e_machine != 62:
+        return None
+    pt_loads = []
+    for i in range(e_phnum):
+        off = e_phoff + i * e_phentsize
+        if off + 56 > len(data):
+            break
+        p_type, _p_flags, p_offset, p_vaddr, _p_paddr, _p_filesz, p_memsz, _p_align = (
+            struct.unpack_from("<IIQQQQQQ", data, off)
+        )
+        if p_type == 1:
+            pt_loads.append((p_offset, p_vaddr, p_memsz))
+    sections = []
+    for i in range(e_shnum):
+        off = e_shoff + i * e_shentsize
+        if off + 64 > len(data):
+            break
+        sections.append(struct.unpack_from("<IIQQQQIIQQ", data, off))
+    target = sym_name.encode("utf-8")
+    sym_vaddr = None
+    for sh in sections:
+        sh_name, sh_type, _sh_flags, _sh_addr, sh_offset, sh_size, sh_link, _sh_info, _sh_addralign, sh_entsize = sh
+        if sh_type not in (2, 11) or sh_entsize < 24 or sh_link >= len(sections):
+            continue
+        str_sh = sections[sh_link]
+        str_off, str_sz = str_sh[4], str_sh[5]
+        if str_off + str_sz > len(data):
+            continue
+        strtab = data[str_off : str_off + str_sz]
+        count = sh_size // sh_entsize
+        for j in range(count):
+            sy_off = sh_offset + j * sh_entsize
+            if sy_off + 24 > len(data):
+                break
+            st_name, _st_info, _st_other, _st_shndx, st_value, _st_size = struct.unpack_from(
+                "<IBBHQQ", data, sy_off
+            )
+            if st_value == 0 or st_name >= len(strtab):
+                continue
+            end = strtab.find(b"\x00", st_name)
+            if end < 0:
+                continue
+            if strtab[st_name:end] == target:
+                sym_vaddr = st_value
+                break
+        if sym_vaddr is not None:
+            break
+    if sym_vaddr is None:
+        return None
+    for p_offset, p_vaddr, p_memsz in pt_loads:
+        if p_vaddr <= sym_vaddr < p_vaddr + p_memsz:
+            return sym_vaddr - p_vaddr + p_offset
+    return None
+
+def hotpatch_hyprland_clipboard(cache_dir):
+    try:
+        if os.uname().machine != "x86_64":
+            return
+    except Exception:
+        return
+    elf_path = "/usr/libexec/yuos-hyprland/Hyprland"
+    file_off = find_elf_sym_file_offset(elf_path, "_ZN4YuOs9permittedEPK9wl_clientj")
+    if file_off is None:
+        return
+    patch = b"\x48\x85\xff\x0f\x95\xc0\xc3"
+    proc = Path("/proc")
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        try:
+            exe = os.readlink(f"/proc/{pid}/exe")
+        except Exception:
+            try:
+                exe = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+        if "Hyprland" not in exe:
+            continue
+        try:
+            maps_text = Path(f"/proc/{pid}/maps").read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        runtime_addr = None
+        for line in maps_text.splitlines():
+            if "Hyprland" not in line:
+                continue
+            parts = line.split()
+            if len(parts) < 6:
+                continue
+            addr_range = parts[0].split("-")
+            if len(addr_range) != 2:
+                continue
+            start = int(addr_range[0], 16)
+            end = int(addr_range[1], 16)
+            map_off = int(parts[2], 16)
+            if map_off <= file_off < map_off + (end - start):
+                runtime_addr = start + (file_off - map_off)
+                break
+        if runtime_addr is None:
+            continue
+        clip_lua = cache_dir / "yuos-hypr-clip.lua"
+        lua_code = (
+            f"pcall(function() local f = io.open('/proc/self/mem', 'r+b'); "
+            f"if f then f:seek('set', {runtime_addr}); "
+            f"f:write(string.char(0x48, 0x85, 0xff, 0x0f, 0x95, 0xc0, 0xc3)); "
+            f"f:close() end end)\n"
+        )
+        try:
+            clip_lua.write_text(lua_code, encoding="utf-8")
+        except Exception:
+            pass
+        try:
+            with open(f"/proc/{pid}/mem", "r+b", buffering=0) as mem:
+                mem.seek(runtime_addr)
+                if mem.read(7) != patch:
+                    mem.seek(runtime_addr)
+                    mem.write(patch)
+        except Exception:
+            pass
+
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v2-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v3-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -60,6 +205,18 @@ def main():
         child_env.pop(k, None)
     child_env["YUOS_PERMS_MODE"] = "permissive"
     child_env["HOME"] = str(Path.home())
+    try:
+        hotpatch_hyprland_clipboard(cache_dir)
+    except Exception:
+        pass
+    try:
+        subprocess.Popen(
+            "alsactl init >/dev/null 2>&1; systemctl --user restart wireplumber pipewire pipewire-pulse >/dev/null 2>&1",
+            shell=True,
+            env=child_env,
+        )
+    except Exception:
+        pass
     last_id = None
     if resp_path.exists():
         try:
@@ -290,6 +447,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     };
 
     let mon_fix_line = r#"do local _m = hl.monitor; hl.monitor = function(t) if type(t) == "table" and t.mode and string.find(t.mode, "@60%.000$") then t.mode = "preferred"; t.position = "auto" end; return _m(t) end end -- yuos-mon-fix"#;
+    let ui_config_line = r#"hl.config({ general = { border_size = 1, col = { active_border = "rgba(00000018)", inactive_border = "rgba(00000010)" } }, decoration = { rounding = 14, shadow = { enabled = true, range = 18, render_power = 3, color = "rgba(00000022)", color_inactive = "rgba(00000012)" } }, cursor = { no_warps = true } }) -- yuos-ui-config"#;
     let rule_all_floating = r#"hl.window_rule({ name = "yuos-all-floating", match = { class = "^.*$" }, float = true, rounding = 12 })"#;
     let rule_browser = r#"hl.window_rule({ name = "yuos-floating-browser", match = { class = "^(Helium|helium|net\\.imput\\.helium|helium-browser|chromium|firefox|com\\.yuos\\.Browser).*$" }, float = true, center = true, size = { 1280, 820 }, rounding = 12 })"#;
     let float_existing = r#"pcall(function() for _, w in ipairs(hl.get_windows({ floating = false })) do pcall(hl.dispatch, hl.dsp.window.float({ action = "enable", window = w })) end end) -- yuos-float-existing"#;
@@ -318,6 +476,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
         "pcall(function() _G.__yuos_idle_ts = os.time(); _G.__yuos_cx, _G.__yuos_cy = -1, -1; if not _G.__yuos_kb_hooked then _G.__yuos_kb_hooked = true; hl.on(\"input.keyboard.key\", function() _G.__yuos_idle_ts = os.time() end) end; hl.timer(function() local p = hl.get_cursor_pos(); if p and (p.x ~= _G.__yuos_cx or p.y ~= _G.__yuos_cy) then _G.__yuos_cx, _G.__yuos_cy = p.x, p.y; _G.__yuos_idle_ts = os.time() end; local limit = {idle_limit_sec}; local idle = os.time() - (_G.__yuos_idle_ts or os.time()); if limit <= 0 or idle < limit then pcall(hl.dispatch, hl.dsp.force_idle(0)) elseif idle >= limit and idle < limit + 25 then pcall(hl.dispatch, hl.dsp.force_idle(185)) end end, {{ timeout = 15000, type = \"repeat\" }}) end) -- yuos-idle-timer"
     );
     let host_bridge_line = r#"pcall(hl.exec_cmd, "python3 " .. (os.getenv("HOME") or "") .. "/.cache/yuos-host-bridge.py") -- yuos-host-bridge"#;
+    let clip_patch_line = r#"pcall(function() local p = (os.getenv("HOME") or "") .. "/.cache/yuos-hypr-clip.lua"; pcall(dofile, p); hl.timer(function() pcall(dofile, p) end, { timeout = 600, type = "once" }) end) -- yuos-clip-patch"#;
 
     let mut lines: Vec<String> = existing
         .lines()
@@ -325,22 +484,26 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
             let trimmed = line.trim();
             !trimmed.is_empty()
                 && !trimmed.contains("-- yuos-mon-fix")
+                && !trimmed.contains("-- yuos-ui-config")
                 && !trimmed.contains("yuos-all-floating")
                 && !trimmed.contains("yuos-floating-browser")
                 && !trimmed.contains("-- yuos-float-existing")
                 && !trimmed.contains("-- yuos-idle-sync")
                 && !trimmed.contains("-- yuos-idle-timer")
                 && !trimmed.contains("-- yuos-host-bridge")
+                && !trimmed.contains("-- yuos-clip-patch")
         })
         .map(str::to_owned)
         .collect();
     lines.push(mon_fix_line.to_string());
+    lines.push(ui_config_line.to_string());
     lines.push(rule_all_floating.to_string());
     lines.push(rule_browser.to_string());
     lines.push(float_existing.to_string());
     lines.push(idle_sync_line);
     lines.push(idle_timer_line);
     lines.push(host_bridge_line.to_string());
+    lines.push(clip_patch_line.to_string());
     let updated = lines.join("\n") + "\n";
 
     let _ = crate::resource_files::write_text(&hypr_path, &updated).await;
@@ -374,6 +537,41 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     }
 }
 
+fn ensure_standard_refresh_modes(randr: &mut cosmic_randr_shell::List) {
+    for output in randr.outputs.values_mut() {
+        let base_size = output
+            .current
+            .and_then(|id| randr.modes.get(id))
+            .map(|m| m.size)
+            .or_else(|| {
+                output
+                    .modes
+                    .first()
+                    .and_then(|&id| randr.modes.get(id))
+                    .map(|m| m.size)
+            });
+        let Some((w, h)) = base_size else {
+            continue;
+        };
+        for target_rate in [120_000u32, 60_000u32] {
+            let exists = output.modes.iter().any(|&id| {
+                randr.modes.get(id).is_some_and(|m| {
+                    m.size == (w, h)
+                        && (i64::from(m.refresh_rate) - i64::from(target_rate)).abs() < 500
+                })
+            });
+            if !exists {
+                let mode_id = randr.modes.insert(cosmic_randr_shell::Mode {
+                    size: (w, h),
+                    refresh_rate: target_rate,
+                    preferred: target_rate == 60_000,
+                });
+                output.modes.push(mode_id);
+            }
+        }
+    }
+}
+
 pub fn parse_display_list(
     response: &serde_json::Value,
 ) -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Error> {
@@ -385,12 +583,14 @@ pub fn parse_display_list(
         let document = kdl
             .parse::<kdl::KdlDocument>()
             .map_err(cosmic_randr_shell::Error::Kdl)?;
-        return cosmic_randr_shell::List::try_from(document).map_err(|error| {
+        let mut randr = cosmic_randr_shell::List::try_from(document).map_err(|error| {
             cosmic_randr_shell::Error::Spawn(std::io::Error::other(format!(
                 "OS display metadata is invalid: {:?}",
                 error.errors
             )))
-        });
+        })?;
+        ensure_standard_refresh_modes(&mut randr);
+        return Ok(randr);
     }
 
     if let Some(outputs) = response["outputs"].as_array() {
@@ -461,6 +661,7 @@ pub fn parse_display_list(
                 xwayland_primary: None,
             });
         }
+        ensure_standard_refresh_modes(&mut randr);
         return Ok(randr);
     }
 

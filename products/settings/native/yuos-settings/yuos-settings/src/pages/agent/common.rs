@@ -323,6 +323,8 @@ pub struct State {
     /// Surfaces oauth-specific errors (denied, expired, network) so they
     /// don't get conflated with the global `last_apply` error.
     pub oauth_error: Option<String>,
+    /// True once OAuth device sign-in or token probe succeeds for the active OAuth provider.
+    pub oauth_signed_in: bool,
     /// Live-fetched Copilot model names (populated after sign-in via the
     /// `models` subcommand). Takes precedence over the static
     /// `provider.models` list when non-empty. Cleared on provider
@@ -379,6 +381,7 @@ impl State {
             oauth_device: None,
             oauth_polling: false,
             oauth_error: None,
+            oauth_signed_in: false,
             live_models: Vec::new(),
             busy: false,
             last_apply: None,
@@ -434,15 +437,16 @@ impl State {
 
     pub fn selected_model_name(&self) -> String {
         if let Some(provider) = self.selected_provider() {
-            if provider.is_oauth_device() && !self.live_models.is_empty() {
+            if provider.is_oauth_device() {
                 if let Some(idx) = self.model_idx {
                     if let Some(name) = self.live_models.get(idx) {
                         return name.clone();
                     }
                 }
-                if !self.custom_model.is_empty() {
-                    return self.custom_model.clone();
+                if let Some(first) = self.live_models.first() {
+                    return first.clone();
                 }
+                return provider.default_model.clone();
             } else if !provider.models.is_empty() {
                 if let Some(idx) = self.model_idx {
                     if let Some(model) = provider.models.get(idx) {
@@ -473,42 +477,66 @@ impl State {
             .map(|s| s.provider.as_str())
             .unwrap_or("");
 
-        let provider_idx = providers
-            .providers
-            .iter()
-            .position(|p| p.name == status_provider)
-            .or_else(|| {
-                providers
-                    .default_provider
-                    .as_ref()
-                    .and_then(|name| providers.providers.iter().position(|p| &p.name == name))
-            })
-            .or(if providers.providers.is_empty() {
-                None
-            } else {
-                Some(0)
-            });
+        let keep_oauth_selection = self.oauth_signed_in
+            && self
+                .provider_idx
+                .and_then(|i| providers.providers.get(i))
+                .is_some_and(|p| {
+                    p.is_oauth_device() && (status_provider.is_empty() || status_provider == p.name)
+                });
+
+        let provider_idx = if keep_oauth_selection {
+            self.provider_idx
+        } else {
+            providers
+                .providers
+                .iter()
+                .position(|p| p.name == status_provider)
+                .or_else(|| {
+                    providers
+                        .default_provider
+                        .as_ref()
+                        .and_then(|name| providers.providers.iter().position(|p| &p.name == name))
+                })
+                .or(if providers.providers.is_empty() {
+                    None
+                } else {
+                    Some(0)
+                })
+        };
 
         self.provider_idx = provider_idx;
 
         let status_model = self.status.as_ref().map(|s| s.model.as_str()).unwrap_or("");
 
         if let Some(provider) = provider_idx.and_then(|i| providers.providers.get(i)) {
-            if provider.is_oauth_device() && self.live_models.is_empty() {
-                self.live_models = default_oauth_models();
-            }
-            self.model_idx = if provider.is_oauth_device() {
-                self.live_models
-                    .iter()
-                    .position(|m| m == status_model)
-                    .or_else(|| if status_model.is_empty() { Some(0) } else { None })
-            } else {
-                provider.models.iter().position(|m| m.name == status_model)
-            };
-            if self.model_idx.is_none() && !status_model.is_empty() {
-                self.custom_model = status_model.to_string();
-            } else {
+            if provider.is_oauth_device() {
+                if self.status.as_ref().is_some_and(|s| {
+                    s.provider == provider.name
+                        && s.api_key_credential
+                            .as_deref()
+                            .is_some_and(|n| !n.is_empty())
+                }) {
+                    self.oauth_signed_in = true;
+                }
+                self.model_idx = if !self.live_models.is_empty() {
+                    self.live_models
+                        .iter()
+                        .position(|m| m == status_model)
+                        .or(self.model_idx)
+                        .or(Some(0))
+                } else {
+                    None
+                };
                 self.custom_model.clear();
+            } else {
+                self.oauth_signed_in = false;
+                self.model_idx = provider.models.iter().position(|m| m.name == status_model);
+                if self.model_idx.is_none() && !status_model.is_empty() {
+                    self.custom_model = status_model.to_string();
+                } else {
+                    self.custom_model.clear();
+                }
             }
 
             if !provider.needs_credential {
@@ -581,7 +609,10 @@ impl State {
                 // discovery request — the dropdown should be populated
                 // the first time the user lands on this page.
                 if let Some(provider) = self.selected_provider() {
-                    if provider.is_oauth_device() && self.is_signed_in_to_selected_provider() {
+                    if provider.is_oauth_device()
+                        && self.is_signed_in_to_selected_provider()
+                        && self.live_models.is_empty()
+                    {
                         let provider_name = provider.name.clone();
                         let wrap2 = wrap.clone();
                         return Task::future(async move {
@@ -601,15 +632,12 @@ impl State {
                 self.oauth_device = None;
                 self.oauth_polling = false;
                 self.oauth_error = None;
+                self.oauth_signed_in = false;
                 self.live_models.clear();
-                if let Some((needs_credential, default_env, is_oauth)) = self
+                if let Some((needs_credential, default_env)) = self
                     .selected_provider()
-                    .map(|p| (p.needs_credential, p.default_env.clone(), p.is_oauth_device()))
+                    .map(|p| (p.needs_credential, p.default_env.clone()))
                 {
-                    if is_oauth {
-                        self.live_models = default_oauth_models();
-                        self.model_idx = Some(0);
-                    }
                     self.key_mode = if needs_credential {
                         KeyMode::Stored
                     } else {
@@ -618,14 +646,15 @@ impl State {
                     self.env_var_input = default_env;
                 }
                 self.refresh_labels();
-                // Pull the live model list if we just selected an
-                // already-signed-in OAuth provider.
+                // Silent probe: if the user already has a stored OAuth token
+                // for this provider, `fetch_oauth_models` succeeds and we
+                // transition straight to signed-in + populated model list.
                 if let Some(provider) = self.selected_provider() {
-                    if provider.is_oauth_device() && self.is_signed_in_to_selected_provider() {
+                    if provider.is_oauth_device() {
                         let provider_name = provider.name.clone();
                         let wrap2 = wrap.clone();
                         return Task::future(async move {
-                            wrap2(Message::OauthModelsFetched(
+                            wrap2(Message::OauthProbeDone(
                                 fetch_oauth_models(&provider_name).await,
                             ))
                         });
@@ -635,6 +664,21 @@ impl State {
             Message::ModelSelected(idx) => {
                 self.model_idx = Some(idx);
                 self.custom_model.clear();
+                if self
+                    .selected_provider()
+                    .is_some_and(|p| p.is_oauth_device())
+                    && self.is_signed_in_to_selected_provider()
+                    && !self.busy
+                {
+                    if let Some(args) = self.build_apply_args() {
+                        self.busy = true;
+                        let modality = self.modality;
+                        let wrap2 = wrap.clone();
+                        return Task::future(async move {
+                            wrap2(Message::Saved(apply(modality, args).await))
+                        });
+                    }
+                }
             }
             Message::CustomModelInput(s) => {
                 self.custom_model = s;
@@ -844,25 +888,23 @@ impl State {
                         self.oauth_polling = false;
                         self.oauth_device = None;
                         self.oauth_error = None;
-                        // The kernel stored the long-lived token under
-                        // the credential name baked into auth_kind=
-                        // oauth_device flows; we now refresh status
-                        // (so the UI re-renders the "signed in" branch)
-                        // and kick off the live model fetch.
-                        let modality = self.modality;
-                        let wrap_for_load = wrap.clone();
+                        self.oauth_signed_in = true;
+                        if let Some(providers) = &self.providers {
+                            if let Some(idx) = providers
+                                .providers
+                                .iter()
+                                .position(|p| p.name == provider_name)
+                            {
+                                self.provider_idx = Some(idx);
+                            }
+                        }
                         let wrap_for_models = wrap.clone();
                         let provider_for_models = provider_name.clone();
-                        return Task::batch(vec![
-                            Task::future(async move {
-                                wrap_for_load(Message::LoadDone(load(modality).await))
-                            }),
-                            Task::future(async move {
-                                wrap_for_models(Message::OauthModelsFetched(
-                                    fetch_oauth_models(&provider_for_models).await,
-                                ))
-                            }),
-                        ]);
+                        return Task::future(async move {
+                            wrap_for_models(Message::OauthModelsFetched(
+                                fetch_oauth_models(&provider_for_models).await,
+                            ))
+                        });
                     }
                     Ok(PollStatus::Expired) => {
                         self.oauth_polling = false;
@@ -903,30 +945,51 @@ impl State {
                 self.oauth_device = None;
                 self.oauth_polling = false;
                 self.oauth_error = None;
-                self.live_models = default_oauth_models();
+                self.oauth_signed_in = false;
+                self.live_models.clear();
+                self.model_idx = None;
+                self.refresh_labels();
                 let modality = self.modality;
                 let wrap2 = wrap.clone();
                 return Task::future(
                     async move { wrap2(Message::ResetDone(reset(modality).await)) },
                 );
             }
+            Message::OauthProbeDone(result) => {
+                if let Ok(models) = result {
+                    if !models.is_empty()
+                        && self.selected_provider().is_some_and(|p| p.is_oauth_device())
+                    {
+                        return self.update(Message::OauthModelsFetched(Ok(models)), wrap);
+                    }
+                }
+            }
             Message::OauthModelsFetched(result) => {
                 match result {
-                    Ok(models) => {
+                    Ok(models) if !models.is_empty() => {
                         let current = self.selected_model_name();
-                        self.live_models = if models.is_empty() {
-                            default_oauth_models()
-                        } else {
-                            models
-                        };
-                        self.model_idx = self.live_models.iter().position(|m| m == &current);
+                        self.oauth_signed_in = true;
+                        self.live_models = models;
+                        self.model_idx = self
+                            .live_models
+                            .iter()
+                            .position(|m| m == &current)
+                            .or_else(|| self.live_models.iter().position(|m| m == "gpt-4o"))
+                            .or(Some(0));
                         self.refresh_labels();
-                    }
-                    Err(e) => {
-                        if self.live_models.is_empty() {
-                            self.live_models = default_oauth_models();
-                            self.refresh_labels();
+                        if !self.busy {
+                            if let Some(args) = self.build_apply_args() {
+                                self.busy = true;
+                                let modality = self.modality;
+                                let wrap2 = wrap.clone();
+                                return Task::future(async move {
+                                    wrap2(Message::Saved(apply(modality, args).await))
+                                });
+                            }
                         }
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
                         // Don't blow away `oauth_error` if it was set
                         // by something more important. Models fetch is
                         // best-effort: the user can still type a name
@@ -1013,16 +1076,13 @@ impl State {
         if !provider.is_oauth_device() {
             return false;
         }
-        // We rely on the kernel's `--status` reporting the provider's
-        // currently-configured credential name. Any non-empty value
-        // counts as "signed in" — we don't hard-code the name on the
-        // UI side so a future second OAuth provider doesn't need a
-        // matching client-side edit.
-        self.status
-            .as_ref()
-            .and_then(|s| s.api_key_credential.as_deref())
-            .map(|n| !n.is_empty())
-            .unwrap_or(false)
+        self.oauth_signed_in
+            || self.status.as_ref().is_some_and(|s| {
+                s.provider == provider.name
+                    && s.api_key_credential
+                        .as_deref()
+                        .is_some_and(|n| !n.is_empty())
+            })
     }
 }
 
@@ -1070,6 +1130,9 @@ pub enum Message {
     /// User clicked "Sign out" on an already-signed-in OAuth
     /// provider. Triggers a kernel `--reset` for this modality.
     OauthSignOut,
+    /// Silent probe fired when selecting an OAuth provider to detect an
+    /// existing stored token without surfacing errors if not signed in.
+    OauthProbeDone(Result<Vec<String>, String>),
     /// Result of the `models --provider <name>` shell-out fired after
     /// a successful sign-in (or on page entry if already signed in).
     OauthModelsFetched(Result<Vec<String>, String>),
@@ -1223,17 +1286,6 @@ async fn decision_settings<T: serde::de::DeserializeOwned>(
 /// the kernel (or a misbehaving fixture) returning `interval=0`, which
 /// would spin the executor.
 const MIN_OAUTH_POLL_SECS: u64 = 5;
-
-fn default_oauth_models() -> Vec<String> {
-    vec![
-        "gpt-4.1".into(),
-        "gpt-4o".into(),
-        "claude-sonnet-4".into(),
-        "claude-3.7-sonnet".into(),
-        "o3-mini".into(),
-        "gemini-2.5-pro".into(),
-    ]
-}
 
 async fn oauth_start(provider: &str) -> Result<DeviceCodeView, String> {
     let stdout = yu_setup(&["text", "oauth-start", "--provider", provider], None).await?;
@@ -1674,7 +1726,7 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
         // (fetched post-sign-in); when empty it's hidden, leaving only
         // the free-form textbox until the user signs in.
         let dropdown_visible = if provider.is_oauth_device() {
-            !state.live_models.is_empty()
+            state.is_signed_in_to_selected_provider() && !state.live_models.is_empty()
         } else {
             !provider.models.is_empty()
         };
@@ -1687,33 +1739,31 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
             );
         }
 
-        let placeholder = if provider.default_model.is_empty() {
-            String::new()
-        } else {
-            provider.default_model.clone()
-        };
-        let custom_value: &str = if !state.custom_model.is_empty() {
-            state.custom_model.as_str()
-        } else if let Some(idx) = state.model_idx {
-            if provider.is_oauth_device() {
-                state.live_models.get(idx).map(String::as_str).unwrap_or("")
+        if !provider.is_oauth_device() {
+            let placeholder = if provider.default_model.is_empty() {
+                String::new()
             } else {
+                provider.default_model.clone()
+            };
+            let custom_value: &str = if !state.custom_model.is_empty() {
+                state.custom_model.as_str()
+            } else if let Some(idx) = state.model_idx {
                 provider
                     .models
                     .get(idx)
                     .map(|m| m.name.as_str())
                     .unwrap_or("")
-            }
-        } else {
-            ""
-        };
-        let custom_input =
-            widget::text_input(placeholder, custom_value).on_input(Message::CustomModelInput);
-        col = col.push(
-            settings::item::builder(crate::fl!("agent-model-custom"))
-                .description(crate::fl!("agent-model-custom", "desc"))
-                .flex_control(custom_input.apply(Element::from)),
-        );
+            } else {
+                ""
+            };
+            let custom_input =
+                widget::text_input(placeholder, custom_value).on_input(Message::CustomModelInput);
+            col = col.push(
+                settings::item::builder(crate::fl!("agent-model-custom"))
+                    .description(crate::fl!("agent-model-custom", "desc"))
+                    .flex_control(custom_input.apply(Element::from)),
+            );
+        }
 
         // Credential section.
         if provider.is_oauth_device() {

@@ -455,6 +455,7 @@ fn fallback_shortcuts() -> Shortcuts {
     bind!([Ctrl, Shift], "Q", WindowClose);
     bind!([Ctrl, Shift], "T", TabNew);
     bind!([Ctrl, Shift], "V", Paste);
+    bind!([Ctrl], "v", Paste);
     bind!([Shift], "Insert", PastePrimary);
     bind!([Ctrl, Shift], "W", TabClose);
     bind!([Ctrl], ",", Settings);

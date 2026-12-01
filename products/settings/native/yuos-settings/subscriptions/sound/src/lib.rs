@@ -540,6 +540,12 @@ impl Model {
             }
 
             pipewire::Event::AddNode(node) => {
+                if node.node_name.starts_with("auto_null")
+                    || node.description.eq_ignore_ascii_case("Dummy Output")
+                    || node.description.contains("Dummy Output")
+                {
+                    return;
+                }
                 tracing::debug!(target: "sound", "Node {} added: {}", node.object_id, node.node_name);
                 // Device nodes will have device and card profile device IDs.
                 // Virtual sinks/sources do not have these.
@@ -578,7 +584,9 @@ impl Model {
                             self.sink_node_ids.push(node.object_id);
 
                             // Set the sink as the default if it matches the server.
-                            if self.active_sink_node_name == node.node_name {
+                            if self.active_sink_node_name == node.node_name
+                                || self.active_sink.is_none()
+                            {
                                 tracing::debug!(
                                     target: "sound",
                                     "Node {} ({}) was the default sink",
@@ -603,7 +611,9 @@ impl Model {
                             self.source_node_ids.push(node.object_id);
 
                             // Set the source as the default if it matches the server.
-                            if self.active_source_node_name == node.node_name {
+                            if self.active_source_node_name == node.node_name
+                                || self.active_source.is_none()
+                            {
                                 tracing::debug!(
                                     target: "sound",
                                     "Node {} ({}) was the default source",
