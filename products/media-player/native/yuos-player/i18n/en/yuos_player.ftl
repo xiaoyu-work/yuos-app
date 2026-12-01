@@ -1,6 +1,8 @@
 album = Album: {$album}
 audio = Audio
 no-video-or-audio-file-open = No video or audio file open
+loading-media = Loading media…
+media-open-failed = This file could not be played
 off = Off
 open-file = Open file
 open-folder = Open folder

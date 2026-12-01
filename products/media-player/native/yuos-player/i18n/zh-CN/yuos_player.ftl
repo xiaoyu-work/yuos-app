@@ -1,6 +1,8 @@
 album = 专辑：{ $album }
 audio = 音频
 no-video-or-audio-file-open = 未打开视频或音频文件
+loading-media = 正在加载媒体…
+media-open-failed = 无法播放此文件
 open-file = 打开文件
 open-folder = 打开文件夹
 subtitles = 字幕

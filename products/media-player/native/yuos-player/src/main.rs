@@ -270,6 +270,7 @@ pub enum Message {
     FileClose,
     FileLoad(url::Url),
     FileAccessReady(url::Url, Result<(), String>),
+    PlaybackError(gst::glib::Error),
     FileOpen,
     FileClearRecents,
     FileOpenRecent(usize),
@@ -337,11 +338,25 @@ pub struct App {
     text_codes: Vec<TextCode>,
     current_text: Option<i32>,
     ab_repeat: Option<(Option<f64>, Option<f64>)>,
+    loading: bool,
+    load_failed: bool,
     #[cfg(feature = "xdg-portal")]
     inhibit: tokio::sync::watch::Sender<bool>,
 }
 
 impl App {
+    fn seek_bar(&self) -> Element<'_, Message> {
+        // A zero-length range cannot position the slider handle, so unknown durations get no seek bar.
+        if self.duration > 0.0 {
+            Slider::new(0.0..=self.duration, self.position, Message::Seek)
+                .step(0.1)
+                .on_release(Message::SeekRelease)
+                .into()
+        } else {
+            widget::space::horizontal().into()
+        }
+    }
+
     fn close(&mut self) -> bool {
         self.album_art_opt = None;
         //TODO: drop does not work well
@@ -364,6 +379,8 @@ impl App {
         self.current_audio = -1;
         self.text_codes.clear();
         self.current_text = None;
+        self.loading = false;
+        self.load_failed = false;
         self.update_mpris_meta();
         self.update_mpris_state();
         self.update_nav_bar_active();
@@ -379,6 +396,7 @@ impl App {
             return Task::perform(async { action::app(Message::Reload) }, |message| message);
         }
         let Some(url) = self.flags.url_opt.clone() else { return Task::none(); };
+        self.loading = true;
         Task::perform(async move {
             let selected = url.clone();
             let result = tokio::task::spawn_blocking(move || access::read(&selected)).await
@@ -408,7 +426,10 @@ impl App {
 
         let video = match video::new_video(&url, video::VideoSettings::default()) {
             Ok(ok) => ok,
-            Err(err) => return err,
+            Err(err) => {
+                self.load_failed = true;
+                return err;
+            }
         };
 
         self.duration = video.duration().as_secs_f64();
@@ -927,6 +948,8 @@ impl Application for App {
             text_codes: Vec::new(),
             current_text: None,
             ab_repeat: None,
+            loading: false,
+            load_failed: false,
             #[cfg(feature = "xdg-portal")]
             inhibit,
         };
@@ -1078,11 +1101,20 @@ impl Application for App {
             }
             Message::FileAccessReady(url, result) => {
                 if self.flags.url_opt.as_ref() == Some(&url) {
+                    self.loading = false;
                     match result {
                         Ok(()) => return self.load_admitted(),
-                        Err(error) => log::error!("media file was not authorized: {error}"),
+                        Err(error) => {
+                            log::error!("media file was not authorized: {error}");
+                            self.load_failed = true;
+                        }
                     }
                 }
+            }
+            Message::PlaybackError(error) => {
+                log::warn!("playback failed: {error}");
+                self.close();
+                self.load_failed = true;
             }
             Message::FileOpen => {
                 if yuos_sdk::gui::is_gui_launch() {
@@ -1387,7 +1419,9 @@ impl Application for App {
                     self.paused_on_scrub = video.paused();
                     video.set_paused(true);
                     let duration = Duration::try_from_secs_f64(self.position).unwrap_or_default();
-                    video.seek(duration, true).expect("seek");
+                    if let Err(error) = video.seek(duration, true) {
+                        log::warn!("failed to seek: {error}");
+                    }
                     self.update_controls(true);
                 }
             }
@@ -1396,7 +1430,9 @@ impl Application for App {
                     self.position = video.position().as_secs_f64();
                     let duration =
                         Duration::try_from_secs_f64(self.position + secs).unwrap_or_default();
-                    video.seek(duration, true).expect("seek");
+                    if let Err(error) = video.seek(duration, true) {
+                        log::warn!("failed to seek: {error}");
+                    }
                 }
             }
             Message::SeekRelease => {
@@ -1406,7 +1442,9 @@ impl Application for App {
                 if let Some(video) = &mut self.video_opt {
                     self.dragging = false;
                     let duration = Duration::try_from_secs_f64(self.position).unwrap_or_default();
-                    video.seek(duration, true).expect("seek");
+                    if let Err(error) = video.seek(duration, true) {
+                        log::warn!("failed to seek: {error}");
+                    }
                     video.set_paused(self.paused_on_scrub);
                     self.update_controls(true);
                 }
@@ -1727,14 +1765,26 @@ impl Application for App {
             let hours = (time / 60) / 60;
             format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
         };
+        let remaining = if self.duration > 0.0 {
+            format_time((self.duration - self.position).max(0.0))
+        } else {
+            "--:--:--".to_string()
+        };
 
         let Some(video) = &self.video_opt else {
+            let status = if self.loading {
+                fl!("loading-media")
+            } else if self.load_failed {
+                fl!("media-open-failed")
+            } else {
+                fl!("no-video-or-audio-file-open")
+            };
             let card = widget::container(
                 widget::column::with_capacity(3)
                     .align_x(Alignment::Center)
                     .spacing(space_m)
                     .push(widget::icon::from_name("folder-symbolic").size(64))
-                    .push(widget::text::body(fl!("no-video-or-audio-file-open")))
+                    .push(widget::text::body(status))
                     .push(
                         widget::button::suggested(fl!("open-file"))
                             .on_press(Message::FileOpen),
@@ -1765,6 +1815,7 @@ impl Application for App {
             .mouse_hidden(!self.controls)
             .on_duration_changed(Message::DurationChanged)
             .on_end_of_stream(Message::PlayNext)
+            .on_error(Message::PlaybackError)
             .on_missing_plugin(Message::MissingPlugin)
             .on_new_frame(Message::NewFrame)
             .width(Length::Fill)
@@ -1999,14 +2050,8 @@ impl Application for App {
             } else {
                 row = row
                     .push(widget::text(format_time(self.position)).font(font::mono()))
-                    .push(
-                        Slider::new(0.0..=self.duration, self.position, Message::Seek)
-                            .step(0.1)
-                            .on_release(Message::SeekRelease),
-                    )
-                    .push(
-                        widget::text(format_time(self.duration - self.position)).font(font::mono()),
-                    );
+                    .push(self.seek_bar())
+                    .push(widget::text(remaining.clone()).font(font::mono()));
             }
             row = row
                 .push(
@@ -2059,15 +2104,8 @@ impl Application for App {
                                 .align_y(Alignment::Center)
                                 .spacing(space_xxs)
                                 .push(widget::text(format_time(self.position)).font(font::mono()))
-                                .push(
-                                    Slider::new(0.0..=self.duration, self.position, Message::Seek)
-                                        .step(0.1)
-                                        .on_release(Message::SeekRelease),
-                                )
-                                .push(
-                                    widget::text(format_time(self.duration - self.position))
-                                        .font(font::mono()),
-                                ),
+                                .push(self.seek_bar())
+                                .push(widget::text(remaining.clone()).font(font::mono())),
                         )
                         .padding([space_xs, space_m])
                         .class(style::control_bar()),
@@ -2101,8 +2139,11 @@ impl Application for App {
         struct ThemeSubscription;
 
         let mut subscriptions = vec![
-            event::listen_with(|event, _status, _window_id| match event {
-                Event::Keyboard(KeyEvent::KeyPressed { key, modifiers, .. }) => {
+            event::listen_with(|event, status, _window_id| match event {
+                // A focused widget already handled this key (e.g. Space on a button), so don't also run a shortcut.
+                Event::Keyboard(KeyEvent::KeyPressed { key, modifiers, .. })
+                    if status == event::Status::Ignored =>
+                {
                     Some(Message::Key(modifiers, key))
                 }
                 Event::Mouse(MouseEvent::CursorMoved { .. }) => Some(Message::ShowControls),
