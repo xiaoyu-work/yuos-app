@@ -1,11 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Browser</title><link rel="stylesheet" href="shared/ui.css"></head><body>
-<header><div><h1>Browser</h1><p data-app-label>Search, page inspection and attached-browser control</p></div></header>
+<title>Browser</title><link rel="stylesheet" href="shared/ui.css">
+<style>.notice:empty, #results:empty { display: none; }</style></head><body>
+<header><div><h1 id="view-title">Browser</h1><p data-app-label>Search, page inspection and attached-browser control</p></div></header>
 <main class="stack">
 <p id="scope" class="muted small"></p>
-<section id="tabs-section" class="card stack" hidden><div class="row"><h2>Open tabs</h2>
-<button id="refresh-tabs" type="button">Refresh tabs</button></div><div id="tabs" class="list"></div></section>
 <form id="navigation" class="card">
 <label id="address-label" for="address">Address</label>
 <div class="toolbar"><input id="address" placeholder="https://example.com" required autocomplete="off">
@@ -21,15 +20,21 @@
 <p id="notice" class="notice" role="status" aria-live="polite"></p>
 <p id="outcome" class="notice" aria-live="polite"></p>
 <section id="results" class="stack" aria-label="Search results"></section>
+<div id="workspace" class="stack">
+<section id="tabs-section" class="card stack" hidden><div class="row"><h2>Open tabs</h2>
+<button id="refresh-tabs" type="button">Refresh tabs</button></div><div id="tabs" class="list"></div></section>
+<div class="stack">
 <section id="page-panel" class="card stack">
 <h2 id="page-title" class="prose">No page selected</h2><p id="page-url" class="prose"></p><p id="page-meta" class="muted small"></p>
-<div id="page-actions" class="toolbar"></div><div id="page-content" class="prose"></div>
+<div id="page-content" class="prose"></div>
+<details id="page-action-options" hidden><summary>Page actions</summary><div id="page-actions" class="toolbar"></div></details>
 <div id="page-links" class="list"></div></section>
-<section id="inspect" class="card stack" hidden><h2>Inspect the selected tab</h2>
+<details id="inspect" class="card" hidden><summary>Selected tab controls and element inspection</summary><div class="stack">
 <div class="toolbar"><button id="snapshot" type="button">Read page text</button>
 <button id="activate" type="button">Bring tab to foreground</button></div>
 <form id="query-form"><label>Find page elements by CSS selector<input id="selector" placeholder="a, button, input" required></label>
-<button type="submit">Find elements</button></form><div id="dom-results" class="stack"></div></section>
+<button type="submit">Find elements</button></form><div id="dom-results" class="stack"></div></div></details>
+</div></div>
 <details class="card"><summary>Latest backend response</summary><div id="raw"></div></details>
 </main>
 <script src="shared/client.js"></script><script src="shared/ui.js"></script><script src="app.js"></script></body></html>

@@ -13,7 +13,7 @@
       --ink: #0f172a;
       --muted: #64748b;
       --line: #e2e8f0;
-      --accent: #0284c7;
+      --accent: #0369a1;
       --accent-ink: #fff;
       --bubble: #e0f2fe;
       --warning: #b45309;
@@ -88,6 +88,8 @@
     }
     footer { border-top: 1px solid var(--line); }
     .status { margin: 0 0 8px; color: var(--muted); overflow-wrap: anywhere; }
+    .status:empty { margin: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
     .status[data-tone="error"] { color: var(--warning); }
     .context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
     .context label { display: flex; gap: 6px; align-items: center; }
@@ -146,14 +148,16 @@
       <p>Ask Helium AI to summarize, explain, or directly control the browser (open URLs, click buttons, fill forms, switch tabs).</p>
       <button id="summarize" class="example" type="button" disabled>Summarize this page</button>
     </section>
-    <div id="messages" role="log" aria-label="Chat messages" aria-live="off"></div>
+    <div id="messages" role="log" aria-label="Chat messages" aria-live="off" aria-busy="false"></div>
+    <p id="answer-announcement" class="sr-only" role="status" aria-atomic="true"></p>
   </main>
   <footer>
-    <p id="status" class="status" role="status" hidden></p>
+    <p id="status" class="status" role="status" aria-atomic="true"></p>
     <div class="context">
-      <label><input id="include-tab" type="checkbox" checked> Use current tab</label>
+      <label><input id="include-tab" type="checkbox" checked aria-describedby="tab-state"> Use current tab</label>
       <span id="site"></span>
     </div>
+    <p id="tab-state" class="status" role="status" aria-atomic="true">Checking current-tab access...</p>
     <form id="composer">
       <textarea id="prompt" rows="2" maxlength="32768" aria-label="Ask Helium AI" placeholder="Ask about this page or control the browser..."></textarea>
       <div class="actions">

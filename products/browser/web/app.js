@@ -32,6 +32,7 @@ YuOsApp.ready.then((app) => {
     return url.href;
   }
   function update() {
+    $("#page-action-options").hidden = !$("#page-actions").childElementCount;
     $("#go").disabled = busy || attached && !selected || !search && !reader && !attached;
     $("#back").disabled = busy || historyIndex < 1;
     $("#forward").disabled = busy || historyIndex >= history.length - 1;
@@ -163,6 +164,7 @@ YuOsApp.ready.then((app) => {
     $("#page-meta").textContent = `Tab ${tab.id}${tab.active ? " - active in its window" : ""}. Selection does not change browser focus.`;
     for (const button of $("#tabs").querySelectorAll("button")) {
       button.classList.toggle("selected", button.dataset.tabId === String(tab.id));
+      button.setAttribute("aria-pressed", String(button.dataset.tabId === String(tab.id)));
     }
     pageAction("Save visible tab screenshot", "screenshot", () => ({
       tab_id: tab.id, page_url: tab.url,
@@ -182,7 +184,7 @@ YuOsApp.ready.then((app) => {
       clearPage("Select an open tab");
       ui.replace($("#tabs"), value.tabs.map((tab) => {
         const button = ui.node("button", `${tab.active ? "[Active] " : ""}${tab.title || "Untitled"} - ${tab.url}`, {
-          type: "button", "data-tab-id": tab.id,
+          type: "button", "data-tab-id": tab.id, "aria-pressed": "false",
         });
         button.onclick = () => selectTab(tab);
         return button;
@@ -238,6 +240,10 @@ YuOsApp.ready.then((app) => {
   }
 
   $("#search-options").hidden = !search;
+  $("#view-title").textContent = search ? "Search" : reader ? "Read page" : attached ? "Open tabs" : "Browser";
+  document.title = $("#view-title").textContent;
+  $("#workspace").className = attached ? "split" : "stack";
+  if (attached) $("#inspect > div").prepend($("#navigation"));
   $("#provider").required = search;
   $("#limit").required = search;
   $("#tabs-section").hidden = !attached;

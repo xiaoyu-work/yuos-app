@@ -2,8 +2,8 @@ const CHAT_HOST = "com.yuos.browser_chat";
 const MAX_MESSAGES = 20;
 const MAX_SAVED_TEXT = 16 * 1024;
 const elements = Object.fromEntries([
-  "access", "composer", "empty", "include-tab", "messages", "new-chat",
-  "prompt", "reconnect", "send", "site", "status", "stop", "summarize", "transcript",
+  "access", "answer-announcement", "composer", "empty", "include-tab", "messages", "new-chat",
+  "prompt", "reconnect", "send", "site", "status", "stop", "summarize", "tab-state", "transcript",
 ].map((id) => [id, document.getElementById(id)]));
 
 let windowId;
@@ -22,7 +22,6 @@ let retired = false;
 
 function status(text, error = false) {
   elements.status.textContent = text;
-  elements.status.hidden = !text;
   elements.status.dataset.tone = error ? "error" : "";
 }
 
@@ -35,6 +34,12 @@ function updateControls() {
   elements.site.title = tab?.page_url || "";
   elements.access.disabled = accessPaused === null;
   elements.access.textContent = accessPaused ? "Resume tab access" : "Pause tab access";
+  const tabState = accessPaused === null ? "Current-tab access not yet confirmed." :
+    accessPaused ? "Tab access is paused." : !tab ? "No eligible current tab. Private, pending-navigation and non-web tabs are excluded." :
+      !ready ? "Current-tab access is not ready." : elements["include-tab"].checked ?
+        "Current tab ID and origin will be included, not page contents." : "Current tab context will not be included.";
+  if (elements["tab-state"].textContent !== tabState) elements["tab-state"].textContent = tabState;
+  elements.messages.setAttribute("aria-busy", String(Boolean(turn)));
   elements["new-chat"].disabled = !ready || Boolean(turn);
   elements.send.hidden = Boolean(turn);
   elements.send.disabled = !ready || !elements.prompt.value.trim();
@@ -82,6 +87,8 @@ function showMessages() {
   elements.messages.replaceChildren(...messages.map(({ role, text }) => {
     const row = document.createElement("div");
     row.className = `message ${role}`;
+    row.setAttribute("role", "article");
+    row.setAttribute("aria-label", role === "user" ? "You" : "Helium AI");
     row.textContent = text;
     row.hidden = !text;
     return row;
@@ -108,6 +115,9 @@ function finish(text, error = false) {
     showMessages();
   }
   turn = undefined;
+  const answer = messages.at(-1);
+  elements["answer-announcement"].textContent = answer?.role === "assistant" && answer.text ?
+    `${text || "Response complete."} Helium AI: ${answer.text}` : "";
   connection?.disconnect();
   cancellation?.disconnect();
   saveChat();
@@ -357,6 +367,7 @@ async function sendMessage(prompt, includeTab) {
     answer: "",
     stopping: false,
   };
+  elements["answer-announcement"].textContent = "";
   if (elements.prompt.value.trim() === prompt) elements.prompt.value = "";
   saveChat();
   showMessages();
@@ -377,6 +388,7 @@ elements.composer.addEventListener("submit", (event) => {
   void sendMessage(elements.prompt.value, elements["include-tab"].checked);
 });
 elements.prompt.addEventListener("input", updateControls);
+elements["include-tab"].addEventListener("change", updateControls);
 elements.prompt.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && ready && !turn) {
     event.preventDefault();
@@ -392,6 +404,7 @@ elements["new-chat"].addEventListener("click", () => {
   conversationRevision++;
   sessionId = undefined;
   messages = [];
+  elements["answer-announcement"].textContent = "";
   elements["include-tab"].checked = false;
   saveChat();
   showMessages();
