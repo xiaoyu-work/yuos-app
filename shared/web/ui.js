@@ -86,7 +86,8 @@
     const title = options.title || tool.name;
     const dialog = node("dialog", null, { "aria-label": title });
     dialog.append(node("h2", title));
-    dialog.append(node("p", options.description || tool.description || "", { class: "muted small" }));
+    const description = options.description ?? tool.description;
+    if (description) dialog.append(node("p", description, { class: "muted small" }));
     const form = node("form");
     const inputs = [];
     for (const argument of tool.args || []) {

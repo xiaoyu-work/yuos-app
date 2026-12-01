@@ -165,7 +165,7 @@ YuOsApp.ready.then((app) => {
     return { provider: provider.value, start: start.toISOString(), end: new Date(start.getTime() + 3600000).toISOString() };
   };
   function edit(command, title, values, submitLabel) {
-    ui.command(app, command, values, async () => { await load(); }, { title, submitLabel, fields: fields(true) });
+    ui.command(app, command, values, async () => { await load(); }, { title, description: "", submitLabel, fields: fields(true) });
     nameChoices();
   }
   function dayEvents(date) {
