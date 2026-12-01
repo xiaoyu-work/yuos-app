@@ -1229,6 +1229,31 @@ Size: 17620
 SHA256: 2503c48086abcc14ccdcea08e287cc31544cd6ada88758eceb85a589429c1775
 SHA512: d987fa924581f8f0d7eb2c79b0493766cd13268c9a1205a1ca8c71ea6e9b99acd199410e95559a8dee727562c9ce2818bd81091de21cc0a9a5d54cc02bf11b47
 
+Package: yuos-app-notifications
+Version: 0.1.0.dev2026120106
+Architecture: amd64
+Breaks: yuos-app-notifications-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core
+Description: Yu OS Applications - notifications (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-notifications-desktop
+Replaces: yuos-app-notifications-desktop
+Section: misc
+X-YuOS-App-Ids: yuos-notifications, notify
+X-YuOS-Product: notifications
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: bddab320e4eb782a910c99ce79526acf68e8d0f6
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-notifications/yuos-app-notifications_0.1.0.dev2026120106_amd64.deb
+Size: 5799868
+SHA256: 078707f9adf3300bc9365cce4e7f5eed239d923e3f183c9c5155bffa43abe837
+SHA512: 6e6ba151f46d8fe81dba1f4c1a94f4931ef82d207161524dd454cafc37345c3721eaa9c5c765530c68b56491b546d88fc0794227776721b816f4578e8cf9b34e
+
 Package: yuos-app-notifications-desktop
 Version: 0.1.0.dev2026112801
 Architecture: amd64
@@ -1514,6 +1539,31 @@ Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120105_all.
 Size: 43896
 SHA256: 2588417c04b45c8570f5b70bc6aed1569e92c7dbb67d4e50318a8802f68fcbfa
 SHA512: d9d0a7921e86ccd548421193e53f4da1002fd92720828380419309cda1f123a6949f0d250b5ee181d9aaa3b40ad1eda10548c1b361a03231eb17f32b4b173dbc
+
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120106
+Architecture: amd64
+Breaks: yuos-app-settings-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-app-support, yuos-core
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-settings-desktop
+Replaces: yuos-app-settings-desktop
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: bddab320e4eb782a910c99ce79526acf68e8d0f6
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120106_amd64.deb
+Size: 12572048
+SHA256: a76ecad79f20f2474ce9093b5ebec18e5f257c9aec0985fd37cd33de2fe13380
+SHA512: 77ae231673de1bcadbe640c54120f40deca88351b85f0f58977e186ad262ba100816f615715f93208ee02439485dd70d3cb901f5852d38c3b08c20faf37558cc
 
 Package: yuos-app-settings-desktop
 Version: 0.1.0.dev2026112801
@@ -1953,6 +2003,31 @@ Filename: pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120105_all.
 Size: 21404
 SHA256: f7091b5756a162435242a5c0fd35df9e12adbedb1f34f9f4af70a8d3c2117865
 SHA512: feedc9f4922229cae478ffb2df1777deea1c418e4ff7a93937ba20b8ee1cf5830b17a2f7f70a73d2e086c3271e092d07e0e13f861f3a5dee04ff1462db83f405
+
+Package: yuos-app-terminal
+Version: 0.1.0.dev2026120106
+Architecture: amd64
+Breaks: yuos-app-terminal-desktop
+Depends: bash, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core
+Description: Yu OS Applications - terminal (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-terminal-desktop
+Replaces: yuos-app-terminal-desktop
+Section: misc
+X-YuOS-App-Ids: exec, yuos-term
+X-YuOS-Product: terminal
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: bddab320e4eb782a910c99ce79526acf68e8d0f6
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120106_amd64.deb
+Size: 10765476
+SHA256: e1c3f42cf696cbcf2fc9786fd3a3598a3d1d887663df701d8d2442b86b1e5381
+SHA512: da661a43aa15166e86c5d4c462e26a8188d2f3dd94b22c57b880222b8847fdb750a37dbd29c4ea766c65b5c607d76d2097bbefb17895d97f9584d59579ccaf2c
 
 Package: yuos-app-terminal-desktop
 Version: 0.1.0.dev2026112801
