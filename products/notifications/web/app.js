@@ -47,7 +47,8 @@ YuOsApp.ready.then((app) => {
   function renderRecords() {
     const filter = $("#filter").value.trim().toLowerCase();
     const source = native ? receipts : records;
-    const visible = source.filter((entry) => {
+    const ordered = native ? source : [...source].sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+    const visible = ordered.filter((entry) => {
       if (!native && $("#unread").checked && entry.read !== false) return false;
       return `${entry.id} ${entry.message || entry.summary || ""} ${entry.body || ""}`.toLowerCase().includes(filter);
     });
@@ -56,9 +57,15 @@ YuOsApp.ready.then((app) => {
         "No authoritative source list loaded.";
     ui.replace($("#notifications"), visible.map((entry) => {
       const card = ui.node("article", null, { class: "card stack" });
-      card.append(ui.node("h3", native ? entry.summary : entry.urgent ? "Urgent notification" : "Notification", { class: "prose" }),
-        ui.node("p", native ? entry.body || "(no body)" : entry.message, { class: "prose" }),
-        ui.node("p", entry.id, { class: "code" }));
+      if (native) {
+        card.append(ui.node("h3", entry.summary, { class: "prose" }),
+          ui.node("p", entry.body || "(no body)", { class: "prose" }),
+          ui.node("p", entry.id, { class: "code" }));
+      } else {
+        const head = ui.node("div", null, { class: "row" });
+        head.append(ui.node("strong", utc(entry.timestamp)), ui.node("span", entry.urgent ? "Urgent" : "Normal", { class: "pill" }));
+        card.append(head, ui.node("p", entry.message, { class: "prose" }));
+      }
       if (native) {
         card.append(ui.node("p", entry.dismissed ? "Dismissed - confirmed by the close response; not an acknowledgement." :
           entry.closeRequested ? "Dismissal requested; its result is not confirmed." :
@@ -72,7 +79,7 @@ YuOsApp.ready.then((app) => {
       } else {
         card.append(ui.node("span", `State: ${entry.state || "not reported"} - ${
           entry.read === false ? "unread" : entry.read === true ? "read flag set" : "read flag not reported"}`, { class: "pill" }),
-        ui.node("p", utc(entry.timestamp), { class: "muted small" }));
+        ui.node("p", entry.id, { class: "code small muted" }));
       }
       const combined = `${entry.summary || ""} ${entry.body || ""} ${entry.message || ""}`.toLowerCase();
       if (entry.urgent || combined.includes("error") || combined.includes("fail")) {
@@ -167,6 +174,13 @@ YuOsApp.ready.then((app) => {
   $("#post-options").hidden = !native;
   $("#close-form").hidden = !has("close");
   $("#send-button").textContent = native ? "Post notification" : "Send notification";
+  if (native) {
+    $("#layout").prepend($("#compose-card"));
+    $("#layout").className = "stack";
+    $("#compose-title").textContent = "Post a native notification";
+    $("#receipt-title").textContent = "Post result";
+    $("#receipt").textContent = "Nothing posted from this page yet.";
+  }
   $("#filter").oninput = renderRecords;
   $("#unread").onchange = renderRecords;
   for (const selector of ["#summary", "#body", "#message"]) $(selector).oninput = update;
@@ -201,7 +215,7 @@ YuOsApp.ready.then((app) => {
     $("#outcome").textContent = "Sending once. If no durable ID is confirmed, preserve this message and inspect state before retrying.";
     void perform(() => call(native ? "post" : "send", args), (value) => {
       if (!durableId.test(value?.id)) throw new Error("No valid durable notification ID was returned. The send outcome is unconfirmed.");
-      $("#receipt").textContent = `Durable ID: ${value.id}${value.timestamp ? `\nCreated: ${utc(value.timestamp)}` : ""}\nDelivery/read/acknowledgement are not confirmed by this receipt.`;
+      $("#receipt").textContent = `${native ? `Posted: ${args.summary}\n` : ""}Durable ID: ${value.id}${value.timestamp ? `\nCreated: ${utc(value.timestamp)}` : ""}\nDelivery/read/acknowledgement are not confirmed by this receipt.`;
       $("#outcome").textContent = "Durable notification ID returned. No file, DND preference or read state was changed by this view.";
       if (native) {
         const entry = { id: value.id, summary: args.summary, body: args.body, received: new Date().toLocaleTimeString() };

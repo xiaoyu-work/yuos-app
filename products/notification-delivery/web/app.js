@@ -93,27 +93,32 @@ YuOsApp.ready.then((app) => {
     dialog.append(ui.node("h2", `Review ${name} delivery`), form); document.body.append(dialog); dialog.showModal();
   }
 
-  const config = section(`${name} configuration`, "Configuration checks only report this App's stored setup; they are not a reachability test. Credentials are managed by the OS, not saved in this page.");
+  const config = section(`${name} configuration`, "Configuration checks only report this App's stored setup; configured is not delivered, and this is not a reachability test. Credentials are managed by the OS, not saved in this page.");
+  const configState = ui.node("span", "Not checked", { class: "pill" });
+  config.firstChild.append(" ", configState);
   const configResult = ui.node("div", "Configuration has not been checked.", { class: "muted" });
   let statusArgs = () => ({});
   let composeArgs;
-  const formCard = section("Compose a delivery", "Only the loaded App's outbound tool is used. Delivery does not borrow another App's consent, budget or credentials.");
+  const formCard = section("Compose a delivery", "Choose the destination, write the message, then review before anything is sent. Delivery does not borrow another App's consent, budget or credentials.");
   const form = ui.node("form"); formCard.append(form);
-  const text = field(form, "Message", { required: "", rows: "5", placeholder: "Message to publish" }, "textarea");
-  const title = app.id !== "gateway-webhook" ? field(form, "Title (optional)", { maxlength: app.id === "gateway-pushover" ? "250" : "512" }) : null;
-  const counter = ui.node("p", "", { class: "muted small" }); form.append(counter);
+  const dest = ui.node("div", null, { class: "stack" }); dest.append(ui.node("h3", "Destination"));
+  const body = ui.node("div", null, { class: "stack" }); body.append(ui.node("h3", "Message"));
+  form.append(dest, body);
+  const text = field(body, "Message", { required: "", rows: "5", placeholder: "Message to publish" }, "textarea");
+  const title = app.id !== "gateway-webhook" ? field(body, "Title (optional)", { maxlength: app.id === "gateway-pushover" ? "250" : "512" }) : null;
+  const counter = ui.node("p", "", { class: "muted small" }); body.append(counter);
   text.oninput = () => { counter.textContent = `${Array.from(text.value).length} characters. No message is sent while editing.`; };
 
   if (app.id === "gateway-ntfy") {
-    const server = field(config, "Server URL (required for send and status)", { type: "url", placeholder: "https://ntfy.sh", required: "", autocomplete: "off" });
-    const topic = field(form, "Topic (optional if an OS default is configured)", { placeholder: "Exact topic name", autocomplete: "off" });
-    const priority = choose(form, "Priority", [["", "Provider default"], ["min", "Minimum"], ["low", "Low"], ["default", "Default"], ["high", "High"], ["max", "Maximum"], ["urgent", "Urgent"]]);
+    const server = field(dest, "Server URL (required for send and configuration check)", { type: "url", placeholder: "https://ntfy.sh", required: "", autocomplete: "off" });
+    const topic = field(dest, "Topic (optional if an OS default is configured)", { placeholder: "Exact topic name", autocomplete: "off" });
+    const priority = choose(body, "Priority", [["", "Provider default"], ["min", "Minimum"], ["low", "Low"], ["default", "Default"], ["high", "High"], ["max", "Maximum"], ["urgent", "Urgent"]]);
     const advanced = ui.node("details", null, { class: "stack" }); advanced.append(ui.node("summary", "Message options"));
     const tags = field(advanced, "Tags (comma-separated, optional)", { placeholder: "information,package" });
     const click = field(advanced, "Click URL (optional)", { type: "url", placeholder: "https://example.org/details" });
     const markdown = field(advanced, "Ask ntfy to render Markdown", { type: "checkbox" });
-    form.append(advanced);
-    config.append(ui.node("p", "Optional OS values: ntfy_default_topic and ntfy_token. The stored token is not used for the public https://ntfy.sh server. Per-request plaintext authentication overrides are not collected here.", { class: "muted small" }));
+    body.append(advanced);
+    config.append(ui.node("p", "Optional OS values: ntfy_default_topic and ntfy_token. The stored token is not used for the public https://ntfy.sh server. Per-request plaintext authentication overrides are not collected here. The check uses the server URL entered under Destination.", { class: "muted small" }));
     statusArgs = () => ({ server: httpUrl(server.value.trim(), "Server") });
     composeArgs = () => {
       if (Array.from(text.value).length > 4000) throw new Error("Keep the message within 4000 characters to avoid the adapter's truncation.");
@@ -125,22 +130,23 @@ YuOsApp.ready.then((app) => {
     };
   } else if (app.id === "gateway-pushover") {
     config.append(ui.node("p", "The owning App uses pushover_app_token and pushover_user_key, with its existing environment precedence. This UI neither reads their plaintext nor changes them.", { class: "muted small" }));
-    const priority = choose(form, "Priority", [["", "Provider default"], ["-2", "Lowest (-2)"], ["-1", "Low (-1)"], ["0", "Normal (0)"], ["1", "High (1)"], ["2", "Emergency (2; provider repeats until expiry)"]]);
+    const priority = choose(body, "Priority", [["", "Provider default"], ["-2", "Lowest (-2)"], ["-1", "Low (-1)"], ["0", "Normal (0)"], ["1", "High (1)"], ["2", "Emergency (2; provider repeats until expiry)"]]);
     const emergency = ui.node("div", null, { class: "stack", hidden: "" });
     emergency.append(ui.node("p", "Emergency retries happen at Pushover, not in this App. A receipt does not prove acknowledgement.", { class: "danger small" }));
     const retry = field(emergency, "Provider retry interval (seconds, at least 30)", { type: "number", min: "30", step: "1", value: "60" });
     const expire = field(emergency, "Provider expiry (seconds, at most 10800)", { type: "number", min: "1", max: "10800", step: "1", value: "3600" });
     priority.onchange = () => { emergency.hidden = priority.value !== "2"; };
-    form.append(emergency);
-    const advanced = ui.node("details", null, { class: "stack" }); advanced.append(ui.node("summary", "Recipient and message options"));
-    const recipient = field(advanced, "Recipient user/group key override (optional; otherwise configured default)", { type: "password", autocomplete: "off" });
-    const device = field(advanced, "Recipient device names (optional)", { placeholder: "Comma-separated Pushover device names" });
+    body.append(emergency);
+    dest.append(ui.node("p", "Default: the OS-configured user/group key.", { class: "muted small" }));
+    const recipient = field(dest, "Recipient user/group key override (optional)", { type: "password", autocomplete: "off" });
+    const device = field(dest, "Recipient device names (optional)", { placeholder: "Comma-separated Pushover device names" });
+    const advanced = ui.node("details", null, { class: "stack" }); advanced.append(ui.node("summary", "Message options"));
     const sound = field(advanced, "Sound name (optional)", { placeholder: "Provider sound name" });
     const url = field(advanced, "Supplementary URL (optional)", { type: "url", maxlength: "512" });
     const urlTitle = field(advanced, "URL title (optional)", { maxlength: "100" });
     const ttl = field(advanced, "Device auto-deletion TTL in seconds (optional)", { type: "number", min: "0", step: "1" });
     const html = field(advanced, "Ask Pushover to render its supported HTML subset", { type: "checkbox" });
-    form.append(advanced);
+    body.append(advanced);
     composeArgs = () => {
       if (Array.from(text.value).length > 1024) throw new Error("Keep the message within 1024 characters to avoid Pushover truncation.");
       const args = { text: text.value, html: html.checked };
@@ -159,8 +165,8 @@ YuOsApp.ready.then((app) => {
     };
   } else {
     config.append(ui.node("p", "The App uses webhook_default_url and optional webhook_default_secret (HMAC), with its existing environment precedence. Authentication overrides remain outside this composer; no secret is persisted here.", { class: "muted small" }));
-    const target = field(form, "Target URL (optional; blank uses the OS-configured default)", { type: "url", placeholder: "https://example.org/hook", autocomplete: "off" });
-    const format = choose(form, "Body format", [["json", "JSON message envelope (text, platform, timestamp)"], ["raw", "Raw UTF-8 text"]]);
+    const target = field(dest, "Target URL (optional; blank uses the OS-configured default)", { type: "url", placeholder: "https://example.org/hook", autocomplete: "off" });
+    const format = choose(body, "Body format", [["json", "JSON message envelope (text, platform, timestamp)"], ["raw", "Raw UTF-8 text"]]);
     composeArgs = () => {
       const args = { text: text.value, raw: format.value === "raw" };
       if (target.value.trim()) args.target = httpUrl(target.value.trim(), "Target");
@@ -169,7 +175,10 @@ YuOsApp.ready.then((app) => {
   }
   const statusButton = ui.node("button", "Check configuration", { type: "button" });
   statusButton.onclick = () => {
-    try { void request(statusButton, "status", statusArgs(), (value) => ui.replace(configResult, [detail(value)])); }
+    try { void request(statusButton, "status", statusArgs(), (value) => {
+      configState.textContent = value && value.configured === true ? "Configured - not a delivery test" : value && value.configured === false ? "Not configured" : "Configuration state not reported";
+      ui.replace(configResult, [detail(value)]);
+    }); }
     catch (error) { notice.textContent = error.message; }
   };
   config.append(statusButton, configResult);

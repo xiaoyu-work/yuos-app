@@ -4,13 +4,13 @@
 <header><div><h1>Notifications</h1><p data-app-label>App-owned notification production with OS-owned delivery</p></div></header>
 <main class="stack"><p id="scope" class="muted small"></p>
 <p id="notice" class="notice" role="status" aria-live="polite"></p><p id="outcome" class="notice" aria-live="polite"></p>
-<div class="split"><section class="card stack"><div class="row"><h2 id="list-title">Notifications</h2>
+<div id="layout" class="split"><section class="card stack"><div class="row"><h2 id="list-title">Notifications</h2>
 <button id="refresh" type="button">Refresh source history</button></div><p id="total" class="muted small"></p>
 <div class="toolbar"><label id="limit-label">Fetch limit<input id="limit" type="number" value="20" min="1" max="100" step="1"></label>
 <label>Filter loaded entries<input id="filter" placeholder="Find text or a durable ID"></label></div>
 <label id="unread-label"><span><input id="unread" type="checkbox"> Show only entries explicitly reported unread</span></label>
 <p id="list-state" class="muted small"></p><div id="notifications" class="stack"></div></section>
-<section class="card stack"><h2 id="compose-title">Compose notification</h2>
+<section id="compose-card" class="card stack"><h2 id="compose-title">Compose notification</h2>
 <form id="send"><label id="message-label">Message<textarea id="message" rows="6"></textarea></label>
 <label id="urgent-label"><span><input id="urgent" type="checkbox"> Urgent (warning severity, still respects DND)</span></label>
 <label id="summary-label" hidden>Headline<input id="summary" autocomplete="off"></label>
@@ -23,7 +23,7 @@
 <label>Optional owner/App replay key (15-minute deduplication)<input id="dedupe" maxlength="128" pattern="[A-Za-z0-9._:\-\/@+]*" autocomplete="off"></label>
 </div></details><p id="compose-help" class="muted small"></p><p id="characters" class="muted small"></p>
 <button id="send-button" class="primary" type="submit">Send notification</button></form>
-<section class="stack"><h3>Latest confirmed send receipt</h3><div id="receipt" class="prose">No send confirmed.</div>
+<section class="stack"><h3 id="receipt-title">Latest confirmed send receipt</h3><div id="receipt" class="prose">No send confirmed.</div>
 <p class="small muted">A returned durable ID is not proof of desktop delivery, display, reading or acknowledgement. There are no DND, read or acknowledgement controls in these entries.</p></section>
 <form id="close-form" hidden><h3>Dismiss a previously returned native post</h3>
 <label>Same-owner, same-App durable ID<input id="close-id" placeholder="notif-..." pattern="notif-[A-Fa-f0-9]{32}" required autocomplete="off"></label>
