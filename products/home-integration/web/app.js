@@ -73,7 +73,9 @@ YuOsApp.ready.then((app) => {
     dialog.append(ui.node("h2", "Review Home Assistant action"), form); document.body.append(dialog); dialog.showModal();
   }
   $("status-button").onclick = (event) => void request(event.currentTarget, "status", {}, (value) => {
-    ui.replace($("configuration"), [ui.node("p", value && value.configured === true ? "Configuration available; server reachability has not been tested." : "Configuration is missing or unavailable. No server request was made."), detail(value)]);
+    const configured = value && value.configured === true;
+    $("config-state").textContent = configured ? "Configured - reachability not tested" : "Not configured";
+    ui.replace($("configuration"), [ui.node("p", configured ? "Configuration available; server reachability has not been tested." : "Configuration is missing or unavailable. No server request was made."), detail(value)]);
   });
   $("notify-form").onsubmit = (event) => {
     event.preventDefault();

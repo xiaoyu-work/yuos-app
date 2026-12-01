@@ -3,18 +3,20 @@
 <title>Home Integration</title><link rel="stylesheet" href="shared/ui.css"></head><body>
 <header><div><h1>Home Assistant</h1><p data-app-label>Explicit notifications and service actions through the existing REST adapter</p></div></header>
 <main id="workspace" class="stack"><p id="notice" class="notice" role="status" aria-live="polite"></p>
-<section class="card stack"><div class="row"><h2>Server configuration</h2><button id="status-button">Check configuration</button></div>
-<p>Uses this App's homeassistant_url and homeassistant_token through OS credential custody. There is no credential editor, device discovery or state subscription here. OS egress policy may block private endpoints; this page cannot bypass it.</p>
-<div id="configuration"><p class="muted">Configuration has not been checked. No server connection is assumed.</p></div></section>
-<div class="cards"><section class="card stack"><h2>Send a notification</h2><p>Select the exact notify service. The shorthand notify expands to notify.notify; a blank service is never a default.</p>
+<section class="card stack"><div class="row"><h2>Server configuration</h2><span id="config-state" class="pill">Not checked</span><button id="status-button">Check configuration</button></div>
+<div id="configuration"><p class="muted">Configuration has not been checked. No server connection is assumed or attempted until you check or submit an action.</p></div>
+<details><summary>Configuration details</summary><p class="muted small">Uses this App's homeassistant_url and homeassistant_token through OS credential custody. There is no credential editor, device discovery or state subscription here. OS egress policy may block private endpoints; this page cannot bypass it.</p></details></section>
+<div class="cards"><section class="card stack"><h2>Control entities</h2>
+<form id="control-form"><label>Exact entity IDs, comma-separated<input id="entities" required placeholder="light.kitchen, light.hall"></label>
+<label>Action<select id="control-service"><option value="light.turn_on">Turn lights on</option><option value="light.turn_off">Turn lights off</option>
+<option value="switch.turn_on">Turn switches on</option><option value="switch.turn_off">Turn switches off</option><option value="scene.turn_on">Activate a scene</option><option value="script.turn_on">Run a script</option></select></label>
+<p class="muted small">Actions are service templates, not a catalog of available devices. Entity state and service availability are not verified.</p>
+<button type="submit" class="primary">Review entity action...</button></form></section>
+<section class="card stack"><h2>Send a notification</h2>
 <form id="notify-form"><label>Notification service<input id="notify-service" required placeholder="notify.mobile_app_phone"></label>
 <label>Title (optional)<input id="notify-title"></label><label>Message<textarea id="message" rows="4" required></textarea></label>
-<button type="submit" class="primary">Review notification...</button></form></section>
-<section class="card stack"><h2>Control known entities</h2><p>These are service templates, not a catalog of available devices. Entity state and service availability are not verified.</p>
-<form id="control-form"><label>Service template<select id="control-service"><option value="light.turn_on">Turn lights on</option><option value="light.turn_off">Turn lights off</option>
-<option value="switch.turn_on">Turn switches on</option><option value="switch.turn_off">Turn switches off</option><option value="scene.turn_on">Activate a scene</option><option value="script.turn_on">Run a script</option></select></label>
-<label>Exact entity IDs, comma-separated<input id="entities" required placeholder="light.kitchen, light.hall"></label>
-<button type="submit">Review entity action...</button></form></section></div>
+<p class="muted small">Enter the exact notify service. The shorthand notify expands to notify.notify; a blank service is never a default.</p>
+<button type="submit">Review notification...</button></form></section></div>
 <details class="card stack"><summary>Advanced service data</summary><p>Only for services and payloads you already know. No service is called while selecting a template or editing data.</p>
 <form id="advanced-form"><label>Exact domain.service<input id="custom-service" required placeholder="automation.trigger"></label>
 <label>JSON object service data<textarea id="payload" rows="5" required placeholder='{"entity_id":"automation.example"}'></textarea></label>

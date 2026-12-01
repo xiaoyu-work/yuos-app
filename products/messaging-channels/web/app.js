@@ -70,6 +70,7 @@ YuOsApp.ready.then((app) => {
       const callArgs = command === "reply" ? { ...args, confirm: true } : args;
       await request(execute, command, callArgs, (value) => {
         evidence(title, value);
+        if (command === "start" || command === "stop") $("receiver-state").textContent = "Refresh to confirm";
         $("notice").textContent = command === "send" || command === "reply" ?
           "Provider submission evidence is not delivery confirmation. No automatic resend was made." :
           "Request returned. Refresh channel status to inspect the current OS state.";
@@ -84,7 +85,12 @@ YuOsApp.ready.then((app) => {
     dialog.append(ui.node("h2", title), form); document.body.append(dialog); dialog.showModal();
   }
   $("status").onclick = (event) => void request(event.currentTarget, "status", {}, (value) => {
-    const running = value && typeof value.running === "boolean" ? value.running ? "Receiver reported running." : "Receiver reported not running." : "Receiver running state was not reported.";
+    const reported = value && typeof value.running === "boolean";
+    const running = reported ? value.running ? "Receiver reported running." : "Receiver reported not running." : "Receiver running state was not reported.";
+    $("receiver-state").textContent = reported ? value.running ? "Running" : "Not running" : "State not reported";
+    $("next-step").textContent = !reported ? "Next: inspect the status details below; this page does not infer receiver state." :
+      value.running ? "Next: reply to verified inbound events below, or stop the receiver to end new admission." :
+        "Next: confirm the OS channel binding (see setup prerequisites), then start the receiver. New outbound messages do not need it.";
     ui.replace($("state"), [ui.node("p", running), detail(value)]);
   });
   $("start").onclick = () => review("start", {}, `Start ${platform.name} receiver`, "The OS must already have an authenticated provider/account/sender binding to an existing Activity trigger. Starting cannot create a trigger or grant Agent authority. Initial polling establishes an inert baseline, not backlog replay.");

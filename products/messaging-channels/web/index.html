@@ -3,17 +3,19 @@
 <title>Messaging Channels</title><link rel="stylesheet" href="shared/ui.css"></head><body>
 <header><div><h1 id="title">Messaging Channel</h1><p data-app-label>One provider identity; authenticated admission stays with the OS</p></div></header>
 <main id="workspace" class="stack"><p id="notice" class="notice" role="status" aria-live="polite"></p>
-<section class="card stack"><h2>Managed receiver</h2><p>The OS owns credentials, exact sender/channel binding, replay evidence and receiver lifetime. This page does not create Activities, triggers or Agent tasks.</p>
+<section class="card stack"><div class="row"><h2>Receiver</h2><span id="receiver-state" class="pill">Not checked</span></div>
+<p id="next-step" class="prose">Next: refresh status to see whether the OS-managed receiver is running. Nothing starts automatically.</p>
 <div class="toolbar"><button id="status" class="primary">Refresh receiver status</button><button id="start">Start receiver...</button><button id="stop">Stop receiver...</button></div>
-<div id="state"><p class="muted">Status is not loaded. No receiver has been started by this page.</p></div>
-<details><summary>Receiver setup prerequisites</summary><p class="prose">A human must first create a bounded Activity and an ordinary generation-bound message.received trigger, then bind the exact provider account and sender/channel through protected OS channel configuration. Discord and Telegram use authenticated polling; Slack and WhatsApp require operator-owned public HTTPS forwarding and verified signatures. This App cannot supply or approve that admission configuration.</p></details></section>
-<div class="cards"><section class="card stack"><h2>New outbound message</h2><p id="credential-note"></p><form id="send-form">
+<details><summary>Status details</summary><div id="state"><p class="muted">Status is not loaded. No receiver has been started by this page.</p></div></details>
+<details><summary>Receiver setup prerequisites</summary><p class="prose">The OS owns credentials, exact sender/channel binding, replay evidence and receiver lifetime. This page does not create Activities, triggers or Agent tasks. A human must first create a bounded Activity and an ordinary generation-bound message.received trigger, then bind the exact provider account and sender/channel through protected OS channel configuration. Discord and Telegram use authenticated polling; Slack and WhatsApp require operator-owned public HTTPS forwarding and verified signatures. This App cannot supply or approve that admission configuration.</p></details></section>
+<div class="cards"><section class="card stack"><div class="row"><h2>Send a new message</h2><span class="pill">New outbound</span></div><form id="send-form">
 <label id="recipient-label">Recipient<input id="recipient" required autocomplete="off"></label><label>Message<textarea id="text" rows="5" required></textarea></label>
-<p id="send-note" class="muted small"></p><p id="send-count" class="muted small"></p><button type="submit" class="primary">Review new message...</button></form></section>
-<section class="card stack"><h2>Reply to a verified inbound event</h2><p>Paste an OS-verified event ID. The original account, recipient and thread are resolved by the receipt, never by these fields.</p>
+<p id="send-note" class="muted small"></p><p id="send-count" class="muted small"></p><p id="credential-note" class="muted small"></p><button type="submit" class="primary">Review new message...</button></form></section>
+<section class="card stack"><div class="row"><h2>Reply to a received message</h2><span class="pill">Receipt-bound</span></div>
 <form id="reply-form"><label>Verified event ID<input id="event-id" required autocomplete="off" placeholder="Exact channel event ID"></label>
 <label>Reply<textarea id="reply-text" rows="5" required></textarea></label><p id="reply-count" class="muted small"></p>
-<button type="submit">Review receipt-bound reply...</button></form></section></div>
+<p class="muted small">Paste an OS-verified event ID. The original account, recipient and thread are resolved by the receipt, never by these fields.</p>
+<button type="submit" class="primary">Review receipt-bound reply...</button></form></section></div>
 <details id="legacy" class="card stack" hidden><summary>Legacy Discord preferences (not ingress configuration)</summary>
 <p>New preference values only; these fields are not a readout of current settings. They never authorize OS receiver admission.</p>
 <form id="legacy-form"><label>Allowed user IDs<input id="legacy-users" required placeholder="Comma-separated exact IDs"></label>
