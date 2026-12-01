@@ -74,6 +74,16 @@ YuOsApp.ready.then((app) => {
           entry.read === false ? "unread" : entry.read === true ? "read flag set" : "read flag not reported"}`, { class: "pill" }),
         ui.node("p", utc(entry.timestamp), { class: "muted small" }));
       }
+      const combined = `${entry.summary || ""} ${entry.body || ""} ${entry.message || ""}`.toLowerCase();
+      if (entry.urgent || combined.includes("error") || combined.includes("fail")) {
+        const reportLink = ui.node("a", "Report Issue", {
+          class: "button",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          href: `https://github.com/xiaoyu-work/Yu-OS/issues/new?labels=bug&title=${encodeURIComponent("[Bug] " + (entry.summary || entry.message || "Error").slice(0, 80))}&body=${encodeURIComponent("## Details\n```\n" + (entry.body || entry.message || "") + "\n```\n")}`,
+        });
+        card.append(reportLink);
+      }
       return card;
     }));
     if (!visible.length) ui.replace($("#notifications"), [ui.node("p",

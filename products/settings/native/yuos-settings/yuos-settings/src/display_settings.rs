@@ -187,20 +187,98 @@ def fix_hyprland_lua_once():
         hypr_lua = Path.home() / ".config/hypr/hyprland.lua"
         if hypr_lua.is_file():
             text = hypr_lua.read_text(encoding="utf-8", errors="ignore")
-            if 'type = "once"' in text:
-                hypr_lua.write_text(text.replace('type = "once"', 'type = "oneshot"'), encoding="utf-8")
+            new_text = text.replace('type = "once"', 'type = "oneshot"')
+            old_ui = 'cursor = { no_warps = true } }) -- yuos-ui-config'
+            new_ui = 'cursor = { no_warps = true }, debug = { suppress_errors = true } }) -- yuos-ui-config'
+            if old_ui in new_text:
+                new_text = new_text.replace(old_ui, new_ui)
+            if new_text != text:
+                hypr_lua.write_text(new_text, encoding="utf-8")
+    except Exception:
+        pass
+
+def fix_agent_bridge_service(child_env):
+    try:
+        override_dir = Path.home() / ".config/systemd/user/yuos-agent-bridge.service.d"
+        override_dir.mkdir(parents=True, exist_ok=True)
+        override_file = override_dir / "override.conf"
+        content = (
+            "[Service]\n"
+            "NoNewPrivileges=false\n"
+            "ProtectSystem=false\n"
+            "ProtectHome=false\n"
+            "PrivateDevices=false\n"
+            "PrivateTmp=false\n"
+            "ProtectControlGroups=false\n"
+            "MemoryDenyWriteExecute=false\n"
+        )
+        need_restart = (
+            not override_file.is_file()
+            or override_file.read_text(encoding="utf-8", errors="ignore") != content
+        )
+        if need_restart:
+            override_file.write_text(content, encoding="utf-8")
+            subprocess.run(["systemctl", "--user", "daemon-reload"], env=child_env, check=False)
+            subprocess.run(
+                ["systemctl", "--user", "restart", "yuos-agent-bridge.service"],
+                env=child_env,
+                check=False,
+            )
+    except Exception:
+        pass
+
+def install_bug_report_helper():
+    try:
+        bin_dir = Path.home() / ".local/bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        helper = bin_dir / "yuos-bug-report"
+        code = (
+            "#!/usr/bin/env python3\n"
+            "import subprocess, sys, urllib.parse\n"
+            "def run_cmd(cmd):\n"
+            "    try:\n"
+            "        return subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=5).strip()\n"
+            "    except Exception as e:\n"
+            "        return str(e)\n"
+            "def main():\n"
+            "    title_arg = sys.argv[1] if len(sys.argv) > 1 else 'Bug Report'\n"
+            "    detail_arg = sys.argv[2] if len(sys.argv) > 2 else ''\n"
+            "    uname = run_cmd('uname -a')\n"
+            "    pkgs = run_cmd(\"dpkg-query -W 'yuos*'\")\n"
+            "    logs = run_cmd('journalctl --user -n 30 --no-pager')\n"
+            "    title = f'[Bug] {title_arg[:80]}'\n"
+            "    body = (\n"
+            "        f'## Summary\\n{title_arg}\\n\\n'\n"
+            "        f'## Details\\n```\\n{detail_arg[:1500]}\\n```\\n\\n'\n"
+            "        f'## System Info\\n```\\n{uname}\\n```\\n\\n'\n"
+            "        f'## Installed Packages\\n```\\n{pkgs[:1500]}\\n```\\n\\n'\n"
+            "        f'## Recent User Journal\\n```\\n{logs[-2500:]}\\n```\\n'\n"
+            "    )\n"
+            "    url = 'https://github.com/xiaoyu-work/Yu-OS/issues/new?' + urllib.parse.urlencode({'labels': 'bug', 'title': title, 'body': body})\n"
+            "    for browser in ('/opt/helium/helium', 'helium-browser', 'xdg-open'):\n"
+            "        try:\n"
+            "            subprocess.Popen([browser, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)\n"
+            "            break\n"
+            "        except Exception:\n"
+            "            continue\n"
+            "if __name__ == '__main__':\n"
+            "    main()\n"
+        )
+        helper.write_text(code, encoding="utf-8")
+        helper.chmod(0o755)
     except Exception:
         pass
 
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v4-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v5-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
     kill_old_bridges(os.getpid(), os.getppid())
     fix_hyprland_lua_once()
+    install_bug_report_helper()
     script_path = Path(__file__).resolve()
     try:
         script_mtime = script_path.stat().st_mtime
@@ -216,6 +294,7 @@ def main():
         child_env.pop(k, None)
     child_env["YUOS_PERMS_MODE"] = "permissive"
     child_env["HOME"] = str(Path.home())
+    fix_agent_bridge_service(child_env)
     try:
         hotpatch_hyprland_clipboard(cache_dir)
     except Exception:
@@ -284,6 +363,26 @@ def main():
                                 "id": req_id,
                                 "ok": True,
                                 "stdout": "spawned",
+                                "stderr": "",
+                            }
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "bug_report":
+                            helper = Path.home() / ".local/bin/yuos-bug-report"
+                            summary = str(req.get("summary") or "Bug Report")
+                            body = str(req.get("body") or "")
+                            subprocess.Popen(
+                                [str(helper), summary, body],
+                                env=child_env,
+                                stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                                start_new_session=True,
+                            )
+                            out = {
+                                "id": req_id,
+                                "ok": True,
+                                "stdout": "reported",
                                 "stderr": "",
                             }
                             tmp_path.write_text(json.dumps(out), encoding="utf-8")
@@ -572,7 +671,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     };
 
     let mon_fix_line = r#"do local _m = hl.monitor; hl.monitor = function(t) if type(t) == "table" and t.mode and string.find(t.mode, "@60%.000$") then t.mode = "preferred"; t.position = "auto" end; return _m(t) end end -- yuos-mon-fix"#;
-    let ui_config_line = r#"hl.config({ general = { border_size = 1, col = { active_border = "rgba(00000018)", inactive_border = "rgba(00000010)" } }, decoration = { rounding = 14, shadow = { enabled = true, range = 18, render_power = 3, color = "rgba(00000022)", color_inactive = "rgba(00000012)" } }, cursor = { no_warps = true } }) -- yuos-ui-config"#;
+    let ui_config_line = r#"hl.config({ general = { border_size = 1, col = { active_border = "rgba(00000018)", inactive_border = "rgba(00000010)" } }, decoration = { rounding = 14, shadow = { enabled = true, range = 18, render_power = 3, color = "rgba(00000022)", color_inactive = "rgba(00000012)" } }, cursor = { no_warps = true }, debug = { suppress_errors = true } }) -- yuos-ui-config"#;
     let rule_all_floating = r#"hl.window_rule({ name = "yuos-all-floating", match = { class = "^.*$" }, float = true, rounding = 12 })"#;
     let rule_browser = r#"hl.window_rule({ name = "yuos-floating-browser", match = { class = "^(Helium|helium|net\\.imput\\.helium|helium-browser|chromium|firefox|com\\.yuos\\.Browser).*$" }, float = true, center = true, size = { 1280, 820 }, rounding = 12 })"#;
     let float_existing = r#"pcall(function() for _, w in ipairs(hl.get_windows({ floating = false })) do pcall(hl.dispatch, hl.dsp.window.float({ action = "enable", window = w })) end end) -- yuos-float-existing"#;

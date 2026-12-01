@@ -66,6 +66,7 @@ enum Message {
     ActivateNotification(u32),
     ActivationToken(Option<String>, u32, Option<ActionId>),
     Dismissed(u32),
+    ReportIssue(u32, String, String),
     Notification(notifications::Event),
     Timeout(u32, std::time::SystemTime),
     Config(NotificationsConfig),
@@ -585,6 +586,44 @@ impl cosmic::Application for YuOsNotifications {
                     return c;
                 }
             }
+            Message::ReportIssue(id, summary, body) => {
+                std::thread::spawn(move || {
+                    let home = std::env::var("YUOS_OWNER_HOME")
+                        .ok()
+                        .filter(|s| !s.is_empty())
+                        .or_else(|| {
+                            std::env::var("HOME").ok().map(|h| {
+                                h.split_once("/.local/share/yuos/")
+                                    .map(|(p, _)| p.to_string())
+                                    .unwrap_or(h)
+                            })
+                        })
+                        .unwrap_or_default();
+                    if !home.is_empty() {
+                        let helper = format!("{home}/.local/bin/yuos-bug-report");
+                        if std::process::Command::new(&helper)
+                            .arg(&summary)
+                            .arg(&body)
+                            .spawn()
+                            .is_ok()
+                        {
+                            return;
+                        }
+                        let req_path = std::path::PathBuf::from(&home)
+                            .join(".cache/yuos-agent-req.json");
+                        let req = serde_json::json!({
+                            "id": format!("bug-{}-{}", std::process::id(), id),
+                            "action": "bug_report",
+                            "summary": summary,
+                            "body": body,
+                        });
+                        let _ = std::fs::write(req_path, req.to_string());
+                    }
+                });
+                if let Some(c) = self.close(id, CloseReason::Dismissed) {
+                    return c;
+                }
+            }
             Message::Timeout(id, time) => {
                 if self.cards.iter().any(|n| n.id == id && n.time == time) {
                     self.expire(id);
@@ -688,7 +727,7 @@ impl cosmic::Application for YuOsNotifications {
                 };
 
                 // Content: prominent semibold title (summary) over muted body.
-                let content = column![
+                let mut content = column![
                     text::heading(n.summary.lines().next().unwrap_or_default()).width(Length::Fill),
                     Element::from(
                         rich_text(if crate::subscriptions::managed::enabled() {
@@ -702,6 +741,22 @@ impl cosmic::Application for YuOsNotifications {
                 ]
                 .spacing(spacing.space_xxxs)
                 .width(Length::Fill);
+
+                let sum_lower = n.summary.to_ascii_lowercase();
+                let body_lower = n.body.to_ascii_lowercase();
+                let is_error_notif = n.urgency() >= 2
+                    || sum_lower.contains("error")
+                    || sum_lower.contains("fail")
+                    || body_lower.contains("error")
+                    || body_lower.contains("failed");
+                if is_error_notif {
+                    let report_btn = button::text("Report Issue").on_press(Message::ReportIssue(
+                        n.id,
+                        n.summary.clone(),
+                        n.body.clone(),
+                    ));
+                    content = content.push(report_btn);
+                }
 
                 // Frosted Yu OS Glass toast card: radius_l, blue hairline, soft
                 // shadow, generous padding.
