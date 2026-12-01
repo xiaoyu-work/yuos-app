@@ -69,15 +69,12 @@ fn scan_sysfs_net_devices() -> Vec<Arc<network_manager::devices::DeviceInfo>> {
         } else {
             DeviceState::Disconnected
         };
-        let obj_path = zbus::zvariant::ObjectPath::try_from(format!(
+        let Ok(obj_path) = zbus::zvariant::ObjectPath::try_from(format!(
             "/org/freedesktop/NetworkManager/Devices/{}",
             idx + 1
-        ))
-        .unwrap_or_else(|_| {
-            zbus::zvariant::ObjectPath::from_static_str(
-                "/org/freedesktop/NetworkManager/Devices/1",
-            )
-        });
+        )) else {
+            continue;
+        };
         out.push(Arc::new(network_manager::devices::DeviceInfo {
             path: obj_path,
             device_type,
