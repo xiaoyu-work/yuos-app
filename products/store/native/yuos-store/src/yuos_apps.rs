@@ -95,7 +95,24 @@ impl App {
                             ),
                             None => fl!("yuos-release", version = app.released.as_str()),
                         };
-                        let mut row = widget::row::with_capacity(2)
+                        let app_id = AppId::new(&app.id);
+                        let info = Arc::new(AppInfo {
+                            source_id: SOURCE_ID.into(),
+                            source_name: fl!("yuos-apps"),
+                            name: app.name.clone(),
+                            pkgnames: vec![app.package.clone()],
+                            releases: vec![crate::app_info::AppRelease {
+                                version: app.released.clone(),
+                                timestamp: None,
+                                description: None,
+                                url: None,
+                            }],
+                            ..AppInfo::default()
+                        });
+                        let request_status =
+                            self.package_request_status(BackendName::Packagekit, &app_id, &info);
+                        let busy = matches!(request_status, Some((_, true)));
+                        let mut row = widget::row::with_capacity(3)
                             .spacing(12)
                             .align_y(cosmic::iced::Alignment::Center);
                         row = row.push(
@@ -106,32 +123,17 @@ impl App {
                                 .push(widget::text::body(app.description.as_str()))
                                 .push(widget::text::caption(status)),
                         );
-                        if app.installed.is_none() || app.update {
-                            let info = Arc::new(AppInfo {
-                                source_id: SOURCE_ID.into(),
-                                source_name: fl!("yuos-apps"),
-                                name: app.name.clone(),
-                                pkgnames: vec![app.package.clone()],
-                                releases: vec![crate::app_info::AppRelease {
-                                    version: app.released.clone(),
-                                    timestamp: None,
-                                    description: None,
-                                    url: None,
-                                }],
-                                ..AppInfo::default()
-                            });
+                        if let Some((request_status, _)) = request_status {
+                            row = row.push(App::package_status_link(request_status));
+                        }
+                        if !busy && (app.installed.is_none() || app.update) {
                             let (label, kind) = if app.update {
                                 (fl!("update"), OperationKind::Update)
                             } else {
                                 (fl!("install"), OperationKind::Install)
                             };
                             row = row.push(widget::button::standard(label).on_press(
-                                Message::Operation(
-                                    kind,
-                                    BackendName::Packagekit,
-                                    AppId::new(&app.id),
-                                    info,
-                                ),
+                                Message::Operation(kind, BackendName::Packagekit, app_id, info),
                             ));
                         }
                         column = column.push(row);

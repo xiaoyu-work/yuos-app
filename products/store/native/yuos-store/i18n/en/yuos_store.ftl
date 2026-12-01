@@ -46,6 +46,11 @@ package-continue-approved = Continue after OS approval
 package-request-review = Request OS review only — no effects
 package-request-overlap = An overlapping Root request is unresolved ({$invocation}). Check OS status/recovery; do not replay package effects.
 package-request-submitting = An overlapping Root request is being submitted.
+package-status-awaiting-approval = Waiting for OS approval
+package-status-approval-ready = Approved — continue in Operations
+package-status-in-progress = In progress — not confirmed yet
+package-status-unconfirmed = Status unknown — check OS status
+package-status-failed = Failed — see Operations
 
 # Codec dialog
 codec-title = Install additional packages?

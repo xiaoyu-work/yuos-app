@@ -113,6 +113,59 @@ impl Package {
 }
 
 impl App {
+    /// Per-item package status from this session's requests. `true` means the
+    /// request is unresolved, so new actions for the item stay hidden. OS
+    /// acceptance is never reported as installed; only inventory shows that.
+    pub(crate) fn package_request_status(
+        &self,
+        backend_name: BackendName,
+        id: &AppId,
+        info: &AppInfo,
+    ) -> Option<(String, bool)> {
+        use crate::package::State;
+        if self.pending_operations.values().any(|(op, _)| {
+            op.backend_name == backend_name
+                && op.infos.iter().any(|op_info| op_info.source_id == info.source_id)
+                && op.package_ids.iter().any(|package_id| package_id == id)
+        }) {
+            return Some((fl!("package-status-in-progress"), true));
+        }
+        let matching: Vec<_> = self
+            .root_operations
+            .values()
+            .filter(|request| match &request.intent.flatpak {
+                Some(target) => {
+                    backend_name.is_flatpak() && info.flatpak_refs.contains(&target.reference)
+                }
+                None => {
+                    backend_name == BackendName::Packagekit
+                        && request.intent.packages.iter().any(|name| info.pkgnames.contains(name))
+                }
+            })
+            .collect();
+        if let Some(request) = matching.iter().find(|request| !request.terminal()) {
+            let status = match &request.state {
+                State::PermissionRequired(_) => fl!("package-status-awaiting-approval"),
+                State::PermissionReady => fl!("package-status-approval-ready"),
+                State::Unconfirmed(_) => fl!("package-status-unconfirmed"),
+                State::Accepted(_) | State::Transaction(_) | State::RecoveryRequested(_) => {
+                    fl!("package-status-in-progress")
+                }
+            };
+            return Some((status, true));
+        }
+        if matching.iter().any(|request| request.confirmed_applied()) {
+            return None;
+        }
+        let failed = !matching.is_empty()
+            || self.failed_operations.values().any(|(op, _, _)| {
+                op.backend_name == backend_name
+                    && op.infos.iter().any(|op_info| op_info.source_id == info.source_id)
+                    && op.package_ids.iter().any(|package_id| package_id == id)
+            });
+        failed.then(|| (fl!("package-status-failed"), false))
+    }
+
     fn selected_buttons(
         &self,
         selected_backend_name: BackendName,
@@ -171,7 +224,13 @@ impl App {
             }
         }
 
-        let mut buttons = Vec::with_capacity(2);
+        let (status_opt, busy) =
+            match self.package_request_status(selected_backend_name, selected_id, selected_info) {
+                Some((status, busy)) => (Some(status), busy),
+                None => (None, false),
+            };
+
+        let mut buttons = Vec::with_capacity(3);
         if let Some(progress) = progress_opt {
             //TODO: get height from theme?
             buttons.push(
@@ -182,6 +241,8 @@ impl App {
             )
         } else if waiting_refresh {
             // Do not show buttons while waiting for refresh
+        } else if busy {
+            // The unresolved request's status below is the only action
         } else if is_installed {
             //TODO: what if there are multiple desktop IDs?
             if let Some(desktop_id) = selected_info.desktop_ids.first() {
@@ -234,7 +295,22 @@ impl App {
             )
         }
 
+        if progress_opt.is_none()
+            && !waiting_refresh
+            && let Some(status) = status_opt
+        {
+            buttons.insert(0, Self::package_status_link(status));
+        }
+
         buttons
+    }
+
+    pub(crate) fn package_status_link<'a>(status: String) -> Element<'a, Message> {
+        widget::button::link(status)
+            .on_press(Message::ToggleContextPage(ContextPage::Operations))
+            .padding(0)
+            .trailing_icon(true)
+            .into()
     }
 
     pub fn selected_sources(
@@ -970,6 +1046,11 @@ impl App {
                                             break;
                                         }
                                     }
+                                    let status_opt = self.package_request_status(
+                                        *backend_name,
+                                        &package.id,
+                                        &package.info,
+                                    );
                                     let controls = if let Some(progress) = progress_opt {
                                         vec![
                                             widget::determinate_linear(progress)
@@ -979,8 +1060,14 @@ impl App {
                                         ]
                                     } else if waiting_refresh {
                                         vec![]
+                                    } else if let Some((status, true)) = status_opt {
+                                        vec![Self::package_status_link(status)]
                                     } else {
-                                        vec![
+                                        let mut controls = Vec::with_capacity(2);
+                                        if let Some((status, _)) = status_opt {
+                                            controls.push(Self::package_status_link(status));
+                                        }
+                                        controls.push(
                                             widget::button::standard(fl!("update"))
                                                 .on_press(Message::Operation(
                                                     OperationKind::Update,
@@ -989,7 +1076,8 @@ impl App {
                                                     package.info.clone(),
                                                 ))
                                                 .into(),
-                                        ]
+                                        );
+                                        controls
                                     };
                                     let top_controls = Some(vec![
                                         widget::button::icon(widget::icon::from_name(

@@ -2633,7 +2633,11 @@ impl Application for App {
                         {
                             dialog = dialog.control(widget::text(fl!("codec-installed")));
                             GStreamerExitCode::Success
-                        } else if !self.failed_operations.is_empty() {
+                        } else if !self.failed_operations.is_empty()
+                            || self.root_operations.values().any(|request| {
+                                request.terminal() && !request.confirmed_applied()
+                            })
+                        {
                             dialog = dialog.control(widget::text(fl!("codec-error")));
                             GStreamerExitCode::Error
                         } else {
