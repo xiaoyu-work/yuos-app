@@ -176,7 +176,12 @@ async fn main() {
         std::process::exit(0);
     }
 
+    // Stdout stays the saved path (empty for clipboard) for scripts; the
+    // clipboard-only result is also stated explicitly for the human.
     println!("{}", outcome.path);
+    if outcome.path.is_empty() {
+        eprintln!("{}", fl!("screenshot-saved-to-clipboard"));
+    }
 
     if args.notify
         && let Err(error) = send_notification(&outcome.path).await
