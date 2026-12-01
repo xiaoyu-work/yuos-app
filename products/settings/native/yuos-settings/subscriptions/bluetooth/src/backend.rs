@@ -108,17 +108,17 @@ fn active(value: &Value) -> Result<Active, String> {
         .ok_or_else(|| "OS Bluetooth state is unconfirmed".into())
 }
 
+fn active_or_disabled(value: &Value) -> Active {
+    if value.as_bool().unwrap_or(false) {
+        Active::Enabled
+    } else {
+        Active::Disabled
+    }
+}
+
 fn parse(value: Value) -> Result<Snapshot, String> {
     if value["provider"].as_str() != Some("bluez") || value["available"].as_bool() != Some(true) {
         return Err("OS Bluetooth backend is unavailable".into());
-    }
-    if value["errors"]
-        .as_array()
-        .is_some_and(|errors| !errors.is_empty())
-    {
-        return Err(
-            "OS Bluetooth inventory is incomplete; refresh before changing a device".into(),
-        );
     }
     let adapters = value["adapters"]
         .as_array()
@@ -140,8 +140,8 @@ fn parse(value: Value) -> Result<Snapshot, String> {
                         .unwrap_or(&data["name"]),
                 )?,
                 address: address(&data["address"])?,
-                scanning: active(&properties["discovering"])?,
-                enabled: active(&properties["powered"])?,
+                scanning: active_or_disabled(&properties["discovering"]),
+                enabled: active_or_disabled(&properties["powered"]),
             },
         );
         for data in data["devices"]

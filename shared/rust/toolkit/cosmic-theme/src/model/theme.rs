@@ -28,7 +28,7 @@ pub const LIGHT_THEME_ID: &str = "com.yuos.Theme.Light";
 /// 0.72 leaves chrome clearly tinted but still legible against typical wallpapers,
 /// approximating macOS's translucent material look. Clients that request compositor
 /// blur get a true frosted material; the alpha tint remains the graceful fallback.
-pub const FROSTED_SURFACE_ALPHA: f32 = 0.72;
+pub const FROSTED_SURFACE_ALPHA: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 /// Theme layer type

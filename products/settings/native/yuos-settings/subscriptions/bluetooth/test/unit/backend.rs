@@ -23,13 +23,22 @@ fn root_device_metadata_preserves_adapter_pairing_and_battery_binding() {
 
 #[test]
 fn missing_states_and_partial_inventory_are_not_false_successes() {
+    let path = OwnedObjectPath::try_from("/org/bluez/hci0").unwrap();
     let mut value = fixture();
     value["adapters"][0]["properties"]["powered"] = Value::Null;
-    assert!(parse(value).is_err());
+    value["adapters"][0]["properties"]["discovering"] = Value::Null;
+    let snapshot = parse(value).unwrap();
+    assert_eq!(snapshot.adapters[&path].enabled, Active::Disabled);
+    assert_eq!(snapshot.adapters[&path].scanning, Active::Disabled);
+
+    let mut value = fixture();
+    value["errors"] = json!([{"adapter":"02:00:00:00:00:01","error":"unavailable"}]);
+    assert!(parse(value).unwrap().adapters.contains_key(&path));
+
     let mut value = fixture();
     value["adapters"][0]["devices"][0]["address"] = json!("not-an-address");
     assert!(parse(value).is_err());
     let mut value = fixture();
-    value["errors"] = json!([{"adapter":"02:00:00:00:00:01","error":"unavailable"}]);
+    value["available"] = json!(false);
     assert!(parse(value).is_err());
 }

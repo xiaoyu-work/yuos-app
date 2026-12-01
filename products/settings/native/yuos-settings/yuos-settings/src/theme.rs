@@ -16,7 +16,7 @@ use cosmic::{
 fn elevated_fill(cosmic: &cosmic::cosmic_theme::Theme) -> Color {
     if cosmic.is_dark {
         let mut base = cosmic.bg_component_color();
-        base.alpha = if cosmic.is_high_contrast { 1.0 } else { 0.94 };
+        base.alpha = 1.0;
         Color::from(base)
     } else {
         Color::from(cosmic.palette.neutral_0)

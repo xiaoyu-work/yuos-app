@@ -12,9 +12,9 @@
         alpha: 1.0,
     ),
     pressed: (
-        red: 0.0,
-        green: 0.2146334,
-        blue: 0.61631846,
+        red: 0.00000001504086,
+        green: 0.21463335,
+        blue: 0.6163186,
         alpha: 1.0,
     ),
     selected: (
