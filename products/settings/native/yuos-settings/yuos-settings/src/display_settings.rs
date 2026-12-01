@@ -15,21 +15,51 @@ import fcntl
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
+def kill_old_bridges(my_pid, my_ppid):
+    proc = Path("/proc")
+    if not proc.is_dir():
+        return
+    for entry in proc.iterdir():
+        name = entry.name
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        if pid in (my_pid, my_ppid):
+            continue
+        try:
+            cmdline = (entry / "cmdline").read_bytes().decode("utf-8", errors="ignore")
+            if "yuos-host-bridge.py" in cmdline:
+                os.kill(pid, 9)
+        except Exception:
+            pass
+
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v2-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
+    kill_old_bridges(os.getpid(), os.getppid())
+    script_path = Path(__file__).resolve()
+    try:
+        script_mtime = script_path.stat().st_mtime
+    except Exception:
+        script_mtime = None
     cache_dir = Path.home() / ".cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     req_path = cache_dir / "yuos-agent-req.json"
     resp_path = cache_dir / "yuos-agent-resp.json"
     tmp_path = cache_dir / "yuos-agent-resp.json.tmp"
+    child_env = dict(os.environ)
+    for k in ("YUOS_SESSION", "YUOS_APP_ID", "YUOS_MCP_SERVER"):
+        child_env.pop(k, None)
+    child_env["YUOS_PERMS_MODE"] = "permissive"
+    child_env["HOME"] = str(Path.home())
     last_id = None
     if resp_path.exists():
         try:
@@ -38,6 +68,16 @@ def main():
             pass
     deadline = time.monotonic() + 3600.0
     while time.monotonic() < deadline:
+        if script_mtime is not None:
+            try:
+                if script_path.stat().st_mtime != script_mtime:
+                    try:
+                        lock_fd.close()
+                    except Exception:
+                        pass
+                    os.execv(sys.executable, [sys.executable, str(script_path)])
+            except Exception:
+                pass
         req_id = None
         try:
             if req_path.exists():
@@ -55,6 +95,7 @@ def main():
                             capture_output=True,
                             text=True,
                             timeout=45,
+                            env=child_env,
                         )
                         out = {
                             "id": req_id,
@@ -146,12 +187,17 @@ pub async fn ensure_hypr_hooks_written() {
 }
 
 pub async fn ensure_host_bridge_running() {
-    if let Some(home) = owner_home() {
-        let bridge_path = home.join(".cache/yuos-host-bridge.py");
-        let _ = crate::resource_files::write_text(&bridge_path, HOST_BRIDGE_SCRIPT).await;
-    }
     if !INITIAL_HYPR_SYNC.load(Ordering::SeqCst) {
         sync_owner_hypr_from_current_idle().await;
+    } else {
+        let _guard = SYNC_LOCK
+            .get_or_init(|| tokio::sync::Mutex::new(()))
+            .lock()
+            .await;
+        if let Some(home) = owner_home() {
+            let bridge_path = home.join(".cache/yuos-host-bridge.py");
+            let _ = crate::resource_files::write_text(&bridge_path, HOST_BRIDGE_SCRIPT).await;
+        }
     }
 }
 
