@@ -104,7 +104,7 @@ impl EditorTab {
         editor.update_theme(config.syntax_theme());
     }
 
-    pub fn open(&mut self, path: PathBuf) {
+    pub fn open(&mut self, path: PathBuf) -> io::Result<()> {
         self.write_selection = None;
         let mut editor = self.editor.lock().unwrap();
         let mut font_system = font_system().write().unwrap();
@@ -123,15 +123,18 @@ impl EditorTab {
             Ok(()) => {
                 log::info!("opened {:?}", absolute);
                 self.path_opt = Some(absolute);
+                Ok(())
             }
             Err(err) => {
                 if err.kind() == io::ErrorKind::NotFound {
                     log::warn!("opened non-existant file {:?}", absolute);
                     self.path_opt = Some(absolute);
                     editor.set_changed(true);
+                    Ok(())
                 } else {
                     log::error!("failed to open {:?}: {}", absolute, err);
                     self.path_opt = None;
+                    Err(err)
                 }
             }
         }

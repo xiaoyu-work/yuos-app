@@ -907,7 +907,10 @@ impl App {
                 self.save_config_state();
 
                 let mut tab = EditorTab::new(&self.config);
-                tab.open(canonical);
+                let path = canonical.to_string_lossy().to_string();
+                self.file_access_error = tab.open(canonical).err().map(|error| {
+                    fl!("file-access-error", path = path, error = error.to_string())
+                });
                 Some(NewTab::Tab(tab))
             }
             None => Some(NewTab::Tab(EditorTab::new(&self.config))),
@@ -998,13 +1001,11 @@ impl App {
     }
 
     fn update_focus(&self) -> Task<Message> {
-        if self.core.window.show_context {
-            match self.context_page {
-                ContextPage::ProjectSearch if self.project_search_has_focus => {
-                    widget::text_input::focus(self.project_search_id.clone())
-                }
-                _ => Task::none(),
-            }
+        if self.core.window.show_context
+            && self.context_page == ContextPage::ProjectSearch
+            && self.project_search_has_focus
+        {
+            widget::text_input::focus(self.project_search_id.clone())
         } else if self.find_opt.is_some_and(
             |FindField {
                  replace: _,
@@ -1012,6 +1013,8 @@ impl App {
              }| has_focus,
         ) {
             widget::text_input::focus(self.find_search_id.clone())
+        } else if self.core.window.show_context {
+            Task::none()
         } else {
             widget::text_input::focus(self.text_box_id.clone())
         }
@@ -2318,6 +2321,9 @@ impl Application for App {
                     replace: f,
                     has_focus: true,
                 });
+                if self.find_opt.is_some() {
+                    self.project_search_has_focus = false;
+                }
 
                 // Focus correct input
                 return self.update_focus();
@@ -2692,6 +2698,7 @@ impl Application for App {
                 };
                 match outcome {
                     Ok(()) => {
+                        self.file_access_error = None;
                         let entity = replacement.unwrap_or_else(|| self.tab_model.active());
                         let replace_empty = matches!(self.tab_model.data::<Tab>(entity),
                             Some(Tab::Editor(tab)) if tab.path_opt.is_none()
@@ -2701,7 +2708,6 @@ impl Application for App {
                         } else {
                             self.open_tab(Some(path));
                         }
-                        self.file_access_error = None;
                         return self.update_tab();
                     }
                     Err(error) => {
@@ -3036,7 +3042,10 @@ impl Application for App {
                         return self.update_dialogs();
                     }
                     title_opt = Some(tab.title());
-                    let _ = tab.save();
+                    let path = tab.path_opt.as_ref().unwrap().to_string_lossy().to_string();
+                    self.file_access_error = tab.save().err().map(|error| {
+                        fl!("file-access-error", path = path, error = error.to_string())
+                    });
                 }
                 if let Some(title) = title_opt {
                     self.tab_model.text_set(self.tab_model.active(), title);
