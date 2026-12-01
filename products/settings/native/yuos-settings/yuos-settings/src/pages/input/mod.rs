@@ -179,7 +179,15 @@ impl Page {
             }
         }
 
-        Task::none()
+        cosmic::Task::future(async {
+            crate::display_settings::sync_owner_hypr_and_idle(
+                crate::display_settings::current_idle_lock_ms(),
+                None,
+                None,
+            )
+            .await;
+            crate::app::Message::None
+        })
     }
 }
 

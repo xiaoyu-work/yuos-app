@@ -341,7 +341,11 @@ def install_shell_audio_usercustomize():
 
 def init_and_unmute_audio(child_env):
     try:
-        unmute_cmds = ["alsactl init >/dev/null 2>&1"]
+        unmute_cmds = [
+            "rfkill unblock bluetooth >/dev/null 2>&1",
+            "systemctl start bluetooth.service >/dev/null 2>&1",
+            "alsactl init >/dev/null 2>&1",
+        ]
         asound = Path("/proc/asound")
         if asound.is_dir():
             for entry in asound.iterdir():
@@ -774,6 +778,52 @@ def main():
                             out = {"id": req_id, "ok": True, "stdout": pos, "stderr": ""}
                             tmp_path.write_text(json.dumps(out), encoding="utf-8")
                             os.replace(tmp_path, resp_path)
+                        elif action == "bluetooth_enable":
+                            subprocess.Popen(
+                                "rfkill unblock bluetooth >/dev/null 2>&1; bluetoothctl power on >/dev/null 2>&1",
+                                shell=True, env=child_env,
+                            )
+                            out = {"id": req_id, "ok": True, "stdout": "enabled", "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "bluetooth_ctl":
+                            bt_act = str(req.get("bt_action") or "")
+                            opts = [str(x) for x in req.get("options", [])]
+                            if bt_act == "power":
+                                st = "on" if "on" in opts else "off"
+                                cmd_str = f"rfkill {'unblock' if st == 'on' else 'block'} bluetooth >/dev/null 2>&1; bluetoothctl power {st} >/dev/null 2>&1"
+                            elif bt_act in ("connect", "disconnect", "pair", "forget"):
+                                dev_addr = opts[-1] if opts else ""
+                                b_cmd = "remove" if bt_act == "forget" else bt_act
+                                cmd_str = f"bluetoothctl {b_cmd} {dev_addr} >/dev/null 2>&1"
+                            else:
+                                cmd_str = "rfkill unblock bluetooth >/dev/null 2>&1"
+                            subprocess.Popen(cmd_str, shell=True, env=child_env)
+                            out = {"id": req_id, "ok": True, "stdout": "applied", "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "set_power_profile":
+                            prof = str(req.get("profile") or "balanced")
+                            acpi_p = "low-power" if prof == "battery" else ("performance" if prof == "performance" else "balanced")
+                            subprocess.Popen(
+                                f"powerprofilesctl set {acpi_p} >/dev/null 2>&1",
+                                shell=True, env=child_env,
+                            )
+                            out = {"id": req_id, "ok": True, "stdout": prof, "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "network_ctl":
+                            net_act = str(req.get("net_action") or "")
+                            opts = [str(x) for x in req.get("options", [])]
+                            if net_act == "wifi-toggle":
+                                st = "on" if "on" in opts else "off"
+                                subprocess.Popen(f"nmcli radio wifi {st} >/dev/null 2>&1", shell=True, env=child_env)
+                            elif net_act == "airplane":
+                                st = "off" if "on" in opts else "on"
+                                subprocess.Popen(f"nmcli radio all {st} >/dev/null 2>&1", shell=True, env=child_env)
+                            out = {"id": req_id, "ok": True, "stdout": "applied", "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
                         else:
                             argv = [str(x) for x in req.get("argv", [])]
                             stdin_str = req.get("stdin")
@@ -852,7 +902,7 @@ pub fn owner_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-fn current_idle_lock_ms() -> Option<u32> {
+pub fn current_idle_lock_ms() -> Option<u32> {
     crate::owner_config::Config::new("com.yuos.Idle", 1)
         .ok()
         .map(|cfg| {
@@ -1206,8 +1256,62 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
         }
     };
 
+    let (
+        mouse_speed,
+        mouse_natural,
+        mouse_left_handed,
+        tp_natural,
+        tp_tap,
+        tp_dwt,
+        follow_mouse,
+        no_warps,
+        border_size,
+    ) = crate::owner_config::Config::new("com.yuos.Comp", 1)
+        .ok()
+        .map(|cfg| {
+            use crate::owner_config::ConfigGet;
+            use cosmic_comp_config::input::InputConfig;
+            let def: InputConfig = cfg.get("input_default").unwrap_or_default();
+            let tp: InputConfig = cfg.get("input_touchpad").unwrap_or_default();
+            let ffc: bool = cfg.get("focus_follows_cursor").unwrap_or(false);
+            let cff: bool = cfg.get("cursor_follows_focus").unwrap_or(false);
+            let hint: bool = cfg.get("active_hint").unwrap_or(true);
+            let speed = def
+                .acceleration
+                .as_ref()
+                .map(|a| a.speed.clamp(-1.0, 1.0))
+                .unwrap_or(0.0);
+            let m_nat = def
+                .scroll_config
+                .as_ref()
+                .and_then(|s| s.natural_scroll)
+                .unwrap_or(false);
+            let m_lh = def.left_handed.unwrap_or(false);
+            let t_nat = tp
+                .scroll_config
+                .as_ref()
+                .and_then(|s| s.natural_scroll)
+                .unwrap_or(true);
+            let t_tap = tp.tap_config.as_ref().map(|t| t.enabled).unwrap_or(true);
+            let t_dwt = tp.disable_while_typing.unwrap_or(true);
+            (
+                speed,
+                m_nat,
+                m_lh,
+                t_nat,
+                t_tap,
+                t_dwt,
+                if ffc { 1 } else { 0 },
+                !cff,
+                if hint { 1 } else { 0 },
+            )
+        })
+        .unwrap_or((0.0, false, false, true, true, true, 0, true, 1));
+
     let mon_fix_line = r#"do local _m = hl.monitor; hl.monitor = function(t) if type(t) == "table" and t.mode and string.find(t.mode, "@60%.000$") then t.mode = "preferred"; t.position = "auto" end; return _m(t) end end -- yuos-mon-fix"#;
-    let ui_config_line = r#"hl.config({ general = { border_size = 1, col = { active_border = "rgba(00000018)", inactive_border = "rgba(00000010)" } }, decoration = { rounding = 14, shadow = { enabled = true, range = 18, render_power = 3, color = "rgba(00000022)", color_inactive = "rgba(00000012)" } }, cursor = { no_warps = true }, debug = { suppress_errors = true } }) -- yuos-ui-config"#;
+    let ui_config_line = format!(
+        r#"hl.config({{ general = {{ border_size = {border_size}, col = {{ active_border = "rgba(00000018)", inactive_border = "rgba(00000010)" }} }}, decoration = {{ rounding = 14, shadow = {{ enabled = true, range = 18, render_power = 3, color = "rgba(00000022)", color_inactive = "rgba(00000012)" }} }}, input = {{ sensitivity = {mouse_speed:.2}, natural_scroll = {mouse_natural}, left_handed = {mouse_left_handed}, follow_mouse = {follow_mouse}, touchpad = {{ natural_scroll = {tp_natural}, ["tap-to-click"] = {tp_tap}, disable_while_typing = {tp_dwt} }} }}, cursor = {{ no_warps = {no_warps} }}, debug = {{ suppress_errors = true }} }}) -- yuos-ui-config"#
+    );
     let rule_all_floating = r#"hl.window_rule({ name = "yuos-all-floating", match = { class = "^.*$" }, float = true, rounding = 12 })"#;
     let rule_browser = r#"hl.window_rule({ name = "yuos-floating-browser", match = { class = "^(Helium|helium|net\\.imput\\.helium|helium-browser|chromium|firefox|com\\.yuos\\.Browser).*$" }, float = true, center = true, size = { 1280, 820 }, rounding = 12 })"#;
     let float_existing = r#"pcall(function() for _, w in ipairs(hl.get_windows({ floating = false })) do pcall(hl.dispatch, hl.dsp.window.float({ action = "enable", window = w })) end end) -- yuos-float-existing"#;

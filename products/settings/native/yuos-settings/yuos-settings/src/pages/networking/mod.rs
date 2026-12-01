@@ -16,7 +16,7 @@ use yuos_settings_page::{self as page, Section, section};
 use futures::SinkExt;
 use slotmap::SlotMap;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Page {
     entity: page::Entity,
     nm_task: Option<tokio::sync::oneshot::Sender<()>>,
@@ -26,6 +26,84 @@ pub struct Page {
     wired: page::Entity,
     editor: Option<editor::Editor>,
     error: Option<String>,
+}
+
+fn scan_sysfs_net_devices() -> Vec<Arc<network_manager::devices::DeviceInfo>> {
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir("/sys/class/net") else {
+        return out;
+    };
+    let mut entries: Vec<_> = rd.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for (idx, entry) in entries.into_iter().enumerate() {
+        let iface = entry.file_name().to_string_lossy().into_owned();
+        if iface == "lo"
+            || iface.starts_with("veth")
+            || iface.starts_with("docker")
+            || iface.starts_with("br-")
+            || iface.starts_with("virbr")
+            || iface.starts_with("tun")
+            || iface.starts_with("tap")
+        {
+            continue;
+        }
+        let path = entry.path();
+        let is_wifi = path.join("wireless").exists()
+            || path.join("phy80211").exists()
+            || iface.starts_with("wl");
+        let is_eth = !is_wifi
+            && path.join("device").exists()
+            && std::fs::read_to_string(path.join("type"))
+                .map(|s| s.trim() == "1")
+                .unwrap_or(false);
+        let device_type = if is_wifi {
+            DeviceType::Wifi
+        } else if is_eth {
+            DeviceType::Ethernet
+        } else {
+            continue;
+        };
+        let oper = std::fs::read_to_string(path.join("operstate")).unwrap_or_default();
+        let state = if oper.trim() == "up" {
+            DeviceState::Activated
+        } else {
+            DeviceState::Disconnected
+        };
+        let obj_path = zbus::zvariant::ObjectPath::try_from(format!(
+            "/org/freedesktop/NetworkManager/Devices/{}",
+            idx + 1
+        ))
+        .unwrap_or_else(|_| {
+            zbus::zvariant::ObjectPath::from_static_str(
+                "/org/freedesktop/NetworkManager/Devices/1",
+            )
+        });
+        out.push(Arc::new(network_manager::devices::DeviceInfo {
+            path: obj_path,
+            device_type,
+            interface: iface,
+            state,
+            active_connection: None,
+            available_connections: Vec::new(),
+            known_connections: Vec::new(),
+        }));
+    }
+    out
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        Self {
+            entity: page::Entity::default(),
+            nm_task: None,
+            devices: scan_sysfs_net_devices(),
+            vpn: page::Entity::default(),
+            wifi: page::Entity::default(),
+            wired: page::Entity::default(),
+            editor: None,
+            error: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -257,7 +335,9 @@ impl page::Page<crate::pages::Message> for Page {
     }
 
     fn on_leave(&mut self) -> Task<crate::pages::Message> {
-        self.devices = Vec::new();
+        if self.devices.is_empty() {
+            self.devices = scan_sysfs_net_devices();
+        }
 
         if let Some(cancel) = self.nm_task.take() {
             _ = cancel.send(());
@@ -351,7 +431,12 @@ impl Page {
 
             Message::Error(why) => {
                 tracing::error!(why);
-                self.error = Some(why);
+                if self.devices.is_empty() {
+                    self.devices = scan_sysfs_net_devices();
+                }
+                if self.devices.is_empty() {
+                    self.error = Some(why);
+                }
             }
 
             Message::OpenPage { page, device } => {
@@ -376,7 +461,9 @@ impl Page {
             }
 
             Message::UpdateDevices(devices) => {
-                self.devices = devices;
+                if !devices.is_empty() || self.devices.is_empty() {
+                    self.devices = devices;
+                }
                 self.error = None;
             }
         }

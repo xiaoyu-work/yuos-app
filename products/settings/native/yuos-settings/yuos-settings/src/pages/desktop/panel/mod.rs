@@ -6,7 +6,7 @@ use yuos_settings_page::{self as page, Section, section};
 use slotmap::SlotMap;
 
 use crate::pages::desktop::panel::inner::{
-    add_panel, behavior_and_position, configuration, reset_button, style,
+    add_panel, behavior_and_position, reset_button, style,
 };
 
 use self::inner::{PageInner, PanelPage};
@@ -148,7 +148,6 @@ impl page::Page<crate::pages::Message> for Page {
                 sections.insert(style::<Page, _>(self, |m| {
                     crate::pages::Message::Panel(Message(m))
                 })),
-                sections.insert(configuration::<Page>(self)),
                 sections.insert(reset_button::<Page, _>(|m| {
                     crate::pages::Message::Panel(Message(m))
                 })),
