@@ -1177,6 +1177,9 @@ impl Page {
         }
 
         tasks.push(cosmic::task::future(async move {
+            if action == "scale" {
+                crate::display_settings::ensure_hypr_hooks_written().await;
+            }
             let result = yuos_settings_provider_client::call_async("display", action, options)
                 .await
                 .map_err(std::io::Error::other);

@@ -10,6 +10,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 static FAILURE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 static CANDIDATE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static SNAPSHOT_CACHE: OnceLock<
+    Mutex<std::collections::HashMap<String, (std::time::Instant, Vec<Entry>)>>,
+> = OnceLock::new();
 
 pub fn failure() -> Option<String> {
     FAILURE
@@ -119,34 +122,162 @@ struct Snapshot {
     entries: Vec<Entry>,
 }
 
-fn call(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
-    let mut request = json!({"namespace":namespace,"version":1,"action":action});
-    if action == "write" {
-        request["entries"] = serde_json::to_value(entries).map_err(failed)?;
+#[cfg(unix)]
+fn call_preferences_socket(
+    namespace: &str,
+    action: &str,
+    entries: &[Entry],
+) -> Option<Result<Value, String>> {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    if std::env::var_os("YUOS_KERNEL_BIN").is_some() {
+        return None;
     }
-    let input = serde_json::to_vec(&request).map_err(failed)?;
-    let response = std::thread::Builder::new()
-        .name("owner-preferences-wire".into())
-        .spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|error| error.to_string())?;
-            runtime
-                .block_on(yuos_sdk::yu_call_json_async_with_stdin_binary(
-                    "/usr/local/bin/yu",
-                    "desktop-preferences",
-                    "control",
-                    ["__desktop-preferences", "--request-stdin"],
-                    &input,
-                ))
-                .map_err(|error| error.to_string())
-        })
-        .map_err(failed)?
-        .join()
-        .map_err(|_| failed("OS preference transport stopped; the outcome is unconfirmed"))?
-        .map_err(failed)?;
-    decode(namespace, action, entries, response)
+    let session = std::env::var("YUOS_SESSION").ok().filter(|s| !s.is_empty())?;
+    let socket_path = std::env::var_os("YUOS_BROKER_SOCKET")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/run/yuos/yuosd.sock"));
+    if !socket_path.exists() {
+        return None;
+    }
+
+    let mut params = json!({
+        "session": session,
+        "namespace": namespace,
+        "version": 1,
+        "action": action,
+    });
+    if action == "write" {
+        params["entries"] = serde_json::to_value(entries).ok()?;
+    }
+    let req_id = format!(
+        "pref-{}-{}",
+        std::process::id(),
+        CANDIDATE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let envelope = json!({
+        "v": 2,
+        "id": req_id,
+        "command": "system.desktop-preferences.control",
+        "params": params,
+    });
+    let body = serde_json::to_vec(&envelope).ok()?;
+    let mut stream = UnixStream::connect(&socket_path).ok()?;
+    let timeout = Some(Duration::from_secs(10));
+    let _ = stream.set_read_timeout(timeout);
+    let _ = stream.set_write_timeout(timeout);
+
+    let mut frame = Vec::with_capacity(10 + body.len());
+    frame.extend_from_slice(b"CBK1");
+    frame.push(0x01);
+    frame.push(0x00);
+    frame.extend_from_slice(&(body.len() as u32).to_be_bytes());
+    frame.extend_from_slice(&body);
+    stream.write_all(&frame).and_then(|()| stream.flush()).ok()?;
+
+    let mut header = [0u8; 10];
+    stream.read_exact(&mut header).ok()?;
+    if (&header[0..4] != b"CBK1" && &header[0..4] != b"YOS1") || header[4] != 0x02 {
+        return None;
+    }
+    let len = u32::from_be_bytes([header[6], header[7], header[8], header[9]]) as usize;
+    if len > 16 * 1024 * 1024 {
+        return None;
+    }
+    let mut resp_bytes = vec![0u8; len];
+    stream.read_exact(&mut resp_bytes).ok()?;
+    let resp: Value = serde_json::from_slice(&resp_bytes).ok()?;
+    if resp["ok"].as_bool() == Some(true) {
+        Some(Ok(resp.get("result").cloned().unwrap_or(Value::Null)))
+    } else {
+        let msg = resp["error"]["message"]
+            .as_str()
+            .or_else(|| resp["error"].as_str())
+            .unwrap_or("desktop preferences request failed")
+            .to_string();
+        Some(Err(msg))
+    }
+}
+
+#[cfg(not(unix))]
+fn call_preferences_socket(
+    _namespace: &str,
+    _action: &str,
+    _entries: &[Entry],
+) -> Option<Result<Value, String>> {
+    None
+}
+
+fn call(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
+    if action == "read" {
+        if let Some((ts, cached)) = SNAPSHOT_CACHE
+            .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+            .lock()
+            .unwrap()
+            .get(namespace)
+        {
+            if ts.elapsed() < std::time::Duration::from_secs(3) {
+                return Ok(cached.clone());
+            }
+        }
+    } else if action == "write" {
+        SNAPSHOT_CACHE
+            .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+            .lock()
+            .unwrap()
+            .remove(namespace);
+    }
+
+    let response = if let Some(sock_res) = call_preferences_socket(namespace, action, entries) {
+        sock_res.map_err(failed)?
+    } else {
+        let mut request = json!({"namespace":namespace,"version":1,"action":action});
+        if action == "write" {
+            request["entries"] = serde_json::to_value(entries).map_err(failed)?;
+        }
+        let input = serde_json::to_vec(&request).map_err(failed)?;
+        std::thread::Builder::new()
+            .name("owner-preferences-wire".into())
+            .spawn(move || {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(|error| error.to_string())?;
+                runtime
+                    .block_on(yuos_sdk::yu_call_json_async_with_stdin_binary(
+                        "/usr/local/bin/yu",
+                        "desktop-preferences",
+                        "control",
+                        ["__desktop-preferences", "--request-stdin"],
+                        &input,
+                    ))
+                    .map_err(|error| error.to_string())
+            })
+            .map_err(failed)?
+            .join()
+            .map_err(|_| failed("OS preference transport stopped; the outcome is unconfirmed"))?
+            .map_err(failed)?
+    };
+    let decoded = decode(namespace, action, entries, response)?;
+    if action == "read" {
+        SNAPSHOT_CACHE
+            .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+            .lock()
+            .unwrap()
+            .insert(
+                namespace.to_string(),
+                (std::time::Instant::now(), decoded.clone()),
+            );
+    } else if action == "write" {
+        SNAPSHOT_CACHE
+            .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+            .lock()
+            .unwrap()
+            .remove(namespace);
+    }
+    Ok(decoded)
 }
 
 fn decode(
@@ -521,24 +652,26 @@ where
 }
 impl ConfigGet for Config {
     fn get<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, Error> {
-        if let Some(namespace) = self.namespace {
-            let entries = call(namespace, "read", &[])?;
-            return match entries.into_iter().find(|entry| entry.key == key) {
-                Some(entry) => ron::from_str(&entry.value).map_err(Error::from),
-                None => self.get_system_default(key),
-            };
+        if self.namespace.is_some() && !self.ready {
+            return Err(failed(
+                "owner preference snapshot was not authorized or available",
+            ));
         }
-        self.local.get(key)
+        match self.local.get(key) {
+            Ok(value) => Ok(value),
+            Err(Error::NotFound | Error::NoConfigDirectory) => self.get_system_default(key),
+            Err(Error::GetKey(_, cause)) if cause.kind() == std::io::ErrorKind::NotFound => {
+                self.get_system_default(key)
+            }
+            Err(err) => Err(err),
+        }
     }
 
     fn get_local<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, Error> {
-        if let Some(namespace) = self.namespace {
-            return call(namespace, "read", &[])?
-                .into_iter()
-                .find(|entry| entry.key == key)
-                .map_or(Err(Error::NotFound), |entry| {
-                    ron::from_str(&entry.value).map_err(Error::from)
-                });
+        if self.namespace.is_some() && !self.ready {
+            return Err(failed(
+                "owner preference snapshot was not authorized or available",
+            ));
         }
         self.local.get_local(key)
     }

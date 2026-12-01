@@ -494,7 +494,17 @@ impl State {
         let status_model = self.status.as_ref().map(|s| s.model.as_str()).unwrap_or("");
 
         if let Some(provider) = provider_idx.and_then(|i| providers.providers.get(i)) {
-            self.model_idx = provider.models.iter().position(|m| m.name == status_model);
+            if provider.is_oauth_device() && self.live_models.is_empty() {
+                self.live_models = default_oauth_models();
+            }
+            self.model_idx = if provider.is_oauth_device() {
+                self.live_models
+                    .iter()
+                    .position(|m| m == status_model)
+                    .or_else(|| if status_model.is_empty() { Some(0) } else { None })
+            } else {
+                provider.models.iter().position(|m| m.name == status_model)
+            };
             if self.model_idx.is_none() && !status_model.is_empty() {
                 self.custom_model = status_model.to_string();
             } else {
@@ -571,10 +581,7 @@ impl State {
                 // discovery request — the dropdown should be populated
                 // the first time the user lands on this page.
                 if let Some(provider) = self.selected_provider() {
-                    if provider.is_oauth_device()
-                        && self.is_signed_in_to_selected_provider()
-                        && self.live_models.is_empty()
-                    {
+                    if provider.is_oauth_device() && self.is_signed_in_to_selected_provider() {
                         let provider_name = provider.name.clone();
                         let wrap2 = wrap.clone();
                         return Task::future(async move {
@@ -595,10 +602,14 @@ impl State {
                 self.oauth_polling = false;
                 self.oauth_error = None;
                 self.live_models.clear();
-                if let Some((needs_credential, default_env)) = self
+                if let Some((needs_credential, default_env, is_oauth)) = self
                     .selected_provider()
-                    .map(|p| (p.needs_credential, p.default_env.clone()))
+                    .map(|p| (p.needs_credential, p.default_env.clone(), p.is_oauth_device()))
                 {
+                    if is_oauth {
+                        self.live_models = default_oauth_models();
+                        self.model_idx = Some(0);
+                    }
                     self.key_mode = if needs_credential {
                         KeyMode::Stored
                     } else {
@@ -892,7 +903,7 @@ impl State {
                 self.oauth_device = None;
                 self.oauth_polling = false;
                 self.oauth_error = None;
-                self.live_models.clear();
+                self.live_models = default_oauth_models();
                 let modality = self.modality;
                 let wrap2 = wrap.clone();
                 return Task::future(
@@ -902,10 +913,20 @@ impl State {
             Message::OauthModelsFetched(result) => {
                 match result {
                     Ok(models) => {
-                        self.live_models = models;
+                        let current = self.selected_model_name();
+                        self.live_models = if models.is_empty() {
+                            default_oauth_models()
+                        } else {
+                            models
+                        };
+                        self.model_idx = self.live_models.iter().position(|m| m == &current);
                         self.refresh_labels();
                     }
                     Err(e) => {
+                        if self.live_models.is_empty() {
+                            self.live_models = default_oauth_models();
+                            self.refresh_labels();
+                        }
                         // Don't blow away `oauth_error` if it was set
                         // by something more important. Models fetch is
                         // best-effort: the user can still type a name
@@ -1203,6 +1224,17 @@ async fn decision_settings<T: serde::de::DeserializeOwned>(
 /// would spin the executor.
 const MIN_OAUTH_POLL_SECS: u64 = 5;
 
+fn default_oauth_models() -> Vec<String> {
+    vec![
+        "gpt-4.1".into(),
+        "gpt-4o".into(),
+        "claude-sonnet-4".into(),
+        "claude-3.7-sonnet".into(),
+        "o3-mini".into(),
+        "gemini-2.5-pro".into(),
+    ]
+}
+
 async fn oauth_start(provider: &str) -> Result<DeviceCodeView, String> {
     let stdout = yu_setup(&["text", "oauth-start", "--provider", provider], None).await?;
     let v: serde_json::Value =
@@ -1300,10 +1332,155 @@ async fn sleep_secs(secs: u64) {
     .await;
 }
 
+static BRIDGE_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+static BRIDGE_REQ_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn sandbox_owner_home() -> Option<std::path::PathBuf> {
+    if let Some(home) = std::env::var_os("YUOS_OWNER_HOME").filter(|v| !v.is_empty()) {
+        return Some(std::path::PathBuf::from(home));
+    }
+    for var in ["YUOS_DATA_DIR", "HOME"] {
+        if let Some(val) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            let text = val.to_string_lossy();
+            if let Some((prefix, _)) = text.split_once("/.local/share/yuos/") {
+                if !prefix.is_empty() {
+                    return Some(std::path::PathBuf::from(prefix));
+                }
+            }
+        }
+    }
+    if std::env::var_os("YUOS_APP_GUI").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        return crate::display_settings::owner_home();
+    }
+    None
+}
+
+fn format_yu_setup_error(stdout: String, stderr: String, status_desc: &str) -> String {
+    let mut message = if !stderr.trim().is_empty() {
+        stderr
+    } else if !stdout.trim().is_empty() {
+        stdout
+    } else {
+        format!("`yu agent setup` exited with {status_desc}")
+    };
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&message) {
+        let err = value.get("error").and_then(|v| v.as_str()).unwrap_or("");
+        let details = value
+            .get("details")
+            .and_then(|v| v.as_str())
+            .or_else(|| value.get("reason").and_then(|v| v.as_str()))
+            .unwrap_or("");
+        let fix = value.get("fix").and_then(|v| v.as_str()).unwrap_or("");
+        let mut combined = String::new();
+        if !err.is_empty() {
+            combined.push_str(err);
+        }
+        if !details.is_empty() {
+            if !combined.is_empty() {
+                combined.push_str(": ");
+            }
+            combined.push_str(details);
+        }
+        if !fix.is_empty() {
+            if !combined.is_empty() {
+                combined.push_str("\nFix: ");
+            }
+            combined.push_str(fix);
+        }
+        if !combined.is_empty() {
+            message = combined;
+        }
+    }
+    message
+}
+
+async fn yu_setup_via_host_bridge(
+    owner_home: &std::path::Path,
+    extra_argv: &[&str],
+    stdin_input: Option<String>,
+) -> Option<Result<String, String>> {
+    let _guard = BRIDGE_LOCK
+        .get_or_init(|| tokio::sync::Mutex::new(()))
+        .lock()
+        .await;
+    crate::display_settings::ensure_host_bridge_running().await;
+
+    let req_id = format!(
+        "agent-{}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0),
+        BRIDGE_REQ_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let req_path = owner_home.join(".cache/yuos-agent-req.json");
+    let resp_path = owner_home.join(".cache/yuos-agent-resp.json");
+    let req_body = serde_json::json!({
+        "id": req_id,
+        "argv": extra_argv,
+        "stdin": stdin_input,
+    })
+    .to_string();
+
+    if crate::resource_files::write_text(&req_path, &req_body)
+        .await
+        .is_err()
+    {
+        crate::display_settings::trigger_hypr_reload().await;
+        tokio::time::sleep(std::time::Duration::from_millis(160)).await;
+        crate::display_settings::ensure_host_bridge_running().await;
+        crate::resource_files::write_text(&req_path, &req_body)
+            .await
+            .ok()?;
+    }
+
+    for step in 0..500u32 {
+        tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+        if let Ok(raw) = crate::resource_files::read_text(&resp_path).await {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if v.get("id").and_then(|x| x.as_str()) == Some(req_id.as_str()) {
+                    let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+                    let stdout = v
+                        .get("stdout")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let stderr = v
+                        .get("stderr")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    return if ok {
+                        Some(Ok(stdout))
+                    } else {
+                        Some(Err(format_yu_setup_error(stdout, stderr, "exit code 1")))
+                    };
+                }
+            }
+        }
+        if step == 4 || step == 20 {
+            crate::display_settings::ensure_host_bridge_running().await;
+            crate::display_settings::trigger_hypr_reload().await;
+        }
+    }
+    None
+}
+
 /// Invoke `yu agent setup <argv...>`, optionally piping a secret via stdin.
 /// Returns stdout on success. On failure returns stderr (or stdout if stderr
 /// is empty — `yu` writes JSON error envelopes there too).
 async fn yu_setup(extra_argv: &[&str], stdin_input: Option<String>) -> Result<String, String> {
+    if extra_argv.first() != Some(&"--providers") {
+        if let Some(owner_home) = sandbox_owner_home() {
+            if let Some(res) =
+                yu_setup_via_host_bridge(&owner_home, extra_argv, stdin_input.clone()).await
+            {
+                return res;
+            }
+        }
+    }
+
     let mut cmd = Command::new("yu");
     cmd.arg("agent")
         .arg("setup")
@@ -1341,46 +1518,11 @@ async fn yu_setup(extra_argv: &[&str], stdin_input: Option<String>) -> Result<St
         return Ok(stdout);
     }
 
-    // Non-zero exit: prefer stderr (where JSON error envelopes go), fall back
-    // to stdout, and finally a generic message keyed off the exit status.
-    let mut message = if !stderr.trim().is_empty() {
-        stderr
-    } else if !stdout.trim().is_empty() {
-        stdout
-    } else {
-        format!("`yu agent setup` exited with {}", output.status)
-    };
-    // If stderr is itself a JSON error envelope, pull the human-readable
-    // pieces out so we surface "error: details" instead of raw braces.
-    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&message) {
-        let err = value.get("error").and_then(|v| v.as_str()).unwrap_or("");
-        let details = value
-            .get("details")
-            .and_then(|v| v.as_str())
-            .or_else(|| value.get("reason").and_then(|v| v.as_str()))
-            .unwrap_or("");
-        let fix = value.get("fix").and_then(|v| v.as_str()).unwrap_or("");
-        let mut combined = String::new();
-        if !err.is_empty() {
-            combined.push_str(err);
-        }
-        if !details.is_empty() {
-            if !combined.is_empty() {
-                combined.push_str(": ");
-            }
-            combined.push_str(details);
-        }
-        if !fix.is_empty() {
-            if !combined.is_empty() {
-                combined.push_str("\nFix: ");
-            }
-            combined.push_str(fix);
-        }
-        if !combined.is_empty() {
-            message = combined;
-        }
-    }
-    Err(message)
+    Err(format_yu_setup_error(
+        stdout,
+        stderr,
+        &output.status.to_string(),
+    ))
 }
 
 // ---------------------------------------------------------------------------

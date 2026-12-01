@@ -231,6 +231,8 @@ pub fn main() -> color_eyre::Result<()> {
         .size_limits(Limits::NONE.min_width(360.0).min_height(300.0))
         .transparent(false);
 
+    unsafe { std::env::set_var("COSMIC_SINGLE_INSTANCE", "false") };
+
     #[cfg(feature = "single-instance")]
     {
         cosmic::app::run_single_instance::<app::SettingsApp>(settings, args)?;

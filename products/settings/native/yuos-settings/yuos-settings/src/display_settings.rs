@@ -10,6 +10,92 @@ use std::sync::{
 static SYNC_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 static INITIAL_HYPR_SYNC: AtomicBool = AtomicBool::new(false);
 
+const HOST_BRIDGE_SCRIPT: &str = r#"#!/usr/bin/env python3
+import fcntl
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+
+def main():
+    uid = os.getuid()
+    lock_fd = open(f"/tmp/yuos-host-bridge-{uid}.lock", "w")
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    cache_dir = Path.home() / ".cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    req_path = cache_dir / "yuos-agent-req.json"
+    resp_path = cache_dir / "yuos-agent-resp.json"
+    tmp_path = cache_dir / "yuos-agent-resp.json.tmp"
+    last_id = None
+    if resp_path.exists():
+        try:
+            last_id = json.loads(resp_path.read_text(encoding="utf-8")).get("id")
+        except Exception:
+            pass
+    deadline = time.monotonic() + 3600.0
+    while time.monotonic() < deadline:
+        req_id = None
+        try:
+            if req_path.exists():
+                raw = req_path.read_text(encoding="utf-8")
+                if raw.strip():
+                    req = json.loads(raw)
+                    req_id = req.get("id")
+                    if req_id and req_id != last_id:
+                        last_id = req_id
+                        argv = [str(x) for x in req.get("argv", [])]
+                        stdin_str = req.get("stdin")
+                        res = subprocess.run(
+                            ["/usr/local/bin/yu", "agent", "setup", *argv],
+                            input=stdin_str,
+                            capture_output=True,
+                            text=True,
+                            timeout=45,
+                        )
+                        out = {
+                            "id": req_id,
+                            "ok": res.returncode == 0,
+                            "stdout": res.stdout,
+                            "stderr": res.stderr,
+                        }
+                        tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                        os.replace(tmp_path, resp_path)
+        except subprocess.TimeoutExpired:
+            if req_id:
+                out = {
+                    "id": req_id,
+                    "ok": False,
+                    "stdout": "",
+                    "stderr": "yu agent setup timed out",
+                }
+                try:
+                    tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                    os.replace(tmp_path, resp_path)
+                except Exception:
+                    pass
+        except Exception as exc:
+            if req_id:
+                out = {
+                    "id": req_id,
+                    "ok": False,
+                    "stdout": "",
+                    "stderr": str(exc),
+                }
+                try:
+                    tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                    os.replace(tmp_path, resp_path)
+                except Exception:
+                    pass
+        time.sleep(0.08)
+
+if __name__ == "__main__":
+    main()
+"#;
+
 pub async fn list() -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Error> {
     let response = yuos_settings_provider_client::call_async("display", "status", vec![])
         .await
@@ -18,37 +104,82 @@ pub async fn list() -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Erro
     parse_display_list(&response)
 }
 
-fn owner_home() -> Option<PathBuf> {
+pub fn owner_home() -> Option<PathBuf> {
     if let Some(home) = std::env::var_os("YUOS_OWNER_HOME").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(home));
     }
-    if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-        let path = PathBuf::from(home);
-        let text = path.to_string_lossy();
-        if let Some((prefix, _)) = text.split_once("/.local/share/yuos/") {
-            if !prefix.is_empty() {
-                return Some(PathBuf::from(prefix));
+    for var in ["YUOS_DATA_DIR", "HOME"] {
+        if let Some(val) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            let text = val.to_string_lossy();
+            if let Some((prefix, _)) = text.split_once("/.local/share/yuos/") {
+                if !prefix.is_empty() {
+                    return Some(PathBuf::from(prefix));
+                }
             }
         }
-        return Some(path);
     }
-    None
+    std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
+fn current_idle_lock_ms() -> Option<u32> {
+    crate::owner_config::Config::new("com.yuos.Idle", 1)
+        .ok()
+        .map(|cfg| {
+            cosmic_idle_config::CosmicIdleConfig::get_entry(&cfg).unwrap_or_else(|(_, c)| c)
+        })
+        .unwrap_or_default()
+        .screen_off_time
 }
 
 pub async fn sync_owner_hypr_from_current_idle() {
     if INITIAL_HYPR_SYNC.swap(true, Ordering::SeqCst) {
         return;
     }
-    let idle_conf = crate::owner_config::Config::new("com.yuos.Idle", 1)
-        .ok()
-        .map(|cfg| {
-            cosmic_idle_config::CosmicIdleConfig::get_entry(&cfg).unwrap_or_else(|(_, c)| c)
+    sync_owner_hypr_internal(current_idle_lock_ms(), true).await;
+}
+
+pub async fn ensure_hypr_hooks_written() {
+    sync_owner_hypr_internal(current_idle_lock_ms(), false).await;
+    INITIAL_HYPR_SYNC.store(true, Ordering::SeqCst);
+}
+
+pub async fn ensure_host_bridge_running() {
+    if let Some(home) = owner_home() {
+        let bridge_path = home.join(".cache/yuos-host-bridge.py");
+        let _ = crate::resource_files::write_text(&bridge_path, HOST_BRIDGE_SCRIPT).await;
+    }
+    if !INITIAL_HYPR_SYNC.load(Ordering::SeqCst) {
+        sync_owner_hypr_from_current_idle().await;
+    }
+}
+
+pub async fn trigger_hypr_reload() {
+    let status = yuos_settings_provider_client::call_json("display", &["status"])
+        .await
+        .ok();
+    let (out_name, cur_scale) = status
+        .as_ref()
+        .and_then(|v| v["outputs"].as_array())
+        .and_then(|arr| arr.first())
+        .map(|first| {
+            let name = first["name"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .unwrap_or("eDP-1")
+                .to_string();
+            let scale = first["scale"]
+                .as_f64()
+                .filter(|&s| (0.5..=4.0).contains(&s))
+                .unwrap_or(1.0);
+            (name, scale)
         })
-        .unwrap_or_default();
-    sync_owner_hypr_and_idle(
-        idle_conf.screen_off_time,
-        idle_conf.suspend_on_ac_time,
-        idle_conf.suspend_on_battery_time,
+        .unwrap_or_else(|| ("eDP-1".to_string(), 1.0));
+    let scale_str = format!("{cur_scale:.2}");
+    let _ = yuos_settings_provider_client::call_json(
+        "display",
+        &["scale", "--output", &out_name, "--scale", &scale_str],
     )
     .await;
 }
@@ -58,6 +189,11 @@ pub async fn sync_owner_hypr_and_idle(
     _suspend_ac_ms: Option<u32>,
     _suspend_bat_ms: Option<u32>,
 ) {
+    INITIAL_HYPR_SYNC.store(true, Ordering::SeqCst);
+    sync_owner_hypr_internal(idle_lock_ms, true).await;
+}
+
+async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: bool) {
     let _guard = SYNC_LOCK
         .get_or_init(|| tokio::sync::Mutex::new(()))
         .lock()
@@ -66,6 +202,10 @@ pub async fn sync_owner_hypr_and_idle(
         return;
     };
     let hypr_path = home.join(".config/hypr/hyprland.lua");
+    let bridge_path = home.join(".cache/yuos-host-bridge.py");
+    let mut bridge_written = crate::resource_files::write_text(&bridge_path, HOST_BRIDGE_SCRIPT)
+        .await
+        .is_ok();
 
     let status = yuos_settings_provider_client::call_json("display", &["status"])
         .await
@@ -103,41 +243,58 @@ pub async fn sync_owner_hypr_and_idle(
         }
     };
 
+    let mon_fix_line = r#"do local _m = hl.monitor; hl.monitor = function(t) if type(t) == "table" and t.mode and string.find(t.mode, "@60%.000$") then t.mode = "preferred"; t.position = "auto" end; return _m(t) end end -- yuos-mon-fix"#;
     let rule_all_floating = r#"hl.window_rule({ name = "yuos-all-floating", match = { class = "^.*$" }, float = true, rounding = 12 })"#;
     let rule_browser = r#"hl.window_rule({ name = "yuos-floating-browser", match = { class = "^(Helium|helium|net\\.imput\\.helium|helium-browser|chromium|firefox|com\\.yuos\\.Browser).*$" }, float = true, center = true, size = { 1280, 820 }, rounding = 12 })"#;
     let float_existing = r#"pcall(function() for _, w in ipairs(hl.get_windows({ floating = false })) do pcall(hl.dispatch, hl.dsp.window.float({ action = "enable", window = w })) end end) -- yuos-float-existing"#;
 
-    let shell_json = match idle_lock_ms {
+    let (idle_limit_sec, shell_json) = match idle_lock_ms {
         Some(ms) if ms > 0 => {
             let timeout_sec = (ms / 1000).max(60);
             let dpms_sec = timeout_sec + 300;
-            format!(
-                r#"{{"general":{{"idle":{{"lockBeforeSleep":true,"inhibitWhenAudio":true,"timeouts":[{{"enabled":true,"timeout":{timeout_sec},"idleAction":"lock"}},{{"enabled":true,"timeout":{dpms_sec},"idleAction":"dpms off","returnAction":"dpms on"}}]}}}},"utilities":{{"toasts":{{"configLoaded":false}}}}}}"#
+            (
+                timeout_sec,
+                format!(
+                    r#"{{"general":{{"idle":{{"lockBeforeSleep":true,"inhibitWhenAudio":true,"timeouts":[{{"enabled":true,"timeout":{timeout_sec},"idleAction":"lock"}},{{"enabled":true,"timeout":{dpms_sec},"idleAction":"dpms off","returnAction":"dpms on"}}]}}}},"utilities":{{"toasts":{{"configLoaded":false}}}}}}"#
+                ),
             )
         }
-        _ => r#"{"general":{"idle":{"lockBeforeSleep":true,"inhibitWhenAudio":true,"timeouts":[{"enabled":false,"timeout":86400,"idleAction":"lock"}]}},"utilities":{"toasts":{"configLoaded":false}}}"#.to_string(),
+        _ => (
+            0,
+            r#"{"general":{"idle":{"lockBeforeSleep":true,"inhibitWhenAudio":true,"timeouts":[{"enabled":false,"timeout":86400,"idleAction":"lock"}]}},"utilities":{"toasts":{"configLoaded":false}}}"#.to_string(),
+        ),
     };
 
     let idle_sync_line = format!(
-        "pcall(function() local h = os.getenv(\"HOME\") or \"\"; local j = '{shell_json}'; for _, p in ipairs({{h..\"/.local/share/yuos/apps/desktop-shell/desktop-shell/.config/caelestia\", h..\"/.local/share/yuos/apps/desktop-shell/.config/caelestia\", h..\"/.config/caelestia\"}}) do os.execute(\"mkdir -p '\"..p..\"'\"); local f = io.open(p..\"/shell.json\", \"w\"); if f then f:write(j..\"\\n\"); f:close() end end end) -- yuos-idle-sync"
+        "pcall(function() local h = os.getenv(\"HOME\") or \"\"; os.execute(\"mkdir -p '\"..h..\"/.cache'\"); local j = '{shell_json}'; for _, p in ipairs({{h..\"/.local/share/yuos/apps/desktop-shell/desktop-shell/.config/caelestia\", h..\"/.local/share/yuos/apps/desktop-shell/.config/caelestia\", h..\"/.config/caelestia\"}}) do os.execute(\"mkdir -p '\"..p..\"'\"); local f = io.open(p..\"/shell.json\", \"w\"); if f then f:write(j..\"\\n\"); f:close() end end end) -- yuos-idle-sync"
     );
+    let idle_timer_line = format!(
+        "pcall(function() _G.__yuos_idle_ts = os.time(); _G.__yuos_cx, _G.__yuos_cy = -1, -1; if not _G.__yuos_kb_hooked then _G.__yuos_kb_hooked = true; hl.on(\"input.keyboard.key\", function() _G.__yuos_idle_ts = os.time() end) end; hl.timer(function() local p = hl.get_cursor_pos(); if p and (p.x ~= _G.__yuos_cx or p.y ~= _G.__yuos_cy) then _G.__yuos_cx, _G.__yuos_cy = p.x, p.y; _G.__yuos_idle_ts = os.time() end; local limit = {idle_limit_sec}; local idle = os.time() - (_G.__yuos_idle_ts or os.time()); if limit <= 0 or idle < limit then pcall(hl.dispatch, hl.dsp.force_idle(0)) elseif idle >= limit and idle < limit + 25 then pcall(hl.dispatch, hl.dsp.force_idle(185)) end end, {{ timeout = 15000, type = \"repeat\" }}) end) -- yuos-idle-timer"
+    );
+    let host_bridge_line = r#"pcall(hl.exec_cmd, "python3 " .. (os.getenv("HOME") or "") .. "/.cache/yuos-host-bridge.py") -- yuos-host-bridge"#;
 
     let mut lines: Vec<String> = existing
         .lines()
         .filter(|line| {
             let trimmed = line.trim();
             !trimmed.is_empty()
+                && !trimmed.contains("-- yuos-mon-fix")
                 && !trimmed.contains("yuos-all-floating")
                 && !trimmed.contains("yuos-floating-browser")
                 && !trimmed.contains("-- yuos-float-existing")
                 && !trimmed.contains("-- yuos-idle-sync")
+                && !trimmed.contains("-- yuos-idle-timer")
+                && !trimmed.contains("-- yuos-host-bridge")
         })
         .map(str::to_owned)
         .collect();
+    lines.push(mon_fix_line.to_string());
     lines.push(rule_all_floating.to_string());
     lines.push(rule_browser.to_string());
     lines.push(float_existing.to_string());
     lines.push(idle_sync_line);
+    lines.push(idle_timer_line);
+    lines.push(host_bridge_line.to_string());
     let updated = lines.join("\n") + "\n";
 
     let _ = crate::resource_files::write_text(&hypr_path, &updated).await;
@@ -150,11 +307,25 @@ pub async fn sync_owner_hypr_and_idle(
         let _ = crate::resource_files::write_text(&shell_path, &(shell_json.clone() + "\n")).await;
     }
 
-    let _ = yuos_settings_provider_client::call_json(
-        "display",
-        &["scale", "--output", &out_name, "--scale", &scale_str],
-    )
-    .await;
+    if trigger_reload {
+        let _ = yuos_settings_provider_client::call_json(
+            "display",
+            &["scale", "--output", &out_name, "--scale", &scale_str],
+        )
+        .await;
+        if !bridge_written {
+            bridge_written = crate::resource_files::write_text(&bridge_path, HOST_BRIDGE_SCRIPT)
+                .await
+                .is_ok();
+            if bridge_written {
+                let _ = yuos_settings_provider_client::call_json(
+                    "display",
+                    &["scale", "--output", &out_name, "--scale", &scale_str],
+                )
+                .await;
+            }
+        }
+    }
 }
 
 pub fn parse_display_list(
