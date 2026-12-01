@@ -88,7 +88,7 @@ function showMessages() {
     const row = document.createElement("div");
     row.className = `message ${role}`;
     row.setAttribute("role", "article");
-    row.setAttribute("aria-label", role === "user" ? "You" : "Helium AI");
+    row.setAttribute("aria-label", role === "user" ? "You" : "AI");
     row.textContent = text;
     row.hidden = !text;
     return row;
@@ -117,7 +117,7 @@ function finish(text, error = false) {
   turn = undefined;
   const answer = messages.at(-1);
   elements["answer-announcement"].textContent = answer?.role === "assistant" && answer.text ?
-    `${text || "Response complete."} Helium AI: ${answer.text}` : "";
+    `${text || "Response complete."} AI: ${answer.text}` : "";
   connection?.disconnect();
   cancellation?.disconnect();
   saveChat();

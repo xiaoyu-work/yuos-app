@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Helium AI</title>
+  <title>AI</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -78,7 +78,7 @@
       background: var(--bubble);
     }
     .message.assistant::before {
-      content: "Helium AI";
+      content: "AI";
       display: block;
       margin-bottom: 4px;
       color: var(--accent);
@@ -139,13 +139,13 @@
 <body>
   <header>
     <span class="mark" aria-hidden="true">AI</span>
-    <div><h1>Helium AI</h1><small>Built-in browser assistant</small></div>
+    <div><h1>AI</h1><small>Built-in browser assistant</small></div>
     <button id="new-chat" type="button" disabled>New chat</button>
   </header>
   <main id="transcript" aria-label="Conversation">
     <section id="empty" class="empty">
       <h2>How can I help with this page?</h2>
-      <p>Ask Helium AI to summarize, explain, or directly control the browser (open URLs, click buttons, fill forms, switch tabs).</p>
+      <p>Ask AI to summarize, explain, or directly control the browser (open URLs, click buttons, fill forms, switch tabs).</p>
       <button id="summarize" class="example" type="button" disabled>Summarize this page</button>
     </section>
     <div id="messages" role="log" aria-label="Chat messages" aria-live="off" aria-busy="false"></div>
@@ -159,7 +159,7 @@
     </div>
     <p id="tab-state" class="status" role="status" aria-atomic="true">Checking current-tab access...</p>
     <form id="composer">
-      <textarea id="prompt" rows="2" maxlength="32768" aria-label="Ask Helium AI" placeholder="Ask about this page or control the browser..."></textarea>
+      <textarea id="prompt" rows="2" maxlength="32768" aria-label="Ask AI" placeholder="Ask about this page or control the browser..."></textarea>
       <div class="actions">
         <button id="send" type="submit" disabled>Send</button>
         <button id="reconnect" type="button" hidden>Reconnect</button>
