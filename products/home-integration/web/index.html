@@ -3,7 +3,7 @@
 <title>Home Integration</title><link rel="stylesheet" href="shared/ui.css"></head><body>
 <header><div><h1>Home Assistant</h1><p data-app-label>Explicit notifications and service actions through the existing REST adapter</p></div></header>
 <main id="workspace" class="stack"><p id="notice" class="notice" role="status" aria-live="polite"></p>
-<section class="card stack"><div class="row"><h2>Server configuration</h2><span id="config-state" class="pill">Not checked</span><button id="status-button">Check configuration</button></div>
+<section class="card stack"><div class="toolbar"><h2>Server configuration</h2><span id="config-state" class="pill">Not checked</span><button id="status-button">Check configuration</button></div>
 <div id="configuration"><p class="muted">Configuration has not been checked. No server connection is assumed or attempted until you check or submit an action.</p></div>
 <details><summary>Configuration details</summary><p class="muted small">Uses this App's homeassistant_url and homeassistant_token through OS credential custody. There is no credential editor, device discovery or state subscription here. OS egress policy may block private endpoints; this page cannot bypass it.</p></details></section>
 <div class="cards"><section class="card stack"><h2>Control entities</h2>
