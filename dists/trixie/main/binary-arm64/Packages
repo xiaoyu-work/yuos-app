@@ -1690,6 +1690,31 @@ Size: 11284776
 SHA256: af58b6f1bf88cbbae5ec3fe6a3d99f2d8348645c84448e6a2452fa71c36b57b0
 SHA512: 2d010b2c99091973a027d000b6d670077f3c9fc58d3d1f1aefa2c377efb5fdca56abe57577672503c93ec5d950ecbdcc103d1751cadabb0d226de5c9f6b60fcd
 
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120112
+Architecture: arm64
+Breaks: yuos-app-settings-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-app-support, yuos-core
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-settings-desktop
+Replaces: yuos-app-settings-desktop
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 7e492d1b2e9ae3c03f64cf15958c9f4ac4983bbc
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120112_arm64.deb
+Size: 11242888
+SHA256: 60f99929ee41e583f41270f068fd5ebe25309c5bf0cc4587390f8b8bcc410552
+SHA512: 1ab8bcb595b2c5d707260b5d0aaa1bf127445946fc5135242c5ca73805e2ecc2b892414768ce7eba527438a8dd17f4b2397d1d88faaaed4cbe0caee6201950c1
+
 Package: yuos-app-settings-desktop
 Version: 0.1.0.dev2026112801
 Architecture: arm64
@@ -2125,6 +2150,27 @@ Filename: pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120111_all.de
 Size: 47384
 SHA256: 568b76eb07116577a1e0712a8ecfe5a396fd91629e2fcaad62ebe10cd953f4fb
 SHA512: 54dc0de4867319cd8baa89423a25ba3fe795d884b19edfbd56b47a3e654f2f49b2cbb592a281b320419d4ba39be784eb2ccc83c8e16bd2010793ce3eff889c11
+
+Package: yuos-app-support
+Version: 0.1.0.dev2026120112
+Architecture: all
+Depends: python3 (>= 3.11), python3-idna (<< 4), python3-idna (>= 3.3), yuos-core
+Description: Yu OS Applications - support (support)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-Product: support
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: support
+X-YuOS-Source-Revision: 7e492d1b2e9ae3c03f64cf15958c9f4ac4983bbc
+X-YuOS-Variant: support
+Filename: pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120112_all.deb
+Size: 47392
+SHA256: 5fa9f54061ffe6ccd49f58974014089176e0baea46ee66651ef10793fb1c6284
+SHA512: a5a02fc041b03ff77d99a09cc1712f9154773aa3853a51f503f1e2c372db638cca21f9b15436cba9adb3b2a51edc4ea6d40b747ecc156c17ebbd1b8df749245e
 
 Package: yuos-app-terminal
 Version: 0.1.0.dev2026112801
