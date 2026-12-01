@@ -119,6 +119,16 @@ impl Config {
 
     #[must_use]
     pub fn default_folder() -> PathBuf {
+        let builtin = crate::display_settings::ensure_builtin_wallpapers_dir();
+        if folder_has_files(&builtin) {
+            return builtin;
+        }
+
+        let yuos_dir = PathBuf::from("/usr/share/backgrounds/yuos");
+        if folder_has_files(&yuos_dir) {
+            return yuos_dir;
+        }
+
         let cosmic_dir = PathBuf::from("/usr/share/backgrounds/cosmic");
 
         // Prefer a non-empty XDG_DATA_DIRS/backgrounds — the user (or a

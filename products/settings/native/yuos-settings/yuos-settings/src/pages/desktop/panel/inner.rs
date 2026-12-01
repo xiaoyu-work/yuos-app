@@ -568,7 +568,21 @@ impl PageInner {
                 .iter()
                 .find(|a| Anchor(**a).to_string() == self.anchors[i])
                 {
-                    _ = helper.edit(panel_config, |entry, local| entry.set_anchor(local, *anchor));
+                    let anchor = *anchor;
+                    _ = helper.edit(panel_config, |entry, local| entry.set_anchor(local, anchor));
+                    panel_config.anchor = anchor;
+                    let anchor_str = match anchor {
+                        PanelAnchor::Top => "top",
+                        PanelAnchor::Bottom => "bottom",
+                        PanelAnchor::Left => "left",
+                        PanelAnchor::Right => "right",
+                    };
+                    return Task::future(async move {
+                        crate::display_settings::sync_bar_position(anchor_str).await;
+                        Message::Surface(surface::Action::DestroyPopup(
+                            cosmic::iced::window::Id::RESERVED,
+                        ))
+                    });
                 }
             }
             Message::Output(i) => {

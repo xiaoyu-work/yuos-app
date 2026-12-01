@@ -269,9 +269,77 @@ def install_bug_report_helper():
     except Exception:
         pass
 
+def write_fast_gradient_png(path, c1, c2, c3):
+    import zlib
+    w, h = 1280, 800
+    rows = bytearray()
+    for y in range(h):
+        rows.append(0)
+        t = y / (h - 1)
+        if t < 0.5:
+            u = t * 2.0
+            r = int(c1[0] * (1.0 - u) + c2[0] * u)
+            g = int(c1[1] * (1.0 - u) + c2[1] * u)
+            b = int(c1[2] * (1.0 - u) + c2[2] * u)
+        else:
+            u = (t - 0.5) * 2.0
+            r = int(c2[0] * (1.0 - u) + c3[0] * u)
+            g = int(c2[1] * (1.0 - u) + c3[1] * u)
+            b = int(c2[2] * (1.0 - u) + c3[2] * u)
+        rows.extend(bytes((r, g, b)) * w)
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(rows), 1)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+    Path(path).write_bytes(png)
+
+def ensure_builtin_wallpapers():
+    try:
+        import shutil
+        home = Path.home()
+        dirs = [
+            home / ".local/share/yuos/wallpapers",
+            home / ".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers",
+            home / ".local/share/yuos/apps/yuos-settings/yuos-settings/wallpapers",
+        ]
+        for d in dirs:
+            d.mkdir(parents=True, exist_ok=True)
+        for rel in (
+            ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper",
+            ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper",
+            ".local/state/caelestia/wallpaper",
+        ):
+            (home / rel).mkdir(parents=True, exist_ok=True)
+        sys_default = Path("/usr/share/backgrounds/yuos/yuos-default.jpg")
+        if sys_default.is_file():
+            for d in dirs:
+                dst = d / "00-yuos-default.jpg"
+                if not dst.exists():
+                    shutil.copy2(sys_default, dst)
+        presets = [
+            ("01-yuos-obsidian.png", (13, 16, 33), (30, 27, 75), (49, 46, 129)),
+            ("02-yuos-aurora.png", (7, 25, 38), (13, 74, 86), (16, 185, 129)),
+            ("03-yuos-daylight.png", (212, 230, 255), (235, 244, 255), (252, 254, 255)),
+            ("04-yuos-sunset.png", (31, 17, 53), (109, 40, 107), (245, 158, 11)),
+            ("05-yuos-ocean.png", (6, 24, 44), (12, 74, 110), (56, 189, 248)),
+            ("06-yuos-forest.png", (8, 28, 21), (27, 67, 50), (82, 183, 136)),
+        ]
+        base_dir = dirs[0]
+        for name, c1, c2, c3 in presets:
+            p = base_dir / name
+            if not p.exists():
+                write_fast_gradient_png(p, c1, c2, c3)
+            for other in dirs[1:]:
+                dst = other / name
+                if not dst.exists():
+                    shutil.copy2(p, dst)
+    except Exception:
+        pass
+
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v5-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v6-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -279,6 +347,7 @@ def main():
     kill_old_bridges(os.getpid(), os.getppid())
     fix_hyprland_lua_once()
     install_bug_report_helper()
+    ensure_builtin_wallpapers()
     script_path = Path(__file__).resolve()
     try:
         script_mtime = script_path.stat().st_mtime
@@ -387,6 +456,62 @@ def main():
                             }
                             tmp_path.write_text(json.dumps(out), encoding="utf-8")
                             os.replace(tmp_path, resp_path)
+                        elif action == "set_wallpaper":
+                            import shutil
+                            src = Path(str(req.get("path") or ""))
+                            home = Path.home()
+                            shell_walls = home / ".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers"
+                            user_walls = home / ".local/share/yuos/wallpapers"
+                            shell_walls.mkdir(parents=True, exist_ok=True)
+                            user_walls.mkdir(parents=True, exist_ok=True)
+                            if "color_rgb" in req:
+                                rgb = req["color_rgb"]
+                                c = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+                                target_shell = shell_walls / "yuos-solid-wall.png"
+                                write_fast_gradient_png(target_shell, c, c, c)
+                                shutil.copy2(target_shell, user_walls / "yuos-solid-wall.png")
+                                final_path = str(target_shell)
+                            elif src.is_file():
+                                target_shell = shell_walls / src.name
+                                if src.resolve() != target_shell.resolve():
+                                    shutil.copy2(src, target_shell)
+                                target_user = user_walls / src.name
+                                if src.resolve() != target_user.resolve():
+                                    shutil.copy2(src, target_user)
+                                final_path = str(target_shell)
+                            else:
+                                final_path = str(src)
+                            for rel in (
+                                ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+                                ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+                                ".local/state/caelestia/wallpaper/path.txt",
+                            ):
+                                p = home / rel
+                                p.parent.mkdir(parents=True, exist_ok=True)
+                                p.write_text(final_path + "\n", encoding="utf-8")
+                            out = {"id": req_id, "ok": True, "stdout": final_path, "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
+                        elif action == "set_bar_position":
+                            pos = str(req.get("position") or "top")
+                            home = Path.home()
+                            for rel in (
+                                ".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json",
+                                ".local/share/yuos/apps/desktop-shell/quiet-desktop.json",
+                            ):
+                                p = home / rel
+                                p.parent.mkdir(parents=True, exist_ok=True)
+                                try:
+                                    obj = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+                                except Exception:
+                                    obj = {}
+                                if not isinstance(obj, dict):
+                                    obj = {}
+                                obj["barPosition"] = pos
+                                p.write_text(json.dumps(obj) + "\n", encoding="utf-8")
+                            out = {"id": req_id, "ok": True, "stdout": pos, "stderr": ""}
+                            tmp_path.write_text(json.dumps(out), encoding="utf-8")
+                            os.replace(tmp_path, resp_path)
                         else:
                             argv = [str(x) for x in req.get("argv", [])]
                             stdin_str = req.get("stdin")
@@ -484,75 +609,204 @@ pub fn is_sandboxed_process() -> bool {
             .is_some_and(|h| h.to_string_lossy().contains("/.local/share/yuos/apps/"))
 }
 
-pub fn relaunch_on_host_if_sandboxed() -> bool {
-    if !is_sandboxed_process() {
-        unsafe { std::env::set_var("YUOS_HOST_DIRECT", "1") };
-        return false;
+pub fn ensure_builtin_wallpapers_dir() -> PathBuf {
+    let dir = if is_sandboxed_process() {
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/tmp"))
+            .join("wallpapers")
+    } else {
+        owner_home()
+            .unwrap_or_else(|| PathBuf::from("/tmp"))
+            .join(".local/share/yuos/wallpapers")
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    let sys_default = std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg");
+    if sys_default.is_file() {
+        let dst = dir.join("00-yuos-default.jpg");
+        if !dst.exists() {
+            let _ = std::fs::copy(sys_default, &dst);
+        }
     }
-    let Some(home) = owner_home() else {
-        return false;
-    };
-    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    else {
-        return false;
-    };
-    rt.block_on(async move {
-        ensure_host_bridge_running().await;
-        let mut argv: Vec<String> = std::env::args().skip(1).collect();
-        if !argv.iter().any(|a| a == "--gui" || a.starts_with("--gui:")) {
-            argv.insert(0, "--gui".to_string());
+    let presets: [(&str, [u8; 3], [u8; 3], [u8; 3]); 6] = [
+        ("01-yuos-obsidian.png", [13, 16, 33], [30, 27, 75], [49, 46, 129]),
+        ("02-yuos-aurora.png", [7, 25, 38], [13, 74, 86], [16, 185, 129]),
+        ("03-yuos-daylight.png", [212, 230, 255], [235, 244, 255], [252, 254, 255]),
+        ("04-yuos-sunset.png", [31, 17, 53], [109, 40, 107], [245, 158, 11]),
+        ("05-yuos-ocean.png", [6, 24, 44], [12, 74, 110], [56, 189, 248]),
+        ("06-yuos-forest.png", [8, 28, 21], [27, 67, 50], [82, 183, 136]),
+    ];
+    for (name, c1, c2, c3) in presets {
+        let path = dir.join(name);
+        if !path.exists() {
+            write_gradient_wallpaper(&path, c1, c2, c3);
         }
-        let session = std::env::var("YUOS_SESSION").unwrap_or_default();
-        let req_id = format!(
-            "relaunch-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis())
-                .unwrap_or(0)
-        );
-        let req_path = home.join(".cache/yuos-agent-req.json");
-        let resp_path = home.join(".cache/yuos-agent-resp.json");
-        let req_body = serde_json::json!({
-            "id": req_id,
-            "action": "spawn_detached",
-            "program": "/usr/lib/yuos/apps/yuos-settings/bin/yuos-settings",
-            "argv": argv,
-            "session": session,
-        })
-        .to_string();
-        if crate::resource_files::write_text(&req_path, &req_body)
-            .await
-            .is_err()
-        {
-            trigger_hypr_reload().await;
-            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-            ensure_host_bridge_running().await;
-            if crate::resource_files::write_text(&req_path, &req_body)
-                .await
-                .is_err()
-            {
-                return false;
-            }
-        }
-        for step in 0..40u32 {
-            tokio::time::sleep(std::time::Duration::from_millis(60)).await;
-            if let Ok(raw) = crate::resource_files::read_text(&resp_path).await {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-                    if v.get("id").and_then(|x| x.as_str()) == Some(req_id.as_str()) {
-                        return v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+    }
+    if !is_sandboxed_process() {
+        if let Some(home) = owner_home() {
+            let shell_dir = home.join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers");
+            let _ = std::fs::create_dir_all(&shell_dir);
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for entry in rd.flatten() {
+                    let dst = shell_dir.join(entry.file_name());
+                    if !dst.exists() {
+                        let _ = std::fs::copy(entry.path(), dst);
                     }
                 }
             }
-            if step == 4 || step == 15 {
-                ensure_host_bridge_running().await;
-                trigger_hypr_reload().await;
-            }
         }
-        false
+    }
+    dir
+}
+
+fn write_gradient_wallpaper(path: &std::path::Path, c1: [u8; 3], c2: [u8; 3], c3: [u8; 3]) {
+    use image::ImageEncoder;
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    let (w, h) = (1280u32, 800u32);
+    let mut buf = vec![0u8; (w * h * 3) as usize];
+    for y in 0..h {
+        let t = y as f32 / (h - 1) as f32;
+        let (r, g, b) = if t < 0.5 {
+            let u = t * 2.0;
+            (
+                (c1[0] as f32 * (1.0 - u) + c2[0] as f32 * u) as u8,
+                (c1[1] as f32 * (1.0 - u) + c2[1] as f32 * u) as u8,
+                (c1[2] as f32 * (1.0 - u) + c2[2] as f32 * u) as u8,
+            )
+        } else {
+            let u = (t - 0.5) * 2.0;
+            (
+                (c2[0] as f32 * (1.0 - u) + c3[0] as f32 * u) as u8,
+                (c2[1] as f32 * (1.0 - u) + c3[1] as f32 * u) as u8,
+                (c2[2] as f32 * (1.0 - u) + c3[2] as f32 * u) as u8,
+            )
+        };
+        let row_bytes = [r, g, b].repeat(w as usize);
+        let start = (y * w * 3) as usize;
+        buf[start..start + row_bytes.len()].copy_from_slice(&row_bytes);
+    }
+    if let Ok(file) = std::fs::File::create(path) {
+        let writer = std::io::BufWriter::new(file);
+        let encoder = PngEncoder::new_with_quality(writer, CompressionType::Fast, FilterType::Sub);
+        let _ = encoder.write_image(&buf, w, h, image::ExtendedColorType::Rgb8);
+    }
+}
+
+pub async fn sync_wallpaper_path(selected_path: PathBuf) {
+    let Some(home) = owner_home() else {
+        return;
+    };
+    let file_name = selected_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("01-yuos-obsidian.png");
+    let target_in_shell = if file_name == "00-yuos-default.jpg"
+        && std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg").is_file()
+    {
+        PathBuf::from("/usr/share/backgrounds/yuos/yuos-default.jpg")
+    } else {
+        home.join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers")
+            .join(file_name)
+    };
+    let target_str = target_in_shell.to_string_lossy().into_owned();
+    for rel in [
+        ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+        ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+        ".local/state/caelestia/wallpaper/path.txt",
+    ] {
+        let p = home.join(rel);
+        let _ = crate::resource_files::write_text(&p, &(target_str.clone() + "\n")).await;
+    }
+    let req_path = home.join(".cache/yuos-agent-req.json");
+    let req_body = serde_json::json!({
+        "id": format!("wall-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)),
+        "action": "set_wallpaper",
+        "path": selected_path.to_string_lossy(),
     })
+    .to_string();
+    let _ = crate::resource_files::write_text(&req_path, &req_body).await;
+}
+
+pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
+    let Some(home) = owner_home() else {
+        return;
+    };
+    let rgb = match color {
+        yuos_settings_wallpaper::Color::Single([r, g, b]) => [
+            (r.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (g.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+        ],
+        yuos_settings_wallpaper::Color::Gradient(yuos_settings_wallpaper::Gradient {
+            colors,
+            ..
+        }) => {
+            let [r, g, b] = colors.first().copied().unwrap_or([0.1, 0.1, 0.15]);
+            [
+                (r.clamp(0.0, 1.0) * 255.0).round() as u8,
+                (g.clamp(0.0, 1.0) * 255.0).round() as u8,
+                (b.clamp(0.0, 1.0) * 255.0).round() as u8,
+            ]
+        }
+    };
+    let target_in_shell = home
+        .join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers/yuos-solid-wall.png");
+    if !is_sandboxed_process() {
+        if let Some(parent) = target_in_shell.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        write_gradient_wallpaper(&target_in_shell, rgb, rgb, rgb);
+    }
+    let req_path = home.join(".cache/yuos-agent-req.json");
+    let req_body = serde_json::json!({
+        "id": format!("wallcolor-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)),
+        "action": "set_wallpaper",
+        "color_rgb": [rgb[0], rgb[1], rgb[2]],
+    })
+    .to_string();
+    let _ = crate::resource_files::write_text(&req_path, &req_body).await;
+    let target_str = target_in_shell.to_string_lossy().into_owned();
+    for rel in [
+        ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+        ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
+        ".local/state/caelestia/wallpaper/path.txt",
+    ] {
+        let p = home.join(rel);
+        let _ = crate::resource_files::write_text(&p, &(target_str.clone() + "\n")).await;
+    }
+}
+
+pub async fn sync_bar_position(anchor_str: &str) {
+    let Some(home) = owner_home() else {
+        return;
+    };
+    for rel in [
+        ".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json",
+        ".local/share/yuos/apps/desktop-shell/quiet-desktop.json",
+    ] {
+        let path = home.join(rel);
+        let mut obj = crate::resource_files::read_text(&path)
+            .await
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|val| val.as_object().cloned())
+            .unwrap_or_default();
+        obj.insert(
+            "barPosition".into(),
+            serde_json::Value::String(anchor_str.into()),
+        );
+        if let Ok(serialized) = serde_json::to_string(&serde_json::Value::Object(obj)) {
+            let _ = crate::resource_files::write_text(&path, &(serialized + "\n")).await;
+        }
+    }
+    let req_path = home.join(".cache/yuos-agent-req.json");
+    let req_body = serde_json::json!({
+        "id": format!("barpos-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)),
+        "action": "set_bar_position",
+        "position": anchor_str,
+    })
+    .to_string();
+    let _ = crate::resource_files::write_text(&req_path, &req_body).await;
 }
 
 pub async fn sync_owner_hypr_from_current_idle() {

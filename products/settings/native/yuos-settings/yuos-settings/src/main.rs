@@ -196,13 +196,15 @@ pub fn main() -> color_eyre::Result<()> {
         return mcp::run().map_err(|e| color_eyre::eyre::eyre!("{e}"));
     }
 
-    if crate::display_settings::relaunch_on_host_if_sandboxed() {
-        return Ok(());
+    if !crate::display_settings::is_sandboxed_process() {
+        unsafe { std::env::set_var("YUOS_HOST_DIRECT", "1") };
     }
 
+    let is_gui =
+        yuos_sdk::gui::is_gui_launch() || std::env::args_os().any(|a| a == "--gui");
     let args = Args::parse_from(yuos_app_gui_argv::normalize(
         std::env::args_os(),
-        yuos_sdk::gui::is_gui_launch(),
+        is_gui,
         std::ffi::OsStr::new("--gui"),
     ));
 

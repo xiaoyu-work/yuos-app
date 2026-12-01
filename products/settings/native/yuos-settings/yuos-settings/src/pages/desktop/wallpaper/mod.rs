@@ -748,8 +748,15 @@ impl Page {
                             self.cached_display_handle = None;
                             self.selection.replace_active_custom(color.clone());
                             self.config_apply();
-
-                            return ret;
+                            let color_clone = color.clone();
+                            return Task::batch(vec![
+                                ret,
+                                cosmic::Task::future(async move {
+                                    crate::display_settings::sync_wallpaper_color(&color_clone)
+                                        .await;
+                                    crate::app::Message::None
+                                }),
+                            ]);
                         }
                     }
                     m => {
@@ -832,8 +839,13 @@ impl Page {
             }
 
             Message::ColorSelect(color) => {
-                self.selection.active = Choice::Color(color);
+                self.selection.active = Choice::Color(color.clone());
                 self.cached_display_handle = None;
+                self.config_apply();
+                return cosmic::Task::future(async move {
+                    crate::display_settings::sync_wallpaper_color(&color).await;
+                    crate::app::Message::None
+                });
             }
 
             Message::Fit(selection) => {
@@ -860,6 +872,14 @@ impl Page {
             Message::Select(id) => {
                 self.selection.active = Choice::Wallpaper(id);
                 self.cache_display_image();
+                self.config_apply();
+                if let Some(path) = self.selection.paths.get(id).cloned() {
+                    return cosmic::Task::future(async move {
+                        crate::display_settings::sync_wallpaper_path(path).await;
+                        crate::app::Message::None
+                    });
+                }
+                return Task::none();
             }
 
             Message::Slideshow(enable) => {
