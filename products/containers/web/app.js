@@ -7,6 +7,15 @@ YuOsApp.ready.then((app) => {
   let reviewing = false;
   let generation = 0;
   const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$/;
+  let selected = null;
+  function updateSelection() {
+    const target = $("target").value.trim();
+    $("selection").textContent = `${$("runtime").value}${$("runtime").value === "containerd" ? ` / ${$("namespace").value || "namespace not selected"}` : ""} | ${
+      target || "No container selected"} | ${selected ? selected.state || selected.status || "State not reported" : "State not checked"}`;
+    for (const command of ["inspect", "logs", "processes", "stats", "namespaces", "start", "stop", "restart", "pause", "unpause", "kill", "remove"]) {
+      $(command).disabled = busy || !identifier.test(target);
+    }
+  }
 
   function detail(value) {
     if (value === null || value === undefined) return ui.node("p", "Not reported", { class: "muted" });
@@ -44,6 +53,7 @@ YuOsApp.ready.then((app) => {
   async function request(button, command, args, done, notice = $("notice")) {
     if (busy) return;
     busy = true;
+    updateSelection();
     const version = generation;
     try {
       await ui.run(button, () => {
@@ -51,13 +61,16 @@ YuOsApp.ready.then((app) => {
         if (!tool) throw new Error(`This App does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
       }, (value) => { if (version === generation) done(value); }, notice);
-    } finally { busy = false; }
+    } finally { busy = false; updateSelection(); }
   }
   function reset() {
     generation++;
     $("namespace-label").hidden = $("runtime").value !== "containerd";
     $("namespace").required = $("runtime").value === "containerd";
     $("target").value = "";
+    selected = null;
+    ui.replace($("containers"), [ui.node("p", "Reload inventory after this lifecycle request.", { class: "empty" })]);
+    updateSelection();
     ui.replace($("containers"), [ui.node("p", "Load inventory for the selected runtime. Docker, rootless Podman and rootful Podman are distinct targets.", { class: "empty" })]);
     evidence("Container evidence", "No container selected for this runtime.");
   }
@@ -78,6 +91,8 @@ YuOsApp.ready.then((app) => {
       { label: "State", value: (item) => item.state || item.status || "Not reported" },
     ], { label: "Select", run: (item) => {
       $("target").value = item.id || item.name || "";
+      selected = item;
+      updateSelection();
       evidence("Selected inventory record (not a fresh inspection)", item);
     } });
   }
@@ -121,6 +136,7 @@ YuOsApp.ready.then((app) => {
       if (command === "remove") callArgs.confirm = true;
       await request(execute, command, callArgs, (value) => {
         evidence(`${label}: ${args.target}`, value);
+        selected = null;
         $("notice").textContent = "Response received. Reload inventory before another change. No automatic retry.";
         dialog.close();
       }, notice);
@@ -137,9 +153,14 @@ YuOsApp.ready.then((app) => {
   }
   $("runtime").onchange = reset;
   $("namespace").oninput = reset;
+  $("target").oninput = () => { selected = null; updateSelection(); };
   $("inventory-form").onsubmit = (event) => {
     event.preventDefault();
-    try { void request($("refresh"), "list", context(), inventory); } catch (error) { $("notice").textContent = error.message; }
+    try {
+      const args = context();
+      $("target").value = ""; selected = null; updateSelection();
+      void request($("refresh"), "list", args, inventory);
+    } catch (error) { $("notice").textContent = error.message; }
   };
   $("status").onclick = (event) => void request(event.currentTarget, "status", {}, (value) => evidence("Runtime availability reported by the OS", value));
   for (const name of ["inspect", "logs", "processes", "stats", "namespaces"]) {

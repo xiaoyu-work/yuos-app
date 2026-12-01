@@ -10,7 +10,7 @@
 <div class="toolbar"><button id="refresh" type="submit" class="primary">Load containers</button><button id="status" type="button">Runtime availability</button></div></form>
 <div id="containers" class="scroll"></div></section>
 <p id="notice" class="notice" role="status" aria-live="polite"></p>
-<section class="card stack"><h2>Container details</h2><label>Container ID or name<input id="target" placeholder="Select a record or enter an exact target" autocomplete="off"></label>
+<section class="card stack"><h2>Selected container</h2><p id="selection" class="notice" aria-live="polite">No container selected.</p><label>Container ID or name<input id="target" placeholder="Select a record or enter an exact target" autocomplete="off"></label>
 <div class="toolbar"><button id="inspect">Inspect</button><button id="stats">Resource snapshot</button><button id="processes">Processes</button></div>
 <div class="cards"><label>Recent log lines (1-1000)<input id="lines" type="number" min="1" max="1000" step="1" value="100"></label></div>
 <div class="toolbar"><button id="logs">Load logs</button></div>

@@ -46,6 +46,7 @@ YuOsApp.ready.then((app) => {
     $("#summary").textContent = "";
     $("#description").textContent = "";
     $("#availability-state").textContent = "";
+    $("#package-state").textContent = "Installation state not checked.";
     $("#metadata").replaceChildren();
     update();
   }
@@ -72,7 +73,7 @@ YuOsApp.ready.then((app) => {
     $("#filter").value = "";
     $("#list-title").textContent = inventory ? "Installed / package inventory" : "Catalog matches";
     $("#inventory-help").textContent = inventory ?
-      "Read-only OS snapshot of packages reported installed by dpkg. Catalog versions and pending transactions are separate." : "";
+      "Read-only installed-state snapshot from the OS. Catalog versions and pending transactions are separate." : "";
     $("#packages").replaceChildren(ui.node("p", "Loading packages...", { class: "empty" }));
     const command = inventory ? pkg ? "list" : "installed" : "search";
     const args = inventory ? {} : { query: pkg ? [$("#query").value] : $("#query").value, limit: Number($("#limit").value) };
@@ -91,6 +92,10 @@ YuOsApp.ready.then((app) => {
   function select(name) {
     if (busy) return;
     selected = { name };
+    const installed = inventory ? entries.find((entry) => entry.name === name) : null;
+    $("#package-state").textContent = installed ?
+      `Installed in loaded inventory | Installed version: ${installed.version || "Not reported"}` :
+      "Installation state unknown. Catalog presence is not installation evidence.";
     $("#package-name").textContent = name;
     $("#summary").textContent = "Loading package metadata...";
     $("#description").textContent = "";
@@ -130,7 +135,15 @@ YuOsApp.ready.then((app) => {
   ];
   function renderTransaction(value, command, name) {
     const items = [ui.node("h3", `${transactions.find((item) => item[0] === command)[1]} - ${name || "system-wide"}`, { class: "prose" })];
-    if (command === "need" && Array.isArray(value.installed) && Array.isArray(value.already_present) && Array.isArray(value.failed)) {
+    if (value.status === "accepted" || value.accepted === true || value.preflight === "retained") {
+      items.push(ui.node("p", "Pending OS transaction. Accepted is not installed, upgraded or removed.", { class: "notice" }));
+      const receipts = Array.isArray(value.transactions) ? value.transactions : [value];
+      for (const receipt of receipts) {
+        items.push(ui.node("p", `Request: ${receipt.request_id || "Not reported"} | Status: ${receipt.status || "Not reported"}`, { class: "code" }));
+      }
+      if (Array.isArray(value.failed) && value.failed.length) items.push(ui.node("p", `Failed targets: ${value.failed.join(", ")}`, { class: "danger" }));
+      $("#outcome").textContent = "Handed off to the OS; final outcome is not known here. Inspect with yu package-transactions outside this App. Do not resubmit.";
+    } else if (command === "need" && Array.isArray(value.installed) && Array.isArray(value.already_present) && Array.isArray(value.failed)) {
       items.push(ui.node("p", `${value.installed.length} installed; ${value.already_present.length} already present; ${value.failed.length} failed.`));
       for (const [label, packages] of [["Installed by backend", value.installed], ["Already present", value.already_present], ["Failed", value.failed]]) {
         for (const packageName of packages) items.push(ui.node("p",
@@ -141,11 +154,13 @@ YuOsApp.ready.then((app) => {
           "Backend reported package installation/presence. Reload inventory or check availability for a fresh observation." :
           "No final installation/presence result was reported for the selected package. Inspect state before another request.";
     } else {
-      items.push(ui.node("p", value.ok === true ? "The broker returned ok. This is not independent verification of the resulting system state." :
-        "Broker response received. No final success is inferred from an unclassified response."));
+      const failed = value.ok === false || ["failed", "denied", "cancelled"].includes(value.status);
+      items.push(ui.node("p", failed ? "The OS reported failure or refusal. System state still requires inspection." :
+        value.ok === true ? "The broker returned ok. This is not independent verification of the resulting system state." :
+          "Unknown final outcome. No success is inferred from an unclassified response.", { class: failed ? "danger" : "notice" }));
       const fields = [];
       for (const [label, text] of [
-        ["Reported status", value.status], ["Transaction ID", value.transaction_id], ["Mutation ID", value.mutation_id],
+        ["Reported status", value.status], ["Request ID", value.request_id], ["Transaction ID", value.transaction_id], ["Mutation ID", value.mutation_id],
         ["Reported action", value.action], ["Exit code", value.exit_code],
         ["Installed after", value.after?.installed], ["Version after", value.after?.version],
         ["Held after", value.after?.held], ["Installed before", value.before?.installed], ["Version before", value.before?.version],
@@ -157,7 +172,8 @@ YuOsApp.ready.then((app) => {
       items.push(details);
       if (value.stderr_tail) items.push(ui.node("pre", value.stderr_tail, { class: "danger" }));
       if (value.stdout_tail) items.push(ui.node("pre", value.stdout_tail));
-      $("#outcome").textContent = "Transaction response received. Review its reported status; no automatic retry or rollback is performed.";
+      $("#outcome").textContent = failed ? "Transaction failed or was refused. Inspect authoritative state before another request." :
+        "Transaction response received. Review its reported status; no automatic retry or rollback is performed.";
     }
     ui.replace($("#result"), items);
   }
@@ -227,6 +243,9 @@ YuOsApp.ready.then((app) => {
         value.type === "system" ? `Backend reports installed via dpkg: ${name}.` :
           `Command availability only, not package installation: ${value.details || name}` :
         `Backend reports unavailable: ${value.details || name}`;
+      $("#package-state").textContent = value.available === true && value.type === "system" ?
+        `Installed according to the OS availability check | Installed version: ${value.version || "Not reported"}` :
+        "Package installation not established by this check.";
     });
   };
   $("#desktop").hidden = !has("open");
@@ -241,11 +260,23 @@ YuOsApp.ready.then((app) => {
       description: "Explicit desktop activation of this same product. This Web entry receives no native package transaction authority.",
       fields: { name: { readOnly: true } } });
   };
+  const groups = new Map();
   for (const [command, label] of transactions) {
     if (!pkg || !has(command)) continue;
     const button = ui.node("button", label, { type: "button" });
     button.onclick = () => transaction(command);
-    (["update", "upgrade-all"].includes(command) ? $("#maintenance") : $("#actions")).append(button);
+    if (["update", "upgrade-all"].includes(command)) $("#maintenance").append(button);
+    else {
+      const group = ["remove", "purge"].includes(command) ? "Remove" :
+        ["hold", "unhold"].includes(command) ? "Version policy" : "Install and update";
+      if (!groups.has(group)) {
+        const fieldset = ui.node("fieldset", null, { class: "toolbar" });
+        fieldset.append(ui.node("legend", group));
+        $("#actions").append(fieldset); groups.set(group, fieldset);
+      }
+      if (group === "Remove") button.classList.add("danger");
+      groups.get(group).append(button);
+    }
   }
   $("#system-actions").hidden = !$("#maintenance").children.length;
   $("#scope").textContent = pkg ?

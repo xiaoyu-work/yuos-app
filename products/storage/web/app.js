@@ -5,6 +5,22 @@ YuOsApp.ready.then((app) => {
   ui.showApp(app);
   let busy = false;
   let reviewing = false;
+  let selected = null;
+
+  function updateActions() {
+    const target = $("device").value.trim();
+    const ready = /^\/dev\/[A-Za-z0-9._/+:-]+$/.test(target);
+    const record = selected?.path === target ? selected.item : null;
+    const mounts = record && (Array.isArray(record.mountpoints) ? record.mountpoints.filter(Boolean) :
+      typeof record.mountpoint === "string" ? record.mountpoint ? [record.mountpoint] : [] : null);
+    for (const command of ["health", "check", "mount", "unmount", "eject"]) {
+      $(command).disabled = busy || !ready || command === "mount" && Boolean(mounts?.length) ||
+        command === "unmount" && mounts !== null && mounts.length === 0;
+    }
+    $("selected").textContent = !target ? "No device selected." :
+      `${target} | ${record ? mounts === null ? "Mount state not reported" : mounts.length ? `Mounted at ${mounts.join(", ")}` : "Not mounted in inventory" :
+        "Current state not checked"} | Selection performs no operation.`;
+  }
 
   function detail(value) {
     if (value === null || value === undefined) return ui.node("p", "Not reported", { class: "muted" });
@@ -36,13 +52,14 @@ YuOsApp.ready.then((app) => {
   async function request(button, command, args, done, notice = $("notice")) {
     if (busy) return;
     busy = true;
+    updateActions();
     try {
       await ui.run(button, () => {
         const tool = YuOsApp.tool(app, command);
         if (!tool) throw new Error(`This App does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
       }, done, notice);
-    } finally { busy = false; }
+    } finally { busy = false; updateActions(); }
   }
   function evidence(title, value) {
     $("result-title").textContent = title;
@@ -70,6 +87,8 @@ YuOsApp.ready.then((app) => {
       cancel.disabled = true;
       await request(execute, command, { device: target }, (value) => {
         evidence(`${title}: ${target}`, value);
+        selected = null;
+        ui.replace($("devices"), [ui.node("p", "Reload devices after this request.", { class: "empty" })]);
         $("notice").textContent = "Response received. Refresh devices before another change; no automatic retry was made.";
         dialog.close();
       }, notice);
@@ -86,18 +105,19 @@ YuOsApp.ready.then((app) => {
   }
   function inventory(value) {
     $("device").value = "";
-    $("selected").textContent = "No device selected. Selection does not mount, inspect or eject a device.";
+    selected = null;
+    updateActions();
     const devices = value && (Array.isArray(value.devices) ? value.devices : Array.isArray(value.blockdevices) ? value.blockdevices : null);
     if (!devices) {
       ui.replace($("devices"), [ui.node("p", "The service did not supply a structured device list. You can enter a known canonical device path below.", { class: "muted" }), detail(value)]);
       return;
     }
     const flat = [];
-    function collect(items) {
+    function collect(items, parent = "") {
       for (const item of items) {
         if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("The storage service returned an unrecognized device record. No device action was taken.");
-        flat.push(item);
-        if (Array.isArray(item.children)) collect(item.children);
+        flat.push({ item, parent });
+        if (Array.isArray(item.children)) collect(item.children, item.device || item.path || item.name || "Unidentified device");
       }
     }
     collect(devices);
@@ -106,18 +126,22 @@ YuOsApp.ready.then((app) => {
       return;
     }
     ui.table($("devices"), flat, [
-      { label: "Device", value: (item) => item.device || item.path || item.name || "Not reported" },
-      { label: "Model", value: (item) => item.model || "Not reported" },
-      { label: "Size", value: (item) => item.size ?? "Not reported" },
-      { label: "Mount point", value: (item) => Array.isArray(item.mountpoints) ? item.mountpoints.filter(Boolean).join(", ") || "Not mounted" : item.mountpoint || "Not reported" },
-    ], { label: "Select", run: (item) => {
+      { label: "Device / volume", value: ({ item }) => item.device || item.path || item.name || "Not reported" },
+      { label: "Parent device", value: ({ parent, item }) => parent || item.pkname || "Not reported" },
+      { label: "Type / filesystem", value: ({ item }) => [item.type, item.fstype].filter(Boolean).join(" / ") || "Not reported" },
+      { label: "Model", value: ({ item }) => item.model || "Not reported" },
+      { label: "Size", value: ({ item }) => item.size ?? "Not reported" },
+      { label: "Mount point", value: ({ item }) => Array.isArray(item.mountpoints) ? item.mountpoints.filter(Boolean).join(", ") || "Not mounted" : item.mountpoint ?? "Not reported" },
+    ], { label: "Select", run: ({ item }) => {
       const path = item.device || item.path || (typeof item.name === "string" && item.name.startsWith("/dev/") ? item.name : "");
       $("device").value = path;
-      $("selected").textContent = path ? `Selected ${path}. Choose a separate action below.` : "This record has no canonical path. Enter the exact /dev path before continuing.";
+      selected = { path, item };
+      updateActions();
       evidence("Selected device record (inventory snapshot)", item);
     } });
   }
   $("refresh").onclick = (event) => void request(event.currentTarget, "status", {}, inventory);
+  $("device").oninput = () => { selected = null; updateActions(); };
   $("health").onclick = (event) => {
     try {
       const target = device();
@@ -128,6 +152,7 @@ YuOsApp.ready.then((app) => {
   $("mount").onclick = () => review("mount", "Mount device", "Request a mount for this exact device through the OS service. This does not grant file access to other Apps.");
   $("unmount").onclick = () => review("unmount", "Unmount device", "Files on this device may become unavailable. Close users of the mount first.");
   $("eject").onclick = () => review("eject", "Eject device", "The OS may unmount and power off the selected device. Do not remove it until the returned evidence confirms the outcome.");
+  updateActions();
   if (app.id !== "storage-manager") {
     ui.replace($("workspace"), [ui.node("p", "This interface is only available to the Storage Manager entry.", { class: "empty" })]);
   }
