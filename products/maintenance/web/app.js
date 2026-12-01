@@ -5,6 +5,7 @@ YuOsApp.ready.then((app) => {
   const notice = document.getElementById("notice");
   let busy = false;
   let reviewing = false;
+  let invalidateObservation = () => {};
   ui.showApp(app);
 
   function detail(value) {
@@ -47,7 +48,7 @@ YuOsApp.ready.then((app) => {
     if (busy) return;
     busy = true;
     try {
-      await ui.run(control, () => {
+      return await ui.run(control, () => {
         const tool = YuOsApp.tool(app, command);
         if (!tool) throw new Error(`This identity does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
@@ -75,6 +76,7 @@ YuOsApp.ready.then((app) => {
       if (app.id === "config-editor") callArgs.confirm = true;
       await request(execute, command, callArgs, (value) => {
         evidence(`${title}: ${args.unit || args.target}`, value);
+        invalidateObservation();
         notice.textContent = "Response received. Inspect this target again before another change. No automatic retry.";
         dialog.close();
       }, status);
@@ -92,27 +94,67 @@ YuOsApp.ready.then((app) => {
   if (app.id === "config-editor") {
     const inspect = section("1. Inspect an exact configuration target", "Only supported canonical targets below /etc are admitted. Inspection itself needs the target's sensitive configuration permission.");
     const target = field(inspect, "Configuration target", "/etc/example.conf");
+    const current = ui.node("div", "Current content/version not inspected.", { class: "stack" });
+    inspect.append(current);
     function targetPath() {
       const value = target.value.trim();
       if (!value.startsWith("/etc/") || value.includes("\0") || value.split("/").slice(1).some((part) => !part || part === "." || part === "..")) throw new Error("Enter a canonical file path below /etc, without traversal or symlinks.");
       return value;
     }
     button(inspect, "Inspect target", (control) => {
+      if (busy) return;
       const args = { target: targetPath() };
-      void request(control, "inspect", args, (value) => evidence(`Current configuration: ${args.target}`, value));
+      current.textContent = "Inspecting current configuration...";
+      void request(control, "inspect", args, (value) => {
+        evidence(`Current configuration: ${args.target}`, value);
+        if (target.value.trim() === args.target) ui.replace(current, [detail(value)]);
+      }).then((result) => {
+        if (result === undefined && target.value.trim() === args.target) current.textContent = "Current configuration unavailable. See the request error; no version is assumed.";
+      });
     }, "primary");
     const replace = section("2. Validate a staged replacement", "Prepare replacement content in a separate file first. This UI does not write arbitrary text or execute a shell. Validation does not apply the file.");
     const source = field(replace, "Canonical staged source file", "/home/user/staged/example.conf");
+    const validation = ui.node("div", "No replacement validated. No diff is available.", { class: "stack" });
+    replace.append(validation);
+    let validated = null;
     function replacement() {
       const value = source.value.trim();
       if (!value.startsWith("/") || value.includes("\0") || value.length > 4096) throw new Error("Enter an absolute canonical staged source path.");
       return { target: targetPath(), source: value };
     }
     button(replace, "Validate replacement", (control) => {
+      if (busy) return;
       const args = replacement();
-      void request(control, "validate", args, (value) => evidence(`Validation evidence: ${args.target}`, value));
+      validated = null; apply.disabled = true;
+      validation.textContent = "Validation pending. Replacement remains disabled.";
+      void request(control, "validate", args, (value) => {
+        evidence(`Validation evidence: ${args.target}`, value);
+        if (target.value.trim() !== args.target || source.value.trim() !== args.source) return;
+        validated = value.valid === true ? args : null;
+        ui.replace(validation, [
+          ui.node("p", value.valid === true ? "OS validation passed for these paths. Source content may still change before apply." :
+            value.valid === false ? "OS validation failed. Replacement is not enabled." : "Validation outcome unknown. Replacement is not enabled."),
+          typeof value.diff === "string" ? ui.node("pre", value.diff) : ui.node("p", "No diff supplied by the OS. Inspect the returned validation evidence; no comparison has been invented.", { class: "muted" }),
+          detail(value),
+        ]);
+        apply.disabled = !validated;
+      }).then((result) => {
+        if (result === undefined && target.value.trim() === args.target && source.value.trim() === args.source) validation.textContent = "Validation unavailable. Replacement remains disabled; see the request error.";
+      });
     }, "primary");
-    button(replace, "Review atomic replacement...", () => review("apply", replacement(), "Apply configuration", "Review the validation evidence first. The OS validates supported targets and performs metadata-preserving atomic replacement. Earlier validation cannot prove the source is unchanged."));
+    const apply = button(replace, "Review atomic replacement...", () => {
+      const args = replacement();
+      if (!validated || validated.target !== args.target || validated.source !== args.source) throw new Error("Validate this exact target and source first.");
+      review("apply", args, "Apply configuration", "Review the validation evidence first. The OS validates supported targets and performs metadata-preserving atomic replacement. Earlier validation cannot prove the source is unchanged.");
+    });
+    apply.disabled = true;
+    invalidateObservation = () => {
+      validated = null; apply.disabled = true;
+      current.textContent = "Current content/version requires a fresh inspection.";
+      validation.textContent = "Replacement requires fresh validation.";
+    };
+    target.oninput = invalidateObservation;
+    source.oninput = () => { validated = null; apply.disabled = true; validation.textContent = "Source changed. Validate this replacement again."; };
     const restore = section("3. Restore a recorded backup", "Use an owner-bound token returned by the OS for this exact target. No backup or rollback availability is assumed.");
     const token = field(restore, "Backup token (32 hexadecimal characters)", "Exact token from a prior operation");
     button(restore, "Review restore...", () => {
@@ -122,14 +164,25 @@ YuOsApp.ready.then((app) => {
   } else if (app.id === "systemd") {
     const inspect = section("Inspect a service unit", "No unit discovery, shell command or broad service grant is implied. Enter the exact unit, including its suffix.");
     const unit = field(inspect, "Exact systemd unit", "example.service");
+    const state = ui.node("div", "No unit status loaded. Runtime and boot enablement are unknown.", { class: "stack" });
+    inspect.append(state);
+    invalidateObservation = () => { state.textContent = "Inspect this exact unit again; prior status is not current."; };
+    unit.oninput = invalidateObservation;
     function unitName() {
       const value = unit.value.trim();
       if (value.length > 255 || !/^[A-Za-z0-9_][A-Za-z0-9_.@:-]*\.(service|socket|timer|mount|target|path)$/.test(value)) throw new Error("Use a valid exact .service, .socket, .timer, .mount, .target or .path unit name.");
       return value;
     }
     button(inspect, "Inspect unit", (control) => {
+      if (busy) return;
       const args = { unit: unitName() };
-      void request(control, "status", args, (value) => evidence(`Unit state: ${args.unit}`, value));
+      state.textContent = `Inspecting ${args.unit}...`;
+      void request(control, "status", args, (value) => {
+        evidence(`Unit state: ${args.unit}`, value);
+        if (unit.value.trim() === args.unit) ui.replace(state, [ui.node("h3", args.unit), detail(value)]);
+      }).then((result) => {
+        if (result === undefined && unit.value.trim() === args.unit) state.textContent = "Unit state unavailable. No active or enabled state is assumed.";
+      });
     }, "primary");
     const lifecycle = section("Runtime lifecycle", "These actions need separate sys.service authority for the exact unit. Restart and reload do not promise reversible rollback.");
     for (const [command, label, explanation] of [

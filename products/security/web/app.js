@@ -5,6 +5,7 @@ YuOsApp.ready.then((app) => {
   const notice = document.getElementById("notice");
   let busy = false;
   let reviewing = false;
+  let invalidateSelection = () => {};
   ui.showApp(app);
 
   function detail(value) {
@@ -51,7 +52,7 @@ YuOsApp.ready.then((app) => {
     if (busy) return;
     busy = true;
     try {
-      await ui.run(control, () => {
+      return await ui.run(control, () => {
         const tool = YuOsApp.tool(app, command);
         if (!tool) throw new Error(`This entry does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
@@ -80,6 +81,7 @@ YuOsApp.ready.then((app) => {
       cancel.disabled = true;
       await request(execute, command, confirm ? { ...args, confirm: true } : args, (value) => {
         evidence(title, value);
+        invalidateSelection();
         notice.textContent = "Response received. Reload policy state before another change. No automatic retry.";
         dialog.close();
       }, status);
@@ -95,8 +97,19 @@ YuOsApp.ready.then((app) => {
 
   if (app.id === "security-center") {
     const intro = section("Security evidence", "Sensitive, read-only inspection uses sys.security:audit. These reports do not configure the firewall, authorize USB devices or establish a security certification.");
-    button(intro, "Load security summary", (control) => void request(control, "summary", {}, (value) => evidence("Security summary", value)), "primary");
-    const categories = ui.node("div", null, { class: "cards" }); root.append(categories);
+    const overview = ui.node("div", "Security evidence has not been checked.", { class: "stack" });
+    button(intro, "Load security summary", (control) => {
+      if (busy) return;
+      overview.textContent = "Security summary pending...";
+      void request(control, "summary", {}, (value) => {
+        ui.replace(overview, [detail(value)]); evidence("Security summary", value);
+      }).then((result) => {
+        if (result === undefined) overview.textContent = "Security summary unavailable. No safe or healthy state is inferred.";
+      });
+    }, "primary");
+    intro.append(overview);
+    const categories = ui.node("details", null, { class: "card stack" });
+    categories.append(ui.node("summary", "Inspect individual security areas")); root.append(categories);
     for (const [command, label, description] of [
       ["auth", "Authentication", "Authentication configuration and evidence."],
       ["ssh", "SSH", "SSH exposure and service configuration evidence."],
@@ -115,6 +128,7 @@ YuOsApp.ready.then((app) => {
     const rules = ui.node("div", null, { class: "scroll" }); state.append(rules);
     ui.replace(rules, [ui.node("p", "Firewall state has not been loaded.", { class: "empty" })]);
     const selected = field(state, "Exact rule ID", { placeholder: "32 hexadecimal characters", autocomplete: "off" });
+    const selection = ui.node("div", "No rule selected.", { class: "stack" }); state.append(selection);
     button(state, "Load firewall state", (control) => void request(control, "status", {}, (value) => {
       evidence("Firewall status evidence", value);
       const items = value && Array.isArray(value.rules) ? value.rules : null;
@@ -125,9 +139,24 @@ YuOsApp.ready.then((app) => {
         { label: "Action", key: "action" }, { label: "Direction", key: "direction" },
         { label: "Protocol / port", value: (item) => `${item.protocol || ""} ${item.port ?? ""}` },
         { label: "Remote", value: (item) => item.remote || "Not restricted by this field" },
-      ], { label: "Select", run: (item) => { selected.value = item.rule_id || item.id || ""; evidence("Selected firewall rule (status snapshot)", item); } });
+      ], { label: "Select", run: (item) => {
+        selected.value = item.rule_id || item.id || "";
+        ui.replace(selection, [ui.node("h3", `Selected rule: ${selected.value}`), detail(item)]);
+        remove.disabled = !/^[0-9a-fA-F]{32}$/.test(selected.value);
+        evidence("Selected firewall rule (status snapshot)", item);
+      } });
     }), "primary");
-    button(state, "Delete selected rule...", () => review("delete", { rule_id: token(selected, "Rule ID") }, "Delete firewall rule", "Removing a rule changes traffic policy immediately and may affect connectivity."));
+    const remove = button(state, "Delete selected rule...", () => review("delete", { rule_id: token(selected, "Rule ID") }, "Delete firewall rule", "Removing a rule changes traffic policy immediately and may affect connectivity."));
+    remove.disabled = true;
+    invalidateSelection = () => {
+      selected.value = ""; remove.disabled = true;
+      selection.textContent = "Rule selection cleared. Reload firewall state before selecting another rule.";
+      ui.replace(rules, [ui.node("p", "Reload firewall state after this request.", { class: "empty" })]);
+    };
+    selected.oninput = () => {
+      selection.textContent = selected.value ? `${selected.value}: rule scope not inspected.` : "No rule selected.";
+      remove.disabled = !/^[0-9a-fA-F]{32}$/.test(selected.value.trim());
+    };
     const create = section("Add a scoped rule", "Choose the rule's direction, protocol and exact port. An omitted remote or interface is not a restriction.");
     const action = choose(create, "Decision", [["allow", "Allow"], ["deny", "Deny"]]);
     const direction = choose(create, "Direction", [["input", "Incoming"], ["output", "Outgoing"]]);
@@ -156,6 +185,7 @@ YuOsApp.ready.then((app) => {
     const devices = ui.node("div", null, { class: "scroll" }); state.append(devices);
     ui.replace(devices, [ui.node("p", "USB devices have not been loaded.", { class: "empty" })]);
     const selected = field(state, "Exact USB sysfs ID", { placeholder: "1-2 or 1-2.3", autocomplete: "off" });
+    const selection = ui.node("div", "No USB device selected.", { class: "stack" }); state.append(selection);
     function device() {
       const value = selected.value.trim();
       if (value.length < 3 || value.length > 64 || !/^[0-9]+-[0-9]+(?:\.[0-9]+)*$/.test(value)) throw new Error("Use an exact USB sysfs device ID, such as 1-2 or 1-2.3.");
@@ -170,13 +200,34 @@ YuOsApp.ready.then((app) => {
         { label: "Device", value: (item) => item.device || item.id || "Not reported" },
         { label: "Name", value: (item) => item.product || item.name || "Not reported" },
         { label: "Authorized", value: (item) => item.authorized === undefined ? "Not reported" : String(item.authorized) },
-      ], { label: "Select", run: (item) => { selected.value = item.device || item.id || ""; evidence("Selected USB device (status snapshot)", item); } });
+      ], { label: "Select", run: (item) => {
+        selected.value = item.device || item.id || "";
+        ui.replace(selection, [ui.node("h3", `Selected USB device: ${selected.value}`), detail(item)]);
+        updateDeviceActions();
+        invalidateSelection = () => {
+          selected.value = "";
+          selection.textContent = "Device selection cleared. Reload USB state before another device change.";
+          ui.replace(devices, [ui.node("p", "Reload USB state after this request.", { class: "empty" })]);
+          updateDeviceActions();
+        };
+        evidence("Selected USB device (status snapshot)", item);
+      } });
     }), "primary");
     const controls = section("Selected device actions", "Selection alone is inert. Authorization on deliberately omits the deauthorization confirmation flag.");
     button(controls, "Authorize device...", () => review("authorize", { device: device(), state: "on" }, "Authorize USB device", "Allow this exact device through the OS authorization service."));
     button(controls, "Deauthorize device...", () => review("authorize", { device: device(), state: "off" }, "Deauthorize USB device", "This can disconnect the device. Protected mounts and OS safety checks may refuse the operation.", true), "danger");
     button(controls, "Block device...", () => review("block", { device: device() }, "Block USB device", "Create a durable OS-managed block for this device. Existing device access may be interrupted.", true), "danger");
     button(controls, "Eject device...", () => review("eject", { device: device() }, "Eject USB device", "The OS revalidates the device and protected storage before power-off. Wait for confirmed evidence before removal.", true), "danger");
+    function updateDeviceActions() {
+      const valid = /^[0-9]+-[0-9]+(?:\.[0-9]+)*$/.test(selected.value.trim());
+      controls.querySelector("h2").textContent = selected.value.trim() ? `Actions for USB ${selected.value.trim()}` : "Selected device actions";
+      for (const control of controls.querySelectorAll("button")) control.disabled = !valid;
+    }
+    selected.oninput = () => {
+      selection.textContent = selected.value ? "Typed device: authorization and policy state not inspected." : "No USB device selected.";
+      updateDeviceActions();
+    };
+    updateDeviceActions();
     const recovery = ui.node("details", null, { class: "card stack" }); recovery.append(ui.node("summary", "Unblock or restore recorded USB policy"));
     const rule = field(recovery, "Exact block rule ID", { placeholder: "32 hexadecimal characters", autocomplete: "off" });
     button(recovery, "Unblock rule...", () => review("unblock", { rule_id: token(rule, "Rule ID") }, "Unblock USB rule", "Remove this exact durable blocking rule, not every rule for a device.", true));

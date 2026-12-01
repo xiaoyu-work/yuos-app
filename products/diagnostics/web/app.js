@@ -36,19 +36,24 @@ YuOsApp.ready.then((app) => {
     control.onclick = () => { try { action(control); } catch (error) { notice.textContent = error.message; } };
     parent.append(control); return control;
   }
-  function evidence(title, value) {
+  function evidence(title, value, expanded = true) {
     document.getElementById("result-title").textContent = title;
     ui.replace(document.getElementById("result"), [detail(value)]);
+    document.getElementById("result").parentElement.open = expanded;
   }
   async function request(control, command, args, done) {
     if (busy) return;
     busy = true;
     try {
-      await ui.run(control, () => {
+      const result = await ui.run(control, () => {
         const tool = YuOsApp.tool(app, command);
         if (!tool) throw new Error(`This entry does not declare ${command}.`);
         return YuOsApp.call(tool.name, args);
       }, done, notice);
+      if (result === undefined) evidence("Diagnostic request unavailable", {
+        command, state: "Unavailable; no healthy or empty result inferred", error: notice.textContent,
+      });
+      return result;
     } finally { busy = false; }
   }
   function integer(input, label, min, max) {
@@ -59,8 +64,21 @@ YuOsApp.ready.then((app) => {
 
   if (app.id === "hardware-center") {
     const summary = section("Hardware inventory", "Read-only OS collectors provide bounded evidence. No hardware query runs on page load, and missing collectors are not reported as healthy devices.");
-    button(summary, "Load hardware summary", (control) => void request(control, "summary", {}, (value) => evidence("Hardware summary", value)), "primary");
-    const categories = ui.node("div", null, { class: "cards" }); root.append(categories);
+    const overview = ui.node("div", "Hardware has not been checked.", { class: "stack" });
+    button(summary, "Load hardware summary", (control) => {
+      if (busy) return;
+      overview.textContent = "Hardware summary pending...";
+      void request(control, "summary", {}, (value) => {
+        ui.replace(overview, [detail(value)]);
+        evidence("Hardware summary source evidence", value, false);
+      }).then((result) => {
+        if (result === undefined) overview.textContent = "Hardware summary unavailable. No healthy state is inferred; inspect the request error.";
+      });
+    }, "primary");
+    summary.append(overview);
+    const categories = ui.node("details", null, { class: "card stack" });
+    categories.append(ui.node("summary", "Individual hardware collectors"));
+    root.append(categories);
     for (const [command, label, description] of [
       ["cpu", "Processor", "Processor inventory and capabilities."],
       ["gpu", "Graphics", "Graphics adapters reported by the provider."],
@@ -86,7 +104,7 @@ YuOsApp.ready.then((app) => {
     const selected = field(history, "Exact coredump ID", { placeholder: "<32-hex-boot-id>:<pid>:<timestamp-us>", autocomplete: "off" });
     function queryArgs() { return { since_minutes: integer(minutes, "Lookback", 1, 10080), limit: integer(limit, "Record limit", 1, 100) }; }
     function crashes(value) {
-      evidence("Recent crash evidence", value);
+      evidence("Recent crash evidence", value, false);
       const items = value && (Array.isArray(value.crashes) ? value.crashes : Array.isArray(value.coredumps) ? value.coredumps : null);
       if (!items) { ui.replace(records, [ui.node("p", "No structured crash list supplied. Read the returned evidence or enter a known exact coredump ID.", { class: "muted" })]); return; }
       if (items.some((item) => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("The crash service returned an unrecognized coredump record. No debugger request was made.");
@@ -105,7 +123,8 @@ YuOsApp.ready.then((app) => {
       void request(control, "backtrace", { id }, (value) => evidence(`Backtrace: ${id}`, value));
     });
   } else if (app.id === "netdiag") {
-    const local = section("Local network evidence", "Interface and route observation is separate from DNS resolution and exact-host probing. No sockets or probes are opened on page load.");
+    const local = ui.node("details", null, { class: "card stack" });
+    local.append(ui.node("summary", "Local interfaces and routes"), ui.node("p", "Interface and route observation is separate from DNS resolution and exact-host probing. No sockets or probes are opened on page load."));
     button(local, "Load interfaces", (control) => void request(control, "interfaces", {}, (value) => evidence("Network interfaces", value)), "primary");
     button(local, "Load routes", (control) => void request(control, "routes", {}, (value) => evidence("Network routes", value)));
     const probe = section("Diagnose an explicit target", "DNS contacts the resolver. TCP and diagnosis contact the exact host and port through the OS's DNS-pinned probe service; no network configuration is changed.");
@@ -137,6 +156,7 @@ YuOsApp.ready.then((app) => {
       void request(control, "diagnose", { target: value }, (result) => evidence(`Network diagnosis: ${value}`, result));
     });
     probe.append(ui.node("p", "Combined diagnosis uses the service's bounded defaults; the attempts and timeout fields apply only to Test TCP connection.", { class: "muted small" }));
+    root.append(local);
   } else root.append(ui.node("p", "This identity has no supported diagnostic workflow.", { class: "empty" }));
 }).catch((error) => {
   document.getElementById("notice").textContent = `Diagnostics UI unavailable: ${error.message}`;
