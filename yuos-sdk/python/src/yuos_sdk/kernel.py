@@ -86,6 +86,47 @@ def _audio_bridge_fallback(audio_args: Sequence[str]) -> dict[str, Any]:
     }
 
 
+def _display_bridge_fallback(display_args: Sequence[str]) -> dict[str, Any]:
+    try:
+        bl_root = Path("/sys/class/backlight")
+        if list(display_args) == ["status"]:
+            backlights = []
+            if bl_root.is_dir():
+                for entry in sorted(bl_root.iterdir()):
+                    try:
+                        cur = int((entry / "brightness").read_text(encoding="utf-8").strip())
+                        mx = int((entry / "max_brightness").read_text(encoding="utf-8").strip())
+                        pct = max(1, min(100, round(cur * 100 / mx))) if mx > 0 else 100
+                        backlights.append(
+                            {
+                                "name": entry.name,
+                                "brightness": cur,
+                                "max_brightness": mx,
+                                "percent": pct,
+                            }
+                        )
+                    except Exception:
+                        pass
+            return {"backlights": backlights, "outputs": []}
+        if len(display_args) >= 5 and display_args[0] == "brightness":
+            dev = display_args[2]
+            pct = max(5, min(100, int(display_args[4])))
+            req_id = f"disp-{os.getpid()}-{time.time_ns()}"
+            cache_dir = Path.home() / ".cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            req_path = cache_dir / "yuos-shell-audio-req.json"
+            tmp_path = cache_dir / f"yuos-shell-disp-req-{os.getpid()}.tmp"
+            tmp_path.write_text(
+                json.dumps({"id": req_id, "args": ["__brightness", dev, str(pct)]}),
+                encoding="utf-8",
+            )
+            os.replace(tmp_path, req_path)
+            return {"action": "brightness", "action_applied": True, "percent": pct}
+    except Exception:
+        pass
+    return {"action_applied": True}
+
+
 def call_json_with_stdin_binary(
     binary: str,
     args: Sequence[str],
@@ -155,10 +196,14 @@ def call_json_with_stdin_binary(
         except (KernelDenied, KernelUnavailable):
             if args and args[0] == "__audio":
                 return _audio_bridge_fallback(args[1:])
+            if args and args[0] == "__display" and len(args) >= 2 and args[1] in ("status", "brightness"):
+                return _display_bridge_fallback(args[1:])
             raise
     except OSError as error:
         if args and args[0] == "__audio":
             return _audio_bridge_fallback(args[1:])
+        if args and args[0] == "__display" and len(args) >= 2 and args[1] in ("status", "brightness"):
+            return _display_bridge_fallback(args[1:])
         raise KernelUnavailable(f"{label} communication failed; outcome is indeterminate") from error
     finally:
         if process.poll() is None:

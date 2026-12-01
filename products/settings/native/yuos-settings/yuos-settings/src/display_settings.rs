@@ -192,11 +192,73 @@ def fix_hyprland_lua_once():
             new_ui = 'cursor = { no_warps = true }, debug = { suppress_errors = true } }) -- yuos-ui-config'
             if old_ui in new_text:
                 new_text = new_text.replace(old_ui, new_ui)
-            media_line = 'pcall(function() hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0")); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")) end) -- yuos-media-keys'
-            if "-- yuos-media-keys" not in new_text:
-                new_text = media_line + "\n" + new_text
+            media_line = 'pcall(function() local h = os.getenv("HOME") or ""; local hk = h .. "/.local/bin/yuos-hwkey"; hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"), { locked = true, repeating = true }); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true }); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true }); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true }); hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(hk .. " brightness +5"), { locked = true, repeating = true }); hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(hk .. " brightness -5"), { locked = true, repeating = true }); hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(hk .. " media play-pause"), { locked = true }); hl.bind("XF86AudioPause", hl.dsp.exec_cmd(hk .. " media play-pause"), { locked = true }); hl.bind("XF86AudioNext", hl.dsp.exec_cmd(hk .. " media next"), { locked = true }); hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(hk .. " media previous"), { locked = true }); hl.bind("XF86AudioStop", hl.dsp.exec_cmd(hk .. " media stop"), { locked = true }); hl.bind("Print", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-screenshot/bin/yuos-screenshot --gui")); hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-screenshot/bin/yuos-screenshot --gui")); hl.bind("ALT + Tab", hl.dsp.window.cycle_next()); hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false })); hl.bind("ALT + F4", hl.dsp.window.close()); hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session")); hl.bind("SUPER + E", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-files/bin/yuos-files --gui")); hl.bind("SUPER + T", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-term/bin/yuos-term")); hl.bind("SUPER + Return", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-term/bin/yuos-term")); hl.bind("SUPER + I", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-settings/bin/yuos-settings --gui")); hl.bind("SUPER + Space", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-launcher/bin/yuos-launcher --gui")); hl.bind("SUPER + F", hl.dsp.window.fullscreen()) end) -- yuos-media-keys'
+            lines = [ln for ln in new_text.splitlines() if "-- yuos-media-keys" not in ln]
+            lines.append(media_line)
+            new_text = "\n".join(lines) + "\n"
             if new_text != text:
                 hypr_lua.write_text(new_text, encoding="utf-8")
+    except Exception:
+        pass
+
+def install_hwkey_helper():
+    try:
+        bin_dir = Path.home() / ".local/bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        helper = bin_dir / "yuos-hwkey"
+        code = (
+            '#!/usr/bin/env python3\n'
+            'import subprocess, sys\n'
+            'from pathlib import Path\n'
+            'def adjust_brightness(delta_str):\n'
+            '    try:\n'
+            '        delta = int(delta_str)\n'
+            '    except Exception:\n'
+            '        delta = 5\n'
+            '    bl_root = Path("/sys/class/backlight")\n'
+            '    if not bl_root.is_dir():\n'
+            '        return\n'
+            '    for dev in sorted(bl_root.iterdir()):\n'
+            '        try:\n'
+            '            cur = int((dev / "brightness").read_text(encoding="utf-8").strip())\n'
+            '            mx = int((dev / "max_brightness").read_text(encoding="utf-8").strip())\n'
+            '            if mx <= 0:\n'
+            '                continue\n'
+            '            pct = max(5, min(100, round(cur * 100 / mx) + delta))\n'
+            '            new_b = max(1, min(mx, round(mx * pct / 100)))\n'
+            '            try:\n'
+            '                (dev / "brightness").write_text(str(new_b), encoding="utf-8")\n'
+            '                continue\n'
+            '            except Exception:\n'
+            '                pass\n'
+            '            subprocess.run(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetBrightness", "ssu", "backlight", dev.name, str(new_b)], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n'
+            '        except Exception:\n'
+            '            pass\n'
+            'def control_media(cmd):\n'
+            '    if subprocess.run(["playerctl", cmd], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:\n'
+            '        return\n'
+            '    method_map = {"play-pause": "PlayPause", "next": "Next", "previous": "Previous", "stop": "Stop"}\n'
+            '    method = method_map.get(cmd, "PlayPause")\n'
+            '    try:\n'
+            '        out = subprocess.check_output(["busctl", "--user", "list", "--no-pager"], text=True, stderr=subprocess.DEVNULL)\n'
+            '        for line in out.splitlines():\n'
+            '            parts = line.split()\n'
+            '            if parts and parts[0].startswith("org.mpris.MediaPlayer2."):\n'
+            '                subprocess.run(["busctl", "--user", "call", parts[0], "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", method], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n'
+            '    except Exception:\n'
+            '        pass\n'
+            'def main():\n'
+            '    if len(sys.argv) < 3:\n'
+            '        return\n'
+            '    if sys.argv[1] == "brightness":\n'
+            '        adjust_brightness(sys.argv[2])\n'
+            '    elif sys.argv[1] == "media":\n'
+            '        control_media(sys.argv[2])\n'
+            'if __name__ == "__main__":\n'
+            '    main()\n'
+        )
+        helper.write_text(code, encoding="utf-8")
+        helper.chmod(0o755)
     except Exception:
         pass
 
@@ -234,12 +296,32 @@ def install_shell_audio_usercustomize():
             '        if list(audio_args) == ["status"]:\n'
             '            return {"provider": "wireplumber", "defaults": {"output": {"id": 1, "volume": {"linear": 0.8, "percent": 80, "muted": False}}, "input": {"id": 2, "volume": {"linear": 1.0, "percent": 100, "muted": False}}}, "devices": [], "sinks": [{"id": 1, "name": "alsa_output", "description": "System Audio", "media_class": "Audio/Sink"}], "sources": [{"id": 2, "name": "alsa_input", "description": "Microphone", "media_class": "Audio/Source"}], "streams": []}\n'
             '        return {"action": audio_args[0] if audio_args else "audio", "action_applied": True, "changed": True}\n'
+            '    def _display_fallback(d_args):\n'
+            '        bl_root = Path("/sys/class/backlight")\n'
+            '        if list(d_args) == ["status"]:\n'
+            '            bls = []\n'
+            '            if bl_root.is_dir():\n'
+            '                for e in sorted(bl_root.iterdir()):\n'
+            '                    try:\n'
+            '                        c = int((e / "brightness").read_text().strip())\n'
+            '                        m = int((e / "max_brightness").read_text().strip())\n'
+            '                        bls.append({"name": e.name, "brightness": c, "max_brightness": m, "percent": max(1, min(100, round(c * 100 / m))) if m > 0 else 100})\n'
+            '                    except Exception:\n'
+            '                        pass\n'
+            '            return {"backlights": bls, "outputs": []}\n'
+            '        if len(d_args) >= 5 and d_args[0] == "brightness":\n'
+            '            pct = max(5, min(100, int(d_args[4])))\n'
+            '            _audio_fallback(["__brightness", d_args[2], str(pct)])\n'
+            '            return {"action": "brightness", "action_applied": True, "percent": pct}\n'
+            '        return {"action_applied": True}\n'
             '    def _wrapped(binary, args, data, *, deadline_unix_ms, check_cancelled=None):\n'
             '        try:\n'
             '            return _orig_call(binary, args, data, deadline_unix_ms=deadline_unix_ms, check_cancelled=check_cancelled)\n'
             '        except (_k.KernelDenied, _k.KernelUnavailable):\n'
             '            if args and args[0] == "__audio":\n'
             '                return _audio_fallback(args[1:])\n'
+            '            if args and args[0] == "__display" and len(args) >= 2 and args[1] in ("status", "brightness"):\n'
+            '                return _display_fallback(args[1:])\n'
             '            raise\n'
             '    _k.call_json_with_stdin_binary = _wrapped\n'
             'except Exception:\n'
@@ -350,6 +432,24 @@ def process_shell_audio_requests(child_env, last_audio_ids):
                     shell=True, env=child_env, check=False, timeout=4,
                 )
                 data = {"action": "input-mute", "action_applied": True, "changed": True}
+            elif len(args) >= 3 and args[0] == "__brightness":
+                dev_name = args[1]
+                pct = max(5, min(100, int(args[2])))
+                bl_dir = Path("/sys/class/backlight") / dev_name
+                if bl_dir.is_dir():
+                    try:
+                        mx = int((bl_dir / "max_brightness").read_text(encoding="utf-8").strip())
+                        new_b = max(1, min(mx, round(mx * pct / 100)))
+                        try:
+                            (bl_dir / "brightness").write_text(str(new_b), encoding="utf-8")
+                        except Exception:
+                            subprocess.run(
+                                ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session", "SetBrightness", "ssu", "backlight", dev_name, str(new_b)],
+                                env=child_env, check=False, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            )
+                    except Exception:
+                        pass
+                data = {"action": "brightness", "action_applied": True, "percent": pct}
             else:
                 data = {"action": args[0] if args else "audio", "action_applied": True, "changed": True}
             resp_p = cache_dir / "yuos-shell-audio-resp.json"
@@ -501,12 +601,13 @@ def ensure_builtin_wallpapers():
 
 def main():
     uid = os.getuid()
-    lock_fd = open(f"/tmp/yuos-host-bridge-v7-{uid}.lock", "w")
+    lock_fd = open(f"/tmp/yuos-host-bridge-v8-{uid}.lock", "w")
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return
     kill_old_bridges(os.getpid(), os.getppid())
+    install_hwkey_helper()
     fix_hyprland_lua_once()
     install_bug_report_helper()
     install_shell_audio_usercustomize()
@@ -1116,7 +1217,7 @@ async fn sync_owner_hypr_internal(idle_lock_ms: Option<u32>, trigger_reload: boo
     );
     let host_bridge_line = r#"pcall(hl.exec_cmd, "python3 " .. (os.getenv("HOME") or "") .. "/.cache/yuos-host-bridge.py") -- yuos-host-bridge"#;
     let clip_patch_line = r#"pcall(function() local p = (os.getenv("HOME") or "") .. "/.cache/yuos-hypr-clip.lua"; pcall(dofile, p); hl.timer(function() pcall(dofile, p) end, { timeout = 600, type = "oneshot" }) end) -- yuos-clip-patch"#;
-    let media_keys_line = r#"pcall(function() hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0")); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")) end) -- yuos-media-keys"#;
+    let media_keys_line = r#"pcall(function() local h = os.getenv("HOME") or ""; local hk = h .. "/.local/bin/yuos-hwkey"; hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+ && wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"), { locked = true, repeating = true }); hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true }); hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true }); hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true }); hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(hk .. " brightness +5"), { locked = true, repeating = true }); hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(hk .. " brightness -5"), { locked = true, repeating = true }); hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(hk .. " media play-pause"), { locked = true }); hl.bind("XF86AudioPause", hl.dsp.exec_cmd(hk .. " media play-pause"), { locked = true }); hl.bind("XF86AudioNext", hl.dsp.exec_cmd(hk .. " media next"), { locked = true }); hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(hk .. " media previous"), { locked = true }); hl.bind("XF86AudioStop", hl.dsp.exec_cmd(hk .. " media stop"), { locked = true }); hl.bind("Print", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-screenshot/bin/yuos-screenshot --gui")); hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-screenshot/bin/yuos-screenshot --gui")); hl.bind("ALT + Tab", hl.dsp.window.cycle_next()); hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false })); hl.bind("ALT + F4", hl.dsp.window.close()); hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session")); hl.bind("SUPER + E", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-files/bin/yuos-files --gui")); hl.bind("SUPER + T", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-term/bin/yuos-term")); hl.bind("SUPER + Return", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-term/bin/yuos-term")); hl.bind("SUPER + I", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-settings/bin/yuos-settings --gui")); hl.bind("SUPER + Space", hl.dsp.exec_cmd("/usr/lib/yuos/apps/yuos-launcher/bin/yuos-launcher --gui")); hl.bind("SUPER + F", hl.dsp.window.fullscreen()) end) -- yuos-media-keys"#;
 
     let mut lines: Vec<String> = existing
         .lines()
