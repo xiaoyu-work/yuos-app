@@ -1,5 +1,7 @@
 terminal-name = 终端
 new-terminal = 新建终端
+process-exited = 进程已退出
+process-exited-status = 进程已退出，状态码 {$code}
 
 # Context Pages
 

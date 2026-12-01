@@ -14,7 +14,7 @@ use alacritty_terminal::{
         viewport_to_point,
     },
     tty::{self, Options},
-    vte::ansi::{Color, CursorShape, NamedColor, Rgb},
+    vte::ansi::{Color, CursorShape, NamedColor, Processor, Rgb},
 };
 use cosmic::{
     iced::{advanced::graphics::text::font_system, mouse::ScrollDelta},
@@ -262,6 +262,8 @@ pub struct Terminal {
     pub regex_matches: Vec<alacritty_terminal::term::search::Match>,
     pub active_regex_match: Option<alacritty_terminal::term::search::Match>,
     pub active_hyperlink_id: Option<String>,
+    pub exit_code: Option<i32>,
+    pub hold_on_exit: bool,
     bold_font_weight: Weight,
     buffer: Arc<Buffer>,
     is_focused: bool,
@@ -348,6 +350,7 @@ impl Terminal {
         )));
 
         let window_id = 0;
+        let hold_on_exit = options.drain_on_exit;
         let pty = tty::new(&options, size.into(), window_id)?;
         #[cfg(not(windows))]
         let shell_pid = Some(pty.child().id());
@@ -362,6 +365,8 @@ impl Terminal {
         Ok(Self {
             active_regex_match: None,
             active_hyperlink_id: None,
+            exit_code: None,
+            hold_on_exit,
             url_regex_search: url_regex_search(),
             regex_matches: Vec::new(),
             bold_font_weight: Weight(bold_font_weight),
@@ -398,6 +403,17 @@ impl Terminal {
 
     pub fn buffer_weak(&self) -> Weak<Buffer> {
         Arc::downgrade(&self.buffer)
+    }
+
+    /// Print a notice into the terminal grid after the child process has exited.
+    /// The grid wraps to the current width, so the notice stays readable in narrow panes.
+    pub fn show_exit_message(&mut self, message: &str) {
+        let mut parser: Processor = Processor::new();
+        parser.advance(
+            &mut *self.term.lock(),
+            format!("\r\n\x1b[0m[{message}]\r\n").as_bytes(),
+        );
+        self.needs_update = true;
     }
 
     /// Get the internal [`Buffer`]

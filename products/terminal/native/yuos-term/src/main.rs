@@ -2840,6 +2840,9 @@ impl Application for App {
                 if let Some(tab_model) = self.pane_model.active_mut() {
                     tab_model.activate(entity);
                 }
+                if !self.core.window.show_context {
+                    self.pane_model.update_terminal_focus();
+                }
                 return self.update_title(None);
             }
             Message::TabActivateJump(pos) => {
@@ -3101,6 +3104,22 @@ impl Application for App {
                         //TODO: should we blink the cursor?
                     }
                     TermEvent::Exit => {
+                        if let Some(tab_model) = self.pane_model.panes.get(pane)
+                            && let Some(terminal) = tab_model.data::<Mutex<Terminal>>(entity)
+                        {
+                            let mut terminal = terminal.lock().unwrap();
+                            let failed = terminal.exit_code.is_some_and(|code| code != 0);
+                            if terminal.hold_on_exit || failed {
+                                let message = match terminal.exit_code {
+                                    Some(code) => fl!("process-exited-status", code = code),
+                                    None => fl!("process-exited"),
+                                };
+                                terminal.show_exit_message(
+                                    &message.replace(['\u{2068}', '\u{2069}'], ""),
+                                );
+                                return Task::none();
+                            }
+                        }
                         return self.update(Message::TabClose(Some(entity)));
                     }
                     TermEvent::PtyWrite(text) => {
@@ -3159,8 +3178,12 @@ impl Application for App {
                             terminal.needs_update = true;
                         }
                     }
-                    TermEvent::ChildExit(_error_code) => {
-                        //Ignore this for now
+                    TermEvent::ChildExit(code) => {
+                        if let Some(tab_model) = self.pane_model.panes.get(pane)
+                            && let Some(terminal) = tab_model.data::<Mutex<Terminal>>(entity)
+                        {
+                            terminal.lock().unwrap().exit_code = Some(code);
+                        }
                     }
                 }
             }

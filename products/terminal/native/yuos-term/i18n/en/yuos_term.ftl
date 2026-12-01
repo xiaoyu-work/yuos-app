@@ -2,6 +2,8 @@ terminal-name = Terminal
 comment = Terminal emulator for the Yu OS desktop
 keywords = Command;Shell;Terminal;CLI;
 new-terminal = New terminal
+process-exited = Process exited
+process-exited-status = Process exited with status {$code}
 
 # Context Pages
 
