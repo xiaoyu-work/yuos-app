@@ -10,7 +10,7 @@ use std::sync::{
 static SYNC_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 static INITIAL_HYPR_SYNC: AtomicBool = AtomicBool::new(false);
 
-const HOST_BRIDGE_SCRIPT: &str = r#"#!/usr/bin/env python3
+const HOST_BRIDGE_SCRIPT: &str = r####"#!/usr/bin/env python3
 import fcntl
 import json
 import os
@@ -233,36 +233,36 @@ def install_bug_report_helper():
         bin_dir.mkdir(parents=True, exist_ok=True)
         helper = bin_dir / "yuos-bug-report"
         code = (
-            "#!/usr/bin/env python3\n"
-            "import subprocess, sys, urllib.parse\n"
-            "def run_cmd(cmd):\n"
-            "    try:\n"
-            "        return subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=5).strip()\n"
-            "    except Exception as e:\n"
-            "        return str(e)\n"
-            "def main():\n"
-            "    title_arg = sys.argv[1] if len(sys.argv) > 1 else 'Bug Report'\n"
-            "    detail_arg = sys.argv[2] if len(sys.argv) > 2 else ''\n"
-            "    uname = run_cmd('uname -a')\n"
-            "    pkgs = run_cmd(\"dpkg-query -W 'yuos*'\")\n"
-            "    logs = run_cmd('journalctl --user -n 30 --no-pager')\n"
-            "    title = f'[Bug] {title_arg[:80]}'\n"
-            "    body = (\n"
-            "        f'## Summary\\n{title_arg}\\n\\n'\n"
-            "        f'## Details\\n```\\n{detail_arg[:1500]}\\n```\\n\\n'\n"
-            "        f'## System Info\\n```\\n{uname}\\n```\\n\\n'\n"
-            "        f'## Installed Packages\\n```\\n{pkgs[:1500]}\\n```\\n\\n'\n"
-            "        f'## Recent User Journal\\n```\\n{logs[-2500:]}\\n```\\n'\n"
-            "    )\n"
-            "    url = 'https://github.com/xiaoyu-work/Yu-OS/issues/new?' + urllib.parse.urlencode({'labels': 'bug', 'title': title, 'body': body})\n"
-            "    for browser in ('/opt/helium/helium', 'helium-browser', 'xdg-open'):\n"
-            "        try:\n"
-            "            subprocess.Popen([browser, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)\n"
-            "            break\n"
-            "        except Exception:\n"
-            "            continue\n"
-            "if __name__ == '__main__':\n"
-            "    main()\n"
+            '#!/usr/bin/env python3\n'
+            'import subprocess, sys, urllib.parse\n'
+            'def run_cmd(cmd):\n'
+            '    try:\n'
+            '        return subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=5).strip()\n'
+            '    except Exception as e:\n'
+            '        return str(e)\n'
+            'def main():\n'
+            '    title_arg = sys.argv[1] if len(sys.argv) > 1 else "Bug Report"\n'
+            '    detail_arg = sys.argv[2] if len(sys.argv) > 2 else ""\n'
+            '    uname = run_cmd("uname -a")\n'
+            '    pkgs = run_cmd("dpkg-query -W \'yuos*\'")\n'
+            '    logs = run_cmd("journalctl --user -n 30 --no-pager")\n'
+            '    title = f"[Bug] {title_arg[:80]}"\n'
+            '    body = (\n'
+            '        f"## Summary\\n{title_arg}\\n\\n"\n'
+            '        f"## Details\\n```\\n{detail_arg[:1500]}\\n```\\n\\n"\n'
+            '        f"## System Info\\n```\\n{uname}\\n```\\n\\n"\n'
+            '        f"## Installed Packages\\n```\\n{pkgs[:1500]}\\n```\\n\\n"\n'
+            '        f"## Recent User Journal\\n```\\n{logs[-2500:]}\\n```\\n"\n'
+            '    )\n'
+            '    url = "https://github.com/xiaoyu-work/Yu-OS/issues/new?" + urllib.parse.urlencode({"labels": "bug", "title": title, "body": body})\n'
+            '    for browser in ("/opt/helium/helium", "helium-browser", "xdg-open"):\n'
+            '        try:\n'
+            '            subprocess.Popen([browser, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)\n'
+            '            break\n'
+            '        except Exception:\n'
+            '            continue\n'
+            'if __name__ == "__main__":\n'
+            '    main()\n'
         )
         helper.write_text(code, encoding="utf-8")
         helper.chmod(0o755)
@@ -436,7 +436,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-"#;
+"####;
 
 pub async fn list() -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Error> {
     let response = yuos_settings_provider_client::call_async("display", "status", vec![])
