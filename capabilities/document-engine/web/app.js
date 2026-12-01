@@ -48,8 +48,10 @@ YuOsApp.ready.then((app) => {
         });
       } else void ui.run(button, () => YuOsApp.call(command, { path: path.value }), output, notice);
     };
-    document.querySelector("#file-actions").append(button);
+    document.querySelector(command === "convert" ? "#convert-actions" : "#file-actions").append(button);
   }
+  const source = document.querySelector("#input-source");
+  source.onchange = () => { document.querySelector("#text-label").hidden = source.value !== "text"; };
   for (const [command, label] of [["summarize", "Summarize"], ["explain", "Explain"], ["rewrite", "Propose rewrite"]]) {
     const button = ui.node("button", label);
     button.disabled = !YuOsApp.tool(app, command);
@@ -61,13 +63,15 @@ YuOsApp.ready.then((app) => {
       }
       const arguments_ = file ? { file: path.value } : { text: [text.value] };
       if (command === "rewrite") arguments_.instruction = document.querySelector("#instruction").value;
-      void ui.run(button, () => YuOsApp.call(command, arguments_), output, notice);
+      const label = file ? `Document ${path.value}` : "Text entered below";
+      void ui.run(button, () => YuOsApp.call(command, arguments_), (value) => output({ source: label, ...value }), notice);
     };
     document.querySelector("#ai-actions").append(button);
   }
   document.querySelector("#use-text").onclick = () => {
     text.value = proposal;
-    document.querySelector("#input-source").value = "text";
+    source.value = "text";
+    source.onchange();
     text.focus();
   };
   ui.allTools(document.querySelector("#more"), app, output, defaults);

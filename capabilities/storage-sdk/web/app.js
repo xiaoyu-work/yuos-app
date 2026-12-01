@@ -48,8 +48,8 @@ YuOsApp.ready.then((app) => {
         if (item.command === "list") { showKeys(result); return; }
         if (item.command === "get") {
           value.value = result;
-          state.textContent = `Get returned for "${key.value}". An empty string does not prove whether the key exists.`;
-          ui.replace(target, [ui.node("pre", result)]);
+          state.textContent = result === "" ? `Get returned an empty value for "${key.value}".` : `Get returned for "${key.value}".`;
+          ui.replace(target, [result === "" ? ui.node("p", "The key is missing or stores an empty string; this store's get does not distinguish them.", { class: "muted" }) : ui.node("pre", result)]);
         } else {
           state.textContent = `Set reported for "${result.key || key.value}".`;
           ui.replace(target, [ui.node("pre", result.value === undefined ? value.value : result.value)]);
@@ -93,6 +93,7 @@ YuOsApp.ready.then((app) => {
             const choose = ui.node("button", table);
             choose.onclick = () => {
               const current = generation;
+              if (!sql.value.trim()) sql.value = `SELECT * FROM "${table.replaceAll('"', '""')}" LIMIT 100`;
               void ui.run(choose, () => YuOsApp.call("schema", { database: result.database, table }),
                 (value) => { if (current === generation) output(value); }, notice);
             };
