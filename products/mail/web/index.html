@@ -55,7 +55,7 @@
 
     <p id="notice" class="mail-notice" role="status"></p>
 
-    <div class="body" id="mailbox">
+    <main class="body" id="mailbox">
       <nav class="folders" aria-label="邮件文件夹">
         <div class="account-box">
           <select id="accounts" aria-label="邮箱账户" disabled></select>
@@ -81,14 +81,14 @@
         <div id="messages" class="rows"></div>
       </section>
 
-      <section class="read" aria-labelledby="subject">
+      <section class="read" aria-label="邮件">
         <div id="reader-empty" class="reader-empty">
           <div class="empty-mark"><svg class="icon" aria-hidden="true"><use href="#icon-inbox"/></svg></div>
-          <h3 id="reader-empty-title" data-i18n="selectTitle">选择一封邮件阅读</h3>
-          <p id="reader-empty-sub" data-i18n="selectSub">可随时点击左上角「写信」发送新邮件或保存草稿。</p>
+          <h2 id="reader-empty-title">正在加载账户…</h2>
+          <p id="reader-empty-sub" hidden></p>
         </div>
 
-        <div id="reader-pane" class="reader-pane" hidden>
+        <div id="reader-pane" class="reader-pane" role="group" tabindex="-1" aria-labelledby="subject" hidden>
           <div class="rh">
             <div class="acts" id="message-actions"></div>
             <h2 id="subject" class="subj"></h2>
@@ -97,7 +97,7 @@
               <div class="m">
                 <span id="sender-name"></span>
                 <small id="sender-detail"></small>
-              </div>
+              </main>
               <time id="message-date" class="d"></time>
             </div>
           </div>
@@ -127,7 +127,7 @@
     </div>
   </div>
 
-  <dialog id="compose-dialog" class="cwin-dialog">
+  <dialog id="compose-dialog" class="cwin-dialog" aria-label="写信">
     <form id="compose-form" class="cwin">
       <div class="ct">
         <button id="compose-send" class="btn primary" type="submit">
@@ -138,7 +138,7 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-drafts"/></svg>
           <span data-i18n="saveDraft">存草稿</span>
         </button>
-        <button id="compose-ai-btn" class="btn subtle" type="button">
+        <button id="compose-ai-btn" class="btn subtle" type="button" aria-controls="compose-ai-bar" aria-expanded="false">
           <svg class="icon" aria-hidden="true"><use href="#icon-ai"/></svg>
           <span data-i18n="aiPolish">AI 助写</span>
         </button>
@@ -150,7 +150,7 @@
       <div class="field">
         <label for="compose-to" data-i18n="to">收件人</label>
         <input id="compose-to" name="to" type="text" placeholder="name@example.com" required>
-        <button id="toggle-cc" class="link-btn" type="button" data-i18n="cc">抄送</button>
+        <button id="toggle-cc" class="link-btn" type="button" aria-controls="cc-row" aria-expanded="false" data-i18n="cc">抄送</button>
       </div>
       <div id="cc-row" class="field" hidden>
         <label for="compose-cc" data-i18n="cc">抄送</label>
@@ -174,12 +174,12 @@
     </form>
   </dialog>
 
-  <dialog id="account-dialog" class="setup-dialog">
+  <dialog id="account-dialog" class="setup-dialog" aria-labelledby="account-title">
     <form id="account-form" class="setup-card">
       <div class="setup-head">
         <div>
           <p class="setup-step" data-i18n="brand">Yu 邮件</p>
-          <h2 data-i18n="addAccountTitle">添加邮箱账户</h2>
+          <h2 id="account-title" data-i18n="addAccountTitle">添加邮箱账户</h2>
         </div>
         <button id="account-close" class="icon-btn" type="button" aria-label="Close">
           <svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg>

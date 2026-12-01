@@ -14,8 +14,21 @@ YuOsApp.ready.then((app) => {
       addAccount: "添加账户",
       unreadOnly: "仅未读",
       selectTitle: "选择一封邮件阅读",
-      selectSub: "可随时点击左上角「写信」发送新邮件或保存草稿。",
-      emptyInbox: "没有新邮件",
+      loadingAccounts: "正在加载账户…",
+      noAccounts: "还没有邮箱账户",
+      addAccountHint: "添加账户后即可查看邮件。",
+      accountsUnavailable: "无法加载邮箱账户",
+      mailbox: "邮箱",
+      folders: "邮件文件夹",
+      accounts: "邮箱账户",
+      language: "语言",
+      sync: "同步收件箱",
+      close: "关闭",
+      message: "邮件",
+      body: "正文",
+      intent: "写作意图",
+      style: "写作风格",
+      emptyInbox: "收件箱为空",
       emptyFolder: "暂无邮件",
       emptySearch: "未找到匹配的邮件",
       inbox: "收件箱",
@@ -77,8 +90,21 @@ YuOsApp.ready.then((app) => {
       addAccount: "Add account",
       unreadOnly: "Unread only",
       selectTitle: "Select a message to read",
-      selectSub: "Click Write in the top bar anytime to compose or save a draft.",
-      emptyInbox: "You’re all caught up",
+      loadingAccounts: "Loading accounts…",
+      noAccounts: "No mail accounts",
+      addAccountHint: "Add an account to see your mail.",
+      accountsUnavailable: "Couldn’t load mail accounts",
+      mailbox: "Mailbox",
+      folders: "Mail folders",
+      accounts: "Mail accounts",
+      language: "Language",
+      sync: "Sync inbox",
+      close: "Close",
+      message: "Message",
+      body: "Message body",
+      intent: "Writing intent",
+      style: "Writing style",
+      emptyInbox: "Inbox is empty",
       emptyFolder: "No messages yet",
       emptySearch: "No matching messages",
       inbox: "Inbox",
@@ -144,6 +170,7 @@ YuOsApp.ready.then((app) => {
 
   let folder = null;
   let folderItems = [];
+  let accountState = "loading";
   let selected = null;
   let activeQuery = "";
   let generation = 0;
@@ -223,9 +250,15 @@ YuOsApp.ready.then((app) => {
     document.title = t("brand");
     $("#brand-title").textContent = t("brand");
     $("#query").placeholder = t("searchPlaceholder");
-    $("#query").setAttribute("aria-label", t("searchPlaceholder"));
     $("#compose-body").placeholder = t("bodyPlaceholder");
     $("#compose-ai-intent").placeholder = t("intentPlaceholder");
+    for (const [selector, label] of Object.entries({
+      "#query": "searchPlaceholder", ".folders": "folders", "#accounts": "accounts",
+      ".lang-switch": "language", "#sync-btn": "sync", ".read": "message",
+      "#compose-dialog": "write", "#compose-close": "close", "#account-close": "close",
+      "#compose-body": "body", "#compose-ai-intent": "intent", "#compose-ai-style": "style",
+    })) $(selector).setAttribute("aria-label", t(label));
+    $("#sync-btn").title = t("sync");
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
     });
@@ -233,8 +266,16 @@ YuOsApp.ready.then((app) => {
       btn.setAttribute("aria-pressed", String(btn.dataset.lang === lang));
     });
     renderFolderButtons();
-    $("#folder-title").textContent = activeQuery ? t("searchResults") : folderDisplayName(folder);
+    $("#folder-title").textContent = activeQuery ? t("searchResults") : folder ? folderDisplayName(folder) : t("mailbox");
+    renderReaderEmpty();
     if (selected) displayMessage(selected);
+  }
+
+  function renderReaderEmpty() {
+    const title = { loading: "loadingAccounts", empty: "noAccounts", unavailable: "accountsUnavailable", ready: "selectTitle" };
+    $("#reader-empty-title").textContent = t(title[accountState]);
+    $("#reader-empty-sub").hidden = accountState !== "empty" || !has("accounts");
+    $("#reader-empty-sub").textContent = t("addAccountHint");
   }
 
   function resetReader() {
@@ -252,7 +293,7 @@ YuOsApp.ready.then((app) => {
       const btn = ui.node("button", null, {
         type: "button",
         class: "f",
-        "aria-pressed": String(folder && folder.id === entry.id && !activeQuery),
+        "aria-pressed": String(folder?.id === entry.id && !activeQuery),
       });
       btn.append(svgIcon(folderIconName(entry)), ui.node("span", folderDisplayName(entry)));
       if (entry.unread_count > 0) {
@@ -532,7 +573,7 @@ YuOsApp.ready.then((app) => {
       const row = ui.node("button", null, {
         type: "button",
         class: item.unread ? "row u" : "row",
-        "aria-pressed": String(selected && selected.id === item.id),
+        "aria-pressed": String(selected?.id === item.id),
       });
       const head = ui.node("div", null, { class: "a" });
       head.append(
@@ -545,8 +586,6 @@ YuOsApp.ready.then((app) => {
       if (item.has_attachments) prev.append(svgIcon("clip"));
       row.append(head, subj, prev);
       row.onclick = async () => {
-        messagesRoot.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
-        row.setAttribute("aria-pressed", "true");
         const req = ++readGeneration;
         try {
           const full = await YuOsApp.call("read", {
@@ -555,6 +594,9 @@ YuOsApp.ready.then((app) => {
           });
           if (req !== readGeneration) return;
           displayMessage(full);
+          messagesRoot.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+          row.setAttribute("aria-pressed", "true");
+          if (matchMedia("(max-width: 680px)").matches && document.activeElement === row) $("#reader-pane").focus();
           if (item.unread && has("move")) {
             row.classList.remove("u");
             item.unread = false;
@@ -608,6 +650,15 @@ YuOsApp.ready.then((app) => {
     const req = ++generation;
     resetReader();
     setNotice("");
+    folder = null;
+    folderItems = [];
+    activeQuery = "";
+    $("#query").value = "";
+    $("#folder-title").textContent = t("mailbox");
+    $("#message-count").textContent = "";
+    $("#query").disabled = $("#search-btn").disabled = $("#unread-only").disabled = $("#sync-btn").disabled = true;
+    messagesRoot.replaceChildren();
+    renderFolderButtons();
     const acct = accountItems.get(accountsSelect.value);
     $("#compose-btn").disabled = !acct?.can_send || !(has("send") || has("draft_save"));
     if (!acct || !has("folders")) return;
@@ -620,7 +671,7 @@ YuOsApp.ready.then((app) => {
         0,
       );
       if (folderItems.length) selectFolder(folderItems[inboxIdx]);
-      else renderFolderButtons();
+      else messagesRoot.replaceChildren(ui.node("p", t("emptyFolder"), { class: "list-empty" }));
     } catch (error) {
       if (req === generation) setNotice(error.message, true);
     }
@@ -631,9 +682,11 @@ YuOsApp.ready.then((app) => {
     $("#compose-to").value = defaults.to || "";
     $("#compose-cc").value = defaults.cc || "";
     $("#cc-row").hidden = !defaults.cc;
+    $("#toggle-cc").setAttribute("aria-expanded", String(!$("#cc-row").hidden));
     $("#compose-subject").value = defaults.subject || "";
     $("#compose-body").value = defaults.body || "";
     $("#compose-ai-bar").hidden = true;
+    $("#compose-ai-btn").setAttribute("aria-expanded", "false");
     $("#compose-notice").textContent = "";
     $("#compose-notice").classList.remove("error");
     $("#compose-dialog").showModal();
@@ -684,7 +737,11 @@ YuOsApp.ready.then((app) => {
   }
 
   async function loadAccounts(preferredId = null) {
-    if (!has("accounts")) return;
+    if (!has("accounts")) {
+      accountState = "unavailable";
+      renderReaderEmpty();
+      return;
+    }
     try {
       const result = await YuOsApp.call("accounts");
       const list = ui.rows(result, ["accounts"]);
@@ -698,11 +755,15 @@ YuOsApp.ready.then((app) => {
         )
       );
       accountsSelect.disabled = !list.length;
+      accountState = list.length ? "ready" : "empty";
+      renderReaderEmpty();
       if (preferredId && accountItems.has(preferredId)) {
         accountsSelect.value = preferredId;
       }
       if (list.length) await selectAccount();
     } catch (error) {
+      accountState = "unavailable";
+      renderReaderEmpty();
       setNotice(error.message, true);
     }
   }
@@ -759,7 +820,10 @@ YuOsApp.ready.then((app) => {
   // Compose dialog wiring
   $("#compose-btn").onclick = () => openCompose();
   $("#compose-close").onclick = () => $("#compose-dialog").close();
-  $("#toggle-cc").onclick = () => { $("#cc-row").hidden = !$("#cc-row").hidden; };
+  $("#toggle-cc").onclick = () => {
+    $("#cc-row").hidden = !$("#cc-row").hidden;
+    $("#toggle-cc").setAttribute("aria-expanded", String(!$("#cc-row").hidden));
+  };
   $("#compose-save-draft").onclick = () => { void submitCompose(true); };
   $("#compose-form").onsubmit = (ev) => {
     ev.preventDefault();
@@ -767,6 +831,7 @@ YuOsApp.ready.then((app) => {
   };
   $("#compose-ai-btn").onclick = () => {
     $("#compose-ai-bar").hidden = !$("#compose-ai-bar").hidden;
+    $("#compose-ai-btn").setAttribute("aria-expanded", String(!$("#compose-ai-bar").hidden));
     if (!$("#compose-ai-bar").hidden) $("#compose-ai-intent").focus();
   };
   $("#compose-ai-run").onclick = async () => {
@@ -801,6 +866,7 @@ YuOsApp.ready.then((app) => {
   };
 
   // Account setup dialog wiring
+  $("#add-account-btn").hidden = !has("accounts");
   $("#add-account-btn").onclick = () => {
     $("#account-form").reset();
     $("#acct-server-fields").hidden = true;
