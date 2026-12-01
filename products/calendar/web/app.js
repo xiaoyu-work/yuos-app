@@ -86,7 +86,8 @@ function calendarView(ui, T) {
     return start;
   }
   function agendaRow(event, selected, onclick) {
-    const button = ui.node("button", null, { type: "button", class: selected ? "selected" : "" });
+    const button = ui.node("button", null, { type: "button", class: selected ? "selected" : "",
+      "aria-pressed": selected, "data-focus-key": `agenda:${event.id}` });
     const text = ui.node("span");
     text.append(ui.node("strong", event.title || T.untitled));
     if (event.location) text.append(ui.node("span", event.location, { class: "sub" }));
@@ -181,6 +182,14 @@ YuOsApp.ready.then((app) => {
     if (date) selectedDay = date;
     render();
   }
+  function selectDay(date) {
+    if (key(date) !== key(selectedDay)) {
+      selectedEvent = null;
+      view.hint($("details"), T.select);
+    }
+    selectedDay = date;
+    render();
+  }
   function responseStatus(value) {
     const normalized = { tentativelyAccepted: "tentative", needsAction: "pending", notResponded: "pending", none: "pending" }[value] || value || "pending";
     return { text: T.responses[normalized] || value, icon: { accepted: "check", tentative: "maybe", declined: "declined" }[normalized] || "pending" };
@@ -251,16 +260,22 @@ YuOsApp.ready.then((app) => {
       const date = new Date(start); date.setDate(start.getDate() + index);
       const classes = [date.getMonth() !== month.getMonth() && "outside", key(date) === key(new Date()) && "today",
         key(date) === key(selectedDay) && "selected", dayEvents(date).length && "has"].filter(Boolean).join(" ");
-      const button = ui.node("button", date.getDate(), { type: "button", class: classes, "aria-label": date.toLocaleDateString() });
-      button.onclick = () => { selectedDay = date; render(); };
+      const button = ui.node("button", date.getDate(), { type: "button", class: classes, "aria-label": date.toLocaleDateString(),
+        "aria-pressed": key(date) === key(selectedDay), "data-focus-key": `mini:${key(date)}` });
+      button.onclick = () => selectDay(date);
       cells.push(button);
     }
     ui.replace($("mini"), cells);
   }
   function render() {
+    const focusKey = document.activeElement?.dataset.focusKey;
     $("month").textContent = month.toLocaleDateString(undefined, { year: "numeric", month: "long" });
     $("app").style.setProperty("--provider", `var(--c-${provider.value})`);
-    for (const button of $("providers").children) button.setAttribute("aria-checked", String(button.dataset.provider === provider.value));
+    for (const button of $("providers").children) {
+      const checked = button.dataset.provider === provider.value;
+      button.setAttribute("aria-checked", String(checked));
+      button.tabIndex = checked ? 0 : -1;
+    }
     const start = view.monthStart(month);
     const cells = [];
     for (let index = 0; index < 42; index++) {
@@ -270,22 +285,26 @@ YuOsApp.ready.then((app) => {
       if (date.getMonth() !== month.getMonth()) cell.classList.add("outside");
       if (key(date) === key(selectedDay)) cell.classList.add("selected");
       if (index % 7 === 0 || index % 7 === 6) cell.classList.add("weekend");
-      const label = date.getDate() === 1 && date.getMonth() !== month.getMonth()
-        ? date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : date.getDate();
-      const day = ui.node("button", label, { type: "button", class: "day-number", "aria-label": date.toLocaleDateString() });
-      day.onclick = () => { selectedDay = date; render(); };
-      cell.append(day);
       const list = dayEvents(date);
+      const label = date.toLocaleDateString();
+      const day = ui.node("button", date.getDate(), { type: "button", class: list.length ? "day-number has" : "day-number",
+        "aria-label": list.length ? `${label} · ${T.count(list.length)}` : label, "aria-pressed": key(date) === key(selectedDay),
+        "data-focus-key": `month:${key(date)}` });
+      day.onclick = () => selectDay(date);
+      cell.append(day);
       for (const event of list.slice(0, list.length > 3 ? 2 : 3)) {
         const button = ui.node("button", null, { type: "button", class: `event${event.id === selectedEvent ? " selected" : ""}`,
-          title: event.title || T.untitled });
+          title: event.title || T.untitled, "aria-pressed": event.id === selectedEvent, "data-focus-key": `event:${key(date)}:${event.id}` });
         button.append(ui.node("span", null, { class: "dot" }), ui.node("span", event.title || T.untitled, { class: "label" }));
         button.onclick = () => select(event, date);
         cell.append(button);
       }
       if (list.length > 3) {
         const more = ui.node("button", T.more(list.length - 2), { type: "button", class: "event more" });
-        more.onclick = () => { selectedDay = date; render(); };
+        more.onclick = () => {
+          selectDay(date);
+          $("agenda").querySelector("button")?.focus();
+        };
         cell.append(more);
       }
       cells.push(cell);
@@ -295,6 +314,7 @@ YuOsApp.ready.then((app) => {
     agenda();
     details();
     $("status").textContent = loaded ? T.status(providerName(), events.length) : providerName();
+    if (focusKey) $("app").querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   }
   function load() {
     const request = ++generation;
@@ -322,6 +342,8 @@ YuOsApp.ready.then((app) => {
   function move(offset) {
     month = new Date(month.getFullYear(), month.getMonth() + offset, 1);
     selectedDay = new Date(month);
+    selectedEvent = null;
+    view.hint($("details"), T.select);
     void load();
   }
   $("previous").onclick = () => move(-1);
@@ -331,9 +353,16 @@ YuOsApp.ready.then((app) => {
   $("today").onclick = () => {
     selectedDay = new Date();
     month = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), 1);
+    selectedEvent = null;
+    view.hint($("details"), T.select);
     void load();
   };
   $("refresh").onclick = load;
+  const calendarsToggle = $("calendars-toggle");
+  calendarsToggle.onclick = () => {
+    calendarsToggle.setAttribute("aria-expanded", String(calendarsToggle.getAttribute("aria-expanded") !== "true"));
+  };
+  const providers = $("providers");
   for (const value of ["local", "google", "outlook"]) {
     const button = ui.node("button", null, { type: "button", role: "radio", "data-provider": value });
     button.append(ui.node("span", null, { class: "swatch" }), T.providers[value], icon(value === "local" ? "device" : "cloud"));
@@ -343,8 +372,17 @@ YuOsApp.ready.then((app) => {
       provider.value = value;
       provider.dispatchEvent(new Event("change"));
     };
-    $("providers").append(button);
+    providers.append(button);
   }
+  providers.onkeydown = (event) => {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (!step || event.target.getAttribute("role") !== "radio") return;
+    event.preventDefault();
+    const buttons = Array.from(providers.children);
+    const next = buttons[(buttons.indexOf(event.target) + step + buttons.length) % buttons.length];
+    next.click();
+    next.focus();
+  };
   provider.onchange = () => {
     selectedEvent = null;
     view.hint($("details"), T.select);
@@ -368,17 +406,15 @@ YuOsApp.ready.then((app) => {
   const groups = { invite: 0, respond: 0, local_event: 1, google_event: 1, outlook_event: 1 };
   const order = Object.keys(T.tools);
   const tools = [...app.tools].sort((a, b) => (order.indexOf(a.command) + 1 || 99) - (order.indexOf(b.command) + 1 || 99));
-  const items = [ui.node("div", T.toolsHeading, { class: "heading" })];
+  const items = [ui.node("div", T.toolsHeading, { class: "heading", "aria-hidden": "true" })];
   let group = null;
   for (const tool of tools) {
     const current = groups[tool.command] ?? 2;
-    if (group !== null && current !== group) items.push(ui.node("hr"));
+    if (group !== null && current !== group) items.push(ui.node("hr", null, { role: "separator" }));
     group = current;
-    const item = ui.node("button", null, { type: "button", role: "menuitem" });
-    item.append(T.tools[tool.command] || tool.command, ui.node("code", tool.command));
+    const item = ui.node("button", T.tools[tool.command] || tool.command, { type: "button", role: "menuitem", tabindex: -1 });
     item.onclick = () => {
-      menu.hidden = true;
-      moreButton.setAttribute("aria-expanded", "false");
+      closeMenu(true);
       ui.command(app, tool.name, defaults(), (value) => {
         selectedEvent = null;
         $("event-actions").hidden = true;
@@ -390,22 +426,42 @@ YuOsApp.ready.then((app) => {
   }
   ui.replace(menu, items);
   moreButton.hidden = !app.tools.length;
-  moreButton.onclick = (event) => {
-    event.stopPropagation();
-    menu.hidden = !menu.hidden;
-    moreButton.setAttribute("aria-expanded", String(!menu.hidden));
+  const menuItems = [...menu.querySelectorAll('[role="menuitem"]')];
+  function openMenu(last = false) {
+    menu.hidden = false;
+    moreButton.setAttribute("aria-expanded", "true");
+    menuItems.at(last ? -1 : 0)?.focus();
+  }
+  function closeMenu(restoreFocus) {
+    menu.hidden = true;
+    moreButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) moreButton.focus();
+  }
+  moreButton.onclick = () => menu.hidden ? openMenu() : closeMenu(true);
+  moreButton.onkeydown = (event) => {
+    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    openMenu(event.key === "ArrowUp");
+  };
+  menu.onkeydown = (event) => {
+    if (event.key === "Tab") {
+      closeMenu(true);
+      return;
+    }
+    const index = menuItems.indexOf(document.activeElement);
+    const next = { ArrowDown: (index + 1) % menuItems.length, ArrowUp: (index - 1 + menuItems.length) % menuItems.length,
+      Home: 0, End: menuItems.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    menuItems[next]?.focus();
   };
   document.addEventListener("click", (event) => {
-    if (!menu.hidden && !menu.contains(event.target)) {
-      menu.hidden = true;
-      moreButton.setAttribute("aria-expanded", "false");
-    }
+    if (!menu.hidden && !menu.contains(event.target) && !moreButton.contains(event.target)) closeMenu(false);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !menu.hidden) {
-      menu.hidden = true;
-      moreButton.setAttribute("aria-expanded", "false");
-      moreButton.focus();
+      event.preventDefault();
+      closeMenu(true);
     }
   });
   view.weekdays($("weekdays"), "short");

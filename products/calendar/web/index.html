@@ -22,34 +22,37 @@
 </svg>
 <div class="cal-app" id="app">
 <aside class="side">
+<button id="calendars-toggle" class="text calendars-toggle" type="button" aria-controls="calendar-sources" aria-expanded="false">
+<svg aria-hidden="true"><use href="#i-down"/></svg><span data-text="calendars"></span></button>
+<div id="calendar-sources">
 <div class="mini"><div class="mini-head"><span id="mini-title"></span>
 <button id="mini-previous" class="icon" data-label="previous"><svg><use href="#i-left"/></svg></button>
 <button id="mini-next" class="icon" data-label="next"><svg><use href="#i-right"/></svg></button></div>
 <div id="mini" class="mini-grid"></div></div>
-<div class="section"><svg><use href="#i-down"/></svg><span data-text="calendars"></span></div>
-<div id="providers" class="providers" role="radiogroup"></div>
+<div id="calendar-sources-label" class="section" data-text="calendars"></div>
+<div id="providers" class="providers" role="radiogroup" aria-labelledby="calendar-sources-label"></div>
 <select id="provider" hidden><option value="local">Local calendar</option><option value="google">Google</option><option value="outlook">Outlook</option></select>
+</div>
 </aside>
-<section class="main">
-<div class="bar"><h2 id="month" class="title"></h2>
+<main class="main">
+<div class="bar"><div class="month-nav"><h1 id="month" class="title"></h1>
 <button id="previous" class="icon" data-label="previous"><svg><use href="#i-left"/></svg></button>
 <button id="today" class="text bordered" data-text="today"></button>
-<button id="next" class="icon" data-label="next"><svg><use href="#i-right"/></svg></button>
+<button id="next" class="icon" data-label="next"><svg><use href="#i-right"/></svg></button></div>
 <p id="app-label" class="app-label" data-app-label hidden></p>
-<span class="flex"></span>
+<div class="bar-actions">
 <button id="refresh" class="icon" data-label="refresh"><svg><use href="#i-refresh"/></svg></button>
-<span class="separator"></span>
 <button id="invite" class="text" hidden><svg><use href="#i-invite"/></svg><span data-text="invite"></span></button>
 <button id="create" class="text primary"><svg><use href="#i-plus"/></svg><span data-text="newEvent"></span></button>
-<div class="menu-anchor"><button id="more-button" class="icon" data-label="moreTools" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-more"/></svg></button>
-<div id="more" class="menu" role="menu" hidden></div></div></div>
+<div class="menu-anchor"><button id="more-button" class="icon" data-label="moreTools" aria-controls="more" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-more"/></svg></button>
+<div id="more" class="menu" role="menu" aria-labelledby="more-button" hidden></div></div></div></div>
 <div id="weekdays" class="weekdays"></div>
 <div id="calendar" class="calendar"></div>
 <footer class="foot"><span id="status"></span><span class="flex"></span><p id="notice" class="notice" role="status"></p></footer>
-</section>
-<aside class="inspector">
+</main>
+<aside class="inspector" aria-labelledby="day-title">
 <div class="inspector-scroll">
-<div class="day-head"><h3 id="day-title"></h3><span id="day-count"></span></div>
+<div class="day-head" aria-live="polite"><h2 id="day-title"></h2><span id="day-count"></span></div>
 <div id="agenda" class="agenda"></div>
 <div class="rule"></div>
 <div id="details" class="details"></div>
