@@ -83,8 +83,9 @@
     options = options || {};
     const tool = YuOsApp.tool(app, name);
     if (!tool) throw new Error(`This App entry does not declare ${name}.`);
-    const dialog = node("dialog");
-    dialog.append(node("h2", options.title || tool.name));
+    const title = options.title || tool.name;
+    const dialog = node("dialog", null, { "aria-label": title });
+    dialog.append(node("h2", title));
     dialog.append(node("p", options.description || tool.description || "", { class: "muted small" }));
     const form = node("form");
     const inputs = [];
@@ -122,7 +123,7 @@
       form.append(label);
       inputs.push({ input, complex, argument, presentation, choices, selection });
     }
-    const notice = node("p", "", { class: "notice" });
+    const notice = node("p", "", { class: "notice", role: "status" });
     const actions = node("div", null, { class: "toolbar" });
     const cancel = node("button", "Cancel", { type: "button" });
     const execute = node("button", options.submitLabel || "Run", { type: "submit", class: "primary" });

@@ -27,6 +27,12 @@ HTML validity and the pending submitter, and dispatch the existing JavaScript
 submit handler. Do not add `allow-forms` or same-origin access to make a form
 work. A required confirmation remains unchecked until the user selects it.
 
+Shared UI styles pair `--accent` with `--accent-ink` for primary actions and
+provide `--field-line` and `--focus` for input boundaries and keyboard focus.
+Custom palettes should keep these pairs legible in both themes. When adapting
+a multi-pane UI to a narrow window, verify that each primary control can
+actually be reached; a clipped viewport can hide an unusable layout.
+
 The App Store obtains only authenticated release metadata and immutable
 payloads from `xiaoyu-work/yuos-app`. Installation uses the OS's protected
 human review and verified directory installer. Catalog signatures, package
