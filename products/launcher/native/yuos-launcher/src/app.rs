@@ -973,7 +973,14 @@ impl YuOsLauncher {
             content = content.push(card);
         } else {
             let visible = self.visible_result_indices();
-            let results: Element<'_, Message> = if self.selected_filter == ResultFilter::All {
+            let query = self.input_value.trim();
+            let results: Element<'_, Message> = if self.selected_filter == ResultFilter::All
+                && visible.is_empty()
+                && !self.is_loading
+                && !query.is_empty()
+            {
+                self.empty_state(fl!("state-no-matches", query = query.to_string()))
+            } else if self.selected_filter == ResultFilter::All {
                 let suggestion_count = visible
                     .iter()
                     .take_while(|index| {
@@ -1298,7 +1305,7 @@ impl cosmic::Application for YuOsLauncher {
                     .and_then(|index| self.launcher_items.get(index))
                 {
                     self.request(launcher::Request::Activate(item.id));
-                } else {
+                } else if i.is_none() {
                     return self.hide();
                 }
             }
