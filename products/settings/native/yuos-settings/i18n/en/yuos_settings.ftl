@@ -159,6 +159,7 @@ disconnect = Disconnect
 forget = Forget
 known-networks = Known networks
 network-and-wireless = Network & wireless
+network-provider-unavailable = The OS network service is unavailable or not authorized. Other settings are unaffected. { $detail }
 network-name = Network Name
 no-networks = No networks have been found.
 no-vpn = No VPN connections available.
@@ -603,6 +604,7 @@ dialog = Dialog
 ## Sound
 
 sound = Sound
+sound-provider-unavailable = The OS audio service is unavailable or not authorized. Other settings are unaffected. { $detail }
 
 sound-output = Output
     .volume = Output volume

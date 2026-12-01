@@ -345,6 +345,19 @@ fn output() -> Section<crate::pages::Message> {
         .title(fl!("sound-output"))
         .descriptions(descriptions)
         .view::<Page>(move |_binder, page, section| {
+            if let Some(why) = page
+                .model
+                .error
+                .as_ref()
+                .filter(|_| page.model.sinks().is_empty())
+            {
+                return widget::text::body(fl!(
+                    "sound-provider-unavailable",
+                    detail = why.as_str()
+                ))
+                .into();
+            }
+
             let slider = if page.amplification_sink {
                 widget::slider(0..=150, page.model.sink_volume, |change| {
                     Message::SetSinkVolume(change).into()

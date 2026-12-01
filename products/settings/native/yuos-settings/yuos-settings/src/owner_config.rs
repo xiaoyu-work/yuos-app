@@ -315,7 +315,84 @@ fn call_preferences_socket(
     None
 }
 
+/// Owner-preference namespaces whose latest read failed, so only the pages that
+/// depend on them report the failure.
+static READ_FAILURES: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
+
+/// The latest read failure for any owner-preference namespace the page depends on.
+pub fn page_failure(page_id: &str) -> Option<String> {
+    let namespaces: &[&str] = match page_id {
+        "accessibility" => &[
+            "daemon",
+            "theme-mode",
+            "theme-light",
+            "theme-dark",
+            "theme-builder-light",
+            "theme-builder-dark",
+        ],
+        "accessibility_magnifier" => &["compositor", "shortcuts"],
+        "appearance" => &[
+            "theme-mode",
+            "theme-light",
+            "theme-dark",
+            "theme-builder-light",
+            "theme-builder-dark",
+            "toolkit",
+            "compositor",
+            "panel",
+            "dock",
+        ],
+        "dock" | "dock_applets" => &["dock", "panel-container"],
+        "panel" | "panel_applets" => &["panel", "panel-container"],
+        "keyboard" => &["compositor", "keyboard-catalog"],
+        "legacy-applications" | "touchpad" | "mouse" | "input-devices" => &["compositor"],
+        "power" => &["idle"],
+        "sound" => &["audio"],
+        "time-date" => &["time"],
+        "time-region" => &["regional", "time"],
+        "wallpaper" => &["background", "background-state"],
+        "window-management" => &["compositor", "toolkit", "shortcuts"],
+        "workspaces" => &["compositor", "workspaces"],
+        "default-apps"
+        | "keyboard-shortcuts"
+        | "custom-shortcuts"
+        | "accessibility-shortcuts"
+        | "manage-windows"
+        | "move-windows"
+        | "nav-shortcuts"
+        | "window-tiling"
+        | "system-shortcut" => &["shortcuts"],
+        _ => return None,
+    };
+    let failures = READ_FAILURES
+        .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+        .lock()
+        .unwrap();
+    namespaces
+        .iter()
+        .find_map(|namespace| failures.get(*namespace).cloned())
+}
+
 fn call(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
+    let result = call_provider(namespace, action, entries);
+    if action == "read" {
+        let mut failures = READ_FAILURES
+            .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+            .lock()
+            .unwrap();
+        match &result {
+            Ok(_) => {
+                failures.remove(namespace);
+            }
+            Err(error) => {
+                failures.insert(namespace.to_string(), error.to_string());
+            }
+        }
+    }
+    result
+}
+
+fn call_provider(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec<Entry>, Error> {
     if action == "read" {
         if let Some((ts, cached)) = SNAPSHOT_CACHE
             .get_or_init(|| Mutex::new(std::collections::HashMap::new()))

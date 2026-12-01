@@ -25,6 +25,7 @@ pub struct Page {
     wifi: page::Entity,
     wired: page::Entity,
     editor: Option<editor::Editor>,
+    error: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -202,7 +203,15 @@ impl page::Page<crate::pages::Message> for Page {
 
                 let device_list = wifi_devices
                     .chain(wired_devices)
-                    .fold(widget::column([]), |column, device| column.push(device))
+                    .fold(
+                        widget::column([]).push_maybe(page.error.as_ref().map(|why| {
+                            widget::text::body(fl!(
+                                "network-provider-unavailable",
+                                detail = why.as_str()
+                            ))
+                        })),
+                        |column, device| column.push(device),
+                    )
                     .push(crate::widget::page_list_item(
                         fl!("vpn"),
                         &descs[vpn_desc],
@@ -342,6 +351,7 @@ impl Page {
 
             Message::Error(why) => {
                 tracing::error!(why);
+                self.error = Some(why);
             }
 
             Message::OpenPage { page, device } => {
@@ -367,6 +377,7 @@ impl Page {
 
             Message::UpdateDevices(devices) => {
                 self.devices = devices;
+                self.error = None;
             }
         }
 

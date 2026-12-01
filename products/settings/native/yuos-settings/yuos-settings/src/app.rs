@@ -307,6 +307,10 @@ impl cosmic::Application for SettingsApp {
         if self.search_active {
             self.search_active = false;
             self.search_clear();
+        } else if self.core.window.show_context {
+            return self.close_context_drawer();
+        } else {
+            self.close_condensed_nav();
         }
 
         Task::none()
@@ -322,6 +326,8 @@ impl cosmic::Application for SettingsApp {
 
     fn on_search(&mut self) -> Task<Self::Message> {
         self.search_active = true;
+        // Search results render in the content area, which the condensed nav overlay hides.
+        self.close_condensed_nav();
         cosmic::widget::text_input::focus(self.search_id.clone())
     }
 
@@ -1069,6 +1075,7 @@ impl SettingsApp {
         self.search_clear();
         self.search_active = false;
         self.activate_navbar(page);
+        self.close_condensed_nav();
         self.loaded_pages.insert(page);
 
         let page_task = self
@@ -1104,6 +1111,13 @@ impl SettingsApp {
 
         if let Some(nav_id) = self.pages.data(page) {
             self.nav_model.activate(*nav_id);
+        }
+    }
+
+    /// Hides the nav overlay in a condensed window so the page content is visible.
+    fn close_condensed_nav(&mut self) {
+        if self.core.is_condensed() && self.core.nav_bar_active() {
+            self.core.nav_bar_toggle_condensed();
         }
     }
 
@@ -1194,8 +1208,17 @@ impl SettingsApp {
             .height(Length::Fill)
             .apply(|w| id_container(w, self.id()));
 
-        column::with_capacity(2)
+        let owner_failure: Option<Element<'_, Message>> =
+            crate::owner_config::page_failure(&page_info.id).map(|detail| {
+                self.page_container(cosmic::widget::text::body(crate::fl!(
+                    "owner-preferences-error",
+                    detail = detail.as_str()
+                )))
+            });
+
+        column::with_capacity(3)
             .push(self.page_container(header))
+            .push_maybe(owner_failure)
             .push(view)
             .spacing(cosmic::theme::spacing().space_s)
             .height(Length::Fill)

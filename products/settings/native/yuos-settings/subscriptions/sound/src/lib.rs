@@ -64,6 +64,9 @@ pub struct Model {
     pub hd_audio_text: String,
     pub usb_audio_text: String,
 
+    /// Latest OS audio provider failure, shown when no devices are available.
+    pub error: Option<String>,
+
     device_ids: IntMap<NodeId, DeviceId>,
     node_names: IntMap<NodeId, String>,
     card_profile_devices: IntMap<NodeId, u32>,
@@ -408,6 +411,7 @@ impl Model {
         match event {
             pipewire::Event::Error(error) => {
                 tracing::warn!(%error, "OS audio provider refused the request");
+                self.error = Some(error);
             }
             pipewire::Event::NodeProperties(id, props) => {
                 if self.active_sink_node == Some(id) {

@@ -78,6 +78,7 @@ disconnect = 断开连接
 forget = 忘记
 known-networks = 已知网络
 network-and-wireless = 网络与无线
+network-provider-unavailable = 系统网络服务不可用或未获授权，其他设置不受影响。{ $detail }
 no-networks = 未找到任何网络。
 no-vpn = 没有可用的 VPN 连接。
 password = 密码
@@ -458,6 +459,7 @@ dialog = 对话框
 ## Sound
 
 sound = 声音
+sound-provider-unavailable = 系统音频服务不可用或未获授权，其他设置不受影响。{ $detail }
 sound-output = 输出
     .volume = 输出音量
     .device = 输出设备
@@ -966,3 +968,4 @@ xdg-entry-displays-keywords = Yu OS;显示器;屏幕;
 no-search-results = 无网络符合您的搜索。
 workspaces-navigation = 导航
     .wraparound = 使用快捷键和手势在第一个和最后个工作区间切换
+owner-preferences-error = 无法确认系统所有者的桌面设置，App 私有设置不会替代所有者偏好。{ $detail }
