@@ -74,24 +74,33 @@ impl PanelPage for Page {
 impl Default for Page {
     fn default() -> Self {
         let config_helper = crate::owner_config::panel("Panel").ok();
-        let panel_config = config_helper.as_ref().and_then(|config_helper| {
-            let panel_config = match CosmicPanelConfig::get_entry(config_helper) {
+        let mut panel_config = config_helper
+            .as_ref()
+            .map(|config_helper| match CosmicPanelConfig::get_entry(config_helper) {
                 Ok(c) => c,
                 Err((errs, c)) => {
-                    // YuOS: do not collapse the entire page to "Reset to Default"
-                    // when a single field is missing from the system default schema —
-                    // fall back to the partial result (which has every field that
-                    // *was* readable, plus Default::default() for the missing ones).
                     for err in errs.into_iter().filter(cosmic_config::Error::is_err) {
                         tracing::error!(?err, "Failed to load Panel config field.");
                     }
                     c
                 }
+            })
+            .unwrap_or_default();
+        if panel_config.name != "Panel" {
+            panel_config.name = "Panel".to_string();
+            panel_config.anchor = cosmic_panel_config::PanelAnchor::Top;
+        }
+        if let Some(pos) = crate::display_settings::read_bar_position_sync() {
+            panel_config.anchor = match pos.as_str() {
+                "bottom" => cosmic_panel_config::PanelAnchor::Bottom,
+                "left" => cosmic_panel_config::PanelAnchor::Left,
+                "right" => cosmic_panel_config::PanelAnchor::Right,
+                _ => cosmic_panel_config::PanelAnchor::Top,
             };
-            // If the config is not present, it will be created with the default values and the name will not match
-            (panel_config.name == "Panel").then_some(panel_config)
-        });
-        let system_default = cosmic::cosmic_config::Config::system(
+        }
+        let panel_config = Some(panel_config);
+
+        let mut system_default = cosmic::cosmic_config::Config::system(
             &format!("{}.Panel", cosmic_panel_config::NAME),
             CosmicPanelConfig::VERSION,
         )
@@ -104,7 +113,12 @@ impl Default for Page {
                 c
             }
         })
-        .ok();
+        .unwrap_or_default();
+        if system_default.name != "Panel" {
+            system_default.name = "Panel".to_string();
+            system_default.anchor = cosmic_panel_config::PanelAnchor::Top;
+        }
+        let system_default = Some(system_default);
         let container_config = crate::owner_config::panels().ok();
         Self {
             inner: PageInner {

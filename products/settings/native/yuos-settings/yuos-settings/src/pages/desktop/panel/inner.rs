@@ -476,40 +476,45 @@ impl PageInner {
 
     #[allow(clippy::too_many_lines)]
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        let Some(helper) = self.config_helper.as_ref() else {
-            return Task::none();
-        };
-
         match &message {
             Message::ResetPanel => {
-                if let Some((default, config)) = self
-                    .system_default
-                    .as_mut()
-                    .zip(self.config_helper.as_ref())
-                {
-                    let theme = cosmic::theme::system_preference();
-                    let theme = theme.cosmic();
-                    let radius = theme.corner_radii;
-                    let roundness: Roundness = radius.into();
+                let is_dock = self.panel_config.as_ref().is_some_and(|c| c.name == "Dock");
+                let mut default = self.system_default.clone().unwrap_or_else(|| CosmicPanelConfig {
+                    name: if is_dock { "Dock".to_string() } else { "Panel".to_string() },
+                    anchor: if is_dock { PanelAnchor::Bottom } else { PanelAnchor::Top },
+                    ..Default::default()
+                });
+                let theme = cosmic::theme::system_preference();
+                let theme = theme.cosmic();
+                let radius = theme.corner_radii;
+                let roundness: Roundness = radius.into();
 
-                    if default.anchor_gap {
-                        let radii = theme.corner_radii.radius_xl[0] as u32;
-                        default.border_radius = radii;
-                    } else if matches!(roundness, Roundness::Round) && !default.expand_to_edges {
-                        default.border_radius = 12;
-                    } else {
-                        default.border_radius = 0;
-                    }
-
-                    if let Err(err) = config.write_entry(default) {
-                        tracing::error!(?err, "Error resetting panel config.");
-                    }
-                    self.size.clone_from(&default.size);
-                    self.system_default = Some(default.clone());
-                    self.panel_config.clone_from(&self.system_default);
+                if default.anchor_gap {
+                    let radii = theme.corner_radii.radius_xl[0] as u32;
+                    default.border_radius = radii;
+                } else if matches!(roundness, Roundness::Round) && !default.expand_to_edges {
+                    default.border_radius = 12;
                 } else {
-                    tracing::error!("Panel config default is missing.");
+                    default.border_radius = 0;
                 }
+
+                if let Some(config) = self.config_helper.as_ref()
+                    && let Err(err) = config.write_entry(&default)
+                {
+                    tracing::error!(?err, "Error resetting panel config.");
+                }
+                self.size.clone_from(&default.size);
+                self.system_default = Some(default.clone());
+                self.panel_config = Some(default);
+                if !is_dock {
+                    return Task::future(async move {
+                        crate::display_settings::sync_bar_position("top").await;
+                        Message::Surface(surface::Action::DestroyPopup(
+                            cosmic::iced::window::Id::RESERVED,
+                        ))
+                    });
+                }
+                return Task::none();
             }
             Message::FullReset => {
                 if let Some(container) = self.system_container.as_ref()
@@ -517,6 +522,12 @@ impl PageInner {
                 {
                     tracing::error!(?err, "Error fully resetting the panel config.");
                 }
+                let is_dock = self.panel_config.as_ref().is_some_and(|c| c.name == "Dock");
+                self.panel_config = Some(CosmicPanelConfig {
+                    name: if is_dock { "Dock".to_string() } else { "Panel".to_string() },
+                    anchor: if is_dock { PanelAnchor::Bottom } else { PanelAnchor::Top },
+                    ..Default::default()
+                });
                 // update the padding and spacing based on appearance
                 let theme = cosmic::theme::system_preference();
                 let theme = theme.cosmic();
@@ -532,11 +543,55 @@ impl PageInner {
                 let radius = theme.corner_radii;
                 let roundness: Roundness = radius.into();
                 crate::pages::desktop::appearance::Page::update_dock_padding(roundness);
+                if !is_dock {
+                    return Task::future(async move {
+                        crate::display_settings::sync_bar_position("top").await;
+                        Message::Surface(surface::Action::DestroyPopup(
+                            cosmic::iced::window::Id::RESERVED,
+                        ))
+                    });
+                }
+                return Task::none();
             }
             _ => {}
         };
 
         let Some(panel_config) = self.panel_config.as_mut() else {
+            return Task::none();
+        };
+
+        if let Message::PanelAnchor(i) = message {
+            if let Some(anchor) = [
+                PanelAnchor::Left,
+                PanelAnchor::Right,
+                PanelAnchor::Top,
+                PanelAnchor::Bottom,
+            ]
+            .iter()
+            .find(|a| Anchor(**a).to_string() == self.anchors[i])
+            {
+                let anchor = *anchor;
+                if let Some(helper) = self.config_helper.as_ref() {
+                    _ = helper.edit(panel_config, |entry, local| entry.set_anchor(local, anchor));
+                }
+                panel_config.anchor = anchor;
+                let anchor_str = match anchor {
+                    PanelAnchor::Top => "top",
+                    PanelAnchor::Bottom => "bottom",
+                    PanelAnchor::Left => "left",
+                    PanelAnchor::Right => "right",
+                };
+                return Task::future(async move {
+                    crate::display_settings::sync_bar_position(anchor_str).await;
+                    Message::Surface(surface::Action::DestroyPopup(
+                        cosmic::iced::window::Id::RESERVED,
+                    ))
+                });
+            }
+            return Task::none();
+        }
+
+        let Some(helper) = self.config_helper.as_ref() else {
             return Task::none();
         };
 
@@ -558,33 +613,7 @@ impl PageInner {
                     _ = helper.edit(panel_config, |entry, local| entry.set_autohide(local, None));
                 }
             }
-            Message::PanelAnchor(i) => {
-                if let Some(anchor) = [
-                    PanelAnchor::Left,
-                    PanelAnchor::Right,
-                    PanelAnchor::Top,
-                    PanelAnchor::Bottom,
-                ]
-                .iter()
-                .find(|a| Anchor(**a).to_string() == self.anchors[i])
-                {
-                    let anchor = *anchor;
-                    _ = helper.edit(panel_config, |entry, local| entry.set_anchor(local, anchor));
-                    panel_config.anchor = anchor;
-                    let anchor_str = match anchor {
-                        PanelAnchor::Top => "top",
-                        PanelAnchor::Bottom => "bottom",
-                        PanelAnchor::Left => "left",
-                        PanelAnchor::Right => "right",
-                    };
-                    return Task::future(async move {
-                        crate::display_settings::sync_bar_position(anchor_str).await;
-                        Message::Surface(surface::Action::DestroyPopup(
-                            cosmic::iced::window::Id::RESERVED,
-                        ))
-                    });
-                }
-            }
+            Message::PanelAnchor(_) => {}
             Message::Output(i) => {
                 if i == 0 {
                     _ = helper.edit(panel_config, |entry, local| entry.set_output(local, CosmicPanelOuput::All));

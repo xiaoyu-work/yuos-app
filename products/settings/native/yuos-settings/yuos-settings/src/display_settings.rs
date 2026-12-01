@@ -1038,6 +1038,26 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
     }
 }
 
+pub fn read_bar_position_sync() -> Option<String> {
+    let home = owner_home()?;
+    for rel in [
+        ".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json",
+        ".local/share/yuos/apps/desktop-shell/quiet-desktop.json",
+    ] {
+        let path = home.join(rel);
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(pos) = val.get("barPosition").and_then(|v| v.as_str()) {
+                    if !pos.is_empty() {
+                        return Some(pos.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 pub async fn sync_bar_position(anchor_str: &str) {
     let Some(home) = owner_home() else {
         return;
