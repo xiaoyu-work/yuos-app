@@ -13,19 +13,8 @@ def test_native_identity_and_exact_grants():
     assert (manifest["id"], manifest["runtime"], manifest["schema_version"]) == ("yuos-settings", "binary", 2)
     assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-settings"
     assert manifest["desktop"]["exec"] == "--gui"
-    assert len(manifest["desktop"]["needs"]) == 57
-    assert {need["verb"] for need in manifest["desktop"]["needs"]} == {
-        "sys.observe", "sys.identity", "sys.permissions",
-        "sys.locale", "sys.language", "sys.hostname", "sys.time",
-        "ipc.subscribe", "ipc.invoke", "ui.accessibility", "ui.prompt",
-        "device.audio", "device.microphone", "device.media-route", "device.display",
-        "device.location",
-        "device.bluetooth", "sys.service",
-        "net.manage", "secret.read",
-    }
-    assert {need["verb"] for need in manifest["desktop"]["optional_needs"]} == {
-        "fs.read", "fs.write",
-    }
+    assert manifest["desktop"]["needs"] == []
+    assert manifest["desktop"]["optional_needs"] == []
     tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
     management = {f"settings.permissions_{action}" for action in ("list", "show", "request", "revoke")}
     assert set(tools) == {"settings.list_pages", "settings.search", "settings.open"} | management

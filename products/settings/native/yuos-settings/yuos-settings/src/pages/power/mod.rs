@@ -144,16 +144,7 @@ impl page::Page<crate::pages::Message> for Page {
     }
 
     fn on_enter(&mut self) -> cosmic::Task<crate::pages::Message> {
-        let screen_off = self.idle_conf.screen_off_time;
-        let suspend_ac = self.idle_conf.suspend_on_ac_time;
-        let suspend_bat = self.idle_conf.suspend_on_battery_time;
         let (task, handle) = cosmic::Task::future(async move {
-            crate::display_settings::sync_owner_hypr_and_idle(
-                screen_off,
-                suspend_ac,
-                suspend_bat,
-            )
-            .await;
             Message::BackendAvailabilityCheck(backend::get_backend().await)
         })
         .map(crate::pages::Message::Power)
@@ -257,18 +248,6 @@ impl Page {
                 }) {
                     tracing::error!("failed to set screen off time: {}", err)
                 }
-                let screen_off = self.idle_conf.screen_off_time;
-                let suspend_ac = self.idle_conf.suspend_on_ac_time;
-                let suspend_bat = self.idle_conf.suspend_on_battery_time;
-                return cosmic::Task::future(async move {
-                    crate::display_settings::sync_owner_hypr_and_idle(
-                        screen_off,
-                        suspend_ac,
-                        suspend_bat,
-                    )
-                    .await;
-                })
-                .discard();
             }
             Message::SuspendOnAcTimeChange(time) => {
                 let time = time.map(|x| x.as_millis() as u32);
@@ -277,18 +256,6 @@ impl Page {
                 }) {
                     tracing::error!("failed to set suspend on ac time: {}", err)
                 }
-                let screen_off = self.idle_conf.screen_off_time;
-                let suspend_ac = self.idle_conf.suspend_on_ac_time;
-                let suspend_bat = self.idle_conf.suspend_on_battery_time;
-                return cosmic::Task::future(async move {
-                    crate::display_settings::sync_owner_hypr_and_idle(
-                        screen_off,
-                        suspend_ac,
-                        suspend_bat,
-                    )
-                    .await;
-                })
-                .discard();
             }
             Message::SuspendOnBatteryTimeChange(time) => {
                 let time = time.map(|x| x.as_millis() as u32);
@@ -297,18 +264,6 @@ impl Page {
                 }) {
                     tracing::error!("failed to set suspend on battery time: {}", err)
                 }
-                let screen_off = self.idle_conf.screen_off_time;
-                let suspend_ac = self.idle_conf.suspend_on_ac_time;
-                let suspend_bat = self.idle_conf.suspend_on_battery_time;
-                return cosmic::Task::future(async move {
-                    crate::display_settings::sync_owner_hypr_and_idle(
-                        screen_off,
-                        suspend_ac,
-                        suspend_bat,
-                    )
-                    .await;
-                })
-                .discard();
             }
             Message::DeviceDisconnect(device_path) => self
                 .connected_devices

@@ -616,40 +616,7 @@ impl cosmic::Application for YuOsNotifications {
                     return c;
                 }
             }
-            Message::ReportIssue(id, summary, body) => {
-                std::thread::spawn(move || {
-                    let home = std::env::var("YUOS_OWNER_HOME")
-                        .ok()
-                        .filter(|s| !s.is_empty())
-                        .or_else(|| {
-                            std::env::var("HOME").ok().map(|h| {
-                                h.split_once("/.local/share/yuos/")
-                                    .map(|(p, _)| p.to_string())
-                                    .unwrap_or(h)
-                            })
-                        })
-                        .unwrap_or_default();
-                    if !home.is_empty() {
-                        let helper = format!("{home}/.local/bin/yuos-bug-report");
-                        if std::process::Command::new(&helper)
-                            .arg(&summary)
-                            .arg(&body)
-                            .spawn()
-                            .is_ok()
-                        {
-                            return;
-                        }
-                        let req_path = std::path::PathBuf::from(&home)
-                            .join(".cache/yuos-agent-req.json");
-                        let req = serde_json::json!({
-                            "id": format!("bug-{}-{}", std::process::id(), id),
-                            "action": "bug_report",
-                            "summary": summary,
-                            "body": body,
-                        });
-                        let _ = std::fs::write(req_path, req.to_string());
-                    }
-                });
+            Message::ReportIssue(id, _summary, _body) => {
                 if let Some(c) = self.close(id, CloseReason::Dismissed) {
                     return c;
                 }

@@ -122,199 +122,6 @@ struct Snapshot {
     entries: Vec<Entry>,
 }
 
-fn namespace_config_id(namespace: &str) -> Option<&'static str> {
-    Some(match namespace {
-        "compositor" => "com.yuos.Comp",
-        "workspaces" => "com.yuos.Workspaces",
-        "toolkit" => "com.yuos.Tk",
-        "theme-mode" => "com.yuos.Theme.Mode",
-        "theme-light" => "com.yuos.Theme.Light",
-        "theme-dark" => "com.yuos.Theme.Dark",
-        "theme-builder-light" => "com.yuos.Theme.Light.Builder",
-        "theme-builder-dark" => "com.yuos.Theme.Dark.Builder",
-        "panel" => "com.yuos.Panel.Panel",
-        "dock" => "com.yuos.Panel.Dock",
-        "panel-container" => "com.yuos.Panel",
-        "idle" => "com.yuos.Idle",
-        "audio" => "com.yuos.Audio",
-        "daemon" => "com.yuos.SettingsDaemon",
-        "time" => "com.yuos.AppletTime",
-        "shortcuts" => "com.yuos.Settings.Shortcuts",
-        "window-rules" => "com.yuos.Settings.WindowRules",
-        "background" | "background-state" => "com.yuos.Background",
-        "regional" => "com.yuos.Settings",
-        _ => return None,
-    })
-}
-
-fn call_preferences_host_direct(
-    namespace: &str,
-    action: &str,
-    entries: &[Entry],
-) -> Option<Result<Vec<Entry>, Error>> {
-    if std::env::var_os("YUOS_HOST_DIRECT").is_none()
-        || std::env::var_os("YUOS_KERNEL_BIN").is_some()
-    {
-        return None;
-    }
-    let home = crate::display_settings::owner_home()?;
-    if namespace == "keyboard-catalog" {
-        if action != "read" {
-            return None;
-        }
-        let mut out = Vec::new();
-        for (key, rel) in [
-            ("xdg", ".config/xkb/rules/evdev.extras.xml"),
-            ("legacy", ".xkb/rules/evdev.extras.xml"),
-        ] {
-            let p = home.join(rel);
-            if let Ok(value) = std::fs::read_to_string(&p) {
-                out.push(Entry {
-                    key: key.to_string(),
-                    value,
-                });
-            }
-        }
-        return Some(Ok(out));
-    }
-    let config_id = namespace_config_id(namespace)?;
-    let dir = if namespace == "background-state" {
-        home.join(".local/state/cosmic").join(config_id).join("v1")
-    } else {
-        home.join(".config/cosmic").join(config_id).join("v1")
-    };
-    match action {
-        "read" => {
-            if !dir.is_dir() {
-                return Some(Ok(Vec::new()));
-            }
-            let mut out = Vec::new();
-            let rd = match std::fs::read_dir(&dir) {
-                Ok(rd) => rd,
-                Err(e) => return Some(Err(Error::from(e))),
-            };
-            for item in rd.flatten() {
-                let Ok(ft) = item.file_type() else { continue };
-                if !ft.is_file() {
-                    continue;
-                }
-                let key = item.file_name().to_string_lossy().into_owned();
-                if !valid_key(&key) {
-                    continue;
-                }
-                if let Ok(value) = std::fs::read_to_string(item.path()) {
-                    out.push(Entry { key, value });
-                }
-            }
-            out.sort_by(|a, b| a.key.cmp(&b.key));
-            Some(Ok(out))
-        }
-        "write" => {
-            if let Err(e) = std::fs::create_dir_all(&dir) {
-                return Some(Err(Error::from(e)));
-            }
-            for entry in entries {
-                if !valid_key(&entry.key) {
-                    return Some(Err(Error::InvalidName(entry.key.clone())));
-                }
-                if let Err(e) = std::fs::write(dir.join(&entry.key), &entry.value) {
-                    return Some(Err(Error::from(e)));
-                }
-            }
-            Some(Ok(entries.to_vec()))
-        }
-        _ => None,
-    }
-}
-
-#[cfg(unix)]
-fn call_preferences_socket(
-    namespace: &str,
-    action: &str,
-    entries: &[Entry],
-) -> Option<Result<Value, String>> {
-    use std::io::{Read, Write};
-    use std::os::unix::net::UnixStream;
-    use std::time::Duration;
-
-    if std::env::var_os("YUOS_KERNEL_BIN").is_some() {
-        return None;
-    }
-    let session = std::env::var("YUOS_SESSION").ok().filter(|s| !s.is_empty())?;
-    let socket_path = std::env::var_os("YUOS_BROKER_SOCKET")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/run/yuos/yuosd.sock"));
-    if !socket_path.exists() {
-        return None;
-    }
-
-    let mut params = json!({
-        "session": session,
-        "namespace": namespace,
-        "version": 1,
-        "action": action,
-    });
-    if action == "write" {
-        params["entries"] = serde_json::to_value(entries).ok()?;
-    }
-    let req_id = format!(
-        "pref-{}-{}",
-        std::process::id(),
-        CANDIDATE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-    );
-    let envelope = json!({
-        "v": 2,
-        "id": req_id,
-        "command": "system.desktop-preferences.control",
-        "params": params,
-    });
-    let body = serde_json::to_vec(&envelope).ok()?;
-    let mut stream = UnixStream::connect(&socket_path).ok()?;
-    let timeout = Some(Duration::from_secs(10));
-    let _ = stream.set_read_timeout(timeout);
-    let _ = stream.set_write_timeout(timeout);
-
-    let mut frame = Vec::with_capacity(10 + body.len());
-    frame.extend_from_slice(b"CBK1");
-    frame.push(0x01);
-    frame.push(0x00);
-    frame.extend_from_slice(&(body.len() as u32).to_be_bytes());
-    frame.extend_from_slice(&body);
-    stream.write_all(&frame).and_then(|()| stream.flush()).ok()?;
-
-    let mut header = [0u8; 10];
-    stream.read_exact(&mut header).ok()?;
-    if (&header[0..4] != b"CBK1" && &header[0..4] != b"YOS1") || header[4] != 0x02 {
-        return None;
-    }
-    let len = u32::from_be_bytes([header[6], header[7], header[8], header[9]]) as usize;
-    if len > 16 * 1024 * 1024 {
-        return None;
-    }
-    let mut resp_bytes = vec![0u8; len];
-    stream.read_exact(&mut resp_bytes).ok()?;
-    let resp: Value = serde_json::from_slice(&resp_bytes).ok()?;
-    if resp["ok"].as_bool() == Some(true) {
-        Some(Ok(resp.get("result").cloned().unwrap_or(Value::Null)))
-    } else {
-        let msg = resp["error"]["message"]
-            .as_str()
-            .or_else(|| resp["error"].as_str())
-            .unwrap_or("desktop preferences request failed")
-            .to_string();
-        Some(Err(msg))
-    }
-}
-
-#[cfg(not(unix))]
-fn call_preferences_socket(
-    _namespace: &str,
-    _action: &str,
-    _entries: &[Entry],
-) -> Option<Result<Value, String>> {
-    None
-}
-
 /// Owner-preference namespaces whose latest read failed, so only the pages that
 /// depend on them report the failure.
 static READ_FAILURES: OnceLock<Mutex<std::collections::HashMap<String, String>>> = OnceLock::new();
@@ -412,51 +219,32 @@ fn call_provider(namespace: &str, action: &str, entries: &[Entry]) -> Result<Vec
             .remove(namespace);
     }
 
-    if let Some(direct_res) = call_preferences_host_direct(namespace, action, entries) {
-        let res = direct_res?;
-        if action == "read" {
-            SNAPSHOT_CACHE
-                .get_or_init(|| Mutex::new(std::collections::HashMap::new()))
-                .lock()
-                .unwrap()
-                .insert(
-                    namespace.to_string(),
-                    (std::time::Instant::now(), res.clone()),
-                );
-        }
-        return Ok(res);
+    let mut request = json!({"namespace":namespace,"version":1,"action":action});
+    if action == "write" {
+        request["entries"] = serde_json::to_value(entries).map_err(failed)?;
     }
-
-    let response = if let Some(sock_res) = call_preferences_socket(namespace, action, entries) {
-        sock_res.map_err(failed)?
-    } else {
-        let mut request = json!({"namespace":namespace,"version":1,"action":action});
-        if action == "write" {
-            request["entries"] = serde_json::to_value(entries).map_err(failed)?;
-        }
-        let input = serde_json::to_vec(&request).map_err(failed)?;
-        std::thread::Builder::new()
-            .name("owner-preferences-wire".into())
-            .spawn(move || {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| error.to_string())?;
-                runtime
-                    .block_on(yuos_sdk::yu_call_json_async_with_stdin_binary(
-                        "/usr/local/bin/yu",
-                        "desktop-preferences",
-                        "control",
-                        ["__desktop-preferences", "--request-stdin"],
-                        &input,
-                    ))
-                    .map_err(|error| error.to_string())
-            })
-            .map_err(failed)?
-            .join()
-            .map_err(|_| failed("OS preference transport stopped; the outcome is unconfirmed"))?
-            .map_err(failed)?
-    };
+    let input = serde_json::to_vec(&request).map_err(failed)?;
+    let response = std::thread::Builder::new()
+        .name("owner-preferences-wire".into())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())?;
+            runtime
+                .block_on(yuos_sdk::yu_call_json_async_with_stdin_binary(
+                    "/usr/local/bin/yu",
+                    "desktop-preferences",
+                    "control",
+                    ["__desktop-preferences", "--request-stdin"],
+                    &input,
+                ))
+                .map_err(|error| error.to_string())
+        })
+        .map_err(failed)?
+        .join()
+        .map_err(|_| failed("OS preference transport stopped; the outcome is unconfirmed"))?
+        .map_err(failed)?;
     let decoded = decode(namespace, action, entries, response)?;
     if action == "read" {
         SNAPSHOT_CACHE
@@ -557,17 +345,7 @@ impl Config {
         if version != 1 {
             return Err(Error::InvalidName(format!("{id}/v{version}")));
         }
-        let data = std::env::var_os("YUOS_DATA_DIR")
-            .map(PathBuf::from)
-            .or_else(|| {
-                if std::env::var_os("YUOS_HOST_DIRECT").is_some() {
-                    crate::display_settings::owner_home()
-                        .map(|h| h.join(".local/share/yuos/apps/yuos-settings"))
-                } else {
-                    None
-                }
-            });
-        let Some(data) = data else {
+        let Some(data) = std::env::var_os("YUOS_DATA_DIR").map(PathBuf::from) else {
             let _ = failed("owner preferences require the authenticated App data binding");
             return Ok(Self {
                 local: local::Config::system(id, version)?,

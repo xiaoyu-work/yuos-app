@@ -257,13 +257,9 @@ impl page::Page<crate::pages::Message> for Page {
         }
 
         let (cancel, cancelled) = oneshot::channel::<()>();
-        let dialog_active = self.dialog.is_some();
         let (task, handle) = Task::stream(stream::channel(
             1,
             move |mut emitter: futures::channel::mpsc::Sender<pages::Message>| async move {
-                if !dialog_active {
-                    crate::display_settings::sync_owner_hypr_from_current_idle().await;
-                }
                 let poll = async move {
                     loop {
                         if emitter.send(on_enter().await).await.is_err() {
@@ -1178,9 +1174,6 @@ impl Page {
         }
 
         tasks.push(cosmic::task::future(async move {
-            if action == "scale" {
-                crate::display_settings::ensure_hypr_hooks_written().await;
-            }
             let result = yuos_settings_provider_client::call_async("display", action, options)
                 .await
                 .map_err(std::io::Error::other);

@@ -252,52 +252,8 @@ fn reply(action: &str, target: &Target, value: Value, status: &str) -> Result<Re
     Ok(value)
 }
 
-fn fallback_users_from_passwd() -> Vec<Account> {
-    let mut accounts = Vec::new();
-    let Ok(raw) = std::fs::read_to_string("/etc/passwd") else {
-        return accounts;
-    };
-    for line in raw.lines() {
-        let parts: Vec<&str> = line.split(':').collect();
-        if parts.len() < 7 {
-            continue;
-        }
-        let user = parts[0].trim();
-        let Ok(uid) = parts[2].trim().parse::<u32>() else {
-            continue;
-        };
-        if !(1000..60000).contains(&uid) || !valid_name(user) {
-            continue;
-        }
-        let gecos = parts[4].split(',').next().unwrap_or("").trim();
-        let full_name = if gecos.is_empty() {
-            user.to_string()
-        } else {
-            gecos.to_string()
-        };
-        accounts.push(Account {
-            target: Target {
-                user: user.to_string(),
-                uid,
-            },
-            full_name,
-            administrator: true,
-            icon_file: DEFAULT_ICON_FILE.to_string(),
-        });
-    }
-    accounts
-}
-
 pub async fn load() -> Result<Vec<Account>, Failure> {
-    let value = match call(vec!["__users".into(), "status".into()]).await {
-        Ok(val) => val,
-        Err(err) => {
-            if std::env::var_os("YUOS_KERNEL_BIN").is_none() {
-                return Ok(fallback_users_from_passwd());
-            }
-            return Err(err);
-        }
-    };
+    let value = call(vec!["__users".into(), "status".into()]).await?;
     let status: Status = serde_json::from_value(value)
         .map_err(|error| Failure::Unconfirmed(format!("invalid identity status: {error}")))?;
     let mut accounts = Vec::new();
@@ -306,15 +262,7 @@ pub async fn load() -> Result<Vec<Account>, Failure> {
             user: local.name,
             uid: local.uid,
         };
-        let Ok(value) = call(target_args("show-user", &target)?).await else {
-            accounts.push(Account {
-                full_name: target.user.clone(),
-                target,
-                administrator: true,
-                icon_file: DEFAULT_ICON_FILE.to_string(),
-            });
-            continue;
-        };
+        let value = call(target_args("show-user", &target)?).await?;
         let response = reply("show-user", &target, value, "observed")?;
         let details: Details = serde_json::from_value(response.value)
             .map_err(|error| Failure::Unconfirmed(format!("invalid account details: {error}")))?;
@@ -333,9 +281,6 @@ pub async fn load() -> Result<Vec<Account>, Failure> {
             administrator,
             icon_file: details.icon_file,
         });
-    }
-    if accounts.is_empty() && std::env::var_os("YUOS_KERNEL_BIN").is_none() {
-        return Ok(fallback_users_from_passwd());
     }
     Ok(accounts)
 }

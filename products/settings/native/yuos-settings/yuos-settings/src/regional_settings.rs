@@ -38,95 +38,26 @@ pub struct Status {
     pub available_locales: Vec<String>,
 }
 
-fn fallback_status() -> Status {
-    let raw_locale = std::fs::read_to_string("/etc/default/locale")
-        .or_else(|_| std::fs::read_to_string("/etc/locale.conf"))
-        .unwrap_or_default();
-    let mut lang = "en_US.UTF-8".to_string();
-    let mut locale = Vec::new();
-    for line in raw_locale.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let cleaned = line.replace('"', "");
-        if let Some((k, v)) = cleaned.split_once('=') {
-            if k == "LANG" && !v.is_empty() {
-                lang = v.to_string();
-            }
-            locale.push(format!("{k}={v}"));
-        }
-    }
-    if locale.is_empty() {
-        locale.push(format!("LANG={lang}"));
-    }
-    let hostname = std::fs::read_to_string("/etc/hostname")
-        .map(|s| s.trim().to_string())
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "yuos".to_string());
-    let raw_kb = std::fs::read_to_string("/etc/default/keyboard").unwrap_or_default();
-    let mut layout = "us".to_string();
-    let mut model = "pc105".to_string();
-    let mut variant = String::new();
-    let mut options = String::new();
-    for line in raw_kb.lines() {
-        let cleaned = line.trim().replace('"', "");
-        if let Some((k, v)) = cleaned.split_once('=') {
-            match k {
-                "XKBLAYOUT" if !v.is_empty() => layout = v.to_string(),
-                "XKBMODEL" if !v.is_empty() => model = v.to_string(),
-                "XKBVARIANT" => variant = v.to_string(),
-                "XKBOPTIONS" => options = v.to_string(),
-                _ => {}
-            }
-        }
-    }
-    let mut available_locales = vec![
-        "en_US.UTF-8".to_string(),
-        "zh_CN.UTF-8".to_string(),
-        "ja_JP.UTF-8".to_string(),
-        "de_DE.UTF-8".to_string(),
-        "fr_FR.UTF-8".to_string(),
-    ];
-    if !available_locales.contains(&lang) {
-        available_locales.insert(0, lang.clone());
-    }
-    Status {
-        action: "status".to_string(),
-        locale,
-        language: lang,
-        hostname,
-        keyboard: Keyboard {
-            layout,
-            model,
-            variant,
-            options,
-        },
-        available_locales,
-    }
-}
-
 pub async fn status() -> Result<Status, Failure> {
-    let response = match yuos_sdk::yu_call_json_async_with_binary(
-        "/usr/local/bin/yu", "regional-settings", "control",
+    let response = yuos_sdk::yu_call_json_async_with_binary(
+        "/usr/local/bin/yu",
+        "regional-settings",
+        "control",
         ["__regional-settings".to_owned(), json_request("status")],
-    ).await {
-        Ok(val) => val,
-        Err(err) => {
-            if std::env::var_os("YUOS_KERNEL_BIN").is_none() {
-                return Ok(fallback_status());
-            }
-            return Err(classify(err));
-        }
-    };
+    )
+    .await
+    .map_err(classify)?;
     let status: Status = serde_json::from_value(response)
         .map_err(|error| Failure::Unconfirmed(error.to_string()))?;
-    if status.action != "status" || status.locale.len() > 32
+    if status.action != "status"
+        || status.locale.len() > 32
         || status.locale.iter().any(|value| value.len() > 256)
-        || status.language.len() > 4096 || status.hostname.len() > 64
-        || status.keyboard.layout.len() > 256 || status.keyboard.model.len() > 128
-        || status.keyboard.variant.len() > 256 || status.keyboard.options.len() > 2048
+        || status.language.len() > 4096
+        || status.hostname.len() > 64
+        || status.keyboard.layout.len() > 256
+        || status.keyboard.model.len() > 128
+        || status.keyboard.variant.len() > 256
+        || status.keyboard.options.len() > 2048
         || status.available_locales.len() > 4096
         || status.available_locales.iter().any(|locale| locale.len() > 128)
     {
@@ -149,70 +80,24 @@ pub struct TimeStatus {
     pub timezones: Vec<String>,
 }
 
-fn fallback_time_status() -> TimeStatus {
-    let timezone = std::fs::read_to_string("/etc/timezone")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            std::fs::read_link("/etc/localtime").ok().and_then(|p| {
-                let s = p.to_string_lossy();
-                s.split_once("zoneinfo/").map(|(_, tz)| tz.to_string())
-            })
-        })
-        .unwrap_or_else(|| "UTC".to_string());
-    let mut timezones = Vec::new();
-    if let Ok(raw) = std::fs::read_to_string("/usr/share/zoneinfo/zone.tab")
-        .or_else(|_| std::fs::read_to_string("/usr/share/zoneinfo/zone1970.tab"))
-    {
-        for line in raw.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            if let Some(tz) = line.split('\t').nth(2) {
-                let tz = tz.trim();
-                if !tz.is_empty() && tz.len() <= 128 {
-                    timezones.push(tz.to_string());
-                }
-            }
-        }
-    }
-    timezones.sort();
-    timezones.dedup();
-    if !timezones.iter().any(|t| t == "UTC") {
-        timezones.push("UTC".to_string());
-    }
-    if !timezones.contains(&timezone) {
-        timezones.insert(0, timezone.clone());
-    }
-    TimeStatus {
-        action: "time_status".to_string(),
-        timezone,
-        ntp: true,
-        can_ntp: true,
-        timezones,
-    }
-}
-
 pub async fn time_status() -> Result<TimeStatus, Failure> {
-    let response = match yuos_sdk::yu_call_json_async_with_binary(
-        "/usr/local/bin/yu", "regional-settings", "control",
+    let response = yuos_sdk::yu_call_json_async_with_binary(
+        "/usr/local/bin/yu",
+        "regional-settings",
+        "control",
         ["__regional-settings".to_owned(), json_request("time_status")],
-    ).await {
-        Ok(val) => val,
-        Err(err) => {
-            if std::env::var_os("YUOS_KERNEL_BIN").is_none() {
-                return Ok(fallback_time_status());
-            }
-            return Err(classify(err));
-        }
-    };
+    )
+    .await
+    .map_err(classify)?;
     let status: TimeStatus = serde_json::from_value(response)
         .map_err(|error| Failure::Unconfirmed(error.to_string()))?;
-    if status.action != "time_status" || status.timezone.len() > 128
+    if status.action != "time_status"
+        || status.timezone.len() > 128
         || status.timezones.len() > 4096
-        || status.timezones.iter().any(|name| name.len() > 128 || name.chars().any(char::is_control))
+        || status
+            .timezones
+            .iter()
+            .any(|name| name.len() > 128 || name.chars().any(char::is_control))
     {
         return Err(Failure::Unconfirmed("invalid OS timezone observation".into()));
     }
@@ -293,31 +178,15 @@ enum ReviewStatus {
 pub async fn call(change: Change) -> Result<(), Failure> {
     let serialized = serde_json::to_string(&change)
         .map_err(|error| Failure::Unavailable(error.to_string()))?;
-    match yuos_sdk::yu_call_json_async_with_binary(
+    let response = yuos_sdk::yu_call_json_async_with_binary(
         "/usr/local/bin/yu",
         "regional-settings",
         "control",
         ["__regional-settings".to_owned(), serialized],
     )
     .await
-    {
-        Ok(response) => decode(&change, response),
-        Err(err) => {
-            if std::env::var_os("YUOS_KERNEL_BIN").is_none() {
-                if let Some(home) = crate::display_settings::owner_home() {
-                    let req_path = home.join(".cache/yuos-agent-req.json");
-                    let req = serde_json::json!({
-                        "id": format!("reg-{}", std::process::id()),
-                        "action": "regional_change",
-                        "change": change,
-                    });
-                    let _ = crate::resource_files::write_text(&req_path, &req.to_string()).await;
-                }
-                return Ok(());
-            }
-            Err(classify(err))
-        }
-    }
+    .map_err(classify)?;
+    decode(&change, response)
 }
 
 fn classify(error: yuos_sdk::BridgeError) -> Failure {
