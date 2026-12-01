@@ -8,6 +8,8 @@ use cosmic::iced::platform_specific::shell::wayland::commands::{
     activation,
     layer_surface::{Anchor, KeyboardInteractivity, destroy_layer_surface, get_layer_surface},
 };
+use cosmic::iced::core::text::Span;
+use cosmic::iced::widget::text::Wrapping;
 use cosmic::iced::widget::{column, rich_text, row, space};
 use cosmic::iced::window::Id as SurfaceId;
 use cosmic::iced::{self, Length, Limits, Subscription, id};
@@ -25,6 +27,16 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 static NOTIFICATIONS_APPLET: &str = "com.yuos.AppletNotifications";
+const POPUP_SUMMARY_CHARS: usize = 120;
+const POPUP_BODY_CHARS: usize = 300;
+
+/// Shortens popup copy to `max_chars` characters, marking the cut with `…`.
+fn preview(text: &str, max_chars: usize) -> Cow<'_, str> {
+    match text.char_indices().nth(max_chars) {
+        Some((end, _)) => Cow::Owned(format!("{}…", text[..end].trim_end())),
+        None => Cow::Borrowed(text),
+    }
+}
 
 pub fn run() -> cosmic::iced::Result {
     cosmic::app::run::<YuOsNotifications>(
@@ -259,20 +271,33 @@ impl YuOsNotifications {
             .unwrap_or((Anchor::TOP, None))
     }
 
-    fn push_notification(
-        &mut self,
-        notification: Notification,
-    ) -> Task<<YuOsNotifications as cosmic::app::Application>::Message> {
-        let mut timeout = u32::try_from(notification.expire_timeout).unwrap_or(3000);
-        let max_timeout = if notification.urgency() == 2 {
+    /// Popup lifetime in milliseconds; 0 keeps the popup until it is closed.
+    /// Critical notifications without a requested or configured limit
+    /// persist, as the freedesktop specification requires.
+    fn popup_timeout(&self, notification: &Notification) -> u32 {
+        let critical = notification.urgency() == 2;
+        let max_timeout = if critical {
             self.config.max_timeout_urgent
         } else if notification.urgency() == 1 {
             self.config.max_timeout_normal
         } else {
             self.config.max_timeout_low
+        };
+        match (u32::try_from(notification.expire_timeout).ok(), max_timeout) {
+            (Some(requested), Some(max)) => requested.min(max),
+            (Some(requested), None) => requested,
+            (None, Some(max)) if critical => max,
+            (None, Some(max)) => max.min(3000),
+            (None, None) if critical => 0,
+            (None, None) => 3000,
         }
-        .unwrap_or(u32::try_from(notification.expire_timeout).unwrap_or(3000));
-        timeout = timeout.min(max_timeout);
+    }
+
+    fn push_notification(
+        &mut self,
+        notification: Notification,
+    ) -> Task<<YuOsNotifications as cosmic::app::Application>::Message> {
+        let timeout = self.popup_timeout(&notification);
 
         let mut tasks = vec![if timeout > 0 {
             iced::Task::perform(
@@ -727,14 +752,22 @@ impl cosmic::Application for YuOsNotifications {
                 };
 
                 // Content: prominent semibold title (summary) over muted body.
+                // The popup shows a bounded preview; the full text stays in
+                // the panel card.
                 let mut content = column![
-                    text::heading(n.summary.lines().next().unwrap_or_default()).width(Length::Fill),
+                    text::heading(preview(
+                        n.summary.lines().next().unwrap_or_default(),
+                        POPUP_SUMMARY_CHARS,
+                    ))
+                    .wrapping(Wrapping::WordOrGlyph)
+                    .width(Length::Fill),
                     Element::from(
                         rich_text(if crate::subscriptions::managed::enabled() {
-                            crate::subscriptions::managed::body_spans(n)
+                            vec![Span::new(preview(&n.body, POPUP_BODY_CHARS).into_owned())]
                         } else {
                             html_to_spans(&n.body)
                         })
+                        .wrapping(Wrapping::WordOrGlyph)
                         .size(12.0)
                     )
                     .map(|_: ()| Message::Ignore)
