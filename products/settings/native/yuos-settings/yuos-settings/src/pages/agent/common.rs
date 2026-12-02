@@ -200,13 +200,9 @@ pub struct Status {
     #[serde(default)]
     pub api_key_env: Option<String>,
     #[serde(default)]
-    pub config_path: Option<String>,
-    #[serde(default)]
     pub configured: bool,
     #[serde(default)]
     pub ready: bool,
-    #[serde(default)]
-    pub reason: Option<ErrorEnvelope>,
     /// Raw `base_url` value as it lives on disk (may include
     /// `?api-version=…` for Azure).
     #[serde(default)]
@@ -254,17 +250,6 @@ pub struct TestResult {
     pub reason: Option<serde_json::Value>,
     #[serde(default)]
     pub hint: Option<String>,
-}
-
-/// Common error envelope nested under `reason` on most failures.
-#[derive(Clone, Debug, Deserialize)]
-pub struct ErrorEnvelope {
-    #[serde(default)]
-    pub error: String,
-    #[serde(default)]
-    pub details: String,
-    #[serde(default)]
-    pub fix: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1534,11 +1519,8 @@ where
 fn status_view(state: &State) -> Element<'_, Message> {
     let mut col = column::with_capacity(4).spacing(8);
 
-    if let Some(err) = &state.load_error {
-        col = col.push(text::body(format!(
-            "{}: {err}",
-            crate::fl!("agent-status-load-error")
-        )));
+    if state.load_error.is_some() {
+        col = col.push(text::body(crate::fl!("agent-status-load-error")));
     }
 
     if let Some(status) = &state.status {
@@ -1563,28 +1545,6 @@ fn status_view(state: &State) -> Element<'_, Message> {
             )));
         }
         col = col.push(row);
-
-        if let Some(reason) = &status.reason {
-            let mut why = String::new();
-            if !reason.error.is_empty() {
-                why.push_str(&reason.error);
-            }
-            if !reason.details.is_empty() {
-                if !why.is_empty() {
-                    why.push_str(": ");
-                }
-                why.push_str(&reason.details);
-            }
-            if !why.is_empty() {
-                col = col.push(text::caption(why));
-            }
-        }
-        if let Some(path) = &status.config_path {
-            col = col.push(text::caption(format!(
-                "{}: {path}",
-                crate::fl!("agent-config-path")
-            )));
-        }
     } else if state.load_error.is_none() {
         col = col.push(text::body(crate::fl!("agent-status-loading")));
     }

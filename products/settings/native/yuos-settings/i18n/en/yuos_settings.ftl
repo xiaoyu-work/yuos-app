@@ -1179,7 +1179,6 @@ agent-status-not-ready = Not configured
 agent-status-loading = Loading current configuration…
 agent-status-load-error = Could not read current configuration
 
-agent-config-path = Config file
 agent-providers-loading = Loading provider list…
 agent-providers-empty = No providers are available in this build.
 
