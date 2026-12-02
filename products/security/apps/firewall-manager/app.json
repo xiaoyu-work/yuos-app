@@ -9,6 +9,9 @@
   },
   "icon": "🧱",
   "runtime": "python",
+  "permissions": [
+    "network"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +26,6 @@
         "summary": {
           "en": "Inspect managed firewall state"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "firewall"
-              }
-            },
-            "why": {
-              "en": "Read Yu OS's dedicated nftables table and detect drift."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -99,21 +87,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "net.firewall",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Add one validated allow or deny rule to the managed nftables table."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -134,21 +107,6 @@
             "name": "rule_id",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.firewall",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Delete one exact managed firewall rule."
-            }
           }
         ],
         "effects": [
@@ -175,21 +133,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.firewall",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Remove every rule from Yu OS's dedicated table."
-            }
           }
         ],
         "effects": [
@@ -220,21 +163,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.firewall",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Restore the exact previous managed state if no newer revision exists."
-            }
           }
         ],
         "effects": [

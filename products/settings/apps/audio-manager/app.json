@@ -9,6 +9,9 @@
   },
   "icon": "🔊",
   "runtime": "python",
+  "permissions": [
+    "microphone"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +26,6 @@
         "summary": {
           "en": "Inspect PipeWire audio state"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audio"
-              }
-            },
-            "why": {
-              "en": "Read audio devices, nodes, streams, defaults, and volume state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -60,21 +48,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "device.audio",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "output"
-              }
-            },
-            "why": {
-              "en": "Change speaker or headphone volume."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -95,21 +68,6 @@
             "name": "percent",
             "kind": "integer",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.microphone",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "input"
-              }
-            },
-            "why": {
-              "en": "Change microphone input volume."
-            }
           }
         ],
         "effects": [
@@ -139,21 +97,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "device.audio",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "output"
-              }
-            },
-            "why": {
-              "en": "Change speaker or headphone mute state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -181,21 +124,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "device.microphone",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "input"
-              }
-            },
-            "why": {
-              "en": "Change microphone mute state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -218,21 +146,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "device.media-route",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "pipewire"
-              }
-            },
-            "why": {
-              "en": "Change a default target in the PipeWire media graph."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -253,21 +166,6 @@
             "name": "node_id",
             "kind": "integer",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.media-route",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "pipewire"
-              }
-            },
-            "why": {
-              "en": "Change a default target in the PipeWire media graph."
-            }
           }
         ],
         "effects": [
@@ -297,21 +195,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "device.media-route",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "pipewire"
-              }
-            },
-            "why": {
-              "en": "Change a route in the PipeWire media graph."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -339,21 +222,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "device.media-route",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "pipewire"
-              }
-            },
-            "why": {
-              "en": "Change a route in the PipeWire media graph."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -379,21 +247,6 @@
             "name": "profile_index",
             "kind": "integer",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.media-route",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "pipewire"
-              }
-            },
-            "why": {
-              "en": "Change a device profile in the PipeWire media graph."
-            }
           }
         ],
         "effects": [

@@ -6,7 +6,6 @@ import os
 import platform
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 def _run(argv: list[str]) -> str:
@@ -98,5 +97,5 @@ COMMANDS = {
 
 
 def inspect(command):
-    policy.require("sys.observe", name="hardware")
+    pass
     return {command: COMMANDS[command]()}

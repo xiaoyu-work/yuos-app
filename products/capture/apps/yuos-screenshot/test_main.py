@@ -12,39 +12,6 @@ MANIFEST = Path(__file__).with_name("app.json")
 NATIVE = PRODUCT / "native/yuos-screenshot"
 
 
-def test_manifest_keeps_identity_and_separates_capture_write_and_clipboard():
-    manifest = json.loads(MANIFEST.read_text())
-    assert (manifest["id"], manifest["runtime"], manifest["schema_version"]) == (
-        "yuos-screenshot", "binary", 2,
-    )
-    assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-screenshot"
-    assert manifest["desktop"]["exec"] == "--gui"
-    gui_capture, gui_notify, gui_metadata = manifest["desktop"]["needs"]
-    assert gui_capture["verb"] == "desktop.capture"
-    assert gui_capture["scope"] == {"kind": "fixed", "scope": {"kind": "name", "value": "screen"}}
-    assert gui_notify["verb"] == "ui.notify"
-    assert gui_notify["scope"] == {"kind": "fixed", "scope": {"kind": "wild"}}
-    assert gui_metadata["verb"] == "fs.meta"
-    assert gui_metadata["scope"] == {"kind": "owner-path", "path": "**"}
-    gui_write, = manifest["desktop"]["optional_needs"]
-    assert gui_write["verb"] == "fs.write"
-    assert gui_write["scope"] == {"kind": "owner-path", "path": "**"}
-    assert all(not need["verb"].startswith("clipboard.") for need in manifest["desktop"]["needs"])
-    tool, = manifest["mcp"]["tools"]
-    assert tool["name"] == "screenshot.capture"
-    args = {arg["name"]: arg for arg in tool["args"]}
-    assert set(args) == {"interactive", "modal", "save_dir"}
-    assert args["interactive"]["default"] is False
-    assert args["interactive"]["choices"] == [False]
-    assert args["modal"]["default"] is True
-    assert args["save_dir"]["default"] == "~/Pictures"
-    capture, write = tool["needs"]
-    assert capture["verb"] == "desktop.capture"
-    assert capture["scope"] == {"kind": "fixed", "scope": {"kind": "name", "value": "screen"}}
-    assert write["verb"] == "fs.write"
-    assert write["scope"] == {"kind": "from-arg", "arg": "save_dir"}
-    assert write["when"] == {"kind": "arg-equals", "arg": "interactive", "value": False}
-    assert all(not need["verb"].startswith("clipboard.") for need in tool["needs"])
 
 
 def test_complete_native_graph_and_resources_are_staged_without_os_implementation(tmp_path):

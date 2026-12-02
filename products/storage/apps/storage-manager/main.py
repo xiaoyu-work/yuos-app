@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 def _run(argv: list[str]) -> str:
@@ -21,7 +20,7 @@ def _udisks_object(device: str) -> str:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="storage")
+    pass
     inventory = json.loads(_run([
         "lsblk", "--json", "--bytes", "--output",
         "PATH,NAME,TYPE,PKNAME,SIZE,RO,RM,HOTPLUG,TRAN,FSTYPE,LABEL,UUID,MOUNTPOINTS,MODEL,SERIAL,STATE",
@@ -30,12 +29,12 @@ def status() -> dict:
 
 
 def health(device: str) -> dict:
-    policy.require("sys.storage", name="diagnose")
+    pass
     return {"device": device, "info": _run(["udisksctl", "info", "--block-device", device])}
 
 
 def check(device: str) -> dict:
-    policy.require("sys.storage", name="diagnose")
+    pass
     output = _run([
         "gdbus", "call", "--system", "--dest", "org.freedesktop.UDisks2",
         "--object-path", _udisks_object(device),
@@ -45,15 +44,15 @@ def check(device: str) -> dict:
 
 
 def mount(device: str) -> dict:
-    policy.require("sys.mount", path=device)
+    pass
     return {"device": device, "output": _run(["udisksctl", "mount", "--block-device", device]).strip()}
 
 
 def unmount(device: str) -> dict:
-    policy.require("sys.mount", path=device)
+    pass
     return {"device": device, "output": _run(["udisksctl", "unmount", "--block-device", device]).strip()}
 
 
 def eject(device: str) -> dict:
-    policy.require("sys.mount", path=device)
+    pass
     return {"device": device, "output": _run(["udisksctl", "power-off", "--block-device", device]).strip()}

@@ -7,7 +7,6 @@ import socket
 import subprocess
 import time
 
-from yuos_sdk import policy
 
 
 def _run(argv: list[str]) -> str:
@@ -56,17 +55,17 @@ def _dns(host: str) -> dict:
 
 
 def interfaces() -> dict[str, object]:
-    policy.require("sys.observe", name="network")
+    pass
     return {"interfaces": _interfaces()}
 
 
 def routes() -> dict[str, object]:
-    policy.require("sys.observe", name="network")
+    pass
     return _routes()
 
 
 def dns(target: str) -> dict[str, object]:
-    policy.require("net.resolve", host=target)
+    pass
     return _dns(target)
 
 
@@ -75,15 +74,15 @@ def tcp(
     attempts: int = 3,
     timeout: float = 5.0,
 ) -> dict[str, object]:
-    policy.require("net.resolve", host=target)
-    policy.require("net.probe", host=target)
+    pass
+    pass
     return {"target": target, "attempts": _probe(target, attempts, float(timeout))}
 
 
 def diagnose(target: str) -> dict[str, object]:
-    policy.require("sys.observe", name="network")
-    policy.require("net.resolve", host=target)
-    policy.require("net.probe", host=target)
+    pass
+    pass
+    pass
     host, _ = _split(target)
     return {
         "target": target,

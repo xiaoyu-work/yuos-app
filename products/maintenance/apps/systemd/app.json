@@ -9,6 +9,7 @@
   },
   "icon": "🛠",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -29,18 +30,6 @@
             "kind": "name",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Read the unit's load, active, sub-state, and enablement state."
-            }
           }
         ],
         "effects": [
@@ -67,18 +56,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Start this native system service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -101,18 +78,6 @@
             "kind": "name",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Stop this native system service."
-            }
           }
         ],
         "effects": [
@@ -139,18 +104,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Restart this native system service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -173,18 +126,6 @@
             "kind": "name",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Ask this service to reload its configuration."
-            }
           }
         ],
         "effects": [
@@ -211,18 +152,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Enable this unit for future boots."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -245,18 +174,6 @@
             "kind": "name",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.service",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "unit"
-            },
-            "why": {
-              "en": "Disable this unit for future boots."
-            }
           }
         ],
         "effects": [

@@ -8,6 +8,10 @@
     "en": "Generic outbound webhook gateway. POSTs JSON or text to any configured URL with optional bearer, basic, API-key, or HMAC-SHA256 authentication."
   },
   "runtime": "python",
+  "permissions": [
+    "memory",
+    "network"
+  ],
   "operations": {
     "send": {
       "label": {
@@ -58,56 +62,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Connect to the remote gateway service to perform the send operation."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/webhook_default_url"
-            }
-          },
-          "why": {
-            "en": "Read the configured webhook_default_url secret required by this gateway."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/webhook_default_secret"
-            }
-          },
-          "why": {
-            "en": "Read the configured webhook_default_secret secret required by this gateway."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "gateway-webhook"
-            }
-          },
-          "why": {
-            "en": "Remember the successful send so the agent can recall it later."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -130,34 +84,6 @@
         "en": "Show gateway configuration and status"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/webhook_default_url"
-            }
-          },
-          "why": {
-            "en": "Read the configured webhook_default_url secret required by this gateway."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/webhook_default_secret"
-            }
-          },
-          "why": {
-            "en": "Read the configured webhook_default_secret secret required by this gateway."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -221,56 +147,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Connect to the remote gateway service to perform the send operation."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/webhook_default_url"
-              }
-            },
-            "why": {
-              "en": "Read the configured webhook_default_url secret required by this gateway."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/webhook_default_secret"
-              }
-            },
-            "why": {
-              "en": "Read the configured webhook_default_secret secret required by this gateway."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "gateway-webhook"
-              }
-            },
-            "why": {
-              "en": "Remember the successful send so the agent can recall it later."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -293,34 +169,6 @@
         "summary": {
           "en": "Show gateway configuration and status"
         },
-        "needs": [
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/webhook_default_url"
-              }
-            },
-            "why": {
-              "en": "Read the configured webhook_default_url secret required by this gateway."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/webhook_default_secret"
-              }
-            },
-            "why": {
-              "en": "Read the configured webhook_default_secret secret required by this gateway."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

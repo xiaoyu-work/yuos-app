@@ -10,6 +10,7 @@
   },
   "icon": "🔑",
   "runtime": "python",
+  "permissions": [],
   "objects": {
     "entry": {
       "label": {
@@ -49,18 +50,6 @@
             "kind": "name",
             "required": true
           }
-        ],
-        "needs": [
-          {
-            "verb": "data.kv.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "key"
-            },
-            "why": {
-              "en": "Read the value stored under the named key."
-            }
-          }
         ]
       },
       {
@@ -89,18 +78,6 @@
             "kind": "text",
             "required": true
           }
-        ],
-        "needs": [
-          {
-            "verb": "data.kv.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "key"
-            },
-            "why": {
-              "en": "Store the value you provided under the named key."
-            }
-          }
         ]
       },
       {
@@ -124,18 +101,6 @@
             "kind": "name",
             "required": true
           }
-        ],
-        "needs": [
-          {
-            "verb": "data.kv.delete",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "key"
-            },
-            "why": {
-              "en": "Remove the named key from the store."
-            }
-          }
         ]
       },
       {
@@ -149,20 +114,6 @@
             "kind": "text",
             "required": false,
             "default": "*"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.kv.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "wild"
-              }
-            },
-            "why": {
-              "en": "Scan every key in the store to filter by the pattern."
-            }
           }
         ],
         "effects": [
@@ -180,20 +131,6 @@
         "summary": {
           "en": "Return every key/value pair in the store."
         },
-        "needs": [
-          {
-            "verb": "data.kv.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "wild"
-              }
-            },
-            "why": {
-              "en": "Read every key and value in the store."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

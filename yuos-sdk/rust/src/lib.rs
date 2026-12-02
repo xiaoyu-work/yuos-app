@@ -66,13 +66,11 @@ pub mod ask_yu;
 pub mod channels;
 pub mod envelope;
 pub mod events;
-pub mod files;
 pub mod generated;
 pub mod gui;
 pub mod manifest;
 pub mod mcp;
 pub mod objects;
-pub mod policy;
 pub mod tools;
 
 pub use objects::ObjectRefError;

@@ -9,6 +9,7 @@
   },
   "icon": "🛟",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "Inspect snapshot support"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "system-snapshots"
-              }
-            },
-            "why": {
-              "en": "Detect the root filesystem and available snapshot backend."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -53,21 +39,6 @@
         "summary": {
           "en": "List system recovery points"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "system-snapshots"
-              }
-            },
-            "why": {
-              "en": "Read Yu OS-managed snapshot metadata."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -90,17 +61,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.snapshot",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Capture the current root filesystem state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -121,17 +81,6 @@
             "name": "id",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.snapshot",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Delete this managed recovery point."
-            }
           }
         ],
         "effects": [
@@ -164,17 +113,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.snapshot",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Schedule the root filesystem to return to this recovery point."
-            }
           }
         ],
         "effects": [

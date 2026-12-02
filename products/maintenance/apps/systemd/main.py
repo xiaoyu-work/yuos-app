@@ -2,7 +2,6 @@
 
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 STATUS_PROPERTIES = (
@@ -26,11 +25,11 @@ def _show(unit: str) -> dict:
 
 
 def status(unit: str) -> dict:
-    policy.require("sys.observe", name=unit)
+    pass
     return _show(unit)
 
 
 def control(action: str, unit: str) -> dict:
-    policy.require("sys.service", name=unit)
+    pass
     _systemctl(action, "--", unit)
     return {"action": action, "unit": unit, "status": _show(unit)}

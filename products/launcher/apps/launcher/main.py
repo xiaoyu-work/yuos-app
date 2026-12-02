@@ -17,7 +17,6 @@ from typing import TypeVar
 
 from yuos_sdk.atomic import atomic_write_bytes  # noqa: E402
 
-from yuos_sdk import policy  # noqa: E402
 from yuos_sdk.app import data_dir  # noqa: E402
 
 
@@ -201,7 +200,7 @@ def _scan_apps(
         if not os.path.isdir(root):
             continue
         if gate:
-            policy.require("fs.read", path=root + "/")
+            pass
         for dirpath, _dirs, files in os.walk(root):
             for filename in files:
                 if not filename.endswith(".desktop"):
@@ -585,8 +584,8 @@ def _open_validated(
         raise FileNotFoundError(f"no installed app with AppID `{app_id}`")
 
     for local_path in paths:
-        policy.require("fs.read", path=local_path)
-    policy.require("desktop.launch", name=app_id)
+        pass
+    pass
     _gio_launch(_entry_text(entry, "path"), uris)
     launched_at = _now_iso()
     record: dict[str, object] = {
@@ -613,7 +612,7 @@ def recent(limit: int = DEFAULT_RECENT_LIMIT) -> dict[str, object]:
 
 def is_running(app_id: str) -> dict[str, object]:
     app_id = _validate_app_id(app_id)
-    policy.require("proc.observe", wild=True)
+    pass
 
     entry = _find_entry(app_id)
     if entry is None:

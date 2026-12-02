@@ -3,7 +3,6 @@
 import os
 import subprocess
 
-from yuos_sdk import policy
 
 
 def _run(*argv: str) -> str:
@@ -21,7 +20,7 @@ def _run(*argv: str) -> str:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="printing")
+    pass
     printers = [
         {"name": line.split()[1], "state": line.split(None, 2)[2].strip()}
         for line in _run("lpstat", "-p").splitlines()
@@ -35,7 +34,7 @@ def status() -> dict:
 
 
 def capabilities(printer: str) -> dict:
-    policy.require("sys.observe", name="printing")
+    pass
     options = {}
     for line in _run("lpoptions", "-p", printer, "-l").splitlines():
         key, _, values = line.partition(":")
@@ -52,7 +51,7 @@ def capabilities(printer: str) -> dict:
 
 
 def jobs(printer: str | None = None) -> dict:
-    policy.require("device.printer", name="observe")
+    pass
     argv = ["lpstat", "-o"] + ([printer] if printer is not None else [])
     entries = []
     for line in _run(*argv).splitlines():
@@ -77,8 +76,8 @@ def print_document(
     title: str | None = None,
     media: str | None = None,
 ) -> dict:
-    policy.require("device.printer", name="print")
-    policy.require("fs.read", path=source)
+    pass
+    pass
     argv = ["lp", "-d", printer, "-n", str(copies)]
     if title is not None:
         argv.extend(["-t", title])
@@ -92,6 +91,6 @@ def print_document(
 
 
 def cancel(job_id: str, confirm: bool) -> dict:
-    policy.require("device.printer", name="control")
+    pass
     _run("cancel", job_id)
     return {"job_id": job_id, "cancelled": True}

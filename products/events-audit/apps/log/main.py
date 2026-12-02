@@ -12,7 +12,6 @@ import os
 import re
 from datetime import datetime, timezone
 
-from yuos_sdk import policy
 from yuos_sdk.app import data_dir
 
 DATA_DIR = os.environ.get("YUOS_DATA_DIR") or str(data_dir())
@@ -85,7 +84,7 @@ def write(message: str, level: str = "info") -> dict[str, object]:
     """Append one manual log entry."""
     message = _validate_text(message, "message")
     level = _validate_choice(level, "level", VALID_LEVELS)
-    policy.require("data.log.write", wild=True)
+    pass
 
     entry = {
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -111,7 +110,7 @@ def read(
     app = _validate_app(app)
     if status is not None:
         status = _validate_choice(status, "status", VALID_STATUSES)
-    policy.require("data.log.read", wild=True)
+    pass
     entries = _read_entries()
 
     if app is not None:
@@ -128,7 +127,7 @@ def read(
 def tail(n: int = 10) -> dict[str, object]:
     """Return the final N log entries in chronological order."""
     n = _validate_count(n, "n")
-    policy.require("data.log.read", wild=True)
+    pass
     entries = _read_entries()
     return {"entries": entries[-n:]}
 
@@ -142,7 +141,7 @@ def search(
     query = _validate_text(query, "query")
     limit = _validate_count(limit, "limit")
     app = _validate_app(app)
-    policy.require("data.log.read", wild=True)
+    pass
     entries = _read_entries()
 
     if app is not None:

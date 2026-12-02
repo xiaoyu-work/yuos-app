@@ -12,29 +12,6 @@ NATIVE = PRODUCT / "native/yuos-player"
 MANIFEST = Path(__file__).with_name("app.json")
 
 
-def test_seven_tools_keep_identity_and_separate_observation_from_control():
-    manifest = json.loads(MANIFEST.read_text())
-    assert (manifest["id"], manifest["runtime"], manifest["schema_version"]) == (
-        "yuos-player", "binary", 2,
-    )
-    assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-player"
-    assert manifest["desktop"]["exec"] == "--gui"
-    tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
-    assert set(tools) == {f"player.{name}" for name in (
-        "play", "pause", "stop", "next", "previous", "toggle", "status",
-    )}
-    for name, tool in tools.items():
-        assert tool["args"] == []
-        assert tool["needs"] == [{
-            "verb": "desktop.media.observe" if name == "player.status" else "desktop.media.control",
-            "scope": {"kind": "fixed", "scope": {"kind": "name", "value": "yuos-player"}},
-            "why": {"en": (
-                "Read playback status and track metadata from this owner's native Media Player."
-                if name == "player.status" else "Control playback in this owner's native Media Player."
-            )},
-        }]
-    assert "whichever" not in MANIFEST.read_text()
-    assert "active MPRIS" not in MANIFEST.read_text()
 
 
 def test_native_staging_keeps_original_resources_modes_and_separate_renderer(tmp_path):

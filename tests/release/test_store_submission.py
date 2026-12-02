@@ -36,36 +36,16 @@ def _pack_submission_deb(
             "version": version,
             "name": {"en": "Hello Notes"},
             "runtime": "python",
+            "permissions": ["files", "microphone", "ai"],
             "operations": {
                 "save": {
                     "label": {"en": "Save note"},
                     "args": [{"name": "path", "kind": "path", "binding": "positional", "required": True}],
-                    "needs": [
-                        {
-                            "verb": "fs.write",
-                            "scope": {"kind": "from-arg", "arg": "path"},
-                            "why": {"en": "Write your selected note file."},
-                        }
-                    ],
                 }
             },
             "desktop": {
                 "entry": "main.py",
                 "exec": "--gui",
-                "needs": [
-                    {
-                        "verb": "ui.window",
-                        "scope": {"kind": "wild"},
-                        "why": {"en": "Open the notes window."},
-                    }
-                ],
-                "optional_needs": [
-                    {
-                        "verb": "device.microphone",
-                        "scope": {"kind": "wild"},
-                        "why": {"en": "Record voice notes when requested."},
-                    }
-                ],
             },
             "mcp": {
                 "entry": "server.py",
@@ -75,13 +55,6 @@ def _pack_submission_deb(
                         "name": f"{app_id}.summarize",
                         "summary": {"en": "Summarize notes"},
                         "args": [{"name": "text", "kind": "text", "required": True}],
-                        "needs": [
-                            {
-                                "verb": "ai.chat",
-                                "scope": {"kind": "wild"},
-                                "why": {"en": "Summarize note content with the user's configured model."},
-                            }
-                        ],
                     }
                 ],
             },
@@ -180,44 +153,31 @@ def test_review_valid_deb_categorizes_app_and_flags_system_permissions(tmp_path,
     assert perms["has_system_permissions"] is False
     assert perms["system_permissions"] == []
     assert {item["verb"] for item in perms["app_permissions"]} == {
-        "fs.write",
-        "ui.window",
-        "device.microphone",
-        "ai.chat",
+        "files",
+        "microphone",
+        "ai",
     }
     categories = {item["verb"]: item["category"] for item in perms["app_permissions"]}
     assert categories == {
-        "fs.write": "privacy",
-        "ui.window": "ui",
-        "device.microphone": "device",
-        "ai.chat": "ai",
+        "files": "privacy",
+        "microphone": "device",
+        "ai": "ai",
     }
 
-    # Add a system permission (sys.package) and a developer .provenance.json and verify flagging.
+    # Add a settings-only permission (full-disk) and a developer .provenance.json and verify flagging.
     sys_manifest = {
         "schema_version": 2,
         "id": "sys-tool",
         "version": "1.2.0",
         "name": {"en": "System Helper"},
         "runtime": "python",
+        "permissions": ["files", "full-disk"],
         "mcp": {
             "entry": "server.py",
             "tools": [
                 {
                     "name": "sys-tool.inspect",
                     "summary": {"en": "Inspect packages"},
-                    "needs": [
-                        {
-                            "verb": "fs.read",
-                            "scope": {"kind": "fixed", "scope": {"kind": "path", "value": "/usr/share"}},
-                            "why": {"en": "Read shared metadata."},
-                        },
-                        {
-                            "verb": "sys.package",
-                            "scope": {"kind": "wild"},
-                            "why": {"en": "Manage system packages."},
-                        },
-                    ],
                 }
             ],
         },
@@ -232,16 +192,16 @@ def test_review_valid_deb_categorizes_app_and_flags_system_permissions(tmp_path,
     assert store_submission.main(["review", str(flagged_deb)]) == 0
     text_out = capsys.readouterr().out
     assert "[WARNING: SYSTEM PERMISSIONS REQUESTED]" in text_out
-    assert "[SYSTEM PERMISSION] sys.package" in text_out
+    assert "[SYSTEM PERMISSION] full-disk" in text_out
     assert "replace it with the Store publisher signature" in text_out
 
     assert store_submission.main(["review", str(flagged_deb), "--json"]) == 0
     flagged_report = json.loads(capsys.readouterr().out)
     assert flagged_report["submitted_provenance_present"] is True
     assert flagged_report["permissions"]["has_system_permissions"] is True
-    assert flagged_report["permissions"]["flagged_system_verbs"] == ["sys.package"]
-    assert [item["verb"] for item in flagged_report["permissions"]["app_permissions"]] == ["fs.read"]
-    assert [item["verb"] for item in flagged_report["permissions"]["system_permissions"]] == ["sys.package"]
+    assert flagged_report["permissions"]["flagged_system_verbs"] == ["full-disk"]
+    assert [item["verb"] for item in flagged_report["permissions"]["app_permissions"]] == ["files"]
+    assert [item["verb"] for item in flagged_report["permissions"]["system_permissions"]] == ["full-disk"]
 
 
 def test_review_rejects_postinst_hooks_escaping_paths_and_direct_ai_sdk_imports(tmp_path):

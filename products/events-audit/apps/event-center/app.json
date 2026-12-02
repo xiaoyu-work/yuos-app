@@ -9,6 +9,7 @@
   },
   "icon": "📡",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "Inspect event-source health"
         },
-        "needs": [
-          {
-            "verb": "sys.events",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read watcher status and active pidfd subscriptions."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -68,21 +54,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.events",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read persistent system event records, including sensitive security/process context."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -104,21 +75,6 @@
             "name": "pid",
             "kind": "integer",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.events",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Open a pidfd and emit a race-free event when the selected process exits."
-            }
           }
         ],
         "effects": [

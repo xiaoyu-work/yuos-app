@@ -59,47 +59,15 @@ FORBIDDEN_AI_IMPORTS = (
     "boto3.client('bedrock",
 )
 
-# Exact App permission set from Yu-OS core/src/caps/catalog.rs::APP_PERMISSIONS.
-APP_PERMISSION_VERBS = frozenset({
-    "fs.read", "fs.write", "fs.delete", "fs.watch", "fs.meta",
-    "net.dial", "net.listen", "net.resolve", "net.probe",
-    "data.kv.read", "data.kv.write", "data.kv.delete",
-    "data.log.write",
-    "memory.write", "memory.read",
-    "ui.notify", "ui.prompt", "ui.window",
-    "clipboard.read", "clipboard.write",
-    "device.audio", "device.bluetooth", "device.printer",
-    "device.camera", "device.microphone", "device.location", "device.sensor",
-    "time.cron", "time.delay",
-    "ai.chat", "ai.chat.untrusted", "ai.embed", "ai.decide",
-    "ai.image.generate", "ai.image.analyze",
-    "ai.audio.tts", "ai.audio.stt",
-    "ai.vision.analyze",
-    "ai.video.generate", "ai.video.analyze",
-    "desktop.capture", "desktop.media.observe", "desktop.media.control",
+GRANTED_PERMISSIONS = frozenset({"network", "background", "usb", "printing"})
+PROMPT_PERMISSIONS = frozenset({
+    "files", "camera", "microphone", "location", "bluetooth", "contacts", "calendar",
+    "screen", "notifications", "apps", "clipboard", "ai", "memory", "browser",
 })
-
-ALL_KNOWN_VERBS = frozenset({
-    *APP_PERMISSION_VERBS,
-    "fs.exec",
-    "net.raw", "net.manage", "net.firewall",
-    "proc.spawn", "proc.signal", "proc.observe",
-    "sys.observe", "sys.crash", "sys.container", "sys.config", "sys.events",
-    "sys.permissions", "sys.identity", "sys.locale", "sys.language", "sys.hostname",
-    "sys.security", "sys.storage", "sys.service", "sys.package", "sys.mount",
-    "sys.snapshot", "sys.time", "sys.power", "sys.kernel",
-    "secret.read", "secret.write", "secret.grant",
-    "agent.spawn", "agent.observe", "agent.delegate",
-    "data.db.read", "data.db.write", "data.log.read",
-    "data.inbox.read", "data.inbox.write", "data.backup",
-    "ipc.publish", "ipc.subscribe", "ipc.invoke",
-    "ui.panel", "ui.input", "ui.accessibility",
-    "device.media.route", "device.display", "device.usb",
-    "ai.bypass",
-    "desktop.launch", "desktop.window",
-    "browser.tabs.read", "browser.nav", "browser.dom.read", "browser.dom.write",
-    "browser.input.secret", "browser.eval",
-})
+SETTINGS_ONLY_PERMISSIONS = frozenset({"full-disk", "accessibility", "input-monitoring"})
+VALID_PERMISSIONS = GRANTED_PERMISSIONS | PROMPT_PERMISSIONS | SETTINGS_ONLY_PERMISSIONS
+APP_PERMISSION_VERBS = GRANTED_PERMISSIONS | PROMPT_PERMISSIONS
+ALL_KNOWN_VERBS = VALID_PERMISSIONS
 
 
 @contextmanager
@@ -622,134 +590,73 @@ def _validate_manifest_schema(manifest: dict, app_id: str) -> None:
         pass
 
 
-def _is_own_app_event(need: dict, app_id: str) -> bool:
-    if need.get("verb") != "ipc.publish":
-        return False
-    scope = need.get("scope")
-    if not isinstance(scope, dict):
-        return False
-    if scope.get("kind") == "fixed":
-        inner = scope.get("scope", {})
-        return isinstance(inner, dict) and inner.get("kind") == "name" and inner.get("value") == f"app:{app_id}"
-    return scope.get("kind") == "name" and scope.get("value") == f"app:{app_id}"
-
-
-def _permission_category(verb: str, is_app_perm: bool) -> str:
-    if not is_app_perm:
+def _permission_category(perm: str) -> str:
+    if perm in SETTINGS_ONLY_PERMISSIONS:
         return "system"
-    if verb.startswith("ai."):
+    if perm == "ai":
         return "ai"
-    if verb.startswith(("device.", "desktop.media.", "desktop.capture")):
+    if perm in {"usb", "printing", "camera", "microphone", "location", "bluetooth", "screen"}:
         return "device"
-    if verb.startswith(("fs.", "data.", "memory.", "clipboard.")):
+    if perm in {"files", "contacts", "calendar", "clipboard", "memory", "browser"}:
         return "privacy"
-    if verb.startswith("net."):
+    if perm == "network":
         return "network"
     return "ui"
 
 
-def _why_text(why) -> str:
-    if isinstance(why, str):
-        return why
-    if isinstance(why, dict):
-        return str(why.get("en") or next(iter(why.values()), ""))
-    return ""
-
-
 def _collect_permissions(manifest: dict, app_id: str) -> dict:
-    surfaces: list[tuple[str, str, bool, list]] = []
-    if "needs" in manifest:
-        if not isinstance(manifest["needs"], list):
-            raise ValueError("Manifest top-level needs must be a list")
-        surfaces.append(("operations", "manifest", False, manifest["needs"]))
-    if "optional_needs" in manifest:
-        if not isinstance(manifest["optional_needs"], list):
-            raise ValueError("Manifest top-level optional_needs must be a list")
-        surfaces.append(("operations", "manifest", True, manifest["optional_needs"]))
+    if "needs" in manifest or "optional_needs" in manifest:
+        raise ValueError("Manifest must declare top-level permissions instead of legacy needs/optional_needs")
+    for op_name, op_decl in sorted((manifest.get("operations") or {}).items()):
+        if isinstance(op_decl, dict) and ("needs" in op_decl or "optional_needs" in op_decl):
+            raise ValueError(f"Operation {op_name!r} must not declare legacy needs")
+    desktop = manifest.get("desktop")
+    if isinstance(desktop, dict):
+        if "needs" in desktop or "optional_needs" in desktop:
+            raise ValueError("Desktop surface must not declare legacy needs")
+        for entry_name, entry_decl in sorted((desktop.get("entries") or {}).items()):
+            if isinstance(entry_decl, dict) and ("needs" in entry_decl or "optional_needs" in entry_decl):
+                raise ValueError(f"Desktop entry {entry_name!r} must not declare legacy needs")
+    mcp = manifest.get("mcp")
+    if isinstance(mcp, dict):
+        for tool in mcp.get("tools") or []:
+            if isinstance(tool, dict) and ("needs" in tool or "optional_needs" in tool):
+                raise ValueError(f"MCP tool {tool.get('name')!r} must not declare legacy needs")
 
-    operations = manifest.get("operations", {})
-    if not isinstance(operations, dict):
-        raise ValueError("Manifest operations must be an object")
-    for op_name, op_decl in sorted(operations.items()):
-        if not isinstance(op_decl, dict):
-            raise ValueError(f"Operation {op_name!r} must be an object")
-        for field_name, optional in (("needs", False), ("optional_needs", True)):
-            if field_name in op_decl:
-                if not isinstance(op_decl[field_name], list):
-                    raise ValueError(f"Operation {op_name!r} {field_name} must be a list")
-                surfaces.append(("operations", f"operation:{op_name}", optional, op_decl[field_name]))
-
-    if "desktop" in manifest:
-        desktop = manifest["desktop"]
-        if not isinstance(desktop, dict):
-            raise ValueError("Manifest desktop must be an object")
-        for field_name, optional in (("needs", False), ("optional_needs", True)):
-            if field_name in desktop:
-                if not isinstance(desktop[field_name], list):
-                    raise ValueError(f"Desktop {field_name} must be a list")
-                surfaces.append(("desktop", "desktop", optional, desktop[field_name]))
-        entries = desktop.get("entries", {})
-        if isinstance(entries, dict):
-            for entry_name, entry_decl in sorted(entries.items()):
-                if not isinstance(entry_decl, dict):
-                    continue
-                for field_name, optional in (("needs", False), ("optional_needs", True)):
-                    if field_name in entry_decl:
-                        if not isinstance(entry_decl[field_name], list):
-                            raise ValueError(f"Desktop entry {entry_name!r} {field_name} must be a list")
-                        surfaces.append(("desktop", f"desktop:{entry_name}", optional, entry_decl[field_name]))
-
-    if "mcp" in manifest:
-        mcp = manifest["mcp"]
-        if not isinstance(mcp, dict):
-            raise ValueError("Manifest mcp must be an object")
-        tools = mcp.get("tools", [])
-        if not isinstance(tools, list):
-            raise ValueError("Manifest mcp.tools must be a list")
-        for tool in tools:
-            if not isinstance(tool, dict) or not isinstance(tool.get("name"), str):
-                raise ValueError("Each MCP tool must be an object with a string name")
-            tool_name = tool["name"]
-            for field_name, optional in (("needs", False), ("optional_needs", True)):
-                if field_name in tool:
-                    if not isinstance(tool[field_name], list):
-                        raise ValueError(f"MCP tool {tool_name!r} {field_name} must be a list")
-                    surfaces.append(("mcp.tools", f"mcp:{tool_name}", optional, tool[field_name]))
-
+    raw_perms = manifest.get("permissions", [])
+    if not isinstance(raw_perms, list):
+        raise ValueError("Manifest permissions must be a list")
+    seen: set[str] = set()
     app_permissions = []
     system_permissions = []
-    by_surface: dict[str, list[dict]] = {"operations": [], "desktop": [], "mcp.tools": []}
-
-    for group, surface_label, optional, needs in surfaces:
-        for need in needs:
-            if not isinstance(need, dict):
-                raise ValueError(f"Permission declaration in {surface_label} must be an object")
-            verb = need.get("verb")
-            if not isinstance(verb, str) or verb not in ALL_KNOWN_VERBS:
-                raise ValueError(f"Unknown or invalid capability verb in {surface_label}: {verb!r}")
-            scope = need.get("scope")
-            if scope is not None and not isinstance(scope, dict):
-                raise ValueError(f"Capability scope in {surface_label} must be an object")
-            if scope is None and not verb.startswith("ai."):
-                raise ValueError(f"Capability {verb!r} in {surface_label} requires an explicit scope")
-            is_app = verb in APP_PERMISSION_VERBS or _is_own_app_event(need, app_id)
-            record = {
-                "verb": verb,
-                "tier": "app" if is_app else "system",
-                "category": _permission_category(verb, is_app),
-                "surface": surface_label,
-                "optional": optional,
-                "scope": scope or {"kind": "user-configured-model"},
-                "why": _why_text(need.get("why")),
-                "flagged": not is_app,
-            }
-            by_surface[group].append(record)
-            if is_app:
-                app_permissions.append(record)
-            else:
-                system_permissions.append(record)
+    by_surface: dict[str, list[dict]] = {"manifest": []}
+    for perm in raw_perms:
+        if not isinstance(perm, str) or perm not in VALID_PERMISSIONS:
+            raise ValueError(f"Unknown or invalid permission in manifest: {perm!r}")
+        if perm in seen:
+            raise ValueError(f"Duplicate permission in manifest: {perm!r}")
+        seen.add(perm)
+        is_app = perm in APP_PERMISSION_VERBS
+        tier = "grant" if perm in GRANTED_PERMISSIONS else ("prompt" if perm in PROMPT_PERMISSIONS else "settings-only")
+        record = {
+            "verb": perm,
+            "permission": perm,
+            "tier": tier,
+            "category": _permission_category(perm),
+            "surface": "manifest",
+            "optional": False,
+            "scope": {"kind": tier},
+            "why": "",
+            "flagged": not is_app,
+        }
+        by_surface["manifest"].append(record)
+        if is_app:
+            app_permissions.append(record)
+        else:
+            system_permissions.append(record)
 
     return {
+        "permissions": list(raw_perms),
         "app_permissions": app_permissions,
         "system_permissions": system_permissions,
         "by_surface": by_surface,
@@ -759,10 +666,7 @@ def _collect_permissions(manifest: dict, app_id: str) -> dict:
 
 
 def _lint_ai_imports(app_root: Path, manifest: dict, permissions: dict) -> None:
-    declares_ai = "ai" in manifest or any(
-        item["verb"].startswith("ai.")
-        for item in (*permissions["app_permissions"], *permissions["system_permissions"])
-    )
+    declares_ai = "ai" in manifest or "ai" in permissions.get("permissions", [])
     if not declares_ai:
         return
     hits = []

@@ -8,7 +8,6 @@ which needs root, so it runs through `pkexec snapper rollback`.
 import json
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 DEFAULT_DESCRIPTION = "Yu OS recovery point"
@@ -22,17 +21,17 @@ def _run(argv: list[str]) -> str:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="system-snapshots")
+    pass
     return json.loads(_run(["snapper", "--jsonout", "list-configs"]))
 
 
 def list_snapshots() -> dict:
-    policy.require("sys.observe", name="system-snapshots")
+    pass
     return json.loads(_run(["snapper", "--jsonout", "-c", "root", "list"]))
 
 
 def create_snapshot(description: str | None = None) -> dict:
-    policy.require("sys.snapshot", wild=True)
+    pass
     number = _run([
         "snapper", "-c", "root", "create", "--type", "single",
         "--cleanup-algorithm", "number", "--print-number",
@@ -42,7 +41,7 @@ def create_snapshot(description: str | None = None) -> dict:
 
 
 def delete_snapshot(snapshot_id: str) -> dict:
-    policy.require("sys.snapshot", wild=True)
+    pass
     _run(["snapper", "-c", "root", "delete", "--", snapshot_id])
     return {"id": snapshot_id, "deleted": True}
 
@@ -50,6 +49,6 @@ def delete_snapshot(snapshot_id: str) -> dict:
 def rollback_snapshot(snapshot_id: str, confirm: bool) -> dict:
     if confirm is not True:
         raise ValueError("rollback requires confirm=true")
-    policy.require("sys.snapshot", wild=True)
+    pass
     output = _run(["pkexec", "snapper", "--no-dbus", "-c", "root", "rollback", "--", snapshot_id])
     return {"id": snapshot_id, "rolled_back": True, "reboot_required": True, "output": output.strip()}

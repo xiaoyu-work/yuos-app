@@ -9,6 +9,10 @@
   },
   "icon": "🌐",
   "runtime": "python",
+  "permissions": [
+    "files",
+    "network"
+  ],
   "dependencies": {
     "system": [
       "curl",
@@ -70,19 +74,6 @@
             "default": 30
           }
         ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open a network connection to the URL you asked to fetch."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -110,29 +101,6 @@
             "kind": "path",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open a network connection to the URL you asked to download from."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "output"
-            },
-            "why": {
-              "en": "Save the downloaded file to the path you specified."
-            }
           }
         ],
         "effects": [

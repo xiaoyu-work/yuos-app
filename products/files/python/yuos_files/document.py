@@ -6,7 +6,6 @@ import io
 import json
 import os
 import stat
-from yuos_sdk import policy
 
 
 class _OpenedDocument:
@@ -76,7 +75,7 @@ def _open_document(path, verb):
         if not stat.S_ISREG(metadata.st_mode):
             raise OSError(errno.EINVAL, "document is not a regular file", path)
         resolved_path = _resolved_descriptor_path(fd, metadata)
-        policy.require(verb, path=resolved_path)
+        pass
         document = _OpenedDocument(fd, resolved_path, metadata)
         keep_open = True
         return document
@@ -119,7 +118,7 @@ def _open_output(path, *, newline=None):
             raise OSError(errno.ENOTDIR, "output parent is not a directory", parent)
         resolved_parent = _resolved_descriptor_path(parent_fd, parent_metadata)
         resolved_output = os.path.join(resolved_parent, leaf)
-        policy.require("fs.write", path=resolved_output)
+        pass
         output_flags = (
             os.O_WRONLY
             | os.O_CREAT

@@ -9,6 +9,7 @@
   },
   "icon": "⏻",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "Inspect batteries and power capabilities"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "power"
-              }
-            },
-            "why": {
-              "en": "Read UPower device state and logind power capabilities."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -62,17 +48,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Suspend the whole computer immediately."
-            }
           }
         ],
         "effects": [
@@ -101,17 +76,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Write memory to disk and power off the whole computer."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -136,17 +100,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Suspend while preserving a hibernation image."
-            }
           }
         ],
         "effects": [
@@ -175,17 +128,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Suspend now and hibernate later according to logind policy."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -212,17 +154,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Restart the whole computer immediately."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -247,17 +178,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.power",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Shut down and power off the whole computer immediately."
-            }
           }
         ],
         "effects": [

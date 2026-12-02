@@ -31,7 +31,7 @@ run = main.run
 
 @contextmanager
 def _allow_policy():
-    with mock.patch.object(main.policy, "require", lambda *a, **kw: None):
+    with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require", lambda *a, **kw: None):
         yield
 
 
@@ -94,13 +94,13 @@ class PackageInstallTests(unittest.TestCase):
         self.assertFalse(_valid_package_name("../curl"))
 
     def test_need_rejects_invalid_package_before_policy_check(self):
-        with mock.patch.object(main.policy, "require") as require:
+        with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require:
             result = cmd_need(["-oDpkg::Pre-Invoke::=id"])
         self.assertIn("error", result)
         require.assert_not_called()
 
     def test_update_requires_wild_package_permission(self):
-        with mock.patch.object(main.policy, "require") as require, mock.patch.object(
+        with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require, mock.patch.object(
             main.subprocess, "run", return_value=_fake_completed()
         ):
             main.run("update", [])

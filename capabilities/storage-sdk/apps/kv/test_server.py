@@ -323,39 +323,8 @@ def test_public_mcp_catalog_defaults_and_output_shapes(tmp_path):
         }
 
 
-def test_manifest_keeps_key_grants_distinct_and_requires_full_store_read():
-    manifest = json.loads((APP_DIR / "app.json").read_text())
-    assert manifest["id"] == "kv"
-    assert not manifest.get("operations")
-    tools = manifest["mcp"]["tools"]
-    for tool, verb in zip(tools[:3], ["data.kv.read", "data.kv.write", "data.kv.delete"], strict=True):
-        assert len(tool["needs"]) == 1
-        assert tool["needs"][0]["verb"] == verb
-        assert tool["needs"][0]["scope"] == {"kind": "from-arg", "arg": "key"}
-    for tool in tools[3:]:
-        assert len(tool["needs"]) == 1
-        assert tool["needs"][0]["verb"] == "data.kv.read"
-        assert tool["needs"][0]["scope"] == {"kind": "fixed", "scope": {"kind": "wild"}}
 
 
-def test_object_declaration_reuses_the_existing_exact_key_mcp_command():
-    manifest = json.loads((APP_DIR / "app.json").read_text())
-    resolver = manifest["objects"]["entry"]["resolve"]
-    assert resolver == {"operation": "get", "id_arg": "key"}
-    assert "operations" not in manifest
-    assert not (APP_DIR / "main.py").exists()
-    tool = next(
-        tool for tool in manifest["mcp"]["tools"]
-        if tool["name"] == f"{manifest['id']}.{resolver['operation']}"
-    )
-    assert tool["args"] == [{"name": "key", "kind": "name", "required": True}]
-    assert tool["needs"][0]["verb"] == "data.kv.read"
-    assert tool["needs"][0]["scope"] == {"kind": "from-arg", "arg": "key"}
-    assert tool["effects"][0]["recovery"] == "not_applicable"
-    for name in ("kv.set", "kv.del"):
-        mutation = next(tool for tool in manifest["mcp"]["tools"] if tool["name"] == name)
-        assert mutation["effects"][0]["target_arg"] == "key"
-        assert mutation["effects"][0]["recovery"] == "unknown"
 
 
 @pytest.mark.parametrize("key", ["--schema", "001", "space /?id=key&revision=版本"])

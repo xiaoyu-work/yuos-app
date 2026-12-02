@@ -10,26 +10,12 @@
   },
   "runtime": "binary",
   "entry": "bin/yuos-store",
+  "permissions": [
+    "apps",
+    "network"
+  ],
   "desktop": {
-    "exec": "--gui",
-    "needs": [
-      {
-        "verb": "sys.observe",
-        "scope": {"kind": "fixed", "scope": {"kind": "name", "value": "packages"}},
-        "why": {
-          "en": "Browse and refresh signed software sources and check installed or upgradable packages. Refresh does not install software."
-        }
-      }
-    ],
-    "optional_needs": [
-      {
-        "verb": "sys.package",
-        "scope": {"kind": "wild"},
-        "why": {
-          "en": "Request an exact Debian or supported Flatpak package action through protected OS review. This declaration grants no package authority or all-App-stop consent."
-        }
-      }
-    ]
+    "exec": "--gui"
   },
   "mcp": {
     "entry": "bin/yuos-store",
@@ -60,17 +46,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Browse the local apt package catalog."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -87,17 +62,6 @@
           "en": "List packages that dpkg considers installed."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Enumerate installed system packages."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -120,18 +84,6 @@
             "required": true,
             "label": {
               "en": "Package name."
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "name"
-            },
-            "why": {
-              "en": "Read catalog metadata for the named package."
             }
           }
         ],
@@ -158,21 +110,6 @@
             "required": false,
             "label": {
               "en": "Optional package name to focus."
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-store"
-              }
-            },
-            "why": {
-              "en": "Open the native Yu OS Store for the user."
             }
           }
         ],

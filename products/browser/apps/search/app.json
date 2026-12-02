@@ -10,6 +10,10 @@
   },
   "icon": "🔎",
   "runtime": "python",
+  "permissions": [
+    "memory",
+    "network"
+  ],
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
@@ -46,82 +50,6 @@
             "required": false,
             "binding": "flag",
             "default": 5
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "host",
-                  "value": "www.googleapis.com"
-                },
-                "brave": {
-                  "kind": "host",
-                  "value": "api.search.brave.com"
-                }
-              }
-            },
-            "why": {
-              "en": "Call only the selected search provider's API."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "search"
-              }
-            },
-            "why": {
-              "en": "Remember the search so the agent can recall what was looked up."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "name",
-                  "value": "default/GOOGLE_SEARCH_API_KEY"
-                },
-                "brave": {
-                  "kind": "name",
-                  "value": "default/BRAVE_SEARCH_API_KEY"
-                }
-              }
-            },
-            "why": {
-              "en": "Load only the selected search provider's API key."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "name",
-                  "value": "default/GOOGLE_SEARCH_ENGINE_ID"
-                }
-              }
-            },
-            "why": {
-              "en": "Load the Google Custom Search engine id when Google is selected."
-            },
-            "when": {
-              "kind": "arg-equals",
-              "arg": "provider",
-              "value": "google"
-            }
           }
         ],
         "effects": [
@@ -169,82 +97,6 @@
             "required": false,
             "binding": "flag",
             "default": 5
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "host",
-                  "value": "www.googleapis.com"
-                },
-                "brave": {
-                  "kind": "host",
-                  "value": "api.search.brave.com"
-                }
-              }
-            },
-            "why": {
-              "en": "Call only the selected image search provider's API."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "search"
-              }
-            },
-            "why": {
-              "en": "Remember the image search so the agent can recall what was looked up."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "name",
-                  "value": "default/GOOGLE_SEARCH_API_KEY"
-                },
-                "brave": {
-                  "kind": "name",
-                  "value": "default/BRAVE_SEARCH_API_KEY"
-                }
-              }
-            },
-            "why": {
-              "en": "Load only the selected image search provider's API key."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg-map",
-              "arg": "provider",
-              "values": {
-                "google": {
-                  "kind": "name",
-                  "value": "default/GOOGLE_SEARCH_ENGINE_ID"
-                }
-              }
-            },
-            "why": {
-              "en": "Load the Google Custom Search engine id when Google is selected."
-            },
-            "when": {
-              "kind": "arg-equals",
-              "arg": "provider",
-              "value": "google"
-            }
           }
         ],
         "effects": [

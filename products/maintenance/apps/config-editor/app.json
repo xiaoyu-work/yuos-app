@@ -9,6 +9,9 @@
   },
   "icon": "📝",
   "runtime": "python",
+  "permissions": [
+    "full-disk"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -28,18 +31,6 @@
             "name": "target",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.config",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Read this exact sensitive system configuration file."
-            }
           }
         ],
         "effects": [
@@ -68,28 +59,6 @@
             "name": "source",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.config",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Select the exact system config validator and target semantics."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "source"
-            },
-            "why": {
-              "en": "Read staged replacement content without putting it in argv."
-            }
           }
         ],
         "effects": [
@@ -128,28 +97,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.config",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Atomically replace this exact system configuration file."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "source"
-            },
-            "why": {
-              "en": "Read staged replacement content from the approved source file."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -184,18 +131,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.config",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Restore the durable backup for this exact system config."
-            }
           }
         ],
         "effects": [

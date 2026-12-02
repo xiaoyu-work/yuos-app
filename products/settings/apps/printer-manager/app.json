@@ -9,6 +9,10 @@
   },
   "icon": "🖨",
   "runtime": "python",
+  "permissions": [
+    "files",
+    "printing"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +27,6 @@
         "summary": {
           "en": "List CUPS printers"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "printing"
-              }
-            },
-            "why": {
-              "en": "Read configured printer names, state, and default destination."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -58,21 +47,6 @@
             "name": "printer",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "printing"
-              }
-            },
-            "why": {
-              "en": "Read supported media, duplex, quality, and other CUPS options."
-            }
           }
         ],
         "effects": [
@@ -96,21 +70,6 @@
             "name": "printer",
             "kind": "name",
             "required": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.printer",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read job IDs, owners, sizes, and submission times."
-            }
           }
         ],
         "effects": [
@@ -171,31 +130,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "device.printer",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "print"
-              }
-            },
-            "why": {
-              "en": "Submit one bounded document to a selected printer."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "source"
-            },
-            "why": {
-              "en": "Read the exact source file through a pinned file descriptor."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -226,21 +160,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.printer",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Cancel the exact queued job after verifying its owner."
-            }
           }
         ],
         "effects": [

@@ -95,7 +95,8 @@ def test_app_installer_cannot_create_debian_metadata(tmp_path):
 def test_manifest_needs_remain_declarations_not_installed_grants(deb, name, architecture, runtime):
     manifest = json.dumps({
         "id": "example", "runtime": runtime,
-        "mcp": {"tools": [{"name": "example.read", "needs": [{"verb": "fs.read", "scope": {"kind": "wild"}}]}]},
+        "permissions": ["files"],
+        "mcp": {"tools": [{"name": "example.read", "summary": {"en": "Read"}}]},
     }).encode()
     package = deb(name, architecture=architecture, files={
         "usr/lib/yuos/apps/example/app.json": manifest,

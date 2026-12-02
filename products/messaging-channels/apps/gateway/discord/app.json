@@ -8,6 +8,11 @@
     "en": "Discord outbound client and authenticated owner-bound Activity channel through the OS service."
   },
   "runtime": "python",
+  "permissions": [
+    "background",
+    "memory",
+    "network"
+  ],
   "operations": {
     "configure": {
       "label": {
@@ -21,7 +26,6 @@
           "repeatable": true
         }
       ],
-      "needs": [],
       "effects": [
         {
           "kind": "update",
@@ -49,47 +53,6 @@
           "repeatable": true
         }
       ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "host",
-              "value": "discord.com"
-            }
-          },
-          "why": {
-            "en": "Call the Discord REST API to post the message."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/discord_bot_token"
-            }
-          },
-          "why": {
-            "en": "Load the configured Discord bot token."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "gateway-discord"
-            }
-          },
-          "why": {
-            "en": "Remember successful outbound Discord messages."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -113,21 +76,6 @@
         "en": "Show status for the OS-managed Discord channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-discord"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -143,21 +91,6 @@
         "en": "Start the OS-managed Discord channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-discord"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -173,21 +106,6 @@
         "en": "Stop the OS-managed Discord channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-discord"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -223,21 +141,6 @@
           ]
         }
       ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-discord"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -264,7 +167,6 @@
         "summary": {
           "en": "Save legacy local preferences, not owner admission"
         },
-        "needs": [],
         "args": [
           {
             "name": "settings",
@@ -288,47 +190,6 @@
         "summary": {
           "en": "Send a message through Discord"
         },
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "host",
-                "value": "discord.com"
-              }
-            },
-            "why": {
-              "en": "Call the Discord REST API to post the message."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/discord_bot_token"
-              }
-            },
-            "why": {
-              "en": "Load the configured Discord bot token."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "gateway-discord"
-              }
-            },
-            "why": {
-              "en": "Remember successful outbound Discord messages."
-            }
-          }
-        ],
         "args": [
           {
             "name": "channel_id",
@@ -365,21 +226,6 @@
         "summary": {
           "en": "Show status for the OS-managed Discord channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-discord"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -395,21 +241,6 @@
         "summary": {
           "en": "Start the OS-managed Discord channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-discord"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -425,21 +256,6 @@
         "summary": {
           "en": "Stop the OS-managed Discord channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-discord"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -455,21 +271,6 @@
         "summary": {
           "en": "Reply once to an authenticated incoming message using its owner-bound receipt"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-discord"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "args": [
           {
             "name": "event_id",

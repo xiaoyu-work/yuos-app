@@ -9,6 +9,9 @@
   },
   "icon": "📍",
   "runtime": "python",
+  "permissions": [
+    "location"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -36,17 +39,6 @@
               "street",
               "exact"
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.location",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Request geographic coordinates from the system GeoClue service."
-            }
           }
         ],
         "effects": [
@@ -77,17 +69,6 @@
               "street",
               "exact"
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.location",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Use a GeoClue fix to suggest nearby IANA timezone regions."
-            }
           }
         ],
         "effects": [

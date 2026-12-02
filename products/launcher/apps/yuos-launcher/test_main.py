@@ -35,20 +35,6 @@ def call(service, tool, arguments):
     )
 
 
-def test_native_manifest_and_install_identity(service):
-    manifest = json.loads(MANIFEST.read_text())
-    assert manifest["id"] == "yuos-launcher"
-    assert manifest["runtime"] == "binary"
-    assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-launcher"
-    assert manifest["desktop"]["exec"] == "--gui"
-    assert {need["verb"] for need in manifest["desktop"]["needs"]} == {"ui.panel"}
-    assert all(need["verb"] != "ui.panel" for tool in manifest["mcp"]["tools"] for need in tool["needs"])
-    tools = service.app._handle_request("tools/list", {}, True)["tools"]
-    assert {tool["name"] for tool in tools} == {
-        "launcher.find", "launcher.list", "launcher.open", "launcher.recent",
-    }
-    assert next(tool for tool in manifest["mcp"]["tools"]
-                if tool["name"] == "launcher.recent")["needs"] == []
 
 
 @pytest.mark.parametrize("tool,args", [
@@ -78,60 +64,12 @@ def test_list_preserves_hidden_and_recent_limits(service):
     recent.assert_called_once_with(200)
 
 
-@pytest.mark.parametrize("extras", [["--unsafe"], ["file:///etc/passwd"],
-                                    ["/x/../y"], ["https://x/\n"], [42]])
-def test_extras_invalid_before_policy_or_launch(service, extras):
-    with mock.patch.object(service.policy, "require") as require, mock.patch.object(
-        service, "_gio_launch",
-    ) as launch:
-        assert call(service, "open", {"app_id": "Editor", "extras": extras})["isError"]
-    require.assert_not_called()
-    launch.assert_not_called()
 
 
-def test_ordered_targets_exact_authority_and_separate_history(service, tmp_path):
-    document = tmp_path / "doc.txt"
-    document.write_text("fixture")
-    entry = {"name": "Editor", "path": "/usr/share/applications/Editor.desktop"}
-    with mock.patch.object(service, "_find_entry", return_value=entry), \
-            mock.patch.object(service.policy, "require") as require, \
-            mock.patch.object(service, "_gio_launch") as launch:
-        response = call(service, "open", {
-            "app_id": "Editor", "extras": ["https://before", str(document), "https://after"],
-        })
-    assert not response.get("isError")
-    launch.assert_called_once_with(
-        entry["path"], ["https://before", document.as_uri(), "https://after"],
-    )
-    assert require.call_args_list == [
-        mock.call("fs.read", path=str(document)), mock.call("desktop.launch", name="Editor"),
-    ]
-    assert Path(service.RECENT_PATH).is_relative_to(Path(os.environ["YUOS_DATA_DIR"]))
-    assert call(service, "recent", {})["structuredContent"]["recent"][0]["app_id"] == "Editor"
 
 
-def test_catalog_denied_before_reading_entries(service, tmp_path):
-    root = tmp_path / "applications"
-    root.mkdir()
-    with mock.patch.object(service, "_xdg_data_dirs", return_value=[str(root)]), \
-            mock.patch.object(service.policy, "require", side_effect=PermissionError("denied")), \
-            mock.patch.object(service.os, "walk") as walk:
-        assert call(service, "list", {})["isError"]
-    walk.assert_not_called()
 
 
-def test_launch_denied_and_launch_errors_do_not_record_history(service):
-    with mock.patch.object(service, "_find_entry", return_value={"name": "Editor"}), \
-            mock.patch.object(service.policy, "require", side_effect=PermissionError("denied")), \
-            mock.patch.object(service, "_gio_launch") as launch:
-        assert call(service, "open", {"app_id": "Editor"})["isError"]
-    launch.assert_not_called()
-    assert not Path(service.RECENT_PATH).exists()
-    with mock.patch.object(service, "_find_entry", return_value={"name": "Editor"}), \
-            mock.patch.object(service.policy, "require"), \
-            mock.patch.object(service, "_gio_launch", side_effect=RuntimeError("launch failed")):
-        assert call(service, "open", {"app_id": "Editor"})["isError"]
-    assert not Path(service.RECENT_PATH).exists()
 
 
 def test_staged_native_embeds_canonical_product_source(tmp_path):

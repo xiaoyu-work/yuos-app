@@ -9,6 +9,7 @@
   },
   "icon": "🗄️",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -35,18 +36,6 @@
             "kind": "text",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "database"
-            },
-            "why": {
-              "en": "Read rows from the database you asked to query."
-            }
           }
         ],
         "effects": [
@@ -79,18 +68,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "database"
-            },
-            "why": {
-              "en": "Modify the database you asked to execute SQL on."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -113,18 +90,6 @@
             "kind": "name",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "database"
-            },
-            "why": {
-              "en": "Read the schema of the database to list its tables."
-            }
           }
         ],
         "effects": [
@@ -157,18 +122,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "database"
-            },
-            "why": {
-              "en": "Read the schema of the named table from the database."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -185,17 +138,6 @@
         "summary": {
           "en": "List available databases"
         },
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Enumerate every database stored on this machine."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

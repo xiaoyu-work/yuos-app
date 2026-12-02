@@ -3,7 +3,6 @@
 import json
 import subprocess
 
-from yuos_sdk import policy
 
 
 CODECS = {"png": "png", "jpeg": "mjpeg"}
@@ -32,7 +31,7 @@ def _cameras() -> list[dict]:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="camera")
+    pass
     return {"cameras": _cameras()}
 
 
@@ -44,8 +43,8 @@ def capture(
     width: int = 1280,
     height: int = 720,
 ) -> dict:
-    policy.require("device.camera", name="capture")
-    policy.require("fs.write", path=destination)
+    pass
+    pass
     cameras = [
         camera
         for camera in _cameras()

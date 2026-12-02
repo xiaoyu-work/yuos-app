@@ -9,6 +9,9 @@
   },
   "icon": "🗄",
   "runtime": "python",
+  "permissions": [
+    "full-disk"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -33,28 +36,6 @@
             "name": "credential",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Initialize this exact mounted repository path."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Use the repository password without exposing it in argv."
-            }
           }
         ],
         "effects": [
@@ -85,28 +66,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Read snapshot metadata from this repository."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -133,28 +92,6 @@
             "name": "credential",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Read and verify repository indexes and packs."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
           }
         ],
         "effects": [
@@ -193,38 +130,6 @@
             "name": "tag",
             "kind": "name",
             "required": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Write backup data to this mounted repository."
-            }
-          },
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "source"
-            },
-            "why": {
-              "en": "Recursively read the backup tree rooted at this exact path."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
           }
         ],
         "effects": [
@@ -273,38 +178,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Read data from this repository."
-            }
-          },
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "destination"
-            },
-            "why": {
-              "en": "Write restored data below this exact empty destination."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -344,28 +217,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Delete this snapshot reference from the repository."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
           }
         ],
         "effects": [
@@ -417,28 +268,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.backup",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "repo"
-            },
-            "why": {
-              "en": "Delete expired snapshots and unreferenced data according to retention."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Unlock the repository."
-            }
           }
         ],
         "effects": [

@@ -13,16 +13,80 @@ import shlex
 import sys
 import time
 import urllib.error
+import urllib.request
 from typing import Any
 
-from yuos_sdk import atomic, channels, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import atomic, channels, credentials, memory
 
-try:
-    from yuos_sdk import policy as _yu_policy
-except ImportError:
-    _yu_policy = None
+def _http_request(method: str, url: str, *, headers=None, body=None, timeout: float = 20.0):
+    req = urllib.request.Request(url, data=body, headers=dict(headers or {}), method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.status, dict(resp.headers), resp.read()
 
-_POLICY_ERRORS = (_yu_policy.PolicyError,) if _yu_policy is not None else ()
+
+def _remember_send(platform: str, result, *, channel_id: str = "", text: str = "") -> None:
+    try:
+        if not isinstance(result, dict) or not result.get("ok"):
+            return
+        snippet = str(text or "").strip()
+        if len(snippet) > 200:
+            snippet = snippet[:199] + "…"
+        bits = [f"Sent via {platform}"]
+        if channel_id:
+            bits.append(f"to {channel_id}")
+        if snippet:
+            bits.append(f"— {snippet}")
+        memory.remember(source=f"gateway-{platform}", text=" ".join(bits), kind="event", tags=[platform, "outbound"])
+    except Exception:
+        pass
+
+
+def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
+    values = {name: "" for name in positional}
+    values.update({name: None for name in value_flags})
+    values.update({name: False for name in bool_flags})
+    positionals = []
+    options = True
+    index = 0
+    while index < len(args):
+        token = str(args[index])
+        if options and token == "--":
+            options = False
+            index += 1
+            continue
+        if options and token.startswith("--"):
+            raw = token[2:]
+            name, separator, inline = raw.partition("=")
+            if name in bool_flags:
+                if separator:
+                    normalized = inline.strip().lower()
+                    if normalized not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+                        return None, f"--{name} requires a boolean value"
+                    values[name] = normalized in {"1", "true", "yes", "on"}
+                else:
+                    values[name] = True
+                index += 1
+                continue
+            if name in value_flags:
+                if separator:
+                    values[name] = inline
+                    index += 1
+                    continue
+                if index + 1 >= len(args) or str(args[index + 1]).startswith("--"):
+                    return None, f"--{name} requires a value"
+                values[name] = str(args[index + 1])
+                index += 2
+                continue
+            return None, f"unknown flag: --{name}"
+        positionals.append(token)
+        index += 1
+    if len(positionals) > len(positional):
+        return None, f"too many positional arguments: {positionals!r}"
+    for name, value in zip(positional, positionals):
+        values[name] = value
+    return values, None
+
+
 PLATFORM = "discord"
 VERSION = "0.3.0"
 DISCORD_API = "https://discord.com/api/v10"
@@ -172,7 +236,7 @@ def _load_token() -> str:
     env_token = os.environ.get(ENV_TOKEN)
     if env_token:
         return env_token.strip()
-    token, error = safe_subprocess.safe_credential_load("discord_bot_token", timeout=10.0, yu_bin=_yu_bin())
+    token, error = credentials.load_credential("discord_bot_token", timeout=10.0, yu_bin=_yu_bin())
     if token is None:
         raise RuntimeError(error or "discord_bot_token is not configured; run `yu credential store discord_bot_token <token>`")
     return token
@@ -185,8 +249,8 @@ def _api_call(token, method, path, payload=None, *, timeout=15.0, retry_rate_lim
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json"
     try:
-        _, _, raw = safe_egress.safe_urlopen(
-            method, f"{DISCORD_API}{path}", headers=headers, body=body, timeout=timeout, verb_id="net.dial",
+        _, _, raw = _http_request(
+            method, f"{DISCORD_API}{path}", headers=headers, body=body, timeout=timeout,
         )
     except urllib.error.HTTPError as exc:
         raw_error = exc.read().decode("utf-8", errors="replace")
@@ -270,9 +334,9 @@ def _send(args):
         return {"ok": False, "platform": PLATFORM, "error": "text is required"}
     try:
         return _send_messages(_load_token(), channel_id, str(text))
-    except (RuntimeError, DiscordApiError, safe_egress.EgressBlocked, urllib.error.URLError, ValueError) as exc:
+    except (RuntimeError, DiscordApiError, urllib.error.URLError, ValueError) as exc:
         return {"ok": False, "platform": PLATFORM, "error": str(exc)}
-    except _POLICY_ERRORS as exc:
+    except PermissionError as exc:
         return {"ok": False, "platform": PLATFORM, "error": "Discord send permission denied", "denial": getattr(exc, "denial", None)}
 
 
@@ -289,7 +353,7 @@ def run(command, args):
         channel_id = str(args.get("channel_id") or "") if isinstance(args, dict) else (str(args[0]) if args else "")
         text = args.get("text", "") if isinstance(args, dict) else args[1:]
         text = " ".join(str(part) for part in text) if isinstance(text, list) else str(text)
-        gateway_memory.remember_send(PLATFORM, result, channel_id=channel_id, text=text)
+        _remember_send(PLATFORM, result, channel_id=channel_id, text=text)
         return result
     return {"ok": False, "error": f"unknown command: {command}"}
 

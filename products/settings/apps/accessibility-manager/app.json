@@ -9,6 +9,9 @@
   },
   "icon": "♿",
   "runtime": "python",
+  "permissions": [
+    "accessibility"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +26,6 @@
         "summary": {
           "en": "Inspect accessibility state"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "accessibility"
-              }
-            },
-            "why": {
-              "en": "Read COSMIC accessibility protocol and AT-SPI status."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -62,21 +50,6 @@
               "on",
               "off"
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ui.accessibility",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Change AT-SPI IsEnabled and ScreenReaderEnabled together."
-            }
           }
         ],
         "effects": [
@@ -105,21 +78,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "ui.accessibility",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Change the COSMIC compositor magnifier state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -144,21 +102,6 @@
               "on",
               "off"
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ui.accessibility",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Change COSMIC screen inversion while preserving the selected filter."
-            }
           }
         ],
         "effects": [
@@ -188,21 +131,6 @@
               "deuteranopia",
               "tritanopia"
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ui.accessibility",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Set or disable the COSMIC greyscale/daltonization filter."
-            }
           }
         ],
         "effects": [

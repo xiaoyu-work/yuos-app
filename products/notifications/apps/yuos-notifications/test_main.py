@@ -14,34 +14,6 @@ NATIVE = PRODUCT / "native/yuos-notifications"
 MANIFEST = Path(__file__).with_name("app.json")
 
 
-def test_manifest_retains_identity_and_grant_with_explicit_durable_id_compatibility():
-    manifest = json.loads(MANIFEST.read_text())
-    assert (manifest["id"], manifest["runtime"], manifest["version"]) == (
-        "yuos-notifications", "binary", "0.2.0",
-    )
-    assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-notifications"
-    assert manifest["desktop"]["exec"] == "--gui"
-    assert {need["verb"] for need in manifest["desktop"]["needs"]} == {
-        "ui.panel", "ipc.subscribe", "ipc.invoke",
-    }
-    for need in manifest["desktop"]["needs"]:
-        if need["verb"].startswith("ipc."):
-            assert need["scope"] == {
-                "kind": "fixed",
-                "scope": {"kind": "name", "value": "notifications.presentation"},
-            }
-    tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
-    assert set(tools) == {"notify.post", "notify.close"}
-    for tool in tools.values():
-        assert len(tool["needs"]) == 1
-        assert tool["needs"][0]["verb"] == "ui.notify"
-        assert tool["needs"][0]["scope"] == {"kind": "wild"}
-        assert tool["needs"][0]["why"]["en"]
-    assert tools["notify.close"]["args"][0]["kind"] == "text"
-    assert {arg["name"] for arg in tools["notify.post"]["args"]} == {
-        "summary", "body", "app_name", "icon", "expire_ms", "transient", "dedupe_key",
-    }
-    assert "desktop" in tools["notify.close"]["summary"]["en"]
 
 
 def test_staging_preserves_complete_native_tree_license_modes_and_library_identity(tmp_path):

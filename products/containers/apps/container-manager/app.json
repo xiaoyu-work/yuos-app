@@ -9,6 +9,7 @@
   },
   "icon": "📦",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "Inspect all container runtimes"
         },
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read system and user container inventories."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -73,21 +59,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read container names, images, state, ports, and identifiers."
             }
           }
         ],
@@ -131,21 +102,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read full container configuration and runtime state."
             }
           }
         ],
@@ -201,21 +157,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read potentially sensitive stdout/stderr retained for this container."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -257,21 +198,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read process state inside the selected container."
             }
           }
         ],
@@ -319,21 +245,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read CPU, memory, network, and block-I/O usage."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -375,21 +286,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "observe"
-              }
-            },
-            "why": {
-              "en": "Read namespace inode identities, capabilities, seccomp, and cgroup membership."
             }
           }
         ],
@@ -437,21 +333,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Start the selected container."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -493,21 +374,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Stop the selected container."
             }
           }
         ],
@@ -555,21 +421,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Restart the selected container."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -614,21 +465,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Freeze the selected container workload."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -670,21 +506,6 @@
               "kind": "arg-equals",
               "arg": "runtime",
               "value": "containerd"
-            }
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Resume the selected paused container."
             }
           }
         ],
@@ -745,21 +566,6 @@
             }
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Send a bounded signal to the selected container."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -811,21 +617,6 @@
               true
             ],
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.container",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Permanently remove container metadata without deleting volumes."
-            }
           }
         ],
         "effects": [

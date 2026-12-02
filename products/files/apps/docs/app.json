@@ -12,6 +12,9 @@
   },
   "icon": "🔎",
   "runtime": "python",
+  "permissions": [
+    "files"
+  ],
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
@@ -40,34 +43,6 @@
             "default": 20
           }
         ],
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "recollq"
-              }
-            },
-            "why": {
-              "en": "Run recollq to evaluate the query against the Xapian index."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "path",
-                "value": "~/.recoll/**"
-              }
-            },
-            "why": {
-              "en": "Read the local Recoll index files and config to satisfy the query."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -90,43 +65,6 @@
         "summary": {
           "en": "Run an incremental Recoll indexing pass over the configured top directories. Safe to call repeatedly; only files changed since the last run are re-indexed."
         },
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "recollindex"
-              }
-            },
-            "why": {
-              "en": "Run recollindex to walk the configured topdirs and update the Xapian index."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Read every document under the indexed top directories — Recoll walks $HOME/Documents and similar by default."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "path",
-                "value": "~/.recoll/**"
-              }
-            },
-            "why": {
-              "en": "Write the updated Xapian index files."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -149,21 +87,6 @@
         "summary": {
           "en": "Report whether a Recoll index exists, when it was last updated, and which top directories are configured."
         },
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "path",
-                "value": "~/.recoll/**"
-              }
-            },
-            "why": {
-              "en": "Read the Recoll config and index metadata under ~/.recoll."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -179,21 +102,6 @@
         "summary": {
           "en": "Create ~/.recoll/recoll.conf with a sensible topdirs default (~/Documents, ~/Desktop, ~/Downloads) if no config exists yet. Idempotent: never overwrites a user-edited config."
         },
-        "needs": [
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "path",
-                "value": "~/.recoll/**"
-              }
-            },
-            "why": {
-              "en": "Write the default ~/.recoll/recoll.conf."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",

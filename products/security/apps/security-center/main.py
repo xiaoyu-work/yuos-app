@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 def _run(argv: list[str]) -> str:
@@ -109,7 +108,7 @@ ACTIONS = {
 
 
 def _inspect(action: str) -> dict:
-    policy.require("sys.security", name="audit")
+    pass
     return ACTIONS[action]()
 
 

@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from yuos_sdk import memory, policy
+from yuos_sdk import memory
 
 
 def dispatch(request):
@@ -56,10 +56,10 @@ def dispatch(request):
 def main():
     try:
         result = dispatch(request)
-    except (policy.PolicyError, memory.MemoryError, OSError, ValueError, TypeError, KeyError) as error:
+    except (PermissionError, memory.MemoryError, OSError, ValueError, TypeError, KeyError) as error:
         print(json.dumps({
             "error": str(error),
-            "denied": isinstance(error, (policy.PermissionDenied, memory.PermissionDenied)),
+            "denied": isinstance(error, (PermissionError, memory.PermissionDenied)),
         }))
         raise SystemExit(1)
     print(json.dumps(result))

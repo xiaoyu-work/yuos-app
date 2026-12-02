@@ -15,8 +15,9 @@ import ssl
 from datetime import datetime, timezone
 from typing import Any
 
-from yuos_sdk import safe_subprocess
-from yuos_sdk import egress, smtp
+import smtplib
+import subprocess
+from yuos_sdk.env_scrub import scrub_env
 
 _DEFAULT_TIMEOUT_S = 30.0
 _SPECIAL_USE_FLAGS = {
@@ -29,27 +30,6 @@ _SPECIAL_USE_FLAGS = {
     r"\junk": "junk",
     r"\spam": "junk",
 }
-
-
-class _BrokeredIMAP4(imaplib.IMAP4):
-    """IMAP4 client that routes through yuos_sdk.egress inside a worker sandbox."""
-
-    def _create_socket(self, timeout=None):  # noqa: D401 - imaplib hook
-        if not egress.available():
-            return super()._create_socket(timeout)
-        deadline = _DEFAULT_TIMEOUT_S if timeout is None else float(timeout)
-        return egress.create_connection(self.host, self.port, deadline)
-
-
-class _BrokeredIMAP4_SSL(imaplib.IMAP4_SSL):  # noqa: N801 - mirrors imaplib
-    """IMAP4_SSL client that wraps the brokered egress stream with verifying TLS."""
-
-    def _create_socket(self, timeout=None):  # noqa: D401 - imaplib hook
-        if not egress.available():
-            return super()._create_socket(timeout)
-        deadline = _DEFAULT_TIMEOUT_S if timeout is None else float(timeout)
-        raw = egress.create_connection(self.host, self.port, deadline)
-        return self.ssl_context.wrap_socket(raw, server_hostname=self.host)
 
 
 def parse_endpoint(endpoint: str, default_port: int) -> tuple[str, int]:
@@ -184,10 +164,12 @@ def send_remote(
         if not binary:
             raise ValueError("himalaya CLI is not installed on PATH")
         acct_name = account.get("username") or account.get("name") or "default"
-        proc = safe_subprocess.run_safe(
+        proc = subprocess.run(
             [binary, "template", "send", "--account", acct_name],
-            input_bytes=msg.as_bytes(),
-            timeout_s=_DEFAULT_TIMEOUT_S,
+            input=msg.as_bytes(),
+            capture_output=True,
+            timeout=_DEFAULT_TIMEOUT_S,
+            env=scrub_env(),
         )
         if proc.returncode != 0:
             detail = proc.stderr.decode("utf-8", errors="replace").strip() or f"exit {proc.returncode}"
@@ -200,13 +182,16 @@ def send_remote(
             raise ValueError("SMTP endpoint is required for remote IMAP/SMTP sending")
         host, port = parse_endpoint(endpoint, 587)
         implicit_tls = port == 465
-        with smtp.connect(
-            host,
-            port,
-            timeout=_DEFAULT_TIMEOUT_S,
-            implicit_tls=implicit_tls,
-            starttls=not implicit_tls,
+        ctx = ssl.create_default_context()
+        with (
+            smtplib.SMTP_SSL(host, port, timeout=_DEFAULT_TIMEOUT_S, context=ctx)
+            if implicit_tls
+            else smtplib.SMTP(host, port, timeout=_DEFAULT_TIMEOUT_S)
         ) as client:
+            if not implicit_tls:
+                client.ehlo()
+                client.starttls(context=ctx)
+                client.ehlo()
             username = account.get("username") or account.get("email")
             password = account.get("password") or ""
             if username and password:
@@ -228,16 +213,14 @@ def fetch_remote_messages(
         if not binary:
             raise ValueError("himalaya CLI is not installed on PATH")
         acct_name = account.get("username") or account.get("name") or "default"
-        proc = safe_subprocess.run_safe(
+        proc = subprocess.run(
             [
                 binary, "envelope", "list",
                 "--output", "json",
                 "--account", acct_name,
                 "--folder", folder,
                 "--page-size", str(max_results),
-            ],
-            timeout_s=_DEFAULT_TIMEOUT_S,
-        )
+            ], input=None, capture_output=True, timeout=_DEFAULT_TIMEOUT_S, env=scrub_env())
         if proc.returncode != 0:
             detail = proc.stderr.decode("utf-8", errors="replace").strip() or f"exit {proc.returncode}"
             raise RuntimeError(f"himalaya list failed: {detail}")
@@ -247,16 +230,13 @@ def fetch_remote_messages(
             env_id = str(item.get("id") or "").strip()
             if not env_id:
                 continue
-            read_proc = safe_subprocess.run_safe(
-                [
+            read_proc = subprocess.run([
                     binary, "message", "read",
                     "--preview",
                     "--account", acct_name,
                     "--folder", folder,
                     env_id,
-                ],
-                timeout_s=_DEFAULT_TIMEOUT_S,
-            )
+                ], input=None, capture_output=True, timeout=_DEFAULT_TIMEOUT_S, env=scrub_env())
             body_text = read_proc.stdout.decode("utf-8", errors="replace").strip() if read_proc.returncode == 0 else ""
             sender_obj = item.get("from") or {}
             sender_str = sender_obj.get("addr", "") if isinstance(sender_obj, dict) else str(sender_obj)
@@ -286,10 +266,10 @@ def fetch_remote_messages(
     host, port = parse_endpoint(account["imap_endpoint"], 993)
     context = ssl.create_default_context()
     if port == 143:
-        client: imaplib.IMAP4 = _BrokeredIMAP4(host, port, timeout=_DEFAULT_TIMEOUT_S)
+        client: imaplib.IMAP4 = imaplib.IMAP4(host, port, timeout=_DEFAULT_TIMEOUT_S)
         client.starttls(ssl_context=context)
     else:
-        client = _BrokeredIMAP4_SSL(host, port, ssl_context=context, timeout=_DEFAULT_TIMEOUT_S)
+        client = imaplib.IMAP4_SSL(host, port, ssl_context=context, timeout=_DEFAULT_TIMEOUT_S)
     try:
         username = account.get("username") or account.get("email") or ""
         password = account.get("password") or ""
@@ -333,10 +313,10 @@ def fetch_remote_folders(account: dict[str, Any]) -> list[dict[str, Any]]:
     host, port = parse_endpoint(account["imap_endpoint"], 993)
     context = ssl.create_default_context()
     if port == 143:
-        client: imaplib.IMAP4 = _BrokeredIMAP4(host, port, timeout=_DEFAULT_TIMEOUT_S)
+        client: imaplib.IMAP4 = imaplib.IMAP4(host, port, timeout=_DEFAULT_TIMEOUT_S)
         client.starttls(ssl_context=context)
     else:
-        client = _BrokeredIMAP4_SSL(host, port, ssl_context=context, timeout=_DEFAULT_TIMEOUT_S)
+        client = imaplib.IMAP4_SSL(host, port, ssl_context=context, timeout=_DEFAULT_TIMEOUT_S)
     try:
         username = account.get("username") or account.get("email") or ""
         password = account.get("password") or ""

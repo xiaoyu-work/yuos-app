@@ -3,7 +3,6 @@
 import json
 import subprocess
 
-from yuos_sdk import policy
 from yuos_sdk.app import data_dir
 
 
@@ -72,7 +71,7 @@ def _apply_screen_shader(state: dict) -> None:
 
 
 def status():
-    policy.require("sys.observe", name="accessibility")
+    pass
     screen_reader = _run(
         "busctl", "--user", "--json=short", "get-property", *A11Y_STATUS, "ScreenReaderEnabled"
     )
@@ -85,7 +84,7 @@ def status():
 
 
 def set_toggle(toggle, state):
-    policy.require("ui.accessibility", name="control")
+    pass
     enabled = state == "on"
     if toggle == "screen-reader":
         _run(
@@ -111,6 +110,6 @@ def set_toggle(toggle, state):
 
 
 def set_filter(value):
-    policy.require("ui.accessibility", name="control")
+    pass
     _apply_screen_shader({**_state(), "filter": value})
     return {"filter": value}

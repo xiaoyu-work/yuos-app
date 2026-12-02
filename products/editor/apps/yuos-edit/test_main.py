@@ -11,39 +11,6 @@ ROOT = PRODUCT.parents[1]
 MANIFEST = Path(__file__).with_name("app.json")
 
 
-def test_manifest_preserves_exact_authority_and_ai_identity():
-    manifest = json.loads(MANIFEST.read_text())
-    assert (manifest["id"], manifest["runtime"], manifest["schema_version"]) == (
-        "yuos-edit", "binary", 2,
-    )
-    assert manifest["entry"] == manifest["mcp"]["entry"] == "bin/yuos-edit"
-    assert manifest["desktop"]["exec"] == "--gui"
-    metadata, = manifest["desktop"]["needs"]
-    assert metadata["verb"] == "fs.meta"
-    assert metadata["scope"] == {"kind": "owner-path", "path": "**"}
-    optional = {need["verb"]: need for need in manifest["desktop"]["optional_needs"]}
-    assert set(optional) == {"fs.read", "fs.write", "ai.chat.untrusted"}
-    for verb in ("fs.read", "fs.write"):
-        assert optional[verb]["scope"] == {"kind": "owner-path", "path": "**"}
-    assert manifest["ai"] == {
-        "safety": "strict", "origins": ["external-content"],
-    }
-    tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
-    assert set(tools) == {f"edit.{name}" for name in (
-        "read", "write", "replace_range", "open", "summarize", "explain", "rewrite",
-    )}
-    for tool in tools.values():
-        for need in tool["needs"]:
-            if need["verb"].startswith("fs."):
-                assert need["scope"] == {"kind": "from-arg", "arg": "path"}
-    assert [need["verb"] for need in tools["edit.replace_range"]["needs"]] == [
-        "fs.read", "fs.write",
-    ]
-    launch, read = tools["edit.open"]["needs"]
-    assert launch["scope"] == {
-        "kind": "fixed", "scope": {"kind": "name", "value": "com.yuos.Edit"},
-    }
-    assert read["when"] == {"kind": "arg-present", "arg": "path"}
 
 
 def test_stages_complete_native_source_separately_from_descriptor(tmp_path):

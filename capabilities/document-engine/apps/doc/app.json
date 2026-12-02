@@ -9,6 +9,11 @@
   },
   "icon": "📄",
   "runtime": "python",
+  "permissions": [
+    "ai",
+    "files",
+    "memory"
+  ],
   "ai": {
     "safety": "strict",
     "origins": [
@@ -25,18 +30,6 @@
           "name": "path",
           "kind": "path",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "fs.read",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "path"
-          },
-          "why": {
-            "en": "Read the contents of the file you asked to open."
-          }
         }
       ],
       "effects": [
@@ -59,18 +52,6 @@
           "name": "path",
           "kind": "path",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "fs.meta",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "path"
-          },
-          "why": {
-            "en": "Inspect the file's metadata (size, format) without reading its content."
-          }
         }
       ],
       "effects": [
@@ -101,27 +82,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "fs.read",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "path"
-          },
-          "why": {
-            "en": "Read the source document so it can be converted."
-          }
-        },
-        {
-          "verb": "fs.write",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Write the converted document to disk."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "create",
@@ -149,44 +109,6 @@
           "kind": "path",
           "required": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "fs.read",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "file"
-          },
-          "why": {
-            "en": "Read the document so its contents can be summarised."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "file"
-          }
-        },
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Send the document text to a model so it can be summarised for you."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "doc"
-            }
-          },
-          "why": {
-            "en": "Remember the document summary so the agent can recall it later."
-          }
         }
       ],
       "effects": [
@@ -225,31 +147,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "fs.read",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "file"
-          },
-          "why": {
-            "en": "Read the document so it can be explained."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "file"
-          }
-        },
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Send the content to a model so it can be explained for you."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -283,31 +180,6 @@
           "kind": "name",
           "required": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "fs.read",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "file"
-          },
-          "why": {
-            "en": "Read the document so it can be rewritten."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "file"
-          }
-        },
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Send the content to a model to be rewritten per your instruction."
-          }
         }
       ],
       "effects": [
@@ -350,18 +222,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read the contents of the file you asked to open."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -383,18 +243,6 @@
             "name": "path",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.meta",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Inspect the file's metadata (size, format) without reading its content."
-            }
           }
         ],
         "effects": [
@@ -425,27 +273,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read the source document so it can be converted."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Write the converted document to disk."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -472,44 +299,6 @@
             "name": "file",
             "kind": "path",
             "required": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "file"
-            },
-            "why": {
-              "en": "Read the document so its contents can be summarised."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "file"
-            }
-          },
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the document text to a model so it can be summarised for you."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "doc"
-              }
-            },
-            "why": {
-              "en": "Remember the document summary so the agent can recall it later."
-            }
           }
         ],
         "effects": [
@@ -547,31 +336,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "file"
-            },
-            "why": {
-              "en": "Read the document so it can be explained."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "file"
-            }
-          },
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the content to a model so it can be explained for you."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -603,31 +367,6 @@
             "name": "instruction",
             "kind": "name",
             "required": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "file"
-            },
-            "why": {
-              "en": "Read the document so it can be rewritten."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "file"
-            }
-          },
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the content to a model to be rewritten per your instruction."
-            }
           }
         ],
         "effects": [

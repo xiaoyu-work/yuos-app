@@ -9,6 +9,12 @@
   },
   "icon": "🧭",
   "runtime": "python",
+  "permissions": [
+    "ai",
+    "files",
+    "memory",
+    "network"
+  ],
   "ai": {
     "safety": "strict",
     "origins": [
@@ -72,19 +78,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "url",
-            "transform": "url-host"
-          },
-          "why": {
-            "en": "Open a network connection to the URL you asked to load."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -99,19 +92,6 @@
       "label": {
         "en": "Fetch many URLs in parallel"
       },
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "urls",
-            "transform": "url-host"
-          },
-          "why": {
-            "en": "Open network connections to each URL you asked to load."
-          }
-        }
-      ],
       "args": [
         {
           "name": "urls",
@@ -202,29 +182,6 @@
           "default": 60
         }
       ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "url",
-            "transform": "url-host"
-          },
-          "why": {
-            "en": "Open a network connection to the URL you asked to capture."
-          }
-        },
-        {
-          "verb": "fs.write",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "output"
-          },
-          "why": {
-            "en": "Save the screenshot to the path you specified."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "create",
@@ -274,19 +231,6 @@
           "default": 30
         }
       ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "url",
-            "transform": "url-host"
-          },
-          "why": {
-            "en": "POST to the URL you asked to submit data to."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -306,41 +250,6 @@
           "name": "url",
           "kind": "text",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "url",
-            "transform": "url-host"
-          },
-          "why": {
-            "en": "Open a network connection to the URL so its text can be fetched."
-          }
-        },
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Send the fetched page text to a model so it can be summarised for you."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "web"
-            }
-          },
-          "why": {
-            "en": "Remember the page summary so the agent can recall it later."
-          }
         }
       ],
       "effects": [
@@ -376,17 +285,6 @@
           "name": "payload",
           "kind": "text",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "ai.chat.untrusted",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Run the Browser App's built-in AI assistant on the current page and execute browser actions."
-          }
         }
       ],
       "effects": [
@@ -459,19 +357,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open a network connection to the URL you asked to load."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -516,19 +401,6 @@
             "kind": "name",
             "required": false,
             "default": "json"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "urls",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open network connections to each URL you asked to load."
-            }
           }
         ],
         "effects": [
@@ -582,29 +454,6 @@
             "default": 60
           }
         ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open a network connection to the URL you asked to capture."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "output"
-            },
-            "why": {
-              "en": "Save the screenshot to the path you specified."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -652,19 +501,6 @@
             "default": 30
           }
         ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "POST to the URL you asked to submit data to."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -685,41 +521,6 @@
             "name": "url",
             "kind": "text",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Open a network connection to the URL so its text can be fetched."
-            }
-          },
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the fetched page text to a model so it can be summarised for you."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "web"
-              }
-            },
-            "why": {
-              "en": "Remember the page summary so the agent can recall it later."
-            }
           }
         ],
         "effects": [
@@ -756,17 +557,6 @@
             "name": "payload",
             "kind": "text",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Run the Browser App's built-in AI assistant on the current page and execute browser actions."
-            }
           }
         ],
         "effects": [

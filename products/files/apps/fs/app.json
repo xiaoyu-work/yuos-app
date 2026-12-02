@@ -11,6 +11,9 @@
   "icon": "📁",
   "runtime": "python",
   "entry": "main.py",
+  "permissions": [
+    "files"
+  ],
   "objects": {
     "file": {
       "label": {
@@ -79,44 +82,6 @@
             "default": 3600
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read the target baseline to compute a real diff."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Persist the private App-owned proposal and review fingerprint."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -151,31 +116,6 @@
             "name": "plan",
             "kind": "name",
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Require current read authority before disclosing cached content for this target."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Read the App-owned proposal data."
-            }
           }
         ],
         "effects": [
@@ -221,67 +161,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Check that the reviewed file baseline still matches."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Apply the reviewed bytes only to the explicitly authorized target."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Read the proposal and its review fingerprint."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Durably bracket apply and record its reported outcome."
-            }
           }
         ],
         "effects": [
@@ -330,44 +209,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Require target read authority before inspecting its cached plan records."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Inspect only this target's plan lifecycle records."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "fs-change-plans"
-              }
-            },
-            "why": {
-              "en": "Remove only consumed or expired App-owned plan records."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "delete",
@@ -390,18 +231,6 @@
             "required": false,
             "binding": "positional",
             "default": "."
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read the contents of the folder you asked to list."
-            }
           }
         ],
         "effects": [
@@ -455,18 +284,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read the file you asked to open."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -508,31 +325,6 @@
             "required": true,
             "binding": "flag"
           }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Write the content you provided to that file."
-            }
-          }
         ]
       },
       {
@@ -558,31 +350,6 @@
             "required": true,
             "binding": "positional"
           }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.delete",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Remove the file you specified."
-            }
-          }
         ]
       },
       {
@@ -597,31 +364,6 @@
             "kind": "path",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Create a new folder at that path."
-            }
           }
         ],
         "effects": [
@@ -659,29 +401,6 @@
             "required": true,
             "binding": "positional"
           }
-        ],
-        "needs": [
-          {
-            "verb": "fs.meta",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read size, dates and permissions for the requested path."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path",
-              "transform": "parent"
-            },
-            "why": {
-              "en": "Read tags from the metadata sidecar next to the file."
-            }
-          }
         ]
       },
       {
@@ -703,18 +422,6 @@
             "required": false,
             "binding": "positional",
             "default": "/workspace"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Scan files under the path you specified for the search query."
-            }
           }
         ],
         "effects": [
@@ -750,53 +457,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.meta",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Verify that the tagged path is a regular file."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path",
-              "transform": "parent"
-            },
-            "why": {
-              "en": "Read the existing metadata sidecar before merging tags."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path",
-              "transform": "parent"
-            },
-            "why": {
-              "en": "Update the metadata sidecar next to the file with the new tags."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -822,21 +482,6 @@
             "required": false,
             "binding": "positional",
             "default": 10
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "path",
-                "value": "/workspace/**"
-              }
-            },
-            "why": {
-              "en": "Walk the workspace to find recently modified files."
-            }
           }
         ],
         "effects": [
@@ -869,41 +514,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.delete",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "src"
-            },
-            "why": {
-              "en": "Remove the source path after renaming it."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "dst"
-            },
-            "why": {
-              "en": "Create the renamed item at the destination path."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -933,41 +543,6 @@
             "binding": "positional"
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.delete",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "src"
-            },
-            "why": {
-              "en": "Remove the item from its source path."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "dst"
-            },
-            "why": {
-              "en": "Create the item at its destination path."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -995,41 +570,6 @@
             "kind": "path",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "src"
-            },
-            "why": {
-              "en": "Read the source file or directory tree."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "dst"
-            },
-            "why": {
-              "en": "Create the copy at the destination path."
-            }
           }
         ],
         "effects": [
@@ -1069,18 +609,6 @@
             "default": 4194304
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read binary data from the file you specified."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1109,31 +637,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:fs"
-              }
-            },
-            "why": {
-              "en": "Publish Files' owner-bound reported change or proposal event."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Write binary data to the file you specified."
-            }
           }
         ],
         "effects": [

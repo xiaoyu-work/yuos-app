@@ -1,6 +1,5 @@
 """Private adapter over the canonical Terminal command implementation."""
 
-from yuos_sdk import policy
 
 
 def dispatch(request):
@@ -27,6 +26,6 @@ def dispatch(request):
 
 try:
     print(json.dumps(dispatch(json.load(sys.stdin))))
-except (policy.PolicyError, OSError, ValueError, TypeError, KeyError) as error:
+except (PermissionError, OSError, ValueError, TypeError, KeyError) as error:
     print(json.dumps({"error": str(error)}))
     raise SystemExit(1)

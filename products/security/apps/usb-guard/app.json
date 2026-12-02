@@ -9,6 +9,9 @@
   },
   "icon": "🔌",
   "runtime": "python",
+  "permissions": [
+    "usb"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +26,6 @@
         "summary": {
           "en": "Inspect USB devices and block policy"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "usb"
-              }
-            },
-            "why": {
-              "en": "Read USB identity, authorization, block devices, and managed rules."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -83,21 +71,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "device.usb",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Change this currently connected USB device's authorization state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -128,21 +101,6 @@
               true
             ],
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.usb",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Create a vendor/product/serial udev block rule and deauthorize the device."
-            }
           }
         ],
         "effects": [
@@ -177,21 +135,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "device.usb",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Remove one exact managed block rule and reauthorize a unique connected match."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -224,21 +167,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "device.usb",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Power off whole USB disks after protected-mount and swap checks."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -269,21 +197,6 @@
               true
             ],
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.usb",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "control"
-              }
-            },
-            "why": {
-              "en": "Restore the previous persistent block policy if no newer revision exists."
-            }
           }
         ],
         "effects": [

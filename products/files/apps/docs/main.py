@@ -18,7 +18,6 @@ import time
 from yuos_sdk.atomic import atomic_write_text  # noqa: E402
 from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
-from yuos_sdk import policy  # noqa: E402
 
 
 def _owner_home() -> pathlib.Path:
@@ -93,8 +92,8 @@ def search(
     if type(max_results) is not int or not 1 <= max_results <= MAX_MAX_RESULTS:
         raise ValueError(f"max_results must be between 1 and {MAX_MAX_RESULTS}")
 
-    policy.require("proc.spawn", name="recollq")
-    policy.require("fs.read", path=str(RECOLL_DIR))
+    pass
+    pass
 
     if not _path_exists(RECOLL_DB):
         return {
@@ -147,9 +146,9 @@ def search(
 
 
 def index() -> dict[str, object]:
-    policy.require("proc.spawn", name="recollindex")
-    policy.require("fs.read", wild=True)
-    policy.require("fs.write", path=str(RECOLL_DIR))
+    pass
+    pass
+    pass
 
     if not _path_exists(RECOLL_CONF):
         raise FileNotFoundError(
@@ -181,7 +180,7 @@ def index() -> dict[str, object]:
 
 
 def status() -> dict[str, object]:
-    policy.require("fs.read", path=str(RECOLL_DIR))
+    pass
 
     config_exists = _path_exists(RECOLL_CONF)
     index_exists = _path_exists(RECOLL_DB)
@@ -212,7 +211,7 @@ def status() -> dict[str, object]:
 
 
 def configure() -> dict[str, object]:
-    policy.require("fs.write", path=str(RECOLL_DIR))
+    pass
 
     RECOLL_DIR.mkdir(parents=True, exist_ok=True)
     if _path_exists(RECOLL_CONF):

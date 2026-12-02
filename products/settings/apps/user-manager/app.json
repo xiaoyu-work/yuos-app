@@ -9,6 +9,7 @@
   },
   "icon": "👤",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "List local users and groups"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "identities"
-              }
-            },
-            "why": {
-              "en": "Read local passwd/group state without password hashes."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -78,21 +64,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Create a home-backed regular user and private primary group."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -124,21 +95,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Delete the account while deliberately retaining its home directory."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "delete",
@@ -162,21 +118,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Lock password authentication for this regular user."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -198,21 +139,6 @@
             "name": "user",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Unlock the existing password hash for this regular user."
-            }
           }
         ],
         "effects": [
@@ -243,21 +169,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Change the user's shell to one listed in /etc/shells."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -286,31 +197,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Replace the local password hash."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Read the password without placing plaintext in argv."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -332,21 +218,6 @@
             "name": "group",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Create a regular local group."
-            }
           }
         ],
         "effects": [
@@ -380,21 +251,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Delete a non-system group with no group admins/password."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "delete",
@@ -423,21 +279,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Grant this supplementary group membership."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -464,21 +305,6 @@
             "name": "group",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Remove this supplementary group membership."
-            }
           }
         ],
         "effects": [
@@ -510,21 +336,6 @@
             "choices": [
               true
             ]
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.identity",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "manage"
-              }
-            },
-            "why": {
-              "en": "Restore the previous exact identity state if no newer change exists."
-            }
           }
         ],
         "effects": [

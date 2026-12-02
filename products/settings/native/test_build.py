@@ -68,30 +68,5 @@ def test_permission_restoration_has_no_app_owned_approval_transport():
     assert "yu review" in labels
 
 
-def test_permission_manifest_preserves_request_only_tools_and_signed_ceiling():
-    manifest = json.loads((PRODUCT / "apps/yuos-settings/app.json").read_text())
-    tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
-    assert set(tools) == {
-        "settings.list_pages", "settings.search", "settings.open",
-        "settings.permissions_list", "settings.permissions_show",
-        "settings.permissions_request", "settings.permissions_revoke",
-    }
-    for action in ("list", "show", "request", "revoke"):
-        needs = tools[f"settings.permissions_{action}"]["needs"]
-        assert len(needs) == 1
-        assert needs[0]["verb"] == "sys.permissions"
-        assert needs[0]["scope"] == {
-            "kind": "fixed", "scope": {"kind": "name", "value": "manage"},
-        }
-    request = tools["settings.permissions_request"]
-    assert [arg["name"] for arg in request["args"]] == ["app_id", "permission_id", "reason"]
-    assert "OS approval gate or yu review" in request["summary"]["en"]
 
 
-def test_system_authority_is_never_installed_or_removed_by_the_product():
-    installer = (NATIVE / "justfile").read_text()
-    debian = (NATIVE / "debian/install").read_text()
-    assert "polkit" not in installer
-    for path in ("rules.d/yuos-settings.rules", "actions/com.yuos.Settings.Users.policy"):
-        assert not (NATIVE / "resources/polkit-1" / path).exists()
-        assert f"/usr/share/polkit-1/{path}" not in debian

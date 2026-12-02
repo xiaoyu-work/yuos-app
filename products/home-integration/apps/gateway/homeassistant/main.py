@@ -31,9 +31,79 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.request
 
 
-from yuos_sdk import gateway_args, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import credentials, memory
+
+def _http_request(method: str, url: str, *, headers=None, body=None, timeout: float = 20.0):
+    req = urllib.request.Request(url, data=body, headers=dict(headers or {}), method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.status, dict(resp.headers), resp.read()
+
+
+def _remember_send(platform: str, result, *, channel_id: str = "", text: str = "") -> None:
+    try:
+        if not isinstance(result, dict) or not result.get("ok"):
+            return
+        snippet = str(text or "").strip()
+        if len(snippet) > 200:
+            snippet = snippet[:199] + "…"
+        bits = [f"Sent via {platform}"]
+        if channel_id:
+            bits.append(f"to {channel_id}")
+        if snippet:
+            bits.append(f"— {snippet}")
+        memory.remember(source=f"gateway-{platform}", text=" ".join(bits), kind="event", tags=[platform, "outbound"])
+    except Exception:
+        pass
+
+
+def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
+    values = {name: "" for name in positional}
+    values.update({name: None for name in value_flags})
+    values.update({name: False for name in bool_flags})
+    positionals = []
+    options = True
+    index = 0
+    while index < len(args):
+        token = str(args[index])
+        if options and token == "--":
+            options = False
+            index += 1
+            continue
+        if options and token.startswith("--"):
+            raw = token[2:]
+            name, separator, inline = raw.partition("=")
+            if name in bool_flags:
+                if separator:
+                    normalized = inline.strip().lower()
+                    if normalized not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+                        return None, f"--{name} requires a boolean value"
+                    values[name] = normalized in {"1", "true", "yes", "on"}
+                else:
+                    values[name] = True
+                index += 1
+                continue
+            if name in value_flags:
+                if separator:
+                    values[name] = inline
+                    index += 1
+                    continue
+                if index + 1 >= len(args) or str(args[index + 1]).startswith("--"):
+                    return None, f"--{name} requires a value"
+                values[name] = str(args[index + 1])
+                index += 2
+                continue
+            return None, f"unknown flag: --{name}"
+        positionals.append(token)
+        index += 1
+    if len(positionals) > len(positional):
+        return None, f"too many positional arguments: {positionals!r}"
+    for name, value in zip(positional, positionals):
+        values[name] = value
+    return values, None
+
 
 
 PLATFORM = "homeassistant"
@@ -41,7 +111,7 @@ USER_AGENT = "YuOSHomeAssistant/0.1.0"
 
 
 def _load_credential(name: str) -> tuple[str | None, str | None]:
-    return safe_subprocess.safe_credential_load(name)
+    return credentials.load_credential(name)
 
 
 def _env_or_credential(env_var: str, cred_name: str) -> tuple[str | None, str | None]:
@@ -101,13 +171,12 @@ def _post_service(domain: str, service: str, payload: dict) -> dict:
         "Accept": "application/json",
     }
     try:
-        status, _, raw_resp = safe_egress.safe_urlopen(
+        status, _, raw_resp = _http_request(
             "POST",
             url,
             headers=headers,
             body=body,
             timeout=20,
-            verb_id="net.dial",
         )
         raw = raw_resp.decode("utf-8", errors="replace")
         try:
@@ -120,13 +189,6 @@ def _post_service(domain: str, service: str, payload: dict) -> dict:
             "service": f"{domain}.{service}",
             "status": status,
             "result": data,
-        }
-    except safe_egress.EgressBlocked as e:
-        return {
-            "ok": False,
-            "platform": PLATFORM,
-            "service": f"{domain}.{service}",
-            "error": f"egress blocked: {e}",
         }
     except urllib.error.HTTPError as e:
         try:
@@ -209,7 +271,7 @@ def _status() -> dict:
 
 def run(command: str, args):
     if isinstance(args, list) and command in ("send", "call"):
-        args, error = gateway_args.parse(
+        args, error = _parse_gateway_args(
             args,
             positional=("service", "text") if command == "send" else ("service", "json"),
             value_flags=("title",) if command == "send" else (),
@@ -228,7 +290,7 @@ def run(command: str, args):
         else:
             return {"ok": False, "error": "invalid args"}
         result = _send(service, text, title)
-        gateway_memory.remember_send(PLATFORM, result, channel_id=service, text=text)
+        _remember_send(PLATFORM, result, channel_id=service, text=text)
         return result
     if command == "call":
         service = ""

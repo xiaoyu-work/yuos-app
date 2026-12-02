@@ -11,37 +11,11 @@
   "icon": "🎵",
   "runtime": "binary",
   "entry": "bin/yuos-player",
+  "permissions": [
+    "files"
+  ],
   "desktop": {
-    "exec": "--gui",
-    "needs": [
-      {
-        "verb": "fs.meta",
-        "scope": {"kind": "owner-path", "path": "**"},
-        "why": {"en": "Browse Home media names and metadata in this player window; file content and thumbnail output need separate protected selections."}
-      },
-      {
-        "verb": "device.audio",
-        "scope": {"kind": "fixed", "scope": {"kind": "name", "value": "output"}},
-        "why": {"en": "Send playback audio to the OS-owned output-only PCM service, without microphone or raw PipeWire access."}
-      },
-      {
-        "verb": "ui.prompt",
-        "scope": {"kind": "fixed", "scope": {"kind": "wild"}},
-        "why": {"en": "Open the OS-owned human file chooser; its selected filename never grants file-content access."}
-      }
-    ],
-    "optional_needs": [
-      {
-        "verb": "fs.read",
-        "scope": {"kind": "owner-path", "path": "**"},
-        "why": {"en": "Read the media you separately select for this player window."}
-      },
-      {
-        "verb": "fs.write",
-        "scope": {"kind": "owner-path", "path": "**"},
-        "why": {"en": "Save a thumbnail through a separate protected output selection."}
-      }
-    ]
+    "exec": "--gui"
   },
   "mcp": {
     "entry": "bin/yuos-player",
@@ -54,21 +28,6 @@
           "en": "Resume playback in Media Player."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -85,21 +44,6 @@
           "en": "Pause playback in Media Player."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -116,21 +60,6 @@
           "en": "Stop Media Player playback and reset seekable tracks."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -147,21 +76,6 @@
           "en": "Skip to the next track in Media Player."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -178,21 +92,6 @@
           "en": "Return to the previous track in Media Player."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -209,21 +108,6 @@
           "en": "Toggle play and pause in Media Player."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.control",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Control playback in this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -240,21 +124,6 @@
           "en": "Read live Media Player playback status and current track metadata."
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "desktop.media.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "yuos-player"
-              }
-            },
-            "why": {
-              "en": "Read playback status and track metadata from this owner's native Media Player."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

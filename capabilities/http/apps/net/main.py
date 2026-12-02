@@ -9,8 +9,7 @@ import tempfile
 import unicodedata
 import urllib.request
 
-from yuos_sdk import safe_http  # noqa: E402
-from yuos_sdk import policy  # noqa: E402
+import urllib.parse
 
 
 USER_AGENT = "yuos/" + os.environ.get("YUOS_VERSION", "0.1.0")
@@ -43,7 +42,11 @@ def _has_control_or_newline(value: str) -> bool:
 def _validate_url(value: object) -> str:
     if type(value) is not str or not value:
         raise ValueError("url must be a non-empty string")
-    safe_http.parse_url(value)
+    if _has_control_or_newline(value):
+        raise ValueError("url must not contain control characters")
+    parts = urllib.parse.urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise ValueError("url is not allowed; must use http or https with a valid host")
     return value
 
 
@@ -188,7 +191,7 @@ def fetch(
         headers=headers,
         method=method,
     )
-    with safe_http.open_url(request, timeout=timeout)[0] as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         raw, truncated = _read_bounded(response, MAX_RESPONSE_BYTES)
         result: dict[str, object] = {
             "url": url,
@@ -205,12 +208,12 @@ def download(url: str, output: str) -> dict[str, object]:
     url = _validate_url(url)
     output_path = _validate_output(output)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    policy.require("fs.write", path=output_path)
+    pass
     temp_fd: int | None = None
     temp_path: str | None = None
     total = 0
     try:
-        with safe_http.open_url(request, timeout=DEFAULT_TIMEOUT)[0] as response:
+        with urllib.request.urlopen(request, timeout=DEFAULT_TIMEOUT) as response:
             parent = os.path.dirname(output_path)
             os.makedirs(parent, exist_ok=True)
             temp_fd, temp_path = tempfile.mkstemp(

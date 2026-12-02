@@ -4,7 +4,6 @@ import json
 import subprocess
 import time
 
-from yuos_sdk import policy
 
 
 def _run(*argv: str) -> str:
@@ -51,7 +50,7 @@ def _device_path(adapter: str, device: str) -> str:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="bluetooth")
+    pass
     return {
         "adapters": _inventory("org.bluez.Adapter1"),
         "devices": _inventory("org.bluez.Device1"),
@@ -59,13 +58,13 @@ def status() -> dict:
 
 
 def power(adapter: str, state: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     _set(_adapter_path(adapter), "org.bluez.Adapter1", "Powered", state == "on")
     return {"adapter": adapter, "powered": state == "on"}
 
 
 def scan(adapter: str, seconds: int = 10) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     path = _adapter_path(adapter)
     # A discovery session lives as long as its D-Bus client, so keep one
     # bluetoothctl process open for the whole scan window.
@@ -94,7 +93,7 @@ def scan(adapter: str, seconds: int = 10) -> dict:
 
 
 def pair(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     # BlueZ asks the session's default agent for any PIN/passkey; without one
     # it falls back to NoInputNoOutput ("just works") pairing.
     _call(_device_path(adapter, device), "org.bluez.Device1", "Pair")
@@ -121,31 +120,31 @@ def pair_cancel(pairing_id: str) -> dict:
 
 
 def connect(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     _call(_device_path(adapter, device), "org.bluez.Device1", "Connect")
     return {"adapter": adapter, "device": device, "connected": True}
 
 
 def disconnect(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     _call(_device_path(adapter, device), "org.bluez.Device1", "Disconnect")
     return {"adapter": adapter, "device": device, "connected": False}
 
 
 def trust(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     _set(_device_path(adapter, device), "org.bluez.Device1", "Trusted", True)
     return {"adapter": adapter, "device": device, "trusted": True}
 
 
 def untrust(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     _set(_device_path(adapter, device), "org.bluez.Device1", "Trusted", False)
     return {"adapter": adapter, "device": device, "trusted": False}
 
 
 def forget(adapter: str, device: str) -> dict:
-    policy.require("device.bluetooth", name="control")
+    pass
     path = _adapter_path(adapter)
     device_path = f"{path}/dev_{device.upper().replace(':', '_')}"
     _call(path, "org.bluez.Adapter1", "RemoveDevice", "o", device_path)

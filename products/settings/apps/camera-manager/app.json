@@ -9,6 +9,10 @@
   },
   "icon": "📷",
   "runtime": "python",
+  "permissions": [
+    "camera",
+    "files"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +27,6 @@
         "summary": {
           "en": "List PipeWire camera nodes"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "camera"
-              }
-            },
-            "why": {
-              "en": "Read Video/Source nodes and portal/GStreamer availability."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -91,31 +80,6 @@
             "binding": "positional",
             "required": false,
             "default": 720
-          }
-        ],
-        "needs": [
-          {
-            "verb": "device.camera",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "capture"
-              }
-            },
-            "why": {
-              "en": "Activate the selected camera only if its PipeWire serial still matches."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "destination"
-            },
-            "why": {
-              "en": "Persist the image to this exact new path without overwriting."
-            }
           }
         ],
         "effects": [

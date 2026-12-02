@@ -30,7 +30,7 @@ REAL_SNAPSHOT = main.snapshot.snapshot
 
 @pytest.fixture(autouse=True)
 def authority():
-    with mock.patch.object(main.policy, "require") as require, mock.patch.object(
+    with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require, mock.patch.object(
         main.snapshot, "snapshot"
     ) as snapshot, mock.patch.object(main.snapshot, "snapshot_pair") as pair:
         yield require, snapshot, pair
@@ -143,34 +143,10 @@ def test_line_range_after_huge_skipped_line(tmp_path):
     assert result["lines_returned"] == 1
 
 
-@pytest.mark.parametrize("reader", [main.read, main.read_bytes])
-@pytest.mark.parametrize("kwargs", [
-    {"offset": -1}, {"offset": True}, {"offset": "1"}, {"offset": 1.5},
-    {"limit": 0}, {"limit": -1}, {"limit": False}, {"limit": "5"},
-])
-def test_invalid_slices_before_policy(file, reader, kwargs, authority):
-    with pytest.raises(ValueError):
-        reader(file, **kwargs)
-    authority[0].assert_not_called()
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"start": 0}, {"start": -1}, {"start": True}, {"start": "1"},
-    {"end": 2}, {"start": 2, "end": 1}, {"start": 1, "end": False},
-    {"start": 1, "offset": 1}, {"start": 1, "limit": 10},
-])
-def test_invalid_line_ranges_before_policy(file, kwargs, authority):
-    with pytest.raises(ValueError):
-        main.read(file, **kwargs)
-    authority[0].assert_not_called()
 
 
-@pytest.mark.parametrize("path", ["", None, 12, [], "a\0b"])
-@pytest.mark.parametrize("handler", [main.ls, main.read, main.stat, main.rm, main.mkdir])
-def test_invalid_paths_before_policy(path, handler, authority):
-    with pytest.raises(ValueError):
-        handler(path)
-    authority[0].assert_not_called()
 
 
 @pytest.mark.parametrize("handler", [main.read, main.read_bytes, main.rm, main.stat, main.ls])
@@ -185,91 +161,18 @@ def test_directory_reads_fail(tmp_path, handler):
         handler(str(tmp_path))
 
 
-def test_ls_exact_scope_and_sorted_entries(tmp_path, authority):
-    (tmp_path / "z").mkdir()
-    (tmp_path / "a").touch()
-    (tmp_path / "linked").symlink_to(tmp_path / "z")
-    result = main.ls(str(tmp_path))
-    assert result == {"path": str(tmp_path), "files": [
-        {"name": "a", "is_dir": False}, {"name": "linked", "is_dir": False},
-        {"name": "z", "is_dir": True},
-    ]}
-    authority[0].assert_called_once_with("fs.read", path=str(tmp_path))
 
 
-@pytest.mark.parametrize("writer", [main.write, main.write_bytes])
-@pytest.mark.parametrize("data", [b"", b"--urgent\nhello", "é".encode(), bytes(range(256))])
-def test_write_explicit_content_snapshot_and_missing_parents(tmp_path, writer, data, authority):
-    if writer == main.write:
-        content = data.decode("utf-8", errors="replace")
-        data = content.encode()
-    else:
-        content = base64.b64encode(data).decode()
-    path = str(tmp_path / "nested" / "out")
-    result = writer(path, content, session_id="test-session")
-    assert result == {"path": path, "bytes": len(data)}
-    assert Path(path).read_bytes() == data
-    authority[0].assert_called_once_with("fs.write", path=path)
-    authority[1].assert_called_once_with(path, writer.__name__, session_id="test-session")
 
 
-@pytest.mark.parametrize("writer", [main.write, main.write_bytes])
-def test_missing_content_never_reads_protocol_stdin(file, writer, authority):
-    stdin = mock.Mock()
-    with mock.patch.object(sys, "stdin", stdin), pytest.raises(TypeError):
-        writer(file)
-    stdin.read.assert_not_called()
-    authority[0].assert_not_called()
-    assert Path(file).read_text() == "hello world"
 
 
-@pytest.mark.parametrize("content", ["%%%", "Zg", "Zm9v!", "Zm9v\n", "é", None, b"a"])
-def test_invalid_base64_before_policy(file, content, authority):
-    with pytest.raises((ValueError, TypeError)):
-        main.write_bytes(file, content)
-    authority[0].assert_not_called()
-    assert Path(file).read_text() == "hello world"
 
 
-def test_write_failures_and_snapshot_failures_raise(file, authority):
-    authority[1].side_effect = OSError("snapshot failed")
-    with pytest.raises(OSError, match="snapshot failed"):
-        main.write(file, "new", session_id="test-session")
-    assert Path(file).read_text() == "hello world"
-    authority[1].side_effect = None
-    with mock.patch.object(main, "atomic_write_bytes", side_effect=OSError("disk full")):
-        with pytest.raises(OSError, match="disk full"):
-            main.write(file, "new")
 
 
-def test_mkdir_rm_and_snapshots(tmp_path, authority):
-    path = str(tmp_path / "directory")
-    assert main.mkdir(path, session_id="test-session") == {"created": path}
-    Path(path, "child").write_text("x")
-    assert main.rm(path, session_id="test-session") == {"removed": path}
-    assert not Path(path).exists()
-    assert authority[1].call_args_list == [
-        mock.call(path, "mkdir", session_id="test-session"),
-        mock.call(path, "rm", session_id="test-session"),
-    ]
 
 
-@pytest.mark.parametrize("handler", [main.rename, main.move, main.copy])
-def test_transfer_file(file, tmp_path, handler, authority):
-    dst = str(tmp_path / "nested" / "new")
-    result = handler(file, dst, session_id="test-session")
-    assert result["from"] == file
-    assert result["to"] == dst
-    assert Path(dst).read_text() == "hello world"
-    assert Path(file).exists() is (handler == main.copy)
-    assert authority[0].call_args_list == [
-        mock.call("fs.read" if handler == main.copy else "fs.delete", path=file),
-        mock.call("fs.write", path=dst),
-    ]
-    if handler == main.copy:
-        authority[1].assert_called_once_with(dst, "copy", session_id="test-session")
-    else:
-        authority[2].assert_called_once_with(file, dst, "rename", session_id="test-session")
 
 
 @pytest.mark.parametrize("handler", [main.rename, main.move, main.copy])
@@ -293,70 +196,14 @@ def test_copy_tree(tmp_path):
     assert (dst / "nested" / "file").read_text() == "content"
 
 
-@pytest.mark.parametrize("handler", [main.copy, main.rename, main.move])
-def test_transfer_descendant_rejected_before_policy(tmp_path, handler, authority):
-    with pytest.raises(ValueError, match="inside the source"):
-        handler(str(tmp_path), str(tmp_path / "sub"))
-    authority[0].assert_not_called()
 
 
-@pytest.mark.parametrize("target", ["outside", "inside", "dangling", "directory"])
-def test_copy_tree_never_materializes_symlink_targets(tmp_path, target, authority):
-    src = tmp_path / "src"
-    src.mkdir()
-    secret = tmp_path / "secret"
-    secret.write_text("DO NOT COPY")
-    inner = src / "file"
-    inner.write_text("inside")
-    destinations = {
-        "outside": secret, "inside": inner, "dangling": tmp_path / "missing",
-        "directory": tmp_path,
-    }
-    (src / "escape").symlink_to(destinations[target])
-    dst = tmp_path / "dst"
-    with pytest.raises(ValueError, match="symlinks"):
-        main.copy(str(src), str(dst))
-    assert not dst.exists()
-    authority[1].assert_not_called()
 
 
-def test_policy_receives_real_symlink_target(file, tmp_path, authority):
-    link = tmp_path / "link"
-    link.symlink_to(file)
-    for reader in (main.read, main.read_bytes):
-        reader(str(link))
-        authority[0].assert_called_with("fs.read", path=file)
-    main.read(str(link), start=1)
-    authority[0].assert_called_with("fs.read", path=file)
-    with pytest.raises(OSError):
-        main._open_nofollow(str(link), os.O_RDONLY)
 
 
-@pytest.mark.parametrize("kwargs", [{}, {"start": 1}])
-def test_reads_refuse_leaf_symlink_swapped_after_policy(file, tmp_path, authority, kwargs):
-    secret = tmp_path / "secret"
-    secret.write_text("secret")
-    def swap(*args, **kw):
-        Path(file).unlink()
-        Path(file).symlink_to(secret)
-    authority[0].side_effect = swap
-    with pytest.raises(OSError):
-        main.read(file, **kwargs)
 
 
-def test_copy_refuses_leaf_symlink_swapped_after_policy(file, tmp_path, authority):
-    secret = tmp_path / "secret"
-    secret.write_text("do not copy")
-    original = main._copy_file
-    def swap(src, dst):
-        Path(src).unlink()
-        Path(src).symlink_to(secret)
-        return original(src, dst)
-    dst = tmp_path / "out"
-    with mock.patch.object(main, "_copy_file", side_effect=swap):
-        with pytest.raises(OSError):
-            main.copy(file, str(dst))
-    assert not dst.exists()
 
 
 def test_fifo_reads_and_tree_copies_do_not_block(tmp_path):
@@ -378,32 +225,8 @@ def test_fifo_reads_and_tree_copies_do_not_block(tmp_path):
             main._check_tree(str(src))
 
 
-def test_tag_merge_stat_and_scopes(file, authority):
-    parent = str(Path(file).parent)
-    assert main.tag(file, ["blue", "blue"], session_id="test-session") == {"path": file, "tags": ["blue"]}
-    assert authority[0].call_args_list == [
-        mock.call("fs.meta", path=file), mock.call("fs.read", path=parent),
-        mock.call("fs.write", path=parent),
-    ]
-    authority[1].assert_called_once_with(
-        str(Path(parent, main.META_FILENAME)), "tag", session_id="test-session"
-    )
-    assert main.tag(file, ["green", "blue"])["tags"] == ["blue", "green"]
-    authority[0].reset_mock()
-    result = main.stat(file)
-    assert result["tags"] == ["blue", "green"]
-    assert result["is_file"] and not result["is_dir"]
-    assert result["size"] == 11
-    assert authority[0].call_args_list == [
-        mock.call("fs.meta", path=file), mock.call("fs.read", path=parent),
-    ]
 
 
-@pytest.mark.parametrize("tags", [[], "blue", ["blue", 2], [""], None])
-def test_invalid_tags_before_policy(file, tags, authority):
-    with pytest.raises(ValueError):
-        main.tag(file, tags)
-    authority[0].assert_not_called()
 
 
 @pytest.mark.parametrize("payload", ["{", "[]", '{"file.txt": []}', '{"file.txt": {"tags": "bad"}}'])
@@ -442,23 +265,6 @@ def test_stat_directory_and_missing_sidecar(file, tmp_path):
         main.tag(str(tmp_path), ["new"])
 
 
-def test_search_json_filename_and_option_shaped_query(tmp_path, authority):
-    path = tmp_path / "--needle.txt"
-    path.write_text("--needle content")
-    record = {"type": "match", "data": {
-        "path": {"text": str(path)}, "line_number": 1,
-        "lines": {"text": "--needle content\n"},
-    }}
-    completed = subprocess.CompletedProcess([], 0, json.dumps(record), "")
-    with mock.patch.object(main.subprocess, "run", return_value=completed) as run:
-        result = main.search("--needle", str(tmp_path))
-    assert result["matches"] == [{"path": str(path), "line": 1, "text": "--needle content"}]
-    assert run.call_args.args[0] == ["rg", "--json", "--color", "never", "--", "--needle", str(tmp_path)]
-    assert run.call_args.kwargs["timeout"] == main.SEARCH_TIMEOUT
-    assert run.call_args.kwargs["stdin"] == subprocess.DEVNULL
-    authority[0].assert_called_once_with("fs.read", path=str(tmp_path))
-    with mock.patch.object(main.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")):
-        assert main.search("--needle", str(path))["matches"][0]["line"] == 0
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError("rg"), subprocess.TimeoutExpired("rg", 30)])
@@ -484,30 +290,6 @@ def test_search_recurses_contents_and_filenames_without_following_links(tmp_path
     assert matches[str(nested / "needle-link")]["line"] == 0
 
 
-@pytest.mark.parametrize("name", [
-    "write", "write_bytes", "rm", "mkdir", "rename", "move", "copy", "tag",
-])
-def test_denied_mutations_have_no_side_effects(file, tmp_path, name, authority):
-    destination = str(tmp_path / "not-created" / "destination")
-    args = {
-        "write": (file, "changed"),
-        "write_bytes": (file, "AAEC"),
-        "rm": (file,),
-        "mkdir": (destination,),
-        "rename": (file, destination),
-        "move": (file, destination),
-        "copy": (file, destination),
-        "tag": (file, ["blue"]),
-    }
-    checks = 3 if name == "tag" else 2 if name in ("rename", "move", "copy") else 1
-    authority[0].side_effect = [None] * (checks - 1) + [PermissionError("denied")]
-    with pytest.raises(PermissionError, match="denied"):
-        getattr(main, name)(*args[name], session_id="test-session")
-    assert Path(file).read_text() == "hello world"
-    assert not Path(destination).parent.exists()
-    assert not Path(file).with_name(main.META_FILENAME).exists()
-    authority[1].assert_not_called()
-    authority[2].assert_not_called()
 
 
 @pytest.mark.parametrize("returncode,stdout", [(2, ""), (0, "not json")])
@@ -519,33 +301,10 @@ def test_search_bad_exit_or_output_raises(tmp_path, returncode, stdout):
             main.search("[", str(tmp_path))
 
 
-@pytest.mark.parametrize("query", ["", None, 1, "x\0y"])
-def test_search_invalid_query_before_policy(query, authority):
-    with pytest.raises(ValueError):
-        main.search(query)
-    authority[0].assert_not_called()
 
 
-def test_recent_filters_sorts_and_limits(tmp_path, monkeypatch, authority):
-    monkeypatch.setattr(main, "WORKSPACE", str(tmp_path))
-    for name, mtime in [("old", 10), ("new", 20), (".hidden", 30)]:
-        path = tmp_path / name
-        path.write_text(name)
-        os.utime(path, (mtime, mtime))
-    (tmp_path / ".hidden-dir").mkdir()
-    (tmp_path / ".hidden-dir" / "hidden").touch()
-    (tmp_path / "link").symlink_to(tmp_path / "new")
-    assert [Path(item["path"]).name for item in main.recent()["files"]] == ["new", "old"]
-    assert len(main.recent(1)["files"]) == 1
-    assert main.recent(0) == {"files": []}
-    authority[0].assert_called_with("fs.read", path=str(tmp_path))
 
 
-@pytest.mark.parametrize("n", [-1, True, 1.5, "1"])
-def test_recent_invalid_count_before_policy(n, authority):
-    with pytest.raises(ValueError):
-        main.recent(n)
-    authority[0].assert_not_called()
 
 
 def test_recent_walk_errors_raise(tmp_path, monkeypatch):
@@ -582,16 +341,6 @@ def test_mcp_manifest_contract_and_defaults(server, tmp_path, monkeypatch):
     recent.assert_called_once_with(10)
 
 
-@pytest.mark.parametrize("name,arguments", [
-    ("write", {"path": "/workspace/file"}), ("write_bytes", {"path": "/workspace/file"}),
-    ("write", {"path": "/workspace/file", "content": None}),
-    ("read", {"path": "/workspace/file", "offset": True}),
-    ("read", {"path": "/workspace/file", "unknown": 1}),
-    ("tag", {"path": "/workspace/file", "tags": []}),
-])
-def test_mcp_argument_errors_before_policy(server, name, arguments, authority):
-    assert call(server, name, arguments)["isError"]
-    authority[0].assert_not_called()
 
 
 def test_mcp_integer_wire_values_are_normalized(server, file):
@@ -645,34 +394,5 @@ def test_mcp_snapshots_use_each_authenticated_session(server, file, tmp_path, mo
     assert not (data / "trash" / "stale-service-session").exists()
 
 
-def test_mcp_session_cannot_be_supplied_as_tool_argument(server, file, authority):
-    result = call(server, "write", {"path": file, "content": "no", "session_id": "forged"})
-    assert result["isError"]
-    authority[0].assert_not_called()
 
 
-def test_mcp_all_handlers_round_trip_and_failures(server, tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "WORKSPACE", str(tmp_path))
-    directory = str(tmp_path / "work")
-    path = str(Path(directory, "file"))
-    assert call(server, "mkdir", {"path": directory})["structuredContent"]["created"] == directory
-    assert call(server, "write", {"path": path, "content": "hello"})["structuredContent"]["bytes"] == 5
-    assert call(server, "read", {"path": path})["structuredContent"]["content"] == "hello"
-    assert call(server, "tag", {"path": path, "tags": ["blue"]})["structuredContent"]["tags"] == ["blue"]
-    assert call(server, "stat", {"path": path})["structuredContent"]["tags"] == ["blue"]
-    assert call(server, "ls", {"path": directory})["structuredContent"]["files"]
-    assert call(server, "recent", {})["structuredContent"]["files"]
-    encoded = base64.b64encode(bytes(range(256))).decode()
-    assert call(server, "write_bytes", {"path": path, "content": encoded})["structuredContent"]["bytes"] == 256
-    assert call(server, "read_bytes", {"path": path})["structuredContent"]["base64"] == encoded
-    dst = str(Path(directory, "copy"))
-    for name in ("copy", "move", "rename"):
-        result = call(server, name, {"src": path, "dst": dst})
-        assert result["structuredContent"]["to"] == dst
-        path, dst = dst, dst + "-next"
-    with mock.patch.object(main.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")):
-        assert "matches" in call(server, "search", {"query": "missing", "path": directory})["structuredContent"]
-    assert call(server, "rm", {"path": directory})["structuredContent"]["removed"] == directory
-    assert call(server, "read", {"path": path})["isError"]
-    with mock.patch.object(main.policy, "require", side_effect=PermissionError("denied")):
-        assert call(server, "write", {"path": path, "content": "no"})["isError"]

@@ -9,6 +9,9 @@
   },
   "icon": "🐚",
   "runtime": "python",
+  "permissions": [
+    "full-disk"
+  ],
   "operations": {
     "run": {
       "label": {
@@ -42,19 +45,6 @@
           "required": false,
           "default": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "proc.spawn",
-          "scope": {
-            "kind": "from-arg-or-wild",
-            "arg": "command",
-            "wild_when": "shell"
-          },
-          "why": {
-            "en": "Start a new process to run the command you asked to run."
-          }
         }
       ],
       "effects": [
@@ -102,17 +92,6 @@
           "default": 300
         }
       ],
-      "needs": [
-        {
-          "verb": "proc.spawn",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Start a new process for the interpreter to run your script."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "execute",
@@ -132,18 +111,6 @@
           "name": "name",
           "kind": "name",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "fs.meta",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "name"
-          },
-          "why": {
-            "en": "Look up where the command lives on the filesystem."
-          }
         }
       ],
       "effects": [
@@ -174,18 +141,6 @@
           "repeatable": true
         }
       ],
-      "needs": [
-        {
-          "verb": "proc.spawn",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "command"
-          },
-          "why": {
-            "en": "Start a new background process for the command you asked to run."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "execute",
@@ -207,17 +162,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "proc.signal",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Send a termination signal to the process you asked to stop."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -232,17 +176,6 @@
       "label": {
         "en": "List running background processes"
       },
-      "needs": [
-        {
-          "verb": "proc.observe",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Read the list of background processes started by this app."
-          }
-        }
-      ],
       "args": [],
       "effects": [
         {
@@ -300,19 +233,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "from-arg-or-wild",
-              "arg": "command",
-              "wild_when": "shell"
-            },
-            "why": {
-              "en": "Start a new process to run the command you asked to run."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -353,17 +273,6 @@
             "default": 300
           }
         ],
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Start a new process for the interpreter to run your script."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -384,18 +293,6 @@
             "name": "name",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "fs.meta",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "name"
-            },
-            "why": {
-              "en": "Look up where the command lives on the filesystem."
-            }
           }
         ],
         "effects": [
@@ -427,18 +324,6 @@
             "repeatable": true
           }
         ],
-        "needs": [
-          {
-            "verb": "proc.spawn",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "command"
-            },
-            "why": {
-              "en": "Start a new background process for the command you asked to run."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -461,17 +346,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "proc.signal",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send a termination signal to the process you asked to stop."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -487,17 +361,6 @@
         "summary": {
           "en": "List running background processes"
         },
-        "needs": [
-          {
-            "verb": "proc.observe",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Read the list of background processes started by this app."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

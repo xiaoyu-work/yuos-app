@@ -262,21 +262,19 @@ def manifest_entries(manifest):
             _gui_entry_path(gui_entry)
         if not any(entry == gui_entry for _, entry in entries):
             entries.append(("GUI" if entries else "operation/GUI", gui_entry))
-        if "needs" in desktop and not isinstance(desktop["needs"], list):
-            raise ValueError("App default GUI needs must be an explicit array")
-        if "optional_needs" in desktop and not isinstance(desktop["optional_needs"], list):
-            raise ValueError("App default GUI optional_needs must be an explicit array")
+        if "needs" in desktop or "optional_needs" in desktop:
+            raise ValueError("App desktop surface must not declare legacy needs or optional_needs; use top-level permissions")
         additional = desktop.get("entries", {})
         if not isinstance(additional, dict) or len(additional) > 64:
             raise ValueError("App additional GUI entries must be an object with at most 64 entries")
         for name, declaration in additional.items():
             if not isinstance(name, str) or not GUI_ENTRY_NAME.fullmatch(name):
                 raise ValueError(f"App GUI entry requires a canonical name: {name!r}")
-            required = {"entry", "exec", "name", "needs"}
+            required = {"entry", "exec", "name"}
             if not isinstance(declaration, dict) or not required <= declaration.keys() or (
-                set(declaration) - (required | {"panel_applet", "optional_needs"})
+                set(declaration) - (required | {"panel_applet"})
             ):
-                raise ValueError(f"App GUI:{name} requires its own entry, exec, localized name and needs")
+                raise ValueError(f"App GUI:{name} requires its own entry, exec and localized name")
             _gui_entry_path(declaration["entry"])
             selector = declaration["exec"]
             if not isinstance(selector, str) or not selector.strip() or (
@@ -289,10 +287,6 @@ def manifest_entries(manifest):
                 not label["en"].strip() or any(not isinstance(value, str) for value in label.values())
             ):
                 raise ValueError(f"App GUI:{name} requires its own localized name including en")
-            if not isinstance(declaration["needs"], list):
-                raise ValueError(f"App GUI:{name} needs must be an explicit array")
-            if "optional_needs" in declaration and not isinstance(declaration["optional_needs"], list):
-                raise ValueError(f"App GUI:{name} optional_needs must be an explicit array")
             if "panel_applet" in declaration and not isinstance(declaration["panel_applet"], bool):
                 raise ValueError(f"App GUI:{name} panel_applet is only a boolean presentation hint")
     if "mcp" in manifest:

@@ -9,6 +9,7 @@
   },
   "icon": "💽",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "List block devices and mounts"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "storage"
-              }
-            },
-            "why": {
-              "en": "Read block-device, filesystem, and mount metadata."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -58,21 +44,6 @@
             "name": "device",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.storage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "diagnose"
-              }
-            },
-            "why": {
-              "en": "Read SMART, filesystem metadata, and matching kernel storage errors."
-            }
           }
         ],
         "effects": [
@@ -98,21 +69,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.storage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "diagnose"
-              }
-            },
-            "why": {
-              "en": "Read the entire unmounted filesystem with a no-repair checker."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -134,18 +90,6 @@
             "name": "device",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.mount",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "device"
-            },
-            "why": {
-              "en": "Mount this exact canonical block device."
-            }
           }
         ],
         "effects": [
@@ -171,18 +115,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.mount",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "device"
-            },
-            "why": {
-              "en": "Unmount this exact canonical block device."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -204,18 +136,6 @@
             "name": "device",
             "kind": "path",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.mount",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "device"
-            },
-            "why": {
-              "en": "Eject or safely power off this exact removable drive."
-            }
           }
         ],
         "effects": [

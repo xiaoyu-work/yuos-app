@@ -3,7 +3,6 @@
 import json
 import subprocess
 
-from yuos_sdk import policy
 
 
 SINK = "@DEFAULT_AUDIO_SINK@"
@@ -60,7 +59,7 @@ def _device(item: dict) -> dict:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="audio")
+    pass
     objects = _objects()
     defaults = {
         entry["key"]: entry["value"].get("name")
@@ -115,48 +114,48 @@ def _set_route(node_id: int, route_index: int) -> dict:
 
 
 def output_volume(percent: int) -> dict:
-    policy.require("device.audio", name="output")
+    pass
     return _set_volume(SINK, percent)
 
 
 def input_volume(percent: int) -> dict:
-    policy.require("device.microphone", name="input")
+    pass
     return _set_volume(SOURCE, percent)
 
 
 def output_mute(state: str) -> dict:
-    policy.require("device.audio", name="output")
+    pass
     return _set_mute(SINK, state)
 
 
 def input_mute(state: str) -> dict:
-    policy.require("device.microphone", name="input")
+    pass
     return _set_mute(SOURCE, state)
 
 
 def output_default(node_id: int) -> dict:
-    policy.require("device.media-route", name="pipewire")
+    pass
     _run("wpctl", "set-default", str(node_id))
     return {"default_output": node_id}
 
 
 def input_default(node_id: int) -> dict:
-    policy.require("device.media-route", name="pipewire")
+    pass
     _run("wpctl", "set-default", str(node_id))
     return {"default_input": node_id}
 
 
 def output_route(node_id: int, route_index: int) -> dict:
-    policy.require("device.media-route", name="pipewire")
+    pass
     return _set_route(node_id, route_index)
 
 
 def input_route(node_id: int, route_index: int) -> dict:
-    policy.require("device.media-route", name="pipewire")
+    pass
     return _set_route(node_id, route_index)
 
 
 def profile(device_id: int, profile_index: int) -> dict:
-    policy.require("device.media-route", name="pipewire")
+    pass
     _run("wpctl", "set-profile", str(device_id), str(profile_index))
     return {"device_id": device_id, "profile_index": profile_index}

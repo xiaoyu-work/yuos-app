@@ -10,6 +10,11 @@
   },
   "icon": "🦾",
   "runtime": "python",
+  "permissions": [
+    "browser",
+    "files",
+    "memory"
+  ],
   "ai": {
     "safety": "strict",
     "origins": [
@@ -29,17 +34,6 @@
         "summary": {
           "en": "List open tabs with their ids, titles, URLs, and active state."
         },
-        "needs": [
-          {
-            "verb": "browser.tabs.read",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Read which tabs are open in your browser."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -61,17 +55,6 @@
             "kind": "integer",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.tabs.read",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Switch focus between tabs you already have open."
-            }
           }
         ],
         "effects": [
@@ -101,32 +84,6 @@
             "kind": "text",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.nav",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Load only the URL host you specified in the chosen tab."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "browser-attached"
-              }
-            },
-            "why": {
-              "en": "Remember the completed navigation for later recall."
-            }
           }
         ],
         "effects": [
@@ -171,19 +128,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "browser.nav",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Follow a previously observed link on the declared origin."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -219,19 +163,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "browser.dom.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Read the rendered DOM only while the target tab remains on the declared host."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -265,19 +196,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.dom.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Click a page element only while the target tab remains on the declared host."
-            }
           }
         ],
         "effects": [
@@ -321,19 +239,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "browser.dom.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Type into a non-secret field only while the target tab remains on the declared host."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -373,19 +278,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.input.secret",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Enter a credential or other secret only while the target tab remains on the declared host."
-            }
           }
         ],
         "effects": [
@@ -429,19 +321,6 @@
             "binding": "flag"
           }
         ],
-        "needs": [
-          {
-            "verb": "browser.dom.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Read page content only while the target tab remains on the declared host."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -475,29 +354,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.dom.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Capture the tab only while it remains on the declared host."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "output"
-            },
-            "why": {
-              "en": "Create the screenshot at the new path you specified without replacing an existing file."
-            }
           }
         ],
         "effects": [
@@ -534,19 +390,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "browser.eval",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "page_url",
-              "transform": "url-host"
-            },
-            "why": {
-              "en": "Run JavaScript only while the target tab remains on the declared host."
-            }
           }
         ],
         "effects": [

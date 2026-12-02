@@ -9,7 +9,6 @@ import json
 import shutil
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 def _command(runtime: str, namespace: str | None) -> list[str]:
@@ -35,7 +34,7 @@ def _json_lines(output: str) -> list:
 
 
 def status() -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     return {
         "runtimes": {
             "docker": shutil.which("docker"),
@@ -46,7 +45,7 @@ def status() -> dict:
 
 
 def list_containers(runtime: str, namespace: str | None = None) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     output = _run(runtime, namespace, "ps", "--all", "--no-trunc", "--format", "{{json .}}")
     return {"runtime": runtime, "containers": _json_lines(output)}
 
@@ -56,7 +55,7 @@ def inspect(
     target: str,
     namespace: str | None = None,
 ) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     return {"runtime": runtime, "inspect": json.loads(_run(runtime, namespace, "inspect", "--", target))}
 
 
@@ -66,7 +65,7 @@ def logs(
     lines: int = 100,
     namespace: str | None = None,
 ) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     output = _run(runtime, namespace, "logs", "--tail", str(lines), "--", target)
     return {"runtime": runtime, "target": target, "logs": output}
 
@@ -76,7 +75,7 @@ def processes(
     target: str,
     namespace: str | None = None,
 ) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     return {"runtime": runtime, "target": target, "processes": _run(runtime, namespace, "top", target)}
 
 
@@ -85,7 +84,7 @@ def stats(
     target: str,
     namespace: str | None = None,
 ) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     output = _run(runtime, namespace, "stats", "--no-stream", "--format", "{{json .}}", target)
     return {"runtime": runtime, "target": target, "stats": _json_lines(output)}
 
@@ -95,7 +94,7 @@ def namespaces(
     target: str,
     namespace: str | None = None,
 ) -> dict:
-    policy.require("sys.container", name="observe")
+    pass
     pid = _run(runtime, namespace, "inspect", "--format", "{{.State.Pid}}", "--", target).strip()
     output = subprocess.run(
         ["lsns", "--json", "--task", pid], capture_output=True, text=True, check=False
@@ -112,7 +111,7 @@ def _control_container(
     namespace: str | None,
     *options: str,
 ) -> dict:
-    policy.require("sys.container", name="control")
+    pass
     output = _run(runtime, namespace, action, *options, "--", target)
     return {"runtime": runtime, "target": target, "action": action, "output": output.strip()}
 

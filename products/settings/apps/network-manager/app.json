@@ -9,6 +9,9 @@
   },
   "icon": "📶",
   "runtime": "python",
+  "permissions": [
+    "network"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +26,6 @@
         "summary": {
           "en": "Inspect NetworkManager state"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Read general connectivity and radio state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -53,21 +41,6 @@
         "summary": {
           "en": "List nearby Wi-Fi networks"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Scan and read nearby Wi-Fi access points."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -83,21 +56,6 @@
         "summary": {
           "en": "List NetworkManager connections"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Read saved and active connection profiles."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -113,21 +71,6 @@
         "summary": {
           "en": "List VPN profiles"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Read VPN and WireGuard connection profiles."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -155,35 +98,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "wifi"
-              }
-            },
-            "why": {
-              "en": "Connect to a Wi-Fi network."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "credential"
-            },
-            "why": {
-              "en": "Use the optional stored Wi-Fi password."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "credential"
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -204,21 +118,6 @@
             "name": "device",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "wifi"
-              }
-            },
-            "why": {
-              "en": "Disconnect a Wi-Fi network device."
-            }
           }
         ],
         "effects": [
@@ -242,21 +141,6 @@
             "name": "connection",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "wifi"
-              }
-            },
-            "why": {
-              "en": "Delete a saved Wi-Fi connection profile."
-            }
           }
         ],
         "effects": [
@@ -285,21 +169,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "wifi"
-              }
-            },
-            "why": {
-              "en": "Change the global Wi-Fi radio state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -326,21 +195,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "airplane"
-              }
-            },
-            "why": {
-              "en": "Change all NetworkManager radio state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -363,21 +217,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "vpn"
-              }
-            },
-            "why": {
-              "en": "Activate a VPN or WireGuard profile."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -398,21 +237,6 @@
             "name": "profile",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.manage",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "vpn"
-              }
-            },
-            "why": {
-              "en": "Deactivate a VPN or WireGuard profile."
-            }
           }
         ],
         "effects": [

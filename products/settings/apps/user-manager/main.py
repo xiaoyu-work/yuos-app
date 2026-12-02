@@ -5,7 +5,6 @@ import json
 import pwd
 import subprocess
 
-from yuos_sdk import policy
 from yuos_sdk.credentials import load_credential
 
 
@@ -38,11 +37,11 @@ def _set(user: str, method: str, signature: str, *values: str) -> None:
 
 
 def _manage() -> None:
-    policy.require("sys.identity", name="manage")
+    pass
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="identities")
+    pass
     groups = grp.getgrall()
     users = []
     for path in _busctl("call", *ACCOUNTS, "ListCachedUsers")[0][0]:
@@ -114,7 +113,7 @@ def set_shell(user: str, shell: str) -> dict:
 
 def set_password(user: str, credential: str) -> dict:
     _manage()
-    policy.require("secret.read", name=credential)
+    pass
     namespace, _, name = credential.rpartition("/")
     password, error = load_credential(name, namespace=namespace or "default")
     if error:

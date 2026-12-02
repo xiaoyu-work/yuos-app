@@ -166,10 +166,15 @@ def _parser_flags(tree: ast.Module) -> set[str]:
             candidates = list(node.args)
         if (
             isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "gateway_args"
-            and node.func.attr == "parse"
+            and (
+                (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "gateway_args"
+                    and node.func.attr == "parse"
+                )
+                or (isinstance(node.func, ast.Name) and node.func.id == "_parse_gateway_args")
+            )
         ):
             for keyword in node.keywords:
                 if keyword.arg in {"value_flags", "bool_flags"}:
@@ -201,10 +206,15 @@ def _gateway_list_contract(tree: ast.Module):
     for node in ast.walk(tree):
         if not (
             isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "gateway_args"
-            and node.func.attr == "parse"
+            and (
+                (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "gateway_args"
+                    and node.func.attr == "parse"
+                )
+                or (isinstance(node.func, ast.Name) and node.func.id == "_parse_gateway_args")
+            )
         ):
             continue
         for keyword in node.keywords:
@@ -671,7 +681,7 @@ def test_every_direct_list_handler_consumes_canonical_argv() -> None:
             and any(alias.name == "argparse" for alias in node.names)
             for node in tree.body
         )
-        uses_gateway_parser = "gateway_args.parse" in source
+        uses_gateway_parser = "gateway_args.parse" in source or "_parse_gateway_args(" in source
         if (
             not uses_argparse
             and not uses_gateway_parser
@@ -939,15 +949,7 @@ def test_every_manifest_matches_published_schema_contract() -> None:
     defs = schema["$defs"]
     kinds = set(defs["arg"]["properties"]["kind"]["enum"])
     bindings = set(defs["arg"]["properties"]["binding"]["enum"])
-    verbs = set(defs["need"]["properties"]["verb"]["enum"])
-    scope_kinds = set(defs["scopeBinding"]["properties"]["kind"]["enum"])
-    payloads = {
-        "from-arg": ({"arg"}, {"scope", "values", "wild_when"}),
-        "from-arg-map": ({"arg", "values"}, {"scope", "wild_when", "transform"}),
-        "from-arg-or-wild": ({"arg", "wild_when"}, {"scope", "values", "transform"}),
-        "fixed": ({"scope"}, {"arg", "values", "wild_when", "transform"}),
-        "wild": (set(), {"arg", "scope", "values", "wild_when", "transform"}),
-    }
+    valid_permissions = set(defs["permission"]["enum"])
     drift: list[str] = []
 
     def check_args(path, surface, args):
@@ -1027,105 +1029,17 @@ def test_every_manifest_matches_published_schema_contract() -> None:
                     drift.append(f"{path}:{surface}.{arg.get('name')} default type")
     condition_kinds = set(defs["needCondition"]["properties"]["kind"]["enum"])
 
-    def check_needs(path, surface, needs, args):
-        by_name = {arg["name"]: arg for arg in args}
-        for need in needs:
-            if isinstance(need, str):
-                if need not in verbs:
-                    drift.append(f"{path}:{surface} unknown verb {need}")
-                continue
-            if need.get("verb") not in verbs:
-                drift.append(f"{path}:{surface} unknown verb {need.get('verb')}")
-            scope = need.get("scope")
-            if scope is None and str(need.get("verb", "")).startswith("ai."):
-                continue
-            scope = scope or {}
-            kind = scope.get("kind")
-            if kind not in scope_kinds:
-                drift.append(f"{path}:{surface} unknown scope binding {kind}")
-                continue
-            if (
-                need.get("verb") == "net.dial"
-                and kind == "wild"
-                and by_name.keys() & {"provider", "url", "urls", "server", "host"}
-            ):
-                drift.append(f"{path}:{surface} wildcard dynamic network scope")
-            required, forbidden = payloads[kind]
-            fields = set(scope)
-            unknown = fields - {"kind", "arg", "scope", "values", "wild_when", "transform"}
-            if not required <= fields or forbidden & fields or unknown:
-                drift.append(f"{path}:{surface} invalid {kind} payload")
-            condition = need.get("when")
-            if condition is not None:
-                condition_kind = condition.get("kind")
-                condition_arg = condition.get("arg")
-                if condition_kind not in condition_kinds or condition_arg not in by_name:
-                    drift.append(f"{path}:{surface} invalid need condition")
-                expected_fields = (
-                    {"kind", "arg"}
-                    if condition_kind == "arg-present"
-                    else {"kind", "arg", "value"}
-                )
-                if set(condition) != expected_fields:
-                    drift.append(f"{path}:{surface} invalid condition payload")
-                if condition_kind == "arg-present" and "value" in condition:
-                    drift.append(f"{path}:{surface} arg-present has value")
-                if condition_kind in {"arg-equals", "arg-not-equals"} and "value" not in condition:
-                    drift.append(f"{path}:{surface} comparison condition missing value")
-                if (
-                    condition_kind in {"arg-equals", "arg-not-equals"}
-                    and by_name.get(condition_arg, {}).get("repeatable")
-                ):
-                    drift.append(f"{path}:{surface} comparison targets repeatable arg")
-            bound_arg = scope.get("arg")
-            if bound_arg in by_name:
-                declaration = by_name[bound_arg]
-                if scope.get("transform") == "parent" and declaration.get("kind") != "path":
-                    drift.append(f"{path}:{surface} parent transform requires path")
-                if scope.get("transform") == "url-host" and declaration.get("kind") != "text":
-                    drift.append(f"{path}:{surface} url-host transform requires text")
-                guaranteed = (
-                    declaration.get("required", False)
-                    or "default" in declaration
-                    or declaration.get("kind") == "bool"
-                )
-                guarded = (
-                    condition is not None and condition.get("arg") == bound_arg
-                ) or declaration.get("required_when") == condition
-                if not guaranteed and not guarded:
-                    drift.append(
-                        f"{path}:{surface} unconditional optional binding {bound_arg}"
-                    )
-                if (
-                    kind == "from-arg-map"
-                    and condition is not None
-                    and condition.get("kind") == "arg-equals"
-                    and condition.get("value") not in scope.get("values", {})
-                ):
-                    drift.append(
-                        f"{path}:{surface} active condition is unmapped"
-                    )
-
     for manifest_path in _manifests():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        perms = manifest.get("permissions", [])
+        if not isinstance(perms, list) or len(perms) != len(set(perms)) or any(p not in valid_permissions for p in perms):
+            drift.append(f"{manifest_path}: invalid permissions {perms}")
         for name, operation in manifest.get("operations", {}).items():
             check_args(manifest_path, name, operation.get("args", []))
-            check_needs(
-                manifest_path,
-                name,
-                operation.get("needs", []),
-                operation.get("args", []),
-            )
         for tool in manifest.get("mcp", {}).get("tools", []):
             check_args(
                 manifest_path,
                 tool["name"],
-                tool.get("args", []),
-            )
-            check_needs(
-                manifest_path,
-                tool["name"],
-                tool.get("needs", []),
                 tool.get("args", []),
             )
     assert not drift, "\n".join(drift)
@@ -1186,41 +1100,21 @@ def test_file_plan_manifest_keeps_exact_authority_and_explicit_confirmation():
     manifest = json.loads(
         (APPS_ROOT / "products/files/apps/fs/app.json").read_text(encoding="utf-8")
     )
+    assert manifest["permissions"] == ["files"]
     tools = {tool["name"]: tool for tool in manifest["mcp"]["tools"]}
     for name in ("plan_write", "plan_show", "plan_apply", "plan_prune"):
         tool = tools["fs." + name]
         assert not tool.get("stdin")
-        for need in tool["needs"]:
-            if need["verb"].startswith("fs."):
-                assert need["scope"] == {"kind": "from-arg", "arg": "path"}
-            elif need["verb"] == "ipc.publish":
-                assert name in {"plan_write", "plan_apply"}
-                assert need["scope"] == {
-                    "kind": "fixed", "scope": {"kind": "name", "value": "app:fs"},
-                }
-            else:
-                assert need["scope"] == {
-                    "kind": "fixed", "scope": {"kind": "name", "value": "fs-change-plans"},
-                }
+        assert "needs" not in tool
         args = {arg["name"]: arg for arg in tool["args"]}
         assert args["path"]["kind"] == "path"
         assert args["path"]["required"] is True
         assert "session_id" not in args
-        if name != "plan_apply":
-            assert not {"fs.write", "fs.delete"} & {
-                need["verb"] for need in tool["needs"]
-            }
         if name in ("plan_apply", "plan_prune"):
             assert args["confirm"]["kind"] == "bool"
             assert args["confirm"]["required"] is True
             assert len(args["confirm"]["choices"]) == 1
             assert args["confirm"]["choices"][0] is True
-    assert {
-        need["verb"] for need in tools["fs.plan_write"]["needs"]
-    } == {"fs.read", "data.db.write", "ipc.publish"}
-    assert {
-        need["verb"] for need in tools["fs.plan_apply"]["needs"]
-    } == {"fs.read", "fs.write", "data.db.read", "data.db.write", "ipc.publish"}
     content = next(
         arg for arg in tools["fs.plan_write"]["args"] if arg["name"] == "content"
     )
@@ -1485,14 +1379,11 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
 
 def test_wire_capability_catalog_covers_manifests() -> None:
     schema = _schema()
-    wire = set(schema["$defs"]["need"]["properties"]["verb"]["enum"])
+    wire = set(schema["$defs"]["permission"]["enum"])
     declared = set()
     for manifest_path in _manifests():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        for operation in manifest.get("operations", {}).values():
-            declared.update(need["verb"] for need in operation.get("needs", []))
-        for tool in manifest.get("mcp", {}).get("tools", []):
-            declared.update(need["verb"] for need in tool.get("needs", []))
+        declared.update(manifest.get("permissions", []))
     assert declared <= wire
 
 

@@ -9,6 +9,7 @@
   },
   "icon": "💥",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -37,21 +38,6 @@
             "binding": "positional",
             "required": false,
             "default": 20
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.crash",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "system"
-              }
-            },
-            "why": {
-              "en": "Read sensitive system-wide coredump metadata."
-            }
           }
         ],
         "effects": [
@@ -85,21 +71,6 @@
             "default": 20
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.crash",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "system"
-              }
-            },
-            "why": {
-              "en": "Correlate system-wide coredumps with kernel and service journal events."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -121,21 +92,6 @@
             "kind": "name",
             "binding": "positional",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.crash",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "system"
-              }
-            },
-            "why": {
-              "en": "Extract and inspect a selected system coredump using a constrained debugger."
-            }
           }
         ],
         "effects": [

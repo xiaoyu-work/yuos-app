@@ -9,6 +9,7 @@
   },
   "icon": "🛡",
   "runtime": "python",
+  "permissions": [],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -23,21 +24,6 @@
         "summary": {
           "en": "Inspect all security evidence"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read sensitive system-wide security configuration and events."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -53,21 +39,6 @@
         "summary": {
           "en": "Inspect authentication events"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read login, SSH, PAM, root-session, and sudo authentication events."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -83,21 +54,6 @@
         "summary": {
           "en": "Inspect effective SSH security"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read effective sshd configuration and service state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -113,21 +69,6 @@
         "summary": {
           "en": "Inspect sudo policy"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read and validate sudoers rules and permissions."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -143,21 +84,6 @@
         "summary": {
           "en": "Inspect AppArmor, SELinux, Secure Boot, and lockdown"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read mandatory-access-control and kernel trust state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -173,21 +99,6 @@
         "summary": {
           "en": "Inspect listening ports and processes"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read process ownership for listening TCP and UDP sockets."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -203,21 +114,6 @@
         "summary": {
           "en": "Inspect kernel security events"
         },
-        "needs": [
-          {
-            "verb": "sys.security",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "audit"
-              }
-            },
-            "why": {
-              "en": "Read AppArmor/SELinux denials, audit, lockdown, module-signature, and network-security events."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",

@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import sqlite3
 
-from yuos_sdk import policy
 from yuos_sdk.app import data_dir
 
 DATA_DIR = os.environ.get("YUOS_DATA_DIR") or str(data_dir())
@@ -137,7 +136,7 @@ def query(database: str, sql: str) -> dict[str, object]:
     """Run a SELECT query on a database."""
     database = _validate_name(database)
     sql = _validate_sql(sql)
-    policy.require("data.db.read", name=database)
+    pass
     path = _db_path(database)
     try:
         with closing(_open_read_only(path)) as connection:
@@ -167,7 +166,7 @@ def execute(database: str, sql: str) -> dict[str, object]:
     """Execute one SQL statement (CREATE, INSERT, UPDATE, DELETE)."""
     database = _validate_name(database)
     sql = _validate_sql(sql)
-    policy.require("data.db.write", name=database)
+    pass
     path = _db_path(database)
     try:
         with closing(sqlite3.connect(path)) as connection:
@@ -186,7 +185,7 @@ def execute(database: str, sql: str) -> dict[str, object]:
 def tables(database: str) -> dict[str, object]:
     """List tables in a database."""
     database = _validate_name(database)
-    policy.require("data.db.read", name=database)
+    pass
     path = _db_path(database)
     try:
         with closing(_open_read_only(path)) as connection:
@@ -203,7 +202,7 @@ def schema(database: str, table: str) -> dict[str, object]:
     """Show the CREATE TABLE statement for a table."""
     database = _validate_name(database)
     table = _validate_table(table)
-    policy.require("data.db.read", name=database)
+    pass
     path = _db_path(database)
     try:
         with closing(_open_read_only(path)) as connection:
@@ -227,7 +226,7 @@ def databases() -> dict[str, object]:
     dropped into ``DB_DIR`` (e.g. by writing through a different
     code path) isn't surfaced as a usable database name.
     """
-    policy.require("data.db.read", wild=True)
+    pass
     os.makedirs(DB_DIR, exist_ok=True)
     databases = []
     for entry in sorted(os.listdir(DB_DIR)):

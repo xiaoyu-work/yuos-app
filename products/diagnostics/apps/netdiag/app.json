@@ -10,6 +10,9 @@
   },
   "icon": "🩺",
   "runtime": "python",
+  "permissions": [
+    "network"
+  ],
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
@@ -24,21 +27,6 @@
           "en": "Inspect host network interfaces"
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Read host interface state and counters."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -55,21 +43,6 @@
           "en": "Inspect host network routes"
         },
         "args": [],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Read the host kernel route table."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -91,18 +64,6 @@
             "kind": "host",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "net.resolve",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Resolve this exact host or host:port target."
-            }
           }
         ],
         "effects": [
@@ -143,28 +104,6 @@
             "default": 5
           }
         ],
-        "needs": [
-          {
-            "verb": "net.resolve",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Resolve this exact host:port target once."
-            }
-          },
-          {
-            "verb": "net.probe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Open bounded TCP probes only to the resolved target."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -187,41 +126,6 @@
             "kind": "host",
             "required": true,
             "binding": "positional"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "network"
-              }
-            },
-            "why": {
-              "en": "Inspect host interfaces and routes."
-            }
-          },
-          {
-            "verb": "net.resolve",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Resolve this exact host:port target once."
-            }
-          },
-          {
-            "verb": "net.probe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "target"
-            },
-            "why": {
-              "en": "Test TCP reachability only to the resolved target."
-            }
           }
         ],
         "effects": [

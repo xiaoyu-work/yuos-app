@@ -5,7 +5,7 @@ reload the latest committed snapshot under an exclusive file lock.
 
 The kernel runs the cap check before forwarding any `tools/call` to
 us (using `app.json`'s `mcp.tools[].needs[]`), so handlers here
-don't repeat `policy.require` — they trust the bridge to have gated
+don't repeat fine-grained policy checks — they trust the bridge to have gated
 the call already.
 """
 

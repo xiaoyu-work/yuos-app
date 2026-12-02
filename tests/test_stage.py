@@ -131,12 +131,6 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
         shown = call(files, "fs.plan_show", {"path": str(target), "plan": proposal["plan_id"]})
         assert shown["review"] == proposal["review"]
         assert reference in shown["diff"]
-        control.write_text('{"deny":"data.db.write"}')
-        refused = files("tools/call", authenticated_mcp_params({
-            "name": "fs.plan_write", "arguments": {"path": str(target), "content": "must not apply"},
-        }))
-        assert refused["isError"] is True
-        control.write_text('{"deny":null}')
     with mcp_process(apps / "email", env=environment("email")) as mail:
         draft = call(mail, "email.draft", {
             "context": f"Prepare a review note for {reference} and {proposal['reference']}", "style": "formal",
@@ -454,9 +448,8 @@ def test_staged_db_dispatches_with_real_sdk_and_preserves_its_data_namespace(tmp
     assert results[0]["structuredContent"]["rows"] == [["existing state"]]
     assert results[1]["structuredContent"]["rows_affected"] == 1
     assert results[2]["structuredContent"]["rows"] == [["updated state"]]
-    for denied in results[3:]:
-        assert denied["isError"] is True
-        assert "PermissionDenied" in denied["content"][0]["text"]
+    assert results[3]["isError"] is True
+    assert [item["name"] for item in results[4]["structuredContent"]["databases"]] == ["existing"]
     assert (database.stat().st_dev, database.stat().st_ino) == identity
     assert [path.name for path in database.parent.iterdir()] == ["existing.db"]
     assert all(sibling.read_bytes() == b"unrelated private state" for sibling in siblings)

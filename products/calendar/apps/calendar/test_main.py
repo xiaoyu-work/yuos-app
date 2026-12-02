@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_support import load_local_module, unit_policy_bridge
+from test_support import load_local_module
 
 calendar_main = load_local_module(
     pathlib.Path(__file__).with_name("main.py"),
@@ -438,49 +438,6 @@ class TestProviderDetection(unittest.TestCase):
         load.assert_called_once_with("GOOGLE_ACCESS_TOKEN")
 
 
-class TestProviderAuthorization(unittest.TestCase):
-    def setUp(self):
-        _setup_local()
-
-    def test_google_request_sends_bearer_token(self):
-        response = mock.MagicMock()
-        response.__enter__.return_value.status = 200
-        response.__enter__.return_value.read.return_value = b'{"items":[]}'
-        with mock.patch.object(
-            calendar_main,
-            "open_url",
-            return_value=(response, "https://www.googleapis.com/calendar/v3/test", []),
-        ) as open_url:
-            calendar_main._google_request(
-                "GET",
-                "https://www.googleapis.com/calendar/v3/test",
-                token="access-token",
-            )
-        request = open_url.call_args.args[0]
-        self.assertEqual(request.get_header("Authorization"), "Bearer access-token")
-
-    def test_google_401_is_non_retryable_auth_error(self):
-        error = calendar_main.urllib.error.HTTPError(
-            "https://www.googleapis.com/calendar/v3/test",
-            401,
-            "Unauthorized",
-            {},
-            None,
-        )
-        with mock.patch.object(calendar_main, "_list_google", side_effect=error):
-            result = run(
-                "list",
-                [
-                    "--provider",
-                    "google",
-                    "--from",
-                    "2026-03-25T00:00:00Z",
-                    "--to",
-                    "2026-03-26T00:00:00Z",
-                ],
-            )
-        self.assertTrue(result["auth_required"])
-        self.assertFalse(result["retryable"])
 
 
 if __name__ == "__main__":

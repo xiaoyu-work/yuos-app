@@ -8,6 +8,11 @@
     "en": "Whatsapp outbound client and authenticated owner-bound Activity channel through the OS service."
   },
   "runtime": "python",
+  "permissions": [
+    "background",
+    "memory",
+    "network"
+  ],
   "operations": {
     "send": {
       "label": {
@@ -23,60 +28,6 @@
           "name": "text",
           "kind": "text",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "net.dial",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "host",
-              "value": "graph.facebook.com"
-            }
-          },
-          "why": {
-            "en": "Connect to the remote gateway service to perform the send operation."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/whatsapp_access_token"
-            }
-          },
-          "why": {
-            "en": "Read the configured whatsapp_access_token secret required by this gateway."
-          }
-        },
-        {
-          "verb": "secret.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "default/whatsapp_phone_number_id"
-            }
-          },
-          "why": {
-            "en": "Read the configured whatsapp_phone_number_id secret required by this gateway."
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "gateway-whatsapp"
-            }
-          },
-          "why": {
-            "en": "Remember the successful send so the agent can recall it later."
-          }
         }
       ],
       "effects": [
@@ -102,21 +53,6 @@
         "en": "Show status for the OS-managed Whatsapp channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-whatsapp"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -132,21 +68,6 @@
         "en": "Start the OS-managed Whatsapp channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-whatsapp"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -162,21 +83,6 @@
         "en": "Stop the OS-managed Whatsapp channel"
       },
       "args": [],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-whatsapp"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -212,21 +118,6 @@
           ]
         }
       ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "channel:gateway-whatsapp"
-            }
-          },
-          "why": {
-            "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -253,60 +144,6 @@
         "summary": {
           "en": "Send a message through this gateway"
         },
-        "needs": [
-          {
-            "verb": "net.dial",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "host",
-                "value": "graph.facebook.com"
-              }
-            },
-            "why": {
-              "en": "Connect to the remote gateway service to perform the send operation."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/whatsapp_access_token"
-              }
-            },
-            "why": {
-              "en": "Read the configured whatsapp_access_token secret required by this gateway."
-            }
-          },
-          {
-            "verb": "secret.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "default/whatsapp_phone_number_id"
-              }
-            },
-            "why": {
-              "en": "Read the configured whatsapp_phone_number_id secret required by this gateway."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "gateway-whatsapp"
-              }
-            },
-            "why": {
-              "en": "Remember the successful send so the agent can recall it later."
-            }
-          }
-        ],
         "args": [
           {
             "name": "recipient_phone",
@@ -342,21 +179,6 @@
         "summary": {
           "en": "Show status for the OS-managed Whatsapp channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-whatsapp"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -372,21 +194,6 @@
         "summary": {
           "en": "Start the OS-managed Whatsapp channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-whatsapp"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -402,21 +209,6 @@
         "summary": {
           "en": "Stop the OS-managed Whatsapp channel"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-whatsapp"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -432,21 +224,6 @@
         "summary": {
           "en": "Reply once to an authenticated incoming message using its owner-bound receipt"
         },
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "channel:gateway-whatsapp"
-              }
-            },
-            "why": {
-              "en": "Control only this owner's explicitly configured channel through the authenticated OS service."
-            }
-          }
-        ],
         "args": [
           {
             "name": "event_id",

@@ -120,6 +120,7 @@ def app(tmp_path):
             "raise RuntimeError('App entrypoints must never run during packaging or inspection')\n"
         )
         shutil.copy2(ROOT / "LICENSE", root / "LICENSE")
+        (root / "LICENSE").chmod(0o644)
         return root
 
     return make
@@ -358,15 +359,12 @@ def test_public_runtime_defaults_cover_each_declared_surface(language, main, ser
 def test_explicit_gui_bindings_do_not_replace_operations_or_mcp(language):
     manifest = {
         "runtime": language, "entry": "operation",
+        "permissions": ["files"],
         "desktop": {
-            "entry": "default-gui", "exec": "--gui", "needs": [],
+            "entry": "default-gui", "exec": "--gui",
             "entries": {"desktop_icons": {
                 "entry": "other-gui", "exec": "one literal selector",
-                "name": {"en": "Desktop", "fr": "Bureau"}, "needs": [],
-                "optional_needs": [{
-                    "verb": "fs.read", "scope": {"kind": "owner-path", "path": "**"},
-                    "why": {"en": "Read only separately selected content"},
-                }],
+                "name": {"en": "Desktop", "fr": "Bureau"},
             }},
         },
         "mcp": {"entry": "service"},
@@ -384,11 +382,11 @@ def test_explicit_gui_bindings_do_not_replace_operations_or_mcp(language):
 
 @pytest.mark.parametrize("change", (
     "unknown_field", "bad_name", "traversal", "absolute", "missing_entry",
-    "missing_exec", "command_array", "control_selector", "missing_name", "missing_needs",
-    "null_entry", "null_exec", "null_name", "null_needs", "null_optional_needs",
+    "missing_exec", "command_array", "control_selector", "missing_name",
+    "null_entry", "null_exec", "null_name",
 ))
 def test_additional_gui_entry_metadata_cannot_infer_a_launch_surface(change):
-    declaration = {"entry": "gui", "exec": "--gui", "name": {"en": "Other UI"}, "needs": []}
+    declaration = {"entry": "gui", "exec": "--gui", "name": {"en": "Other UI"}}
     additional = {"other": declaration}
     manifest = {"desktop": {"entries": additional}}
     if change == "unknown_field":
@@ -425,7 +423,7 @@ def test_additional_gui_entries_require_signed_regular_architecture_bound_files(
     for name in ("main", "other"):
         shutil.copy2("/usr/bin/true", root / name)
     manifest = {"runtime": "binary", "entry": "main", "desktop": {"entries": {"other": {
-        "entry": "other", "exec": "--gui", "name": {"en": "Other UI"}, "needs": [],
+        "entry": "other", "exec": "--gui", "name": {"en": "Other UI"},
     }}}}
     entries = ["main", "other"]
     snapshots.validate_manifest_entries(root, manifest, entries)
@@ -448,23 +446,19 @@ def test_additional_gui_entries_require_signed_regular_architecture_bound_files(
         snapshots.tree_inventory(root, architecture)
 
 
-@pytest.mark.parametrize("scope,purpose", [
-    ({"kind": "wild"}, "Read only delegated files."),
-    ({"kind": "owner-path", "path": "Documents/**"}, "Read approved files in Documents."),
-])
 def test_named_gui_signatures_bind_own_needs_and_preserve_every_surface(
-    tmp_path, runtime, signing, app, scope, purpose,
+    tmp_path, runtime, signing, app,
 ):
     _, sign = runtime
     root = app("multiple-gui-fixture")
     manifest = snapshots.read_metadata(root / "app.json")
     manifest["entry"] = "operation.py"
+    manifest["permissions"] = ["files"]
     manifest["desktop"] = {
-        "entry": "gui.py", "exec": "--gui", "needs": [],
+        "entry": "gui.py", "exec": "--gui",
         "entries": {"other": {
             "entry": "other.py", "exec": "one literal selector",
             "name": {"en": "Other UI", "fr": "Autre interface"},
-            "needs": [{"verb": "fs.read", "scope": scope, "why": {"en": purpose}}],
         }},
     }
     write_json(root / "app.json", manifest)
@@ -587,22 +581,17 @@ def test_signed_catalog_claims_cannot_stand_in_for_os_review(
         snapshots.verify_catalog(output, verifier, signing)
 
 
-@pytest.mark.parametrize("change", ["scope", "why", "lifecycle"])
+@pytest.mark.parametrize("change", ["permissions", "summary", "lifecycle"])
 def test_requested_scopes_purposes_and_surfaces_remain_authenticated_data(
     tmp_path, runtime, signing, app, change,
 ):
     _, sign = runtime
     root = app("review-neutral")
     manifest = snapshots.read_metadata(root / "app.json")
-    need = {
-        "verb": "fs.read", "scope": {"kind": "from-arg", "arg": "path"},
-        "when": {"kind": "arg-present", "arg": "path"},
-        "why": {"en": "Read the chosen input file.", "fr": "Lire le fichier choisi."},
-    }
+    manifest["permissions"] = ["files"]
     manifest["operations"] = {"open": {
-        "label": {"en": "Open"},
+        "label": {"en": "Open", "fr": "Ouvrir"},
         "args": [{"name": "path", "kind": "path", "binding": "positional", "required": True}],
-        "needs": [need],
     }}
     manifest["desktop"] = {"exec": "--gui", "name": {"en": "Review-neutral UI"}}
     manifest["mcp"]["lifecycle"] = "always-on"
@@ -611,10 +600,10 @@ def test_requested_scopes_purposes_and_surfaces_remain_authenticated_data(
     sign(root, entries=("main.py", "server.py"))
     original = (root / "app.json").read_bytes()
     first = build(root, tmp_path / "first", runtime, signing)
-    if change == "scope":
-        need["scope"] = {"kind": "wild"}
-    elif change == "why":
-        need["why"]["en"] = "Read the input file for the requested report."
+    if change == "permissions":
+        manifest["permissions"] = ["files", "network"]
+    elif change == "summary":
+        manifest["operations"]["open"]["label"]["en"] = "Open selected file"
     else:
         manifest["mcp"]["lifecycle"] = "while-app-running"
     write_json(root / "app.json", manifest)
@@ -632,8 +621,8 @@ def test_requested_scopes_purposes_and_surfaces_remain_authenticated_data(
         snapshots.extract_archive(tmp_path / name / record["artifact"]["file"], extracted)
         assert (extracted / "app.json").read_bytes() == expected
         requests = snapshots.read_metadata(extracted / "app.json")
-        assert requests["operations"]["open"]["needs"][0]["why"]["fr"] == "Lire le fichier choisi."
-        assert requests["mcp"]["tools"][0]["needs"][0]["why"]
+        assert requests["operations"]["open"]["label"]["fr"] == "Ouvrir"
+        assert "files" in requests["permissions"]
         assert "purpose" not in requests and "plugin" not in requests
         assert set(record) == {"app_id", "app_version", "architecture", "artifact", "manifest", "provenance"}
         assert not {"contract_digest", "permission_review", "permissions_granted", "permission_choices"} & set(record)
@@ -670,6 +659,11 @@ def test_complete_browser_and_mail_resources_remain_inside_signed_snapshots(tmp_
         else:
             shutil.copy2(staged / "usr/share/applications/com.yuos.Mail.desktop",
                          resources / "com.yuos.Mail.desktop")
+        for node in [root, *root.rglob("*")]:
+            if node.is_dir() and not node.is_symlink():
+                node.chmod(0o755)
+            elif node.is_file() and not node.is_symlink():
+                node.chmod(0o644)
         entries = tuple(sorted({
             entry for _, entry in snapshots.manifest_entries(snapshots.read_metadata(root / "app.json"))
         }))

@@ -7,7 +7,6 @@ import re
 import subprocess
 import uuid
 
-from yuos_sdk import policy  # noqa: E402
 from yuos_sdk.app import data_dir  # noqa: E402
 
 
@@ -62,7 +61,7 @@ def _require_confirmation(action: str, confirm: object) -> None:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="usb")
+    pass
     return {
         "devices": _entries(_usbguard(DEVICES, "listDevices", "match")),
         "rules": _rules(),
@@ -72,7 +71,7 @@ def status() -> dict:
 def authorize(device: str, state: str, confirm: bool = False) -> dict:
     if state == "off":
         _require_confirmation("deauthorization", confirm)
-    policy.require("device.usb", name="control")
+    pass
     target = "0" if state == "on" else "1"
     _usbguard(DEVICES, "applyDevicePolicy", _device_id(device), target, "false")
     return {"device": device, "state": state}
@@ -80,7 +79,7 @@ def authorize(device: str, state: str, confirm: bool = False) -> dict:
 
 def block(device: str, confirm: bool) -> dict:
     _require_confirmation("block", confirm)
-    policy.require("device.usb", name="control")
+    pass
     token = _backup()
     output = _usbguard(DEVICES, "applyDevicePolicy", _device_id(device), "1", "true")
     rule_id = re.search(r"\d+", output.replace("uint32", "")).group()
@@ -89,7 +88,7 @@ def block(device: str, confirm: bool) -> dict:
 
 def unblock(rule_id: str, confirm: bool) -> dict:
     _require_confirmation("unblock", confirm)
-    policy.require("device.usb", name="control")
+    pass
     token = _backup()
     _usbguard(POLICY, "removeRule", rule_id)
     return {"rule_id": rule_id, "removed": True, "backup_token": token}
@@ -97,7 +96,7 @@ def unblock(rule_id: str, confirm: bool) -> dict:
 
 def eject(device: str, confirm: bool) -> dict:
     _require_confirmation("eject", confirm)
-    policy.require("device.usb", name="control")
+    pass
     disks = sorted({
         os.path.basename(path)
         for path in glob.glob(f"/sys/bus/usb/devices/{device}/**/block/*", recursive=True)
@@ -111,7 +110,7 @@ def eject(device: str, confirm: bool) -> dict:
 
 def restore(backup_token: str, confirm: bool) -> dict:
     _require_confirmation("restore", confirm)
-    policy.require("device.usb", name="control")
+    pass
     saved = json.loads((data_dir() / f"usb-guard-{backup_token}.json").read_text(encoding="utf-8"))
     for entry in _rules():
         _usbguard(POLICY, "removeRule", str(entry["id"]))

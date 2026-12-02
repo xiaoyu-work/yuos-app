@@ -9,6 +9,9 @@
   },
   "icon": "🔔",
   "runtime": "python",
+  "permissions": [
+    "notifications"
+  ],
   "schema_version": 2,
   "mcp": {
     "entry": "server.py",
@@ -38,17 +41,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "ui.notify",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Publish a new OS notification for you, delivered only through your enabled channels and DND policy."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -71,17 +63,6 @@
             "required": false,
             "binding": "flag",
             "default": 20
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.inbox.read",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Read only your OS notifications sent by notify; this does not read historical JSON or other producers' records."
-            }
           }
         ],
         "effects": [

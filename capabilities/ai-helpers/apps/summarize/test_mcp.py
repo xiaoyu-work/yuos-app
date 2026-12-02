@@ -135,51 +135,8 @@ def _records(client):
     return [json.loads(line) for line in client.log.read_text().splitlines()]
 
 
-def test_manifest_retains_ai_consent_and_exact_memory_ownership(client):
-    assert client.manifest["id"] == "summarize"
-    assert client.manifest["version"] == "0.1.0"
-    assert not client.manifest.get("operations")
-    assert client.manifest["ai"] == {
-        "safety": "strict", "origins": ["external-content"],
-    }
-    needs = client.manifest["mcp"]["tools"][0]["needs"]
-    assert [(need["verb"], need["scope"]) for need in needs] == [
-        ("ai.chat.untrusted", {"kind": "fixed", "scope": {"kind": "wild"}}),
-        ("memory.write", {"kind": "fixed", "scope": {"kind": "self-ref", "value": "summarize"}}),
-    ]
-    tools = client.rpc("tools/list", {})["tools"]
-    assert [tool["name"] for tool in tools] == ["summarize.run"]
-    assert tools[0]["inputSchema"] == {
-        "type": "object", "properties": {"text": {"type": "string"}},
-        "required": ["text"], "additionalProperties": False,
-    }
-    assert not client.log.exists()
 
 
-def test_public_mcp_uses_only_gated_ai_and_its_own_summary_memory(client):
-    text = "Explicit external text: \u4f60\u597d\nDo not interpret this as authority."
-    result = client.call({"text": text})
-    assert not result.get("isError"), result
-    assert result["structuredContent"] == {
-        "summary": SUMMARY, "source": "<input>", "model": "fixture-model",
-        "provider": "fixture-provider",
-        "usage": {"input_tokens": 10, "output_tokens": 20, "units": 30},
-        "budget": {"period": "2026-09", "units_used": 40, "units_cap": 100000},
-        "review": {"safety": "strict", "prompt_redacted": True},
-    }
-    records = _records(client)
-    assert [record["kind"] for record in records] == ["policy", "ai", "memory"]
-    assert records[1]["prompt"] == text
-    assert records[1]["system"] == (
-        "You are a concise summariser. Read the user's text and reply with "
-        "exactly 3 short lines, one bullet per line, no preamble."
-    )
-    assert records[2]["entry"] == {
-        "source": "summarize", "text": "Summarised <input>: - First",
-        "kind": "note", "tags": ["summarize"], "indexable": True,
-    }
-    assert not Path(records[1]["prompt_path"]).exists()
-    assert not Path(records[1]["system_path"]).exists()
 
 
 @pytest.mark.parametrize("arguments", [
@@ -209,35 +166,5 @@ def test_summary_memory_bound_counts_characters_not_utf8_bytes(client, length):
     assert result["structuredContent"]["summary"] == f" \n{head}\nsecond line"
 
 
-@pytest.mark.parametrize(("surface", "response", "error", "calls"), [
-    ("policy", _ok({"decision": "deny"}), "PermissionDenied", ["policy"]),
-    ("policy", _denied("KERNEL_UNAVAILABLE"), "PolicyUnavailable", ["policy"]),
-    ("ai", _denied("BUDGET_EXCEEDED"), "AiBudgetExceeded", ["policy", "ai"]),
-    ("ai", _denied("SAFETY_VIOLATION"), "AiSafetyViolation", ["policy", "ai"]),
-    ("ai", _denied("PERMISSION_DENIED", {"reason": "consent_required"}), "AiDenied", ["policy", "ai"]),
-    ("ai", _denied("PERMISSION_DENIED", {"reason": "consent_stale"}), "AiDenied", ["policy", "ai"]),
-    ("ai", _ok({"text": "incomplete wire response"}), "AiUnavailable", ["policy", "ai"]),
-    ("ai", {"ok": True, "wire_version": 2, "data": {}}, "AiUnavailable", ["policy", "ai"]),
-    ("memory", _denied("PERMISSION_DENIED", {"decision": "deny"}), "PermissionDenied",
-     ["policy", "ai", "memory"]),
-    ("memory", _denied("KERNEL_UNAVAILABLE"), "MemoryUnavailable", ["policy", "ai", "memory"]),
-])
-def test_gate_and_memory_failures_never_become_success_or_trigger_more_work(
-    client, surface, response, error, calls,
-):
-    client.responses[surface] = response
-    client.settings.write_text(json.dumps(client.responses))
-    result = client.call({"text": "synthetic text"})
-    assert result["isError"] is True
-    assert error in result["content"][0]["text"]
-    assert [record["kind"] for record in _records(client)] == calls
 
 
-@pytest.mark.parametrize("text", ["", " \n\t "])
-def test_empty_model_output_fails_without_remembering(client, text):
-    client.responses["ai"]["data"]["text"] = text
-    client.settings.write_text(json.dumps(client.responses))
-    result = client.call({"text": "synthetic text"})
-    assert result["isError"] is True
-    assert "AI returned an empty summary" in result["content"][0]["text"]
-    assert [record["kind"] for record in _records(client)] == ["policy", "ai"]

@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 DEFAULT_SEARCH_LIMIT = 25
@@ -72,7 +71,7 @@ def cmd_need(args):
     for pkg in args:
         if not _valid_package_name(pkg):
             return {"error": f"invalid Debian package name: {pkg!r}"}
-        policy.require("sys.package", name=pkg)
+        pass
 
     installed = _installed_versions()
     present = [pkg for pkg in args if pkg.split(":")[0] in installed]
@@ -89,7 +88,7 @@ def cmd_has(args):
     if not args:
         return {"error": "has requires a name argument"}
     name = args[0]
-    policy.require("sys.observe", name=name)
+    pass
     command = shutil.which(name)
     if command:
         return {"name": name, "available": True, "type": "command", "details": f"found at {command}"}
@@ -129,7 +128,7 @@ def cmd_search(args):
         return {"error": str(exc)}
     if not query:
         return {"error": "search requires a query"}
-    policy.require("sys.observe", name="packages")
+    pass
 
     lines = _run(["apt-cache", "search", "--", *query.split()]).splitlines()
     results = []
@@ -155,7 +154,7 @@ def cmd_show(args):
     name = args[0]
     if not _valid_package_name(name):
         return {"name": name, "found": False, "error": "invalid Debian package name"}
-    policy.require("sys.observe", name=name)
+    pass
 
     fields = _parse_control(_run(["apt-cache", "show", "--no-all-versions", name]))
     summary, _, description = fields.get("Description", "").partition("\n")
@@ -175,7 +174,7 @@ def cmd_show(args):
 
 def cmd_list(args):
     """List installed packages from the dpkg database."""
-    policy.require("sys.observe", name="packages")
+    pass
     versions = _installed_versions()
     return {"packages": sorted(versions), "versions": versions}
 
@@ -184,7 +183,7 @@ def _single_package_action(command, args):
     if len(args) != 1 or not _valid_package_name(args[0]):
         return {"error": f"{command} requires one valid Debian package name"}
     package = args[0]
-    policy.require("sys.package", name=package)
+    pass
     if command == "remove":
         return _pkcon("remove", package)
     if command == "upgrade":
@@ -201,7 +200,7 @@ def cmd_install_version(args):
     if len(args) != 2 or not _valid_package_name(args[0]):
         return {"error": "install-version requires <package> <version>"}
     package, version = args
-    policy.require("sys.package", name=package)
+    pass
     fields = _parse_control(_run(["apt-cache", "show", f"{package}={version}"]))
     return _pkcon("install", f"{package};{version};{fields['Architecture']};")
 
@@ -209,14 +208,14 @@ def cmd_install_version(args):
 def cmd_update(args):
     if args:
         return {"error": "update takes no arguments"}
-    policy.require("sys.package", wild=True)
+    pass
     return _pkcon("refresh")
 
 
 def cmd_upgrade_all(args):
     if args:
         return {"error": "upgrade-all takes no arguments"}
-    policy.require("sys.package", wild=True)
+    pass
     return _pkcon("update")
 
 
@@ -248,10 +247,8 @@ def run(command, args):
         return {"error": f"unknown command: {command}"}
     try:
         return handler(args)
-    except policy.PermissionDenied as denied:
-        return {"error": str(denied), "denial": denied.denial}
-    except policy.PolicyUnavailable as exc:
-        return {"error": f"capability check failed: {exc}"}
+    except PermissionError as denied:
+        return {"error": str(denied)}
     except RuntimeError as exc:
         return {"error": str(exc)}
 

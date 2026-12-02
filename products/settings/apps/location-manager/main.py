@@ -4,7 +4,6 @@ import math
 import os
 import subprocess
 
-from yuos_sdk import policy
 
 
 # GeoClue2 accuracy levels (GClueAccuracyLevel).
@@ -66,7 +65,7 @@ def _nearest_timezone(latitude: float, longitude: float) -> str:
 
 
 def query(action, accuracy="city"):
-    policy.require("device.location", wild=True)
+    pass
     fix = _locate(accuracy)
     if action == "timezone":
         return {

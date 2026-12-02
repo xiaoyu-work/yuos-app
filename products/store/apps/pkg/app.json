@@ -9,6 +9,10 @@
   },
   "icon": "📦",
   "runtime": "python",
+  "permissions": [
+    "apps",
+    "network"
+  ],
   "operations": {
     "need": {
       "label": {
@@ -17,17 +21,6 @@
       "summary": {
         "en": "Install packages that aren't already present."
       },
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Install or upgrade system packages on this machine."
-          }
-        }
-      ],
       "args": [
         {
           "name": "packages",
@@ -57,18 +50,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.observe",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "name"
-          },
-          "why": {
-            "en": "Look up whether the named package or command is installed."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -84,17 +65,6 @@
       "label": {
         "en": "List installed packages"
       },
-      "needs": [
-        {
-          "verb": "sys.observe",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Enumerate every system package currently installed."
-          }
-        }
-      ],
       "args": [],
       "effects": [
         {
@@ -124,17 +94,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.observe",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Browse the local apt package catalog to find software that matches the user's intent."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -154,18 +113,6 @@
           "name": "name",
           "kind": "name",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "sys.observe",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "name"
-          },
-          "why": {
-            "en": "Read catalog metadata (description, homepage, dependencies, size) for the named package."
-          }
         }
       ],
       "effects": [
@@ -190,18 +137,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Remove this package while retaining configuration."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "execute",
@@ -224,18 +159,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Remove this package and its system configuration."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "execute",
@@ -256,18 +179,6 @@
           "name": "package",
           "kind": "name",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Upgrade this package to the candidate version."
-          }
         }
       ],
       "effects": [
@@ -297,18 +208,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Install or downgrade this package to the requested version."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "execute",
@@ -329,18 +228,6 @@
           "name": "package",
           "kind": "name",
           "required": true
-        }
-      ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Prevent automatic upgrades of this package."
-          }
         }
       ],
       "effects": [
@@ -365,18 +252,6 @@
           "required": true
         }
       ],
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "package"
-          },
-          "why": {
-            "en": "Allow this package to be upgraded again."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "update",
@@ -392,17 +267,6 @@
       "label": {
         "en": "Refresh package indexes"
       },
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Refresh package metadata from all configured repositories."
-          }
-        }
-      ],
       "args": [],
       "effects": [
         {
@@ -418,17 +282,6 @@
       "label": {
         "en": "Upgrade all packages"
       },
-      "needs": [
-        {
-          "verb": "sys.package",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Upgrade every package with an available candidate."
-          }
-        }
-      ],
       "args": [],
       "effects": [
         {
@@ -463,17 +316,6 @@
             "repeatable": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Install or upgrade system packages on this machine."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -496,18 +338,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "name"
-            },
-            "why": {
-              "en": "Look up whether the named package or command is installed."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -524,17 +354,6 @@
         "summary": {
           "en": "List installed packages"
         },
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Enumerate every system package currently installed."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -563,17 +382,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Browse the local apt package catalog to find software that matches the user's intent."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -594,18 +402,6 @@
             "name": "name",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.observe",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "name"
-            },
-            "why": {
-              "en": "Read catalog metadata (description, homepage, dependencies, size) for the named package."
-            }
           }
         ],
         "effects": [
@@ -631,18 +427,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Remove this package while retaining configuration."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -666,18 +450,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Remove this package and its system configuration."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -699,18 +471,6 @@
             "name": "package",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Upgrade this package to the candidate version."
-            }
           }
         ],
         "effects": [
@@ -741,18 +501,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Install or downgrade this package to the requested version."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -774,18 +522,6 @@
             "name": "package",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Prevent automatic upgrades of this package."
-            }
           }
         ],
         "effects": [
@@ -811,18 +547,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "package"
-            },
-            "why": {
-              "en": "Allow this package to be upgraded again."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -839,17 +563,6 @@
         "summary": {
           "en": "Refresh package indexes"
         },
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Refresh package metadata from all configured repositories."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",
@@ -865,17 +578,6 @@
         "summary": {
           "en": "Upgrade all packages"
         },
-        "needs": [
-          {
-            "verb": "sys.package",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Upgrade every package with an available candidate."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "execute",

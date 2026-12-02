@@ -2,7 +2,6 @@ import json
 import os
 from pathlib import Path
 
-from yuos_sdk import policy
 from yuos_sdk.mcp import App, ToolResult, current_context, _operation_argv, _tool_result
 from main import InviteImportError, import_invite, run
 
@@ -20,7 +19,7 @@ def import_invite_tool(ics: str, response: str | None = None) -> ToolResult:
         result = import_invite(ics, response, source=source, verified_organizer=organizer)
     except InviteImportError as error:
         return ToolResult.error(f"{error.code}: {error}")
-    except (policy.PermissionDenied, policy.PolicyUnavailable) as error:
+    except PermissionError as error:
         return ToolResult.error(str(error))
     return ToolResult.structured(result)
 

@@ -1,6 +1,5 @@
 """Private adapters over Store's compiled-in package commands."""
 
-from yuos_sdk import policy
 
 
 def dispatch(request):
@@ -19,6 +18,6 @@ try:
     print(json.dumps(result))
     if result.get("error"):
         raise SystemExit(1)
-except (policy.PolicyError, OSError, RuntimeError, ValueError, TypeError, KeyError) as error:
+except (PermissionError, OSError, RuntimeError, ValueError, TypeError, KeyError) as error:
     print(json.dumps({"error": str(error)}))
     raise SystemExit(1)

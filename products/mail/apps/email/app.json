@@ -11,6 +11,12 @@
   },
   "icon": "✉️",
   "runtime": "python",
+  "permissions": [
+    "ai",
+    "files",
+    "memory",
+    "network"
+  ],
   "objects": {
     "mail-message": {
       "label": {
@@ -110,34 +116,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read configured Yu Mail account metadata."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Initialize the default local mailbox or save configured account settings."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -165,21 +143,6 @@
           "kind": "name",
           "required": true,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read folders and unread counts in the selected mailbox."
-          }
         }
       ],
       "effects": [
@@ -224,21 +187,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read message envelopes in the selected mailbox."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -280,21 +228,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Search message contents in the selected mailbox."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -323,21 +256,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read the selected message and attachment metadata."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -360,21 +278,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Resolve the message in its referenced mailbox."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -395,21 +298,6 @@
           "kind": "text",
           "required": true,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read draft recipients, body and attachment fingerprints."
-          }
         }
       ],
       "effects": [
@@ -462,94 +350,6 @@
           "kind": "text",
           "required": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read sender account configuration."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Record the sent message in the mailbox store."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Read this App's retained submission receipt."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Retain this App's submission result without automatic resubmission."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "email"
-            }
-          },
-          "why": {
-            "en": "Record a sent-message summary in this App's own memory namespace."
-          }
         }
       ],
       "effects": [
@@ -627,81 +427,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read account metadata and any replaced source draft."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Save the draft in the selected account's Drafts folder."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Read this App's retained submission receipt."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Retain this App's submission result without automatic resubmission."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "create",
@@ -764,94 +489,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read the saved draft and verify its review fingerprint."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Record the sent message and remove the sent draft."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Read this App's retained submission receipt."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-requests"
-            }
-          },
-          "why": {
-            "en": "Retain this App's submission result without automatic resubmission."
-          },
-          "when": {
-            "kind": "arg-present",
-            "arg": "request-id"
-          }
-        },
-        {
-          "verb": "memory.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "self-ref",
-              "value": "email"
-            }
-          },
-          "why": {
-            "en": "Record a sent-message summary in this App's own memory namespace."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "external",
@@ -898,47 +535,6 @@
           "required": false,
           "default": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Locate the selected message and target folder."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Update the message folder or unread state."
-          }
         }
       ],
       "effects": [
@@ -988,44 +584,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read the selected message's MIME attachment payload."
-          }
-        },
-        {
-          "verb": "fs.write",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "output"
-          },
-          "why": {
-            "en": "Create only the exact canonical new attachment output."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -1055,18 +613,6 @@
           "binding": "flag"
         }
       ],
-      "needs": [
-        {
-          "verb": "fs.meta",
-          "scope": {
-            "kind": "from-arg",
-            "arg": "path"
-          },
-          "why": {
-            "en": "Read metadata only for the exact attachment path."
-          }
-        }
-      ],
       "effects": [
         {
           "kind": "read",
@@ -1094,73 +640,6 @@
           "required": false,
           "default": false,
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "ipc.publish",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "app:email"
-            }
-          },
-          "why": {
-            "en": "Publish reported Yu Mail effects in this App's own namespace."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Read the selected mailbox and synchronize remote arrivals."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail"
-            }
-          },
-          "why": {
-            "en": "Persist newly synchronized messages in the mailbox store."
-          }
-        },
-        {
-          "verb": "data.db.read",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-sync"
-            }
-          },
-          "why": {
-            "en": "Read this App's continuation for the selected mailbox."
-          }
-        },
-        {
-          "verb": "data.db.write",
-          "scope": {
-            "kind": "fixed",
-            "scope": {
-              "kind": "name",
-              "value": "mail-sync"
-            }
-          },
-          "why": {
-            "en": "Advance the continuation only after event publication."
-          }
         }
       ],
       "effects": [
@@ -1216,17 +695,6 @@
             "short"
           ],
           "binding": "flag"
-        }
-      ],
-      "needs": [
-        {
-          "verb": "ai.chat",
-          "scope": {
-            "kind": "wild"
-          },
-          "why": {
-            "en": "Generate text through the existing OS AI gate and this App's budget."
-          }
         }
       ],
       "effects": [
@@ -1296,34 +764,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read configured Yu Mail account metadata."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Initialize the default local mailbox or save configured account settings."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1351,21 +791,6 @@
             "name": "account",
             "kind": "name",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read folders and unread counts in the selected mailbox."
-            }
           }
         ],
         "effects": [
@@ -1407,21 +832,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read message envelopes in the selected mailbox."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1460,21 +870,6 @@
             "default": 10
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Search message contents in the selected mailbox."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1502,21 +897,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read the selected message and attachment metadata."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1539,21 +919,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Resolve the message in its referenced mailbox."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -1574,21 +939,6 @@
             "name": "id",
             "kind": "text",
             "required": true
-          }
-        ],
-        "needs": [
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read draft recipients, body and attachment fingerprints."
-            }
           }
         ],
         "effects": [
@@ -1636,94 +986,6 @@
             "name": "cc",
             "kind": "text",
             "required": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read sender account configuration."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Record the sent message in the mailbox store."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Read this App's retained submission receipt."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Retain this App's submission result without automatic resubmission."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "email"
-              }
-            },
-            "why": {
-              "en": "Record a sent-message summary in this App's own memory namespace."
-            }
           }
         ],
         "effects": [
@@ -1794,81 +1056,6 @@
             "required": false
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read account metadata and any replaced source draft."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Save the draft in the selected account's Drafts folder."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Read this App's retained submission receipt."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Retain this App's submission result without automatic resubmission."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "create",
@@ -1926,94 +1113,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read the saved draft and verify its review fingerprint."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Record the sent message and remove the sent draft."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Read this App's retained submission receipt."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-requests"
-              }
-            },
-            "why": {
-              "en": "Retain this App's submission result without automatic resubmission."
-            },
-            "when": {
-              "kind": "arg-present",
-              "arg": "request-id"
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "email"
-              }
-            },
-            "why": {
-              "en": "Record a sent-message summary in this App's own memory namespace."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -2059,47 +1158,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Locate the selected message and target folder."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Update the message folder or unread state."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "update",
@@ -2143,44 +1201,6 @@
             "default": 16777216
           }
         ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read the selected message's MIME attachment payload."
-            }
-          },
-          {
-            "verb": "fs.write",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "output"
-            },
-            "why": {
-              "en": "Create only the exact canonical new attachment output."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -2210,18 +1230,6 @@
             "required": true
           }
         ],
-        "needs": [
-          {
-            "verb": "fs.meta",
-            "scope": {
-              "kind": "from-arg",
-              "arg": "path"
-            },
-            "why": {
-              "en": "Read metadata only for the exact attachment path."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "read",
@@ -2248,73 +1256,6 @@
             "kind": "bool",
             "required": false,
             "default": false
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ipc.publish",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "app:email"
-              }
-            },
-            "why": {
-              "en": "Publish reported Yu Mail effects in this App's own namespace."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Read the selected mailbox and synchronize remote arrivals."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail"
-              }
-            },
-            "why": {
-              "en": "Persist newly synchronized messages in the mailbox store."
-            }
-          },
-          {
-            "verb": "data.db.read",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-sync"
-              }
-            },
-            "why": {
-              "en": "Read this App's continuation for the selected mailbox."
-            }
-          },
-          {
-            "verb": "data.db.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "name",
-                "value": "mail-sync"
-              }
-            },
-            "why": {
-              "en": "Advance the continuation only after event publication."
-            }
           }
         ],
         "effects": [
@@ -2371,17 +1312,6 @@
             ]
           }
         ],
-        "needs": [
-          {
-            "verb": "ai.chat",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Generate text through the existing OS AI gate and this App's budget."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -2424,30 +1354,6 @@
             "required": false,
             "binding": "flag",
             "default": "en"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the email body to a model and get back a structured summary."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "email"
-              }
-            },
-            "why": {
-              "en": "Remember the email summary so the agent can recall it later."
-            }
           }
         ],
         "effects": [
@@ -2506,17 +1412,6 @@
             "required": false,
             "binding": "flag",
             "default": "en"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the thread context to a model and get back three reply drafts."
-            }
           }
         ],
         "effects": [
@@ -2582,17 +1477,6 @@
             "default": "en"
           }
         ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the intent and current draft to a model and get back a completion."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -2620,17 +1504,6 @@
             "kind": "text",
             "required": true,
             "binding": "flag"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the source text and target language to a model for translation."
-            }
           }
         ],
         "effects": [
@@ -2678,30 +1551,6 @@
             "default": false
           }
         ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the sender / subject / snippet to a model and get back a category + tags."
-            }
-          },
-          {
-            "verb": "memory.write",
-            "scope": {
-              "kind": "fixed",
-              "scope": {
-                "kind": "self-ref",
-                "value": "email"
-              }
-            },
-            "why": {
-              "en": "Remember high-priority triage decisions so the agent can recall what mattered."
-            }
-          }
-        ],
         "effects": [
           {
             "kind": "external",
@@ -2744,17 +1593,6 @@
             "required": false,
             "binding": "flag",
             "default": "en"
-          }
-        ],
-        "needs": [
-          {
-            "verb": "ai.chat.untrusted",
-            "scope": {
-              "kind": "wild"
-            },
-            "why": {
-              "en": "Send the question and surrounding messages to a model for a grounded answer."
-            }
           }
         ],
         "effects": [

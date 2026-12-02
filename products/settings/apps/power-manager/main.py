@@ -2,7 +2,6 @@
 
 import subprocess
 
-from yuos_sdk import policy
 
 
 def _run(*argv: str) -> str:
@@ -13,7 +12,7 @@ def _run(*argv: str) -> str:
 
 
 def status() -> dict:
-    policy.require("sys.observe", name="power")
+    pass
     devices = []
     for block in _run("upower", "--dump").split("\n\n"):
         lines = block.strip().splitlines()
@@ -29,6 +28,6 @@ def status() -> dict:
 
 
 def request_power(action: str, confirm: bool) -> dict:
-    policy.require("sys.power", wild=True)
+    pass
     _run("systemctl", action)
     return {"action": action, "requested": True}

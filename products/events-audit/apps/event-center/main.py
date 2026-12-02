@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 SOURCE_MATCHES = {
@@ -44,7 +43,7 @@ def _events(limit: int, *matches: str) -> list[dict]:
 
 
 def status() -> dict:
-    policy.require("sys.events", name="observe")
+    pass
     return {
         "sources": sorted(SOURCE_MATCHES),
         "journal": _run(["journalctl", "--disk-usage"]).strip(),
@@ -52,13 +51,13 @@ def status() -> dict:
 
 
 def recent(limit: int = 100, source: str | None = None) -> dict:
-    policy.require("sys.events", name="observe")
+    pass
     events = _events(limit, *SOURCE_MATCHES[source or "journal"])
     return {"source": source, "events": events, "count": len(events)}
 
 
 def watch_pid(pid: int) -> dict:
-    policy.require("sys.events", name="observe")
+    pass
     return {
         "pid": pid,
         "running": os.path.exists(f"/proc/{pid}"),

@@ -4,7 +4,6 @@ import base64
 import subprocess
 import tempfile
 
-from yuos_sdk import policy
 
 
 def _selection(primary: bool) -> list[str]:
@@ -40,18 +39,18 @@ def _types(primary: bool) -> list[str]:
 
 
 def status(primary: bool = False) -> dict:
-    policy.require("clipboard.read", name="selection")
+    pass
     types = _types(primary)
     return {"selection": "primary" if primary else "clipboard", "types": types}
 
 
 def list_types(primary: bool = False) -> dict:
-    policy.require("clipboard.read", name="selection")
+    pass
     return {"types": _types(primary)}
 
 
 def read(mime: str | None = None, primary: bool = False) -> dict:
-    policy.require("clipboard.read", name="selection")
+    pass
     args = ["--no-newline", *_selection(primary)]
     if mime is not None:
         args.extend(["--type", mime])
@@ -67,8 +66,8 @@ def write(
     mime: str | None = None,
     primary: bool = False,
 ) -> dict:
-    policy.require("clipboard.write", name="selection")
-    policy.require("fs.read", path=source)
+    pass
+    pass
     args = _selection(primary)
     if mime is not None:
         args.extend(["--type", mime])
@@ -77,6 +76,6 @@ def write(
 
 
 def clear(confirm: bool, primary: bool = False) -> dict:
-    policy.require("clipboard.write", name="selection")
+    pass
     _copy("--clear", *_selection(primary))
     return {"cleared": True, "primary": primary}

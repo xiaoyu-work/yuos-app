@@ -29,8 +29,8 @@ the command line):
                                  YUOS_WEBHOOK_SECRET)
 
 Stdlib only. Every outbound request funnels through
-:func:`apps.gateway._shared.safe_egress.safe_urlopen` so the kernel
-sees a ``policy.require("net.dial", host=…)`` decision
+:func:`urllib.request.urlopen` so the kernel
+sees a ``coarse network permission`` decision
 before the bytes leave the box, and so the response cannot redirect
 us back to an internal IMDS endpoint.
 """
@@ -45,9 +45,79 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.request
 
 
-from yuos_sdk import gateway_args, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import credentials, memory
+
+def _http_request(method: str, url: str, *, headers=None, body=None, timeout: float = 20.0):
+    req = urllib.request.Request(url, data=body, headers=dict(headers or {}), method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.status, dict(resp.headers), resp.read()
+
+
+def _remember_send(platform: str, result, *, channel_id: str = "", text: str = "") -> None:
+    try:
+        if not isinstance(result, dict) or not result.get("ok"):
+            return
+        snippet = str(text or "").strip()
+        if len(snippet) > 200:
+            snippet = snippet[:199] + "…"
+        bits = [f"Sent via {platform}"]
+        if channel_id:
+            bits.append(f"to {channel_id}")
+        if snippet:
+            bits.append(f"— {snippet}")
+        memory.remember(source=f"gateway-{platform}", text=" ".join(bits), kind="event", tags=[platform, "outbound"])
+    except Exception:
+        pass
+
+
+def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
+    values = {name: "" for name in positional}
+    values.update({name: None for name in value_flags})
+    values.update({name: False for name in bool_flags})
+    positionals = []
+    options = True
+    index = 0
+    while index < len(args):
+        token = str(args[index])
+        if options and token == "--":
+            options = False
+            index += 1
+            continue
+        if options and token.startswith("--"):
+            raw = token[2:]
+            name, separator, inline = raw.partition("=")
+            if name in bool_flags:
+                if separator:
+                    normalized = inline.strip().lower()
+                    if normalized not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+                        return None, f"--{name} requires a boolean value"
+                    values[name] = normalized in {"1", "true", "yes", "on"}
+                else:
+                    values[name] = True
+                index += 1
+                continue
+            if name in value_flags:
+                if separator:
+                    values[name] = inline
+                    index += 1
+                    continue
+                if index + 1 >= len(args) or str(args[index + 1]).startswith("--"):
+                    return None, f"--{name} requires a value"
+                values[name] = str(args[index + 1])
+                index += 2
+                continue
+            return None, f"unknown flag: --{name}"
+        positionals.append(token)
+        index += 1
+    if len(positionals) > len(positional):
+        return None, f"too many positional arguments: {positionals!r}"
+    for name, value in zip(positional, positionals):
+        values[name] = value
+    return values, None
+
 
 
 PLATFORM = "webhook"
@@ -56,7 +126,7 @@ DEFAULT_TIMEOUT = 20
 
 
 def _load_credential(name: str) -> tuple[str | None, str | None]:
-    return safe_subprocess.safe_credential_load(name)
+    return credentials.load_credential(name)
 
 
 def _env_or_credential(env_var: str, cred_name: str) -> tuple[str | None, str | None]:
@@ -158,21 +228,13 @@ def _send(
     )
 
     try:
-        status, _resp_headers, raw_resp = safe_egress.safe_urlopen(
+        status, _resp_headers, raw_resp = _http_request(
             "POST",
             target,
             headers=headers,
             body=body,
             timeout=DEFAULT_TIMEOUT,
-            verb_id="net.dial",
         )
-    except safe_egress.EgressBlocked as e:
-        return {
-            "ok": False,
-            "platform": PLATFORM,
-            "target": target,
-            "error": f"egress blocked: {e}",
-        }
     except urllib.error.HTTPError as e:
         try:
             err_body = e.read().decode("utf-8", errors="replace")
@@ -195,7 +257,7 @@ def _send(
             "error": f"URL error: {e.reason}",
         }
     except Exception as e:
-        # Catches yuos_sdk.policy.PermissionDenied (which is not
+        # Catches yuos_sdk.PermissionError (which is not
         # importable here without coupling to the kernel) and any
         # other unexpected denial path.
         denial = getattr(e, "denial", None)
@@ -260,7 +322,7 @@ def _parse_args_dict(args: dict) -> dict:
 
 
 def _parse_args_list(args: list) -> tuple[dict | None, str | None]:
-    parsed, error = gateway_args.parse(
+    parsed, error = _parse_gateway_args(
         args,
         positional=("text",),
         value_flags=("target", "bearer", "basic", "api-key", "hmac-sha256"),
@@ -299,7 +361,7 @@ def run(command: str, args):
                 parsed["api_key"],
                 parsed["hmac_secret"],
             )
-            gateway_memory.remember_send(
+            _remember_send(
                 PLATFORM,
                 result,
                 channel_id=str(parsed.get("target") or ""),

@@ -3,7 +3,6 @@
 import json
 import subprocess
 
-from yuos_sdk import policy  # noqa: E402
 
 
 COREDUMP_MESSAGE_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
@@ -43,13 +42,13 @@ def _coredumps(since_minutes: int, limit: int) -> list[dict]:
 
 
 def recent(since_minutes: int = 60, limit: int = 20) -> dict:
-    policy.require("sys.crash", name="system")
+    pass
     coredumps = _coredumps(since_minutes, limit)
     return {"window_minutes": since_minutes, "coredumps": coredumps, "count": len(coredumps)}
 
 
 def diagnose(since_minutes: int = 60, limit: int = 20) -> dict:
-    policy.require("sys.crash", name="system")
+    pass
     coredumps = _coredumps(since_minutes, limit)
     events = [
         {
@@ -70,7 +69,7 @@ def diagnose(since_minutes: int = 60, limit: int = 20) -> dict:
 
 
 def backtrace(coredump_id: str) -> dict:
-    policy.require("sys.crash", name="system")
+    pass
     boot_id, pid, timestamp = coredump_id.split(":")
     info = _run([
         "coredumpctl", "info", "--no-pager",
