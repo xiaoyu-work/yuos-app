@@ -73,7 +73,7 @@ impl EditorTab {
 
         let mut tab = Self {
             path_opt: None,
-            write_selection: None,
+            write_selection: Some(crate::yuos_glue::FileSelection::Existing(String::new(), 0)),
             attrs,
             editor: Mutex::new(ViEditor::new(editor)),
             context_menu: None,
@@ -105,7 +105,7 @@ impl EditorTab {
     }
 
     pub fn open(&mut self, path: PathBuf) -> io::Result<()> {
-        self.write_selection = None;
+        self.write_selection = Some(crate::yuos_glue::FileSelection::Existing(String::new(), 0));
         let mut editor = self.editor.lock().unwrap();
         let mut font_system = font_system().write().unwrap();
         let mut editor = editor.borrow_with(font_system.raw());

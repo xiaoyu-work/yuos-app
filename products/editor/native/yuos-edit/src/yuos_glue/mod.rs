@@ -48,7 +48,9 @@ fn path_str(path: &Path) -> io::Result<&str> {
 
 /// User-intent file read (reload tab from disk after an external change).
 pub fn read_to_string(path: &Path) -> io::Result<String> {
-    if std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1") {
+    if yuos_sdk::gui::is_gui_launch()
+        && std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1")
+    {
         return std::fs::read_to_string(path);
     }
     let p = path_str(path)?;
@@ -56,8 +58,13 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
 }
 
 /// User-intent file save.
-pub fn write_text(path: &Path, contents: &str, _selection: Option<&FileSelection>) -> io::Result<()> {
-    if std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1") {
+pub fn write_text(path: &Path, contents: &str, selection: Option<&FileSelection>) -> io::Result<()> {
+    if yuos_sdk::gui::is_gui_launch()
+        && std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1")
+    {
+        let _selection = selection.ok_or_else(|| io::Error::new(
+            io::ErrorKind::PermissionDenied, "this file needs a separate protected write selection",
+        ))?;
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
