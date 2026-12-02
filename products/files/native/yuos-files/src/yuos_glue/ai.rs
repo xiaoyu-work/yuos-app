@@ -114,7 +114,7 @@ pub async fn ask_context(
     selected: Option<PathBuf>,
     instruction: String,
 ) -> Result<String, String> {
-    if let Some(sel) = selected.filter(|p| p.is_file()) {
+    if let Some(sel) = selected.as_ref().filter(|p| p.is_file()).cloned() {
         return transform(sel, "explain", Some(instruction), None).await;
     }
 

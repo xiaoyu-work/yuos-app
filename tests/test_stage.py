@@ -296,7 +296,7 @@ def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_hel
         "YUOS_APP_MANIFEST": str(app / "app.json"),
     }
     missing = subprocess.run(
-        [sys.executable, str(app / manifest["mcp"]["entry"])],
+        [sys.executable, "-S", str(app / manifest["mcp"]["entry"])],
         input="", cwd=app, env=environment, capture_output=True, text=True, timeout=20,
     )
     assert missing.returncode != 0
