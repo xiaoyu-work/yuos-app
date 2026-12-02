@@ -3008,14 +3008,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-0b6d606015254824f40a96834b680cbe7780d7a2e3b07ebc813f2ae31de40958.tar.gz",
+        "file": "yuos-app-snapshot-e5d2a7242d0aa9a8f9b967d84e1235044045bf8bcd4566b82d6e77cd08853b40.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "0b6d606015254824f40a96834b680cbe7780d7a2e3b07ebc813f2ae31de40958",
-        "size": 2087200
+        "sha256": "e5d2a7242d0aa9a8f9b967d84e1235044045bf8bcd4566b82d6e77cd08853b40",
+        "size": 2094429
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "30962e43849b46ad82c077a9b5e5ce34ae9892e6ac00ab43961500b98cacea1d"
+        "package_sha256": "6554b6246fec0a7205b2560ccd927d15ed509fb263010bead6848594345fecf1"
       },
       "display": {
         "description": "Capture the screen through xdg-desktop-portal and save a PNG.",
@@ -3029,13 +3029,13 @@
         "size": 2057
       },
       "provenance": {
-        "content_digest": "sha256:77c580bc7af04551a96dd961c256005cd189679499118ee625ca0b66263bc016",
+        "content_digest": "sha256:b2c75af4f8928626e33bdf07ea4f04fcbc92f338a9e11eeefd156c7b174be215",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "4c9e9c8de94f069c8930aaf36f944910386883bfbc7d37e3bea6ab9675f6d404"
+        "sha256": "50b13328f662e190f5133cdb66f6c404689fd67d12c14043f9eada4616044760"
       },
-      "release_tag": "yuos-app-capture-v0.1.0.dev2026120209",
-      "release_version": "0.1.0.dev2026120209",
+      "release_tag": "yuos-app-capture-v0.1.0.dev2026120211",
+      "release_version": "0.1.0.dev2026120211",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3047,14 +3047,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-3f63bd79d86454405a5c70ef3f24a72285a55f2255ac5d736d607b40dc398151.tar.gz",
+        "file": "yuos-app-snapshot-0bd94525c081b1c3ab09002ecbbf8b008457e50c77541d4056a540a7e8330e27.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "3f63bd79d86454405a5c70ef3f24a72285a55f2255ac5d736d607b40dc398151",
-        "size": 1970739
+        "sha256": "0bd94525c081b1c3ab09002ecbbf8b008457e50c77541d4056a540a7e8330e27",
+        "size": 1977897
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "190996c5c30e76bd26e6c53e271bb9f0eb207a4f9620b5a60da0e8f4864af8ad"
+        "package_sha256": "b5c52552681107faa560d535f58a10d2fccad9083987635c766e83cd763beb50"
       },
       "display": {
         "description": "Capture the screen through xdg-desktop-portal and save a PNG.",
@@ -3068,13 +3068,13 @@
         "size": 2057
       },
       "provenance": {
-        "content_digest": "sha256:581dbd4ee98cd293915793bb583604f1d25477e45237e3c85d8777d3445d6147",
+        "content_digest": "sha256:c05f33aafa7059e2073d22a347888f2c0e2eee0764cc3e90099cb93731bad82d",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "b6d5f1c4dd873a7a33806b8c64c6d76cf6d97758ce318fee3368d578b2cb76c5"
+        "sha256": "3528cdcf6eef54c2a5219d110679ae58eb1da77f41dcc18e447ca0efa63525a5"
       },
-      "release_tag": "yuos-app-capture-v0.1.0.dev2026120209",
-      "release_version": "0.1.0.dev2026120209",
+      "release_tag": "yuos-app-capture-v0.1.0.dev2026120211",
+      "release_version": "0.1.0.dev2026120211",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3316,9 +3316,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-16T21:22:41Z",
-  "generation": "1796246561",
-  "issued_at": "2026-12-02T21:22:41Z",
+  "expires_at": "2026-12-16T22:57:52Z",
+  "generation": "1796252272",
+  "issued_at": "2026-12-02T22:57:52Z",
   "packages": [
     {
       "apps": [
@@ -3372,6 +3372,26 @@
       "sha256": "190996c5c30e76bd26e6c53e271bb9f0eb207a4f9620b5a60da0e8f4864af8ad",
       "size": 1307312,
       "version": "0.1.0.dev2026120209"
+    },
+    {
+      "apps": [
+        "yuos-screenshot"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-capture",
+      "sha256": "6554b6246fec0a7205b2560ccd927d15ed509fb263010bead6848594345fecf1",
+      "size": 1501276,
+      "version": "0.1.0.dev2026120211"
+    },
+    {
+      "apps": [
+        "yuos-screenshot"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-capture",
+      "sha256": "b5c52552681107faa560d535f58a10d2fccad9083987635c766e83cd763beb50",
+      "size": 1310840,
+      "version": "0.1.0.dev2026120211"
     },
     {
       "apps": [

@@ -86,6 +86,28 @@ Size: 1307312
 SHA256: 190996c5c30e76bd26e6c53e271bb9f0eb207a4f9620b5a60da0e8f4864af8ad
 SHA512: 621a298ce7547d51a1d503bced7d17d415919e49563a640cbc6e89f75d3193acf461c2c6624dfd65d1bff50a7d1d954f23eac2a8c6298025cdd2548f9889e641
 
+Package: yuos-app-capture
+Version: 0.1.0.dev2026120211
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), xdg-desktop-portal, yuos-core
+Description: Yu OS Applications - capture (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: yuos-screenshot
+X-YuOS-Product: capture
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 4caaca3b6b5e4019e84bac669e97af4a10e60d6a
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-capture/yuos-app-capture_0.1.0.dev2026120211_arm64.deb
+Size: 1310840
+SHA256: b5c52552681107faa560d535f58a10d2fccad9083987635c766e83cd763beb50
+SHA512: 91593a054c2418b8d33baa4e452a310517e65f6471c86ce8a61b9fdeb1dc34c44e6ad7e901b9ec85feb23da5920c6f525f21fba7273cf20888f5f9bdc65d2301
+
 Package: yuos-app-clipboard
 Version: 0.1.0.dev2026120209
 Architecture: all
