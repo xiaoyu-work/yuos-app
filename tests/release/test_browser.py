@@ -21,7 +21,7 @@ LAUNCHER = Path("usr/lib/yuos/yuos-browser-host")
 HOST = Path("usr/lib/yuos/apps/browser-attached/native_host.py")
 RESOURCES = {
     "manifest.json", "background.js", "content.js",
-    "popup.html", "popup.js", "README.md", "icon.png",
+    "popup.html", "popup.js", "README.md",
 }
 HOST_COMMAND = '#!/bin/sh\nexec /usr/bin/python3 -I /usr/lib/yuos/apps/browser-attached/native_host.py "$@"\n'
 

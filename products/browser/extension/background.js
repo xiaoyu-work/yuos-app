@@ -399,7 +399,6 @@ function configureSidePanel() {
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((error) => {
     console.warn("[yuos-agent] cannot configure the side panel:", error);
   });
-  void chrome.action.setIcon({ path: "icon.png" }).catch(() => {});
 }
 
 configureSidePanel();
