@@ -19,8 +19,8 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("store", installed, ["yuos-store"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        subprocess.run([
+        stage("store", installed, ["yuos-store"])        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        subprocess.run([
             "just", "--justfile", str(ROOT / "build/store-native/justfile"),
             f"rootdir={installed}", f"bin-src={ROOT / 'build/native-target/debug/yuos-store'}",
             "install",

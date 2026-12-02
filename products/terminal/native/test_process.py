@@ -19,8 +19,8 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("terminal", installed, ["yuos-term"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/terminal-fixture"
+        stage("terminal", installed, ["yuos-term"])        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/terminal-fixture"
         (fixture / "owner").mkdir()
         (fixture / "work").mkdir()
         broker = fixture / "yu"

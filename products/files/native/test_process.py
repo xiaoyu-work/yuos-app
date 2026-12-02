@@ -19,8 +19,8 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("files", installed, ["yuos-files"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/files-fixture"
+        stage("files", installed, ["yuos-files"])        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/files-fixture"
         (fixture / "owner/.recoll/xapiandb").mkdir(parents=True)
         (fixture / "work").mkdir()
         (fixture / "work/a.txt").write_text("untrusted document")

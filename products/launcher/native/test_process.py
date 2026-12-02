@@ -21,10 +21,10 @@ def main():
     fixture = ROOT / "build/launcher-process-fixture"
     fixture.mkdir()
     process = None
-    try:        installed = fixture / "installed"
+    try:        installed = fixture / "installed"
         stage("launcher", installed, ["yuos-launcher"])
         python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        applications = fixture / "applications"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        applications = fixture / "applications"
         applications.mkdir()
         for name in ("Editor", "Other"):
             (applications / f"{name}.desktop").write_text(
