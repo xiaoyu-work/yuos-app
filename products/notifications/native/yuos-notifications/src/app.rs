@@ -568,7 +568,15 @@ impl cosmic::Application for YuOsNotifications {
                     return c;
                 }
             }
-            Message::ReportIssue(id, _summary, _body) => {
+            Message::ReportIssue(id, summary, body) => {
+                let hint = format!("Notification error — {summary}: {body}");
+                std::thread::spawn(move || {
+                    let ctx = yuos_sdk::gui::Context {
+                        app_id: "yuos-notifications".to_string(),
+                        files: Vec::new(),
+                    };
+                    let _ = ctx.open_agent_overlay(Some(&hint));
+                });
                 if let Some(c) = self.close(id, CloseReason::Dismissed) {
                     return c;
                 }
@@ -659,8 +667,44 @@ impl cosmic::Application for YuOsNotifications {
                 .on_press(Message::Dismissed(n.id))
                 .class(cosmic::theme::Button::Text);
 
+                let sum_lower = n.summary.to_ascii_lowercase();
+                let body_lower = n.body.to_ascii_lowercase();
+                let is_completion = sum_lower.contains("complete")
+                    || sum_lower.contains("done")
+                    || sum_lower.contains("success")
+                    || n.summary.contains("完成")
+                    || n.summary.contains("成功");
+                let is_error_notif = !is_completion
+                    && (n.urgency() >= 2
+                        || sum_lower.contains("error")
+                        || sum_lower.contains("fail")
+                        || n.summary.contains("报错")
+                        || n.summary.contains("失败")
+                        || n.summary.contains("错误")
+                        || body_lower.contains("error")
+                        || body_lower.contains("failed")
+                        || n.body.contains("报错")
+                        || n.body.contains("失败"));
+                let mut header = row![app_name].spacing(2).align_y(Alignment::Center);
+                if is_error_notif {
+                    let report_btn = button::custom(
+                        icon::from_name("emblem-important-symbolic")
+                            .size(12)
+                            .symbolic(true),
+                    )
+                    .padding([2, 4])
+                    .on_press(Message::ReportIssue(
+                        n.id,
+                        n.summary.clone(),
+                        n.body.clone(),
+                    ))
+                    .class(cosmic::theme::Button::Text);
+                    header = header.push(report_btn);
+                }
+                header = header.push(close_notif);
+
                 let mut content = column![
-                    row![app_name, close_notif].align_y(Alignment::Center),
+                    header,
                     text::body(preview(
                         n.summary.lines().next().unwrap_or_default(),
                         POPUP_SUMMARY_CHARS,
@@ -691,22 +735,6 @@ impl cosmic::Application for YuOsNotifications {
                                 .class(cosmic::theme::Button::Standard),
                         );
                     }
-                }
-
-                let sum_lower = n.summary.to_ascii_lowercase();
-                let body_lower = n.body.to_ascii_lowercase();
-                let is_error_notif = n.urgency() >= 2
-                    || sum_lower.contains("error")
-                    || sum_lower.contains("fail")
-                    || body_lower.contains("error")
-                    || body_lower.contains("failed");
-                if is_error_notif {
-                    let report_btn = button::text("Report Issue").on_press(Message::ReportIssue(
-                        n.id,
-                        n.summary.clone(),
-                        n.body.clone(),
-                    ));
-                    content = content.push(report_btn);
                 }
 
                 let mut layout = row![].spacing(10).align_y(Alignment::Center);

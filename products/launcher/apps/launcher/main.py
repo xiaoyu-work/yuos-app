@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import glob
 import json
 import os
 import pathlib
@@ -50,10 +51,15 @@ def _xdg_data_dirs() -> list[str]:
     dirs.append(os.path.join(data_home, "applications"))
 
     raw = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    for directory in raw.split(":"):
-        directory = directory.strip()
-        if directory:
-            dirs.append(os.path.join(directory, "applications"))
+    raw_dirs = [d.strip() for d in raw.split(":") if d.strip()]
+    for directory in raw_dirs:
+        dirs.append(os.path.join(directory, "applications"))
+
+    if any(d.rstrip("/") in ("/usr/share", "/usr/local/share") for d in raw_dirs):
+        dirs.append(os.path.join(data_home, "flatpak", "exports", "share", "applications"))
+        dirs.append("/var/lib/flatpak/exports/share/applications")
+        for app_desktop_dir in sorted(glob.glob("/usr/lib/yuos/apps/*/resources/usr/share/applications")):
+            dirs.append(app_desktop_dir)
 
     seen: set[str] = set()
     deduped: list[str] = []
@@ -222,7 +228,51 @@ def _scan_apps(
 
 
 def _find_entry(app_id: str) -> DesktopEntry | None:
-    return _scan_apps(include_hidden=True, include_no_display=True).get(app_id)
+    apps = _scan_apps(include_hidden=True, include_no_display=True)
+    if app_id in apps:
+        return apps[app_id]
+    q = app_id.lower().strip().removesuffix(".desktop")
+    alias_map = {
+        "terminal": "yuos-term",
+        "term": "yuos-term",
+        "files": "yuos-files",
+        "file-manager": "yuos-files",
+        "settings": "yuos-settings",
+        "store": "yuos-store",
+        "app-store": "yuos-store",
+        "editor": "yuos-edit",
+        "edit": "yuos-edit",
+        "text-editor": "yuos-edit",
+        "player": "yuos-player",
+        "media-player": "yuos-player",
+        "screenshot": "yuos-screenshot",
+        "capture": "yuos-screenshot",
+        "mail": "yuos-mail",
+        "email": "yuos-mail",
+        "browser": "helium",
+    }
+    target = alias_map.get(q, q)
+    for key, entry in apps.items():
+        key_low = key.lower()
+        bin_low = _entry_text(entry, "exec_binary").lower()
+        name_low = _entry_text(entry, "name").lower()
+        if (
+            key_low == q
+            or key_low == target
+            or bin_low in (q, target, f"yuos-{q}")
+            or key_low.endswith(f".{q}")
+            or key_low.endswith(f".{target}")
+            or name_low in (q, target)
+        ):
+            return entry
+    best_entry: DesktopEntry | None = None
+    best_score = 0
+    for entry in apps.values():
+        score = _score(app_id, entry)
+        if score > best_score:
+            best_score = score
+            best_entry = entry
+    return best_entry if best_score >= 25 else None
 
 
 def _entry_text(entry: DesktopEntry, key: str) -> str:
@@ -357,18 +407,85 @@ def _validate_launch_targets(
     return uris, canonical_paths
 
 
+def _desktop_launch_env() -> dict[str, str]:
+    env = dict(os.environ)
+    uid = os.getuid() if hasattr(os, "getuid") else 1000
+    runtime_dir = env.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
+    if os.path.isdir(runtime_dir):
+        env["XDG_RUNTIME_DIR"] = runtime_dir
+        if not env.get("WAYLAND_DISPLAY"):
+            sockets = [
+                p for p in sorted(glob.glob(os.path.join(runtime_dir, "wayland-*")))
+                if not p.endswith(".lock")
+            ]
+            if sockets:
+                env["WAYLAND_DISPLAY"] = os.path.basename(sockets[0])
+        bus_path = os.path.join(runtime_dir, "bus")
+        if not env.get("DBUS_SESSION_BUS_ADDRESS") and os.path.exists(bus_path):
+            env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_path}"
+    py_path = env.get("PYTHONPATH", "")
+    if "/usr/lib/yuos/python" not in py_path.split(":"):
+        env["PYTHONPATH"] = f"/usr/lib/yuos/python:{py_path}" if py_path else "/usr/lib/yuos/python"
+    return env
+
+
 def _gio_launch(desktop_path: str, uris: list[str]) -> None:
-    # The launched App inherits our stdio, so wait for gio only and collect
-    # its stderr in a file rather than a pipe.
+    env = _desktop_launch_env()
+    parsed = _parse_desktop_file(desktop_path) or {}
+    exec_bin = _exec_binary(parsed)
+    if exec_bin.startswith("yuos-"):
+        app_root = f"/usr/lib/yuos/apps/{exec_bin}"
+        direct_bin = f"{app_root}/bin/{exec_bin}"
+        if os.path.isfile(direct_bin) and os.access(direct_bin, os.X_OK):
+            app_env = dict(env)
+            app_env["YUOS_APP_GUI"] = "1"
+            app_env["YUOS_APP_ID"] = exec_bin
+            res_dir = f"{app_root}/resources"
+            if os.path.isdir(res_dir):
+                app_env["YUOS_APP_RESOURCE_DIR"] = res_dir
+                xdg_dirs = app_env.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+                app_env["XDG_DATA_DIRS"] = f"{res_dir}/usr/share:{xdg_dirs}"
+            if uris:
+                app_env["YUOS_ARGS_JSON"] = json.dumps(uris)
+            subprocess.Popen(
+                [direct_bin, "--gui", *uris],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=app_env,
+                start_new_session=True,
+            )
+            return
+
     with tempfile.TemporaryFile() as errors:
         code = subprocess.run(
             ["gio", "launch", desktop_path, *uris],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=errors,
+            env=env,
             check=False,
         ).returncode
         if code != 0:
+            exec_line = parsed.get("Exec", "").strip()
+            if exec_line:
+                try:
+                    tokens = [
+                        tok for tok in shlex.split(exec_line)
+                        if not (tok.startswith("%") and len(tok) == 2)
+                    ]
+                except ValueError:
+                    tokens = []
+                if tokens:
+                    subprocess.Popen(
+                        [*tokens, *uris],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        env=env,
+                        start_new_session=True,
+                    )
+                    return
             errors.seek(0)
             raise RuntimeError(errors.read().decode(errors="replace").strip())
 
@@ -583,21 +700,19 @@ def _open_validated(
     if entry is None:
         raise FileNotFoundError(f"no installed app with AppID `{app_id}`")
 
-    for local_path in paths:
-        pass
-    pass
+    resolved_id = _entry_text(entry, "app_id") or app_id
     _gio_launch(_entry_text(entry, "path"), uris)
     launched_at = _now_iso()
     record: dict[str, object] = {
         "ts": launched_at,
-        "app_id": app_id,
+        "app_id": resolved_id,
         "name": _entry_text(entry, "name"),
         "extras": uris,
     }
     _append_recent(record)
     return {
         "launched": True,
-        "app_id": app_id,
+        "app_id": resolved_id,
         "launcher": "gio",
         "name": record["name"],
         "launched_at": launched_at,

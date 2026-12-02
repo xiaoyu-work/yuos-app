@@ -13,6 +13,7 @@ use cosmic::{
     iced::core::{
         Border, Shell,
         clipboard::Clipboard,
+        input_method::{Event as InputMethodEvent, InputMethod, Preedit, Purpose},
         keyboard::key::Named,
         layout::{self, Layout},
         renderer::{self, Quad, Renderer as _},
@@ -851,14 +852,17 @@ where
 
         let is_app_cursor = terminal.term.lock().mode().contains(TermMode::APP_CURSOR);
         let is_mouse_mode = terminal.term.lock().mode().intersects(TermMode::MOUSE_MODE);
+        request_ime(state, &terminal, layout.bounds(), self.padding, shell);
         match event {
             Event::Window(event) => match event {
                 cosmic::iced::window::Event::Focused => {
+                    request_ime(state, &terminal, layout.bounds(), self.padding, shell);
                     if let Some(on_window_focused) = &self.on_window_focused {
                         shell.publish(on_window_focused());
                     }
                 }
                 cosmic::iced::window::Event::RedrawRequested(_) => {
+                    request_ime(state, &terminal, layout.bounds(), self.padding, shell);
                     if is_mouse_mode {
                         state.autoscroll.stop();
                     } else {
@@ -882,6 +886,7 @@ where
                 }
                 cosmic::iced::window::Event::Unfocused => {
                     state.is_focused = false;
+                    state.preedit = None;
                     state.autoscroll.stop();
                     if let Some(on_window_unfocused) = &self.on_window_unfocused {
                         shell.publish(on_window_unfocused());
@@ -1151,7 +1156,14 @@ where
                     }
                     (false, false, false, _) => {
                         // Handle no modifiers for non-control characters
-                        if !character.is_control() {
+                        if let Some(raw_text) = text.as_ref() {
+                            let filtered: String =
+                                raw_text.chars().filter(|c| !c.is_control()).collect();
+                            if !filtered.is_empty() {
+                                terminal.input_via_ai(filtered.into_bytes(), None);
+                                shell.capture_event();
+                            }
+                        } else if !character.is_control() {
                             let mut buf = [0, 0, 0, 0];
                             let str = character.encode_utf8(&mut buf);
                             terminal.input_via_ai(str.as_bytes().to_vec(), None);
@@ -1160,6 +1172,39 @@ where
                     }
                 }
             }
+            Event::InputMethod(ime_event) => match ime_event {
+                InputMethodEvent::Opened => {
+                    if state.is_focused {
+                        state.preedit = Some(Preedit::new());
+                        shell.request_redraw();
+                    }
+                }
+                InputMethodEvent::Closed => {
+                    if state.preedit.take().is_some() {
+                        shell.request_redraw();
+                    }
+                }
+                InputMethodEvent::Preedit(content, selection) => {
+                    if state.is_focused {
+                        state.preedit = (!content.is_empty()).then(|| Preedit {
+                            content: content.clone(),
+                            selection: selection.clone(),
+                            text_size: None,
+                        });
+                        shell.request_redraw();
+                    }
+                }
+                InputMethodEvent::Commit(committed) => {
+                    if state.is_focused {
+                        state.preedit = None;
+                        if !committed.is_empty() {
+                            terminal.input_via_ai(committed.as_bytes().to_vec(), None);
+                            shell.capture_event();
+                        }
+                        shell.request_redraw();
+                    }
+                }
+            },
             Event::Mouse(MouseEvent::ButtonPressed(button)) => {
                 if let Some(p) = cursor_position.position_in(layout.bounds()) {
                     let x = p.x - self.padding.left;
@@ -1538,7 +1583,40 @@ where
             }
             _ => (),
         }
+        request_ime(state, &terminal, layout.bounds(), self.padding, shell);
     }
+}
+
+fn request_ime<Message>(
+    state: &State,
+    terminal: &Terminal,
+    bounds: Rectangle<f32>,
+    padding: Padding,
+    shell: &mut Shell<'_, Message>,
+) {
+    if !state.is_focused {
+        return;
+    }
+    let (col, line) = {
+        let term = terminal.term.lock();
+        let cursor = term.renderable_content().cursor;
+        (cursor.point.column.0 as f32, cursor.point.line.0.max(0) as f32)
+    };
+    let size = terminal.size();
+    let cell_width = size.cell_width.max(1.0);
+    let cell_height = size.cell_height.max(1.0);
+    let cursor_rect = Rectangle::new(
+        Point::new(
+            bounds.x + padding.left + (col * cell_width).floor(),
+            bounds.y + padding.top + (line * cell_height).floor(),
+        ),
+        Size::new(cell_width, cell_height),
+    );
+    shell.request_input_method(&InputMethod::Enabled {
+        cursor: cursor_rect,
+        purpose: Purpose::Terminal,
+        preedit: state.preedit.as_ref().map(Preedit::as_ref),
+    });
 }
 
 fn get_hyperlink(
@@ -1864,6 +1942,7 @@ pub struct State {
     click: Option<(ClickKind, Instant)>,
     dragging: Option<Dragging>,
     is_focused: bool,
+    preedit: Option<Preedit>,
     scroll_pixels: f32,
     scrollbar_rect: Cell<Rectangle<f32>>,
     autoscroll: DragAutoscroll,
@@ -1877,6 +1956,7 @@ impl State {
             click: None,
             dragging: None,
             is_focused: false,
+            preedit: None,
             scroll_pixels: 0.0,
             scrollbar_rect: Cell::new(Rectangle::default()),
             autoscroll: DragAutoscroll::new(AUTOSCROLL_INTERVAL),
@@ -1895,6 +1975,7 @@ impl operation::Focusable for State {
 
     fn unfocus(&mut self) {
         self.is_focused = false;
+        self.preedit = None;
     }
 }
 
