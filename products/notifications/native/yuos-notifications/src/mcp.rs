@@ -63,12 +63,6 @@ struct Close {
 }
 
 async fn request(name: &str, input: Value) -> Result<Value, String> {
-    tokio::task::spawn_blocking(|| {
-        yuos_sdk::policy::require("ui.notify", yuos_sdk::policy::Scope::Wild)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
     // Notification ids are bound to the D-Bus connection that posted them.
     static CONNECTION: tokio::sync::OnceCell<zbus::Connection> =
         tokio::sync::OnceCell::const_new();

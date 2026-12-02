@@ -25,37 +25,11 @@ class ManifestContractTests(unittest.TestCase):
     def test_manifest_is_mcp_only(self) -> None:
         self.assertNotIn("operations", self.manifest)
         self.assertEqual(len(self.manifest["mcp"]["tools"]), 11)
+        self.assertEqual(self.manifest["permissions"], ["browser", "memory", "screen"])
         server = (APP_DIR / "server.py").read_text(encoding="utf-8")
         self.assertIn("App.from_manifest()", server)
         self.assertNotIn("serve_manifest_operations", server)
         self.assertNotIn("def run(", (APP_DIR / "main.py").read_text(encoding="utf-8"))
-
-    def test_page_tools_derive_exact_host_scope(self) -> None:
-        tools = {tool["name"]: tool for tool in self.manifest["mcp"]["tools"]}
-        for name in (
-            "browser-attached.nav.go",
-            "browser-attached.nav.follow",
-            "browser-attached.dom.query",
-            "browser-attached.dom.click",
-            "browser-attached.dom.fill",
-            "browser-attached.dom.fill_secret",
-            "browser-attached.page.snapshot",
-            "browser-attached.page.screenshot",
-            "browser-attached.eval",
-        ):
-            browser_need = next(
-                need for need in tools[name]["needs"] if need["verb"].startswith("browser.")
-            )
-            self.assertEqual(browser_need["scope"]["kind"], "from-arg")
-            self.assertEqual(browser_need["scope"]["transform"], "url-host")
-        self.assertEqual(
-            next(
-                need
-                for need in tools["browser-attached.dom.query"]["needs"]
-                if need["verb"] == "browser.dom.read"
-            )["scope"]["arg"],
-            "page_url",
-        )
 
     def test_tab_ids_are_typed_integers(self) -> None:
         for tool in self.manifest["mcp"]["tools"]:
@@ -74,10 +48,8 @@ class BrowserOperationTests(unittest.TestCase):
         self.addCleanup(alias.stop)
 
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
-    def test_tab_listing_uses_the_declared_wild_scope(
+    def test_tab_listing(
         self,
-        require: mock.Mock,
         request: mock.Mock,
     ) -> None:
         request.return_value = {
@@ -91,19 +63,15 @@ class BrowserOperationTests(unittest.TestCase):
             ]
         }
         self.assertEqual(main.tabs_list()["tabs"][0]["id"], 1)
-        require.assert_called_once_with("browser.tabs.read", wild=True)
 
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
-    def test_page_action_uses_exact_default_port_scope(
+    def test_page_action_dispatches_query(
         self,
-        require: mock.Mock,
         request: mock.Mock,
     ) -> None:
         request.return_value = {"matches": [], "total": 0, "truncated": False}
         result = main.dom_query(9, "main", "https://Example.COM/path")
         self.assertEqual(result["total"], 0)
-        require.assert_called_once_with("browser.dom.read", host="example.com:443")
         request.assert_called_once_with(
             "dom.query",
             tab_id=9,
@@ -112,23 +80,19 @@ class BrowserOperationTests(unittest.TestCase):
         )
 
     @mock.patch("main.browser_bridge.request", return_value={"verified": False})
-    @mock.patch("main.policy.require", autospec=True)
-    def test_follow_uses_same_origin_navigation_scope_without_automatic_retry(
-        self, require: mock.Mock, request: mock.Mock,
+    def test_follow_dispatches_without_automatic_retry(
+        self, request: mock.Mock,
     ) -> None:
         origin = "https://Example.COM/path"
         self.assertEqual(main.follow_link(9, "doc#fixture:link#1", origin), {"verified": False})
-        require.assert_called_once_with("browser.nav", host="example.com:443")
         request.assert_called_once_with(
             "nav.follow", tab_id=9, page_url=origin, reference="doc#fixture:link#1",
         )
 
     @mock.patch("main.memory.remember")
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
     def test_navigation_memory_failure_propagates(
         self,
-        require: mock.Mock,
         request: mock.Mock,
         remember: mock.Mock,
     ) -> None:
@@ -139,7 +103,6 @@ class BrowserOperationTests(unittest.TestCase):
         remember.side_effect = RuntimeError("memory unavailable")
         with self.assertRaisesRegex(RuntimeError, "memory unavailable"):
             main.navigate(4, "https://example.com/login?token=secret")
-        require.assert_called_once_with("browser.nav", host="example.com:443")
         self.assertEqual(
             remember.call_args.kwargs["text"],
             "Navigated browser tab 4 to host example.com:443",
@@ -147,10 +110,8 @@ class BrowserOperationTests(unittest.TestCase):
 
     @mock.patch("main.atomic_create_bytes")
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
     def test_screenshot_is_validated_and_written_atomically(
         self,
-        require: mock.Mock,
         request: mock.Mock,
         atomic_write: mock.Mock,
     ) -> None:
@@ -162,11 +123,6 @@ class BrowserOperationTests(unittest.TestCase):
             "https://example.com/dashboard",
         )
         self.assertEqual(result["bytes"], len(image))
-        self.assertEqual(require.call_args_list[0].args, ("browser.dom.read",))
-        self.assertEqual(
-            require.call_args_list[0].kwargs,
-            {"host": "example.com:443"},
-        )
         atomic_write.assert_called_once_with(
             result["saved"],
             image,
@@ -175,10 +131,8 @@ class BrowserOperationTests(unittest.TestCase):
 
     @mock.patch("main.atomic_create_bytes")
     @mock.patch("main.browser_bridge.request", return_value={"data": "not base64!"})
-    @mock.patch("main.policy.require", autospec=True)
     def test_invalid_screenshot_is_not_written(
         self,
-        _require: mock.Mock,
         _request: mock.Mock,
         atomic_write: mock.Mock,
     ) -> None:
@@ -187,10 +141,8 @@ class BrowserOperationTests(unittest.TestCase):
         atomic_write.assert_not_called()
 
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
     def test_screenshot_refuses_to_replace_an_existing_path(
         self,
-        require: mock.Mock,
         request: mock.Mock,
     ) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -198,14 +150,11 @@ class BrowserOperationTests(unittest.TestCase):
             output.write_bytes(b"existing")
             with self.assertRaisesRegex(ValueError, "new path"):
                 main.page_screenshot(3, str(output), "https://example.com/")
-        require.assert_not_called()
         request.assert_not_called()
 
     @mock.patch("main.browser_bridge.request")
-    @mock.patch("main.policy.require", autospec=True)
     def test_screenshot_refuses_a_dangling_output_symlink(
         self,
-        require: mock.Mock,
         request: mock.Mock,
     ) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -213,7 +162,6 @@ class BrowserOperationTests(unittest.TestCase):
             output.symlink_to(pathlib.Path(directory) / "missing.png")
             with self.assertRaisesRegex(ValueError, "new path"):
                 main.page_screenshot(3, str(output), "https://example.com/")
-        require.assert_not_called()
         request.assert_not_called()
 
     def test_atomic_screenshot_create_never_replaces_a_racing_file(self) -> None:

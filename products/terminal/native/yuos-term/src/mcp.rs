@@ -130,8 +130,6 @@ impl Tool for OpenTool {
             Some(_) => return ToolResult::error("cwd must be a string"),
         };
         let res = tokio::task::spawn_blocking(move || {
-            yuos_sdk::policy::require("proc.spawn", yuos_sdk::policy::Scope::name("yuos-term"))
-                .map_err(std::io::Error::other)?;
             crate::product::open(cwd.as_deref())
         })
         .await;

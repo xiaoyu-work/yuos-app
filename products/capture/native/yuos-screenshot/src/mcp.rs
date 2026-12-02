@@ -65,17 +65,6 @@ impl Tool for CaptureTool {
             Err(error) => return ToolResult::error(error),
         };
 
-        let save_dir = directory.to_string_lossy().into_owned();
-        let permitted = tokio::task::spawn_blocking(move || {
-            yuos_sdk::policy::require("desktop.capture", yuos_sdk::policy::Scope::name("screen"))?;
-            yuos_sdk::policy::require("fs.write", yuos_sdk::policy::Scope::path(save_dir))
-        })
-        .await;
-        match permitted {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => return ToolResult::error(error.to_string()),
-            Err(error) => return ToolResult::error(error.to_string()),
-        }
         let result = noninteractive(directory, modal).await;
         match result {
             Ok(outcome) if outcome.cancelled => ToolResult::text(

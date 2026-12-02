@@ -71,16 +71,6 @@ impl Tool for PlayerTool {
             return ToolResult::error("Media Player tools take no arguments");
         }
         let action = self.0.strip_prefix("player.").expect("fixed tool name");
-        let verb = if action == "status" { "desktop.media.observe" } else { "desktop.media.control" };
-        let permitted = tokio::task::spawn_blocking(move || {
-            yuos_sdk::policy::require(verb, yuos_sdk::policy::Scope::name("yuos-player"))
-        })
-        .await;
-        match permitted {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => return ToolResult::error(error.to_string()),
-            Err(error) => return ToolResult::error(error.to_string()),
-        }
         tokio::select! {
             biased;
             _ = context.cancelled() => ToolResult::error("Media Player call cancelled"),

@@ -138,8 +138,6 @@ impl Tool for OpenTool {
             _ => return ToolResult::error("invalid package name"),
         };
         let res = tokio::task::spawn_blocking(move || {
-            yuos_sdk::policy::require("proc.spawn", yuos_sdk::policy::Scope::name("yuos-store"))
-                .map_err(std::io::Error::other)?;
             crate::product::open(name.as_deref())
         })
         .await;

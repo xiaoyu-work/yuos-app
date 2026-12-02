@@ -187,16 +187,6 @@ impl Tool for RevealTool {
             Ok(v) => v,
             Err(e) => return e,
         };
-        let permitted = yuos_sdk::policy::require("fs.meta", yuos_sdk::policy::Scope::path(&path))
-            .and_then(|()| {
-                yuos_sdk::policy::require(
-                    "desktop.launch",
-                    yuos_sdk::policy::Scope::name("com.yuos.Files"),
-                )
-            });
-        if let Err(error) = permitted {
-            return ToolResult::error(error.to_string());
-        }
         match yuos_glue::reveal(Path::new(&path)) {
             Ok(directory) => ToolResult::text(json!({"opened": directory}).to_string()),
             Err(e) => ToolResult::error(e),

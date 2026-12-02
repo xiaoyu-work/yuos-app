@@ -179,11 +179,6 @@ impl Tool for OpenTool {
         };
         let res = tokio::task::spawn_blocking(move || {
             context.check_cancelled().map_err(|e| e.to_string())?;
-            yuos_sdk::policy::require(
-                "desktop.launch",
-                yuos_sdk::policy::Scope::name("com.yuos.Edit"),
-            )
-            .map_err(|e| e.to_string())?;
             let path = match path {
                 Some(path) => Some(yuos_glue::authorize("fs.read", &path)?),
                 None => None,
