@@ -1,6 +1,12 @@
 use ashpd::desktop::screenshot::Screenshot;
 use clap::{ArgAction, Parser};
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 use zbus::{Connection, proxy, zvariant::Value};
 
 mod localize;
@@ -92,15 +98,84 @@ impl std::fmt::Display for CaptureError {
     }
 }
 
-pub(crate) async fn capture(opts: CaptureOptions) -> Result<CaptureOutcome, CaptureError> {
-    if opts.interactive {
-        return portal(true, opts.modal).await;
+fn default_screenshots_dir() -> Option<PathBuf> {
+    dirs::picture_dir()
+        .or_else(|| {
+            std::env::var_os("YUOS_OWNER_HOME")
+                .or_else(|| std::env::var_os("HOME"))
+                .map(|home| PathBuf::from(home).join("Pictures"))
+        })
+        .map(|pictures| pictures.join("Screenshots"))
+}
+
+fn ensure_wayland_env(cmd: &mut Command) {
+    if std::env::var_os("WAYLAND_DISPLAY").is_none()
+        && let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)
+        && let Ok(entries) = fs::read_dir(&runtime_dir)
+    {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let s = name.to_string_lossy();
+            if s.starts_with("wayland-") && !s.ends_with(".lock") {
+                cmd.env("WAYLAND_DISPLAY", name);
+                break;
+            }
+        }
     }
+}
+
+fn copy_png_to_clipboard(path: &Path) {
+    let Ok(bytes) = fs::read(path) else {
+        return;
+    };
+    if bytes.is_empty() {
+        return;
+    }
+    let wl_copy = if Path::new("/usr/bin/wl-copy").is_file() {
+        "/usr/bin/wl-copy"
+    } else {
+        "wl-copy"
+    };
+    let mut cmd = Command::new(wl_copy);
+    cmd.args(["--type", "image/png"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    ensure_wayland_env(&mut cmd);
+    if let Ok(mut child) = cmd.spawn() {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(&bytes);
+        }
+        let _ = child.wait();
+    }
+}
+
+fn save_clipboard_png_to_file(path: &Path) {
+    let wl_paste = if Path::new("/usr/bin/wl-paste").is_file() {
+        "/usr/bin/wl-paste"
+    } else {
+        "wl-paste"
+    };
+    let mut cmd = Command::new(wl_paste);
+    cmd.args(["--type", "image/png"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    ensure_wayland_env(&mut cmd);
+    if let Ok(output) = cmd.output()
+        && output.status.success()
+        && !output.stdout.is_empty()
+    {
+        let _ = fs::write(path, &output.stdout);
+    }
+}
+
+pub(crate) async fn capture(opts: CaptureOptions) -> Result<CaptureOutcome, CaptureError> {
     let dir = opts
         .save_dir
-        .or_else(dirs::picture_dir)
+        .or_else(default_screenshots_dir)
         .ok_or_else(|| CaptureError::Io("failed to locate picture directory".into()))?;
-    noninteractive(dir, opts.modal).await
+    capture_to_dir(dir, opts.interactive, opts.modal).await
 }
 
 /// Take a portal screenshot and move it into `dir`, as upstream does for
@@ -109,20 +184,43 @@ pub(crate) async fn noninteractive(
     dir: PathBuf,
     modal: bool,
 ) -> Result<CaptureOutcome, CaptureError> {
-    let outcome = portal(false, modal).await?;
-    if outcome.cancelled || outcome.path.is_empty() {
+    capture_to_dir(dir, false, modal).await
+}
+
+async fn capture_to_dir(
+    dir: PathBuf,
+    interactive: bool,
+    modal: bool,
+) -> Result<CaptureOutcome, CaptureError> {
+    let outcome = portal(interactive, modal).await?;
+    if outcome.cancelled {
         return Ok(outcome);
     }
+    fs::create_dir_all(&dir)
+        .map_err(|e| CaptureError::Io(format!("failed to create {}: {e}", dir.display())))?;
     let name = jiff::Zoned::now()
         .strftime("Screenshot_%Y-%m-%d_%H-%M-%S.png")
         .to_string();
     let path = dir.join(name);
-    if fs::rename(&outcome.path, &path).is_err() {
-        fs::copy(&outcome.path, &path)
-            .map_err(|e| CaptureError::Io(format!("failed to save {}: {e}", path.display())))?;
-        fs::remove_file(&outcome.path)
-            .map_err(|e| CaptureError::Io(format!("failed to remove {}: {e}", outcome.path)))?;
+    if outcome.path.is_empty() {
+        save_clipboard_png_to_file(&path);
+        if path.is_file() {
+            return Ok(CaptureOutcome {
+                path: path.to_string_lossy().into_owned(),
+                cancelled: false,
+            });
+        }
+        return Ok(outcome);
     }
+    let source = PathBuf::from(&outcome.path);
+    if source != path
+        && fs::rename(&source, &path).is_err()
+    {
+        fs::copy(&source, &path)
+            .map_err(|e| CaptureError::Io(format!("failed to save {}: {e}", path.display())))?;
+        let _ = fs::remove_file(&source);
+    }
+    copy_png_to_clipboard(&path);
     Ok(CaptureOutcome {
         path: path.to_string_lossy().into_owned(),
         cancelled: false,
