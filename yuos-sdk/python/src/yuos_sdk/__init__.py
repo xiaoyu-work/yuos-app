@@ -58,4 +58,4 @@ __all__ = [
     "paths",
     "snapshot",
 ]
-__version__ = "0.1.0.dev2026120210"
+__version__ = "0.1.0.dev2026120211"
