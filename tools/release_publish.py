@@ -335,6 +335,52 @@ def check_hosting_limits(output):
         raise ValueError("Retained APT content exceeds the Pages size limit; no packages were silently discarded")
 
 
+def compact_previous_snapshot(previous, retained, signing):
+    if not previous or not retained:
+        return
+    if sum(record["size"] for record in retained["packages"]) < 400_000_000:
+        return
+    store_index = previous / "store/index.json"
+    referenced_shas = set()
+    store_doc = None
+    if store_index.is_file():
+        store_doc = json.loads(store_index.read_text())
+        referenced_shas = {
+            app["delivery"]["package_sha256"]
+            for app in store_doc.get("apps", [])
+            if isinstance(app.get("delivery"), dict) and "package_sha256" in app["delivery"]
+        }
+    latest_by_pkg = {}
+    for record in retained["packages"]:
+        key = (record["package"], record["architecture"])
+        prior = latest_by_pkg.get(key)
+        if prior is None or compare_versions(record["version"], "gt", prior["version"]):
+            latest_by_pkg[key] = record
+    keep_shas = referenced_shas | {
+        record["sha256"]
+        for record in latest_by_pkg.values()
+        if not record["package"].endswith("-desktop")
+    }
+    if len(keep_shas) == len(retained["packages"]):
+        return
+    for record in retained["packages"]:
+        if record["sha256"] not in keep_shas:
+            deb_path = previous / relative_path(record["filename"])
+            if deb_path.is_file():
+                deb_path.unlink()
+                if deb_path.parent.is_dir() and not any(deb_path.parent.iterdir()):
+                    deb_path.parent.rmdir()
+    retained["packages"] = [
+        record for record in retained["packages"] if record["sha256"] in keep_shas
+    ]
+    if store_doc is not None:
+        store_doc["packages"] = [
+            pkg for pkg in store_doc["packages"] if pkg["sha256"] in keep_shas
+        ]
+        write_json(store_index, store_doc)
+        signing.sign(store_index, previous / "store/index.json.asc", armored=True)
+
+
 def push_snapshot(github, output, previous_commit):
     run(["git", "init", "--quiet", "--initial-branch", github.settings["state_branch"]], cwd=output)
     try:
@@ -393,6 +439,7 @@ def main():
         with Signing(output.parent / "apt-publish-signing") as signing:
             retained = verify_repository(previous, signing) if previous else None
             signing.import_environment()
+            compact_previous_snapshot(previous, retained, signing)
             snapshot_groups, build_packages, provenance = {}, None, None
             from release_store import prepare_release_snapshots, compose as compose_store, refresh
             if plan:
