@@ -6,6 +6,7 @@ mod getent;
 use crate::pages;
 use cosmic::{
     Apply, Element,
+    cosmic_theme::palette::WithAlpha,
     dialog::file_chooser,
     iced::{Alignment, Length},
     widget::{self, column, icon, list, row, settings, space::horizontal},
@@ -27,7 +28,15 @@ use std::{
 use url::Url;
 use zbus_polkit::policykit1::CheckAuthorizationFlags;
 
-const DEFAULT_ICON_FILE: &str = "/usr/share/pixmaps/faces/pop-robot.png";
+const DEFAULT_ICON_FILE: &str = "/usr/share/yuos/avatars/robot.png";
+const BUILTIN_AVATARS: &[&str] = &[
+    "/usr/share/yuos/avatars/fox.png",
+    "/usr/share/yuos/avatars/frog.png",
+    "/usr/share/yuos/avatars/penguin.png",
+    "/usr/share/yuos/avatars/rabbit.png",
+    "/usr/share/yuos/avatars/robot.png",
+    "/usr/share/yuos/avatars/star.png",
+];
 const USERS_ADMIN_POLKIT_POLICY_ID: &str = "org.freedesktop.accounts.user-administration";
 
 // AccountsService has a hard limit of 1MB for icon files
@@ -42,6 +51,7 @@ const TARGET_ICON_SIZE: u32 = 512;
 pub struct User {
     id: u64,
     profile_icon: Option<icon::Handle>,
+    profile_icon_path: Option<PathBuf>,
     full_name: String,
     username: String,
     password: String,
@@ -72,6 +82,7 @@ pub struct Page {
     selected_user_idx: Option<usize>,
     dialog: Option<Dialog>,
     default_icon: icon::Handle,
+    builtin_avatars: Vec<(PathBuf, icon::Handle)>,
     password_label: String,
     password_confirm_label: String,
     username_label: String,
@@ -83,6 +94,14 @@ pub struct Page {
 
 impl Default for Page {
     fn default() -> Self {
+        let builtin_avatars = BUILTIN_AVATARS
+            .iter()
+            .map(|&path| {
+                let pb = PathBuf::from(path);
+                let handle = icon::from_path(pb.clone());
+                (pb, handle)
+            })
+            .collect();
         Self {
             on_enter_handle: None,
             current_user_id: 0,
@@ -91,6 +110,7 @@ impl Default for Page {
             selected_user_idx: None,
             dialog: None,
             default_icon: icon::from_path(PathBuf::from(DEFAULT_ICON_FILE)),
+            builtin_avatars,
             password_label: crate::fl!("password"),
             password_confirm_label: crate::fl!("password-confirm"),
             username_label: crate::fl!("username"),
@@ -109,10 +129,11 @@ pub enum Message {
     Dialog(Option<Dialog>),
     Edit(usize, EditorField, String),
     Error(String),
-    LoadedIcon(u64, icon::Handle),
+    LoadedIcon(u64, PathBuf, icon::Handle),
     LoadPage(u64, Vec<User>),
     NewUser(String, String, String, bool),
     None,
+    SelectBuiltinAvatar(u64, PathBuf),
     SelectProfileImage(u64),
     SelectedProfileImage(u64, Arc<Result<Url, file_chooser::Error>>),
     SelectUser(usize),
@@ -186,6 +207,76 @@ fn prepare_icon_file(path: &Path) -> Result<PathBuf, Box<dyn std::error::Error>>
     }
 
     Ok(temp_path)
+}
+
+fn current_user_face_path() -> Option<PathBuf> {
+    std::env::var_os("YUOS_OWNER_HOME")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .map(|home| home.join(".face"))
+}
+
+fn sync_current_user_face(uid: u64, icon_path: &Path) {
+    if uid != rustix::process::getuid().as_raw() as u64 {
+        return;
+    }
+    let Some(face_path) = current_user_face_path() else {
+        return;
+    };
+    if let Ok(bytes) = std::fs::read(icon_path) {
+        if std::fs::write(&face_path, &bytes).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&face_path, std::fs::Permissions::from_mode(0o644));
+            }
+        }
+    }
+}
+
+fn match_builtin_avatar(path: &Path) -> Option<PathBuf> {
+    if BUILTIN_AVATARS.iter().any(|&b| Path::new(b) == path) {
+        return Some(path.to_path_buf());
+    }
+    let bytes = std::fs::read(path).ok()?;
+    for &builtin in BUILTIN_AVATARS {
+        let builtin_path = Path::new(builtin);
+        if std::fs::read(builtin_path).ok().as_ref() == Some(&bytes) {
+            return Some(builtin_path.to_path_buf());
+        }
+    }
+    None
+}
+
+async fn apply_profile_image(uid: u64, path: PathBuf) -> Message {
+    let icon_path = match prepare_icon_file(&path) {
+        Ok(p) => p,
+        Err(why) => return Message::Error(why.to_string()),
+    };
+
+    sync_current_user_face(uid, &icon_path);
+
+    let conn = match zbus::Connection::system().await {
+        Ok(conn) => conn,
+        Err(why) => return Message::Error(why.to_string()),
+    };
+
+    let user = match accounts_zbus::UserProxy::from_uid(&conn, uid).await {
+        Ok(user) => user,
+        Err(why) => return Message::Error(why.to_string()),
+    };
+
+    let result = request_permission_on_denial(&conn, || {
+        user.set_icon_file(icon_path.to_str().unwrap())
+    })
+    .await;
+
+    if let Err(why) = result {
+        return Message::Error(why.to_string());
+    }
+
+    let matched = match_builtin_avatar(&path).unwrap_or_else(|| path.clone());
+    Message::LoadedIcon(uid, matched, icon::from_path(path))
 }
 
 impl page::Page<crate::pages::Message> for Page {
@@ -447,13 +538,28 @@ impl Page {
                 continue;
             };
 
+            let raw_icon_path = user_proxy
+                .icon_file()
+                .await
+                .ok()
+                .map(PathBuf::from)
+                .filter(|p| p.is_file())
+                .or_else(|| {
+                    (user.uid == uid)
+                        .then(current_user_face_path)
+                        .flatten()
+                        .filter(|p| p.is_file())
+                });
+            let profile_icon_path = raw_icon_path
+                .as_deref()
+                .and_then(match_builtin_avatar)
+                .or_else(|| raw_icon_path.clone());
+            let profile_icon = raw_icon_path.map(icon::from_path);
+
             users.push(User {
                 id: user.uid,
-                profile_icon: user_proxy
-                    .icon_file()
-                    .await
-                    .ok()
-                    .map(|path| icon::from_path(PathBuf::from(path))),
+                profile_icon,
+                profile_icon_path,
                 is_admin: match user_proxy.account_type().await {
                     Ok(1) => true,
                     Ok(_) => false,
@@ -489,13 +595,18 @@ impl Page {
                 }
             }
 
-            Message::LoadedIcon(uid, handle) => {
+            Message::LoadedIcon(uid, path, handle) => {
                 for user in &mut self.users {
                     if user.id == uid {
+                        user.profile_icon_path = Some(path);
                         user.profile_icon = Some(handle);
                         return cosmic::Task::none();
                     }
                 }
+            }
+
+            Message::SelectBuiltinAvatar(uid, path) => {
+                return cosmic::task::future(async move { apply_profile_image(uid, path).await });
             }
 
             Message::SelectProfileImage(uid) => {
@@ -522,38 +633,10 @@ impl Page {
                 };
 
                 return cosmic::task::future(async move {
-                    let conn = match zbus::Connection::system().await {
-                        Ok(conn) => conn,
-                        Err(why) => return Message::Error(why.to_string()),
-                    };
-
-                    let user = match accounts_zbus::UserProxy::from_uid(&conn, uid).await {
-                        Ok(user) => user,
-                        Err(why) => return Message::Error(why.to_string()),
-                    };
-
                     let Ok(path) = url.to_file_path() else {
                         return Message::Error(format!("{url} is not a local file"));
                     };
-
-                    // Prepare the icon file, resizing if necessary to fit within accountsservice's 1MB limit
-                    let icon_path = match prepare_icon_file(&path) {
-                        Ok(p) => p,
-                        Err(why) => {
-                            return Message::Error(why.to_string());
-                        }
-                    };
-
-                    let result = request_permission_on_denial(&conn, || {
-                        user.set_icon_file(icon_path.to_str().unwrap())
-                    })
-                    .await;
-
-                    if let Err(why) = result {
-                        return Message::Error(why.to_string());
-                    }
-
-                    Message::LoadedIcon(uid, icon::from_path(path))
+                    apply_profile_image(uid, path).await
                 });
             }
 
@@ -662,6 +745,11 @@ impl Page {
             Message::LoadPage(uid, users) => {
                 self.error = None;
                 self.current_user_id = uid;
+                if self.selected_user_idx.is_none() && !users.is_empty() {
+                    self.selected_user_idx = Some(
+                        users.iter().position(|u| u.id == uid).unwrap_or(0),
+                    );
+                }
                 self.users = users;
             }
 
@@ -786,6 +874,39 @@ impl Page {
 
 impl page::AutoBind<crate::pages::Message> for Page {}
 
+fn avatar_button_style(selected: bool) -> cosmic::theme::Button {
+    let style = move |focused: bool, theme: &cosmic::Theme, hovered: bool| {
+        let cosmic = theme.cosmic();
+        cosmic::widget::button::Style {
+            background: Some(cosmic::iced::Background::Color(if selected {
+                cosmic.accent.base.with_alpha(0.16).into()
+            } else if hovered {
+                cosmic.on_bg_color().with_alpha(0.08).into()
+            } else {
+                cosmic::iced::Color::TRANSPARENT
+            })),
+            border_radius: 999.0.into(),
+            border_width: if selected { 2.0 } else { 1.0 },
+            border_color: if selected {
+                cosmic.accent.base.into()
+            } else {
+                cosmic.on_bg_color().with_alpha(0.15).into()
+            },
+            outline_width: if focused { 1.5 } else { 0.0 },
+            outline_color: cosmic.accent.base.into(),
+            icon_color: Some(cosmic.on_bg_color().into()),
+            text_color: Some(cosmic.on_bg_color().into()),
+            ..Default::default()
+        }
+    };
+    cosmic::theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
 fn user_list() -> Section<crate::pages::Message> {
     crate::slab!(descriptions {
         user_type_standard = fl!("users", "standard");
@@ -878,6 +999,51 @@ fn user_list() -> Section<crate::pages::Message> {
                             .selected(expanded)
                             .on_press(Message::SelectUser(idx)),
                     );
+
+                    let is_custom_selected = user
+                        .profile_icon_path
+                        .as_deref()
+                        .is_some_and(|p| !BUILTIN_AVATARS.iter().any(|&b| Path::new(b) == p));
+
+                    let mut avatar_row =
+                        widget::row::with_capacity(page.builtin_avatars.len() + 1)
+                            .spacing(8)
+                            .align_y(Alignment::Center);
+
+                    for (avatar_path, avatar_handle) in &page.builtin_avatars {
+                        let selected =
+                            user.profile_icon_path.as_deref() == Some(avatar_path.as_path());
+                        let path_clone = avatar_path.clone();
+                        let btn = widget::button::custom(
+                            widget::container(avatar_handle.clone().icon().size(36))
+                                .width(Length::Fixed(40.0))
+                                .height(Length::Fixed(40.0))
+                                .align_x(Alignment::Center)
+                                .align_y(Alignment::Center),
+                        )
+                        .padding(2)
+                        .selected(selected)
+                        .class(avatar_button_style(selected))
+                        .on_press(Message::SelectBuiltinAvatar(user.id, path_clone));
+                        avatar_row = avatar_row.push(btn);
+                    }
+
+                    let custom_btn = widget::button::custom(
+                        widget::container(
+                            icon::from_name("folder-pictures-symbolic").size(18).icon(),
+                        )
+                        .width(Length::Fixed(40.0))
+                        .height(Length::Fixed(40.0))
+                        .align_x(Alignment::Center)
+                        .align_y(Alignment::Center),
+                    )
+                    .padding(2)
+                    .selected(is_custom_selected)
+                    .class(avatar_button_style(is_custom_selected))
+                    .on_press(Message::SelectProfileImage(user.id));
+                    avatar_row = avatar_row.push(custom_btn);
+
+                    user_list = user_list.add(settings::item_row(vec![avatar_row.into()]));
 
                     if expanded {
                         user_list = user_list
