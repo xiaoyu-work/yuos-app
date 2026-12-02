@@ -3433,9 +3433,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-16T00:58:33Z",
-  "generation": "1796173113",
-  "issued_at": "2026-12-02T00:58:33Z",
+  "expires_at": "2026-12-16T01:56:08Z",
+  "generation": "1796176568",
+  "issued_at": "2026-12-02T01:56:08Z",
   "packages": [
     {
       "apps": [
@@ -5223,6 +5223,14 @@
       "sha256": "f25a367724c57eb01a7084cb43d910140b0089071253abd8fcf0e0f4457861f4",
       "size": 47432,
       "version": "0.1.0.dev2026120201"
+    },
+    {
+      "apps": [],
+      "architecture": "all",
+      "package": "yuos-app-support",
+      "sha256": "745797c8ba28c91038260ee3db003000a41f7d2f69789003d47e831634736ca4",
+      "size": 48084,
+      "version": "0.1.0.dev2026120202"
     },
     {
       "apps": [

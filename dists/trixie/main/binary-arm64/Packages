@@ -2343,6 +2343,27 @@ Size: 47432
 SHA256: f25a367724c57eb01a7084cb43d910140b0089071253abd8fcf0e0f4457861f4
 SHA512: 0df76cbff1b5efe54474556da9dffa0fb5eb3275d2355ddd04b2d8ba25200e77261ae5f7d918f2b95f7eaf4a62649f06428431daebafee7be278b40f40532cc8
 
+Package: yuos-app-support
+Version: 0.1.0.dev2026120202
+Architecture: all
+Depends: python3 (>= 3.11), python3-idna (<< 4), python3-idna (>= 3.3), yuos-core
+Description: Yu OS Applications - support (support)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-Product: support
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: support
+X-YuOS-Source-Revision: b5b6115747d68985e55519594f2f8ff37412ab08
+X-YuOS-Variant: support
+Filename: pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120202_all.deb
+Size: 48084
+SHA256: 745797c8ba28c91038260ee3db003000a41f7d2f69789003d47e831634736ca4
+SHA512: f2b74d634d5c0d698ef566d4924a4473dbd31c6915f0b8b836ac7e285bbdd51ca89a940c5aa45c39d0a46be92002af6b207c9555c9839116b0389a85562d5104
+
 Package: yuos-app-terminal
 Version: 0.1.0.dev2026112801
 Architecture: all
