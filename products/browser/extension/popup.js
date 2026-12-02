@@ -2,13 +2,11 @@ const CHAT_HOST = "com.yuos.browser_chat";
 const MAX_MESSAGES = 20;
 const MAX_SAVED_TEXT = 16 * 1024;
 const elements = Object.fromEntries([
-  "access", "answer-announcement", "composer", "empty", "include-tab", "messages", "new-chat",
-  "prompt", "reconnect", "send", "site", "status", "stop", "summarize", "tab-state", "transcript",
+  "answer-announcement", "composer", "messages", "prompt", "reconnect", "send", "status", "stop", "transcript",
 ].map((id) => [id, document.getElementById(id)]));
 
 let windowId;
 let storageKey;
-let conversationRevision = 0;
 let ready = false;
 let tab = null;
 let tabRevision = 0;
@@ -26,21 +24,7 @@ function status(text, error = false) {
 }
 
 function updateControls() {
-  const canUseTab = ready && Boolean(tab) && accessPaused !== true;
-  elements["include-tab"].disabled = !canUseTab;
-  if (!canUseTab) elements["include-tab"].checked = false;
-  elements.summarize.disabled = !canUseTab || Boolean(turn);
-  elements.site.textContent = tab ? new URL(tab.page_url).host : "";
-  elements.site.title = tab?.page_url || "";
-  elements.access.disabled = accessPaused === null;
-  elements.access.textContent = accessPaused ? "Resume tab access" : "Pause tab access";
-  const tabState = accessPaused === null ? "Current-tab access not yet confirmed." :
-    accessPaused ? "Tab access is paused." : !tab ? "No eligible current tab. Private, pending-navigation and non-web tabs are excluded." :
-      !ready ? "Current-tab access is not ready." : elements["include-tab"].checked ?
-        "Current tab ID and origin will be included, not page contents." : "Current tab context will not be included.";
-  if (elements["tab-state"].textContent !== tabState) elements["tab-state"].textContent = tabState;
   elements.messages.setAttribute("aria-busy", String(Boolean(turn)));
-  elements["new-chat"].disabled = !ready || Boolean(turn);
   elements.send.hidden = Boolean(turn);
   elements.send.disabled = !ready || !elements.prompt.value.trim();
   elements.stop.hidden = !turn;
@@ -56,17 +40,12 @@ async function currentTab() {
   return { tab_id: active.id, page_url: url.origin };
 }
 
-function sameTab(first, second) {
-  return first?.tab_id === second?.tab_id && first?.page_url === second?.page_url;
-}
-
 async function refreshTab() {
   if (windowId === undefined) return;
   const revision = ++tabRevision;
   let next;
   try { next = await currentTab(); } catch (_) { next = null; }
   if (revision !== tabRevision) return;
-  if (!sameTab(tab, next)) elements["include-tab"].checked = Boolean(next) && accessPaused !== true;
   tab = next;
   updateControls();
 }
@@ -83,7 +62,6 @@ function saveChat() {
 }
 
 function showMessages() {
-  elements.empty.hidden = messages.length > 0;
   elements.messages.replaceChildren(...messages.map(({ role, text }) => {
     const row = document.createElement("div");
     row.className = `message ${role}`;
@@ -195,7 +173,7 @@ function openStream(request) {
           if (data.provider_state) turnRecord.provider_state = data.provider_state;
           if (data.text) turnRecord.text = data.text;
           turn.toolTurns = [...(turn.toolTurns || []), turnRecord];
-          const nextContext = await fetchPageContext(elements["include-tab"].checked);
+          const nextContext = await fetchPageContext(!accessPaused);
           openStream({
             action: "assist",
             payload: {
@@ -215,7 +193,7 @@ function openStream(request) {
       switch (event) {
         case "task":
           if (turn.taskId && turn.taskId !== data.task_id) {
-            interrupted("Yu OS Agent returned a different task.");
+            interrupted("Received a different task.");
             return;
           }
           turn.taskId = data.task_id;
@@ -229,7 +207,7 @@ function openStream(request) {
           status({
             pending: "Queued...",
             running: "Working...",
-            waiting_approval: "Waiting for approval in Yu OS.",
+            waiting_approval: "Waiting for approval...",
           }[data.status] || "Working...");
           break;
         case "tool_start":
@@ -263,15 +241,15 @@ function openStream(request) {
       if (stream !== connection || !turn) return;
       stream = undefined;
       const message = error
-        ? "Browser chat is unavailable. Check the Yu OS Agent bridge and extension registration."
+        ? "Chat is unavailable."
         : "The Agent connection closed before returning a result.";
       interrupted(message);
     });
     connection.postMessage(request);
-    status(turn.stopping ? "Stopping..." : "Connecting to Yu OS Agent...");
+    status(turn.stopping ? "Stopping..." : "Connecting...");
     updateControls();
   } catch (_) {
-    interrupted("Browser chat could not connect to Yu OS.");
+    interrupted("Could not connect.");
   }
 }
 
@@ -308,7 +286,7 @@ function requestCancel() {
         return;
       }
       if (!data.cancelled && !data.cancel_requested && !["ok", "error", "cancelled"].includes(data.status)) {
-        cancelFailed("Yu OS Agent did not confirm cancellation.");
+        cancelFailed("Cancellation was not confirmed.");
         return;
       }
       streamTask();
@@ -323,7 +301,7 @@ function requestCancel() {
   } catch (_) {
     cancelPort?.disconnect();
     cancelPort = undefined;
-    cancelFailed("Could not reach Yu OS Agent to stop the task.");
+    cancelFailed("Could not stop the task.");
   }
 }
 
@@ -343,16 +321,15 @@ async function fetchPageContext(includeTab) {
   return { active_tab: null, tabs: [] };
 }
 
-async function sendMessage(prompt, includeTab) {
+async function sendMessage(prompt) {
   prompt = prompt.trim();
   if (!ready || !prompt || turn) return;
   if (new TextEncoder().encode(prompt).length > 32 * 1024) {
     status("Message exceeds 32 KiB.", true);
     return;
   }
-  const revision = conversationRevision;
-  const ctx = await fetchPageContext(includeTab && !accessPaused);
-  if (turn || revision !== conversationRevision) return;
+  const ctx = await fetchPageContext(!accessPaused);
+  if (turn) return;
   const priorHistory = messages.slice(-12).map(({ role, text }) => ({ role, text }));
   messages = [
     ...messages.slice(-(MAX_MESSAGES - 2)),
@@ -385,31 +362,14 @@ async function sendMessage(prompt, includeTab) {
 
 elements.composer.addEventListener("submit", (event) => {
   event.preventDefault();
-  void sendMessage(elements.prompt.value, elements["include-tab"].checked);
+  void sendMessage(elements.prompt.value);
 });
 elements.prompt.addEventListener("input", updateControls);
-elements["include-tab"].addEventListener("change", updateControls);
 elements.prompt.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && ready && !turn) {
     event.preventDefault();
     elements.composer.requestSubmit();
   }
-});
-elements.summarize.addEventListener("click", () => {
-  elements["include-tab"].checked = true;
-  void sendMessage("Summarize this page.", true);
-});
-elements["new-chat"].addEventListener("click", () => {
-  if (turn || !ready) return;
-  conversationRevision++;
-  sessionId = undefined;
-  messages = [];
-  elements["answer-announcement"].textContent = "";
-  elements["include-tab"].checked = false;
-  saveChat();
-  showMessages();
-  status("");
-  elements.prompt.focus();
 });
 elements.stop.addEventListener("click", () => {
   if (!turn || turn.stopping) return;
@@ -420,17 +380,6 @@ elements.stop.addEventListener("click", () => {
   requestCancel();
 });
 elements.reconnect.addEventListener("click", streamTask);
-elements.access.addEventListener("click", async () => {
-  const action = accessPaused ? "resume" : "pause";
-  try {
-    const result = await chrome.runtime.sendMessage({ browserAccess: action });
-    if (result.error) throw new Error("Browser access did not change.");
-    accessPaused = result.paused;
-  } catch (_) {
-    status("Could not change browser access.", true);
-  }
-  updateControls();
-});
 chrome.tabs.onActivated.addListener((info) => {
   if (info.windowId === windowId) void refreshTab();
 });
@@ -450,7 +399,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 async function initialize() {
   const window = await chrome.windows.getCurrent();
   if (window.incognito) {
-    status("Yu OS Agent chat is unavailable in private windows.", true);
+    status("Unavailable in private windows.", true);
     return;
   }
   windowId = window.id;
@@ -470,8 +419,8 @@ async function initialize() {
   if (turn?.taskId) {
     streamTask();
   } else if (turn) {
-    finish("No task confirmation was received. Check Yu OS Agent before trying again.", true);
+    finish("No task confirmation was received.", true);
   }
 }
 
-initialize().catch(() => status("Yu OS Agent could not open this side panel.", true));
+initialize().catch(() => status("Could not open chat.", true));

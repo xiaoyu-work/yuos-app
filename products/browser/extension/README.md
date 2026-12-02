@@ -11,18 +11,17 @@ the user's logged-in browser tabs.
 | `manifest.json` | MV3 manifest; the side panel is unavailable in private windows. |
 | `background.js` | Service worker. Owns the native messaging port to `com.yuos.browser`. Translates verbs into `chrome.tabs.*` / `chrome.scripting.*` and forwards to `content.js`. |
 | `content.js`    | Per-frame DOM helper. Owns the per-page element ref table, executes `query` / `click` / `fill` / `snapshot`. |
-| `popup.html` + `popup.js` | Chat side panel with streamed replies, tab selection, approval state, and Stop. |
+| `popup.html` + `popup.js` | Chat side panel with streamed replies and Stop. |
 
 Click the toolbar button to open the side panel alongside the current page.
 The panel talks to the separate `com.yuos.browser_chat` host installed by
 Yu OS Desktop. It uses the existing system Agent and Job state; stopping
 a reply cancels its Job. Closing the panel does not cancel the Job; reopening
-it in the same window reconnects. **Pause tab access** separately disconnects
-the browser action bridge until resumed. It does not undo a dispatched action.
+it in the same window reconnects.
 
-Attach the current tab explicitly to share its ID and site origin rather than
+Each message shares the current tab's ID and site origin rather than
 its full URL or contents. Read and write permissions still come from `yuosd`,
-not from opening the panel or selecting a tab.
+not from opening the panel.
 
 DOM messages are sent only to frame `0`, and the content script exits if it is
 ever injected into a child frame. Element refs therefore cannot collide across
