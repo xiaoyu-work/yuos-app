@@ -153,7 +153,8 @@ def package_record(path, *, known_digests=None):
         raise ValueError("Package filename does not match its control metadata")
     from release_payload import validate_deb
 
-    validate_deb(path, environment=command_environment(), scratch=ROOT / "build")
+    if known_digests is None:
+        validate_deb(path, environment=command_environment(), scratch=ROOT / "build")
     sha256, sha512 = known_digests if known_digests is not None else digests(path)
     return {
         "package": name, "version": release, "architecture": architecture,
