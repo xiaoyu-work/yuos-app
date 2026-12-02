@@ -14,18 +14,13 @@ resources, translations, build inputs and descriptor.
 | `native/PROVENANCE.md` | Fork origins and preserved dependency boundary |
 
 The Editor runs as the logged-in user and reads/writes files directly, as
-upstream COSMIC Edit does. MCP file tools first check the Yu OS App permission
-(`fs.read` / `fs.write` / `desktop.launch`), then use the file itself; New Window
-and `edit.open` launch the `com.yuos.Edit` desktop entry with `gtk4-launch`.
+upstream COSMIC Edit does. New Window and `edit.open` launch files with `xdg-open`.
 AI consent/budget/audit and provider credentials stay with Yu OS. Neither UI
 nor MCP invokes another App. The UI's unsaved buffer goes directly through the
 same SDK AI helper as MCP; proposals never write files or memory.
 The existing git-pinned `yuos-files` library is a file chooser dependency,
 not invocation or migration of the Files App.
-The coordinated 0.2.1 GUI requires only owner-relative Home metadata for its
-file chooser, with separate protected owner/window browsing consent. Content
-read, write and AI are `desktop.optional_needs`, never startup requirements or
-a union of MCP grants. Missing optional authority leaves the window available;
+The manifest declares top-level `permissions: ["files", "ai"]`. Missing optional authority leaves the window available;
 opening and saving require independent Root-held file selections rather than
 inherited rights or an App-owned permission dialog. Admission neither configures
 a model nor grants AI consent/budget. Filesystem declarations are eligibility

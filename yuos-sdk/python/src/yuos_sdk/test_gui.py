@@ -11,7 +11,7 @@ from unittest.mock import patch
 _THIS_DIR = os.path.dirname(__file__)
 sys.path.insert(0, os.path.dirname(_THIS_DIR))  # so `from yuos_sdk import gui` works
 
-from yuos_sdk import ai, gui, tools  # noqa: E402
+from yuos_sdk import ai, gui  # noqa: E402
 
 
 class IsGuiLaunchTests(unittest.TestCase):
@@ -52,7 +52,6 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(ctx.app_id, "notes")
         self.assertEqual(ctx.files, ["/tmp/a.md"])
         self.assertIs(ctx.ai, ai)
-        self.assertIs(ctx.tools, tools)
 
     def test_files_decoded_from_env(self) -> None:
         os.environ["YUOS_APP_ID"] = "notes"

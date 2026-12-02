@@ -13,7 +13,7 @@ Notification Delivery and Home Integration remain separate products.
 | `apps/gateway/<platform>/server.py` | Existing manifest-bound SDK adapter |
 | `apps/gateway/<platform>/test_main.py` | Retained outbound/config regression contracts with synthetic transport |
 | `test_channels.py` | Four-platform direct/MCP lifecycle, confirmed receipt-bound reply and refusal tests |
-| `../../shared/python/gateway/_shared/channels.py` | Presentation-only public SDK client; no credentials, receiver or task authority |
+| `../../yuos-sdk/python/src/yuos_sdk/channels.py` | Presentation-only public SDK client; no credentials, receiver or task authority |
 
 ## System-owned ingress
 

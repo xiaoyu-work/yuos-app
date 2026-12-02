@@ -399,7 +399,7 @@ def verify_provenance_envelope(
         or not isinstance(package, dict)
         or not isinstance(signature, dict)
         or package.get("kind") != "app"
-        or package.get("manifest_schema") not in (MANIFEST_SCHEMA_V1, "yuos.app/v2")
+        or package.get("manifest_schema") != MANIFEST_SCHEMA_V1
         or package.get("manifest_path") != "app.json"
         or signature.get("algorithm") != ALG_ED25519
     ):
@@ -605,24 +605,6 @@ def _permission_category(perm: str) -> str:
 
 
 def _collect_permissions(manifest: dict, app_id: str) -> dict:
-    if "needs" in manifest or "optional_needs" in manifest:
-        raise ValueError("Manifest must declare top-level permissions instead of legacy needs/optional_needs")
-    for op_name, op_decl in sorted((manifest.get("operations") or {}).items()):
-        if isinstance(op_decl, dict) and ("needs" in op_decl or "optional_needs" in op_decl):
-            raise ValueError(f"Operation {op_name!r} must not declare legacy needs")
-    desktop = manifest.get("desktop")
-    if isinstance(desktop, dict):
-        if "needs" in desktop or "optional_needs" in desktop:
-            raise ValueError("Desktop surface must not declare legacy needs")
-        for entry_name, entry_decl in sorted((desktop.get("entries") or {}).items()):
-            if isinstance(entry_decl, dict) and ("needs" in entry_decl or "optional_needs" in entry_decl):
-                raise ValueError(f"Desktop entry {entry_name!r} must not declare legacy needs")
-    mcp = manifest.get("mcp")
-    if isinstance(mcp, dict):
-        for tool in mcp.get("tools") or []:
-            if isinstance(tool, dict) and ("needs" in tool or "optional_needs" in tool):
-                raise ValueError(f"MCP tool {tool.get('name')!r} must not declare legacy needs")
-
     raw_perms = manifest.get("permissions", [])
     if not isinstance(raw_perms, list):
         raise ValueError("Manifest permissions must be a list")

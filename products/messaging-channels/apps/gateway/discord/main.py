@@ -1,6 +1,6 @@
 """Discord outbound client and presentation for the Root-owned channel service.
 
-App-local legacy preferences are retained, but never authorize inbound messages.
+App-local preferences are retained, but never authorize inbound messages.
 Use the protected OS channel configuration and an existing Activity trigger.
 """
 
@@ -224,7 +224,7 @@ def _configure(args: Any) -> dict[str, Any]:
     return {
         "ok": True, "platform": PLATFORM, "configured": config,
         "owner_admission": False,
-        "note": "Legacy preferences only. Configure authenticated ingress with yu channels configure discord.",
+        "note": "App-local preferences only. Configure authenticated ingress with yu channels configure discord.",
     }
 
 

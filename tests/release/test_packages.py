@@ -98,14 +98,10 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert owned[desktop_entry].startswith("yuos-app-mail_")
     mail = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail_1.2.3_all.deb"]).stdout.decode().strip())
     assert "thunderbird" not in mail["Depends"]
-    assert "yuos-app-support" not in mail["Depends"]
-    assert mail["Replaces"] == "yuos-app-mail-desktop"
-    assert mail["Breaks"] == "yuos-app-mail-desktop"
-    assert mail["Provides"] == "yuos-app-mail-desktop"
+    assert "Breaks" not in mail and "Replaces" not in mail and "Provides" not in mail
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
     assert {"yuos-core", "yuos-app-files"} <= doc_dependencies
-    assert "yuos-app-support" not in doc_dependencies
     assert "yuos_sdk" not in repr(owned)
     assert not any("test_" in path or "Cargo.toml" in path for path in owned)
     assert "Breaks" not in doc and "Replaces" not in doc

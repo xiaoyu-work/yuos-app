@@ -18,9 +18,8 @@ against the installed upstream `helium-bin` runtime.
 | `packaging/yuos-browser-host` | Unprivileged executable launching `apps/browser-attached/native_host.py` |
 | `package.json` | Product-owned staging and test inputs |
 
-Use the immutable platform dependency for SDK/runtime and
-[`shared/python`](../../shared/MODULE.md) for credential-client and safe HTTP
-helpers. The OS retains secret storage, memory, network authority and
+Use `yuos-sdk` for SDK/runtime and credential-client helpers, and standard
+library `urllib.request` for HTTP. The OS retains secret storage, memory, network authority and
 the renderer process. No App invokes another App; searches never silently switch
 provider or borrow an attached browser's login state.
 

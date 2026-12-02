@@ -62,28 +62,9 @@ def _argument_contract(function: ast.FunctionDef) -> tuple[list[str], list[str]]
     )
 
 
-def _from_database(verb: str) -> list[dict[str, object]]:
-    return [
-        {
-            "verb": verb,
-            "scope": {"kind": "from-arg", "arg": "database"},
-            "why": {
-                "en": {
-                    "data.db.read": "Read rows from the database you asked to query.",
-                    "data.db.write": "Modify the database you asked to execute SQL on.",
-                }[verb]
-            },
-        }
-    ]
-
-
-
-
 @pytest.fixture(autouse=True)
 def isolated_database(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_DIR", str(tmp_path / "db"))
-    with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require:
-        yield require
 
 
 def _create_database(name: str = "testdb", rows: int = 0) -> pathlib.Path:
@@ -99,89 +80,10 @@ def _create_database(name: str = "testdb", rows: int = 0) -> pathlib.Path:
     return path
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def test_valid_database_name_resolves_under_database_directory():
     path = pathlib.Path(main._db_path("safe_name-1.test"))
 
     assert path.parent == pathlib.Path(main.DB_DIR).resolve()
-
-
-@pytest.fixture
-def sdk_app(tmp_path):
-    log = tmp_path / "policy.jsonl"
-    decision = tmp_path / "decision.json"
-    decision.write_text('{"decision":"allow"}')
-    policy = tmp_path / "yu"
-    policy.write_text(
-        f"#!{sys.executable}\n"
-        "import json, pathlib, sys\n"
-        "assert sys.argv[1:4] == ['--wire=1', '__policy', 'check']\n"
-        f"with open({str(log)!r}, 'a') as log:\n"
-        "    log.write(json.dumps(sys.argv[4:]) + '\\n')\n"
-        f"decision = json.loads(pathlib.Path({str(decision)!r}).read_text())\n"
-        "print(json.dumps({'ok': True, 'wire_version': 1, 'data': decision}))\n"
-    )
-    policy.chmod(0o755)
-    with mcp_process(APP_DIR, env={
-        **os.environ, "YUOS_DATA_DIR": str(tmp_path), "YUOS_KERNEL_BIN": str(policy),
-    }) as request:
-        yield SimpleNamespace(request=request, log=log, decision=decision)
-
-
-def _policy_calls(app):
-    if not app.log.exists():
-        return []
-    return [json.loads(line) for line in app.log.read_text().splitlines()]
-
-
-def _call(app, command, arguments):
-    return app.request(
-        "tools/call",
-        authenticated_mcp_params({"name": f"db.{command}", "arguments": arguments}),
-    )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def test_failed_single_statement_rolls_back_and_releases_its_transaction():

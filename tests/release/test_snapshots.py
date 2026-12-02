@@ -409,7 +409,7 @@ def test_additional_gui_entry_metadata_cannot_infer_a_launch_surface(change):
         snapshots.manifest_entries(manifest)
 
 
-@pytest.mark.parametrize("field", ("entry", "needs", "optional_needs", "entries"))
+@pytest.mark.parametrize("field", ("entry", "entries"))
 def test_default_gui_new_fields_cannot_null_out_explicit_bindings(field):
     with pytest.raises(ValueError):
         snapshots.manifest_entries({"desktop": {field: None}})
@@ -446,7 +446,7 @@ def test_additional_gui_entries_require_signed_regular_architecture_bound_files(
         snapshots.tree_inventory(root, architecture)
 
 
-def test_named_gui_signatures_bind_own_needs_and_preserve_every_surface(
+def test_named_gui_signatures_preserve_every_surface(
     tmp_path, runtime, signing, app,
 ):
     _, sign = runtime

@@ -21,7 +21,7 @@ Live calls require the [Yu OS runtime](../quickstart.html#install).
 | `app`       | Command-line and desktop functions for the App.                                  |
 | `ai`        | `chat`, `embed`, `tts`, `stt`, `imagegen`, and `decide`. |
 | `mcp`       | Manifest-bound App MCP runtime, call context, and stdio transport.                |
-| `tools`     | `yu ai tool <name>` — explicitly call a catalog operation.                   |
+| `memory`    | `yu __memory` — store and recall structured App memory.                           |
 | `gui`       | Desktop GUI bootstrap and kernel-provided launch context.                       |
 | `objects`   | Format and parse canonical App object references. |
 | `manifest`, `events`, `channels` | Manifest path validation, App events, and authorized App-owned channel controls. |

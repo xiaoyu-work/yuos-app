@@ -16,12 +16,12 @@
 <label>Reply<textarea id="reply-text" rows="5" required></textarea></label><p id="reply-count" class="muted small"></p>
 <p class="muted small">Paste an OS-verified event ID. The original account, recipient and thread are resolved by the receipt, never by these fields.</p>
 <button type="submit" class="primary">Review receipt-bound reply...</button></form></section></div>
-<details id="legacy" class="card stack" hidden><summary>Legacy Discord preferences (not ingress configuration)</summary>
+<details id="discord-prefs" class="card stack" hidden><summary>Discord preferences (not ingress configuration)</summary>
 <p>New preference values only; these fields are not a readout of current settings. They never authorize OS receiver admission.</p>
-<form id="legacy-form"><label>Allowed user IDs<input id="legacy-users" required placeholder="Comma-separated exact IDs"></label>
-<label>Guild IDs to update (optional)<input id="legacy-guilds"></label><label>Channel IDs to update (optional)<input id="legacy-channels"></label>
-<label>Require mention preference<select id="legacy-mention"><option value="true">Yes</option><option value="false">No</option></select></label>
-<label>Requests per minute preference<input id="legacy-rpm" type="number" min="1" max="60" step="1" value="5"></label>
-<button type="submit">Review legacy preference update...</button></form></details>
+<form id="discord-prefs-form"><label>Allowed user IDs<input id="discord-users" required placeholder="Comma-separated exact IDs"></label>
+<label>Guild IDs to update (optional)<input id="discord-guilds"></label><label>Channel IDs to update (optional)<input id="discord-channels"></label>
+<label>Require mention preference<select id="discord-mention"><option value="true">Yes</option><option value="false">No</option></select></label>
+<label>Requests per minute preference<input id="discord-rpm" type="number" min="1" max="60" step="1" value="5"></label>
+<button type="submit">Review preference update...</button></form></details>
 <section class="card stack"><h2 id="result-title">Channel request evidence</h2><div id="result"><p class="muted">No message or lifecycle request has been submitted. No automatic resend or polling is running.</p></div></section></main>
 <script src="shared/client.js"></script><script src="shared/ui.js"></script><script src="app.js"></script></body></html>

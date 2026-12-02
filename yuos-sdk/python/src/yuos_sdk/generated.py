@@ -349,7 +349,7 @@ class Localizedtext(TypedDict):
     """localizedText.
 
     Localized string map. The `en` key is required; other locales (zh-CN, ...)
-    are optional fallbacks.
+    are optional.
     """
     en: str
 
@@ -383,7 +383,7 @@ class Arg(_ArgRequired, total=False):
     """
     binding: str
     required: bool
-    required_when: "Needcondition"
+    required_when: "Argcondition"
     repeatable: bool
     choices: List[Any]
     default: Any
@@ -404,12 +404,12 @@ class Defaultedpositional(TypedDict, total=False):
     """
     pass
 
-class _NeedconditionRequired(TypedDict):
+class _ArgconditionRequired(TypedDict):
     kind: str
     arg: str
 
-class Needcondition(_NeedconditionRequired, total=False):
-    """needCondition.
+class Argcondition(_ArgconditionRequired, total=False):
+    """argCondition.
     """
     value: Any
 
@@ -418,7 +418,6 @@ class Aipolicy(TypedDict, total=False):
     """
     safety: str
     origins: List[str]
-    tools: List[str]
 
 class _McpserviceRequired(TypedDict):
     tools: List["Mcptool"]
@@ -429,13 +428,6 @@ class Mcpservice(_McpserviceRequired, total=False):
     entry: str
     transport: str
     lifecycle: str
-    access: "Mcpaccess"
-
-class Mcpaccess(TypedDict, total=False):
-    """mcpAccess.
-    """
-    system_agent: bool
-    external_agents: bool
 
 class _McptoolRequired(TypedDict):
     name: str
@@ -510,29 +502,6 @@ class ObjectRef(_ObjectRefRequired, total=False):
     """
     revision: str
 
-class Tool(TypedDict):
-    """Catalog tool invocation reply.
-    """
-    tool: str
-    app_id: str
-    status: str
-    result: Any
-
-class ToolCatalog(TypedDict):
-    """Catalog tool list reply.
-    """
-    tools: List["WireCatalogEntry"]
-
-class WireCatalogEntry(TypedDict):
-    """WireCatalogEntry.
-    """
-    name: str
-    summary: str
-    verb: str
-    stability: str
-    args_schema: Dict[str, Any]
-    returns_schema: Dict[str, Any]
-
 def validate_ai_verb(value: str) -> None:
     """Raise ValueError if value is not in the ai.verb
     enum. Mirrors generated::validate_ai_verb."""
@@ -567,13 +536,6 @@ def validate_manifest_runtime(value: str) -> None:
     allowed = ['python', 'node', 'shell', 'binary']
     if value not in allowed:
         raise ValueError(f"invalid manifest.runtime value: {value!r}")
-
-def validate_tool_status(value: str) -> None:
-    """Raise ValueError if value is not in the tool.status
-    enum. Mirrors generated::validate_tool_status."""
-    allowed = ['ok']
-    if value not in allowed:
-        raise ValueError(f"invalid tool.status value: {value!r}")
 
 class WireDecodeError(ValueError):
     """Stable failure returned by generated wire validators."""
@@ -954,17 +916,5 @@ _WIRE_SCHEMA_OBJECT_REF: Dict[str, Any] = decode_wire_json(r'''{"$id":"https://y
 def validate_object_ref(value: Any) -> None:
     """Validate a value against wire/v1/object_ref.schema.json."""
     _validate_wire_schema(_WIRE_SCHEMA_OBJECT_REF, _WIRE_SCHEMA_OBJECT_REF, value, "ObjectRef", "$")
-
-_WIRE_SCHEMA_TOOL_CATALOG: Dict[str, Any] = decode_wire_json(r'''{"$defs":{"WireCatalogEntry":{"additionalProperties":true,"properties":{"args_schema":{"additionalProperties":true,"type":"object"},"name":{"type":"string"},"returns_schema":{"additionalProperties":true,"type":"object"},"stability":{"enum":["stable","experimental"],"type":"string"},"summary":{"type":"string"},"verb":{"type":"string"}},"required":["name","summary","verb","stability","args_schema","returns_schema"],"type":"object"}},"$id":"https://yuos.dev/wire/v1/tool_catalog.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tools`.","properties":{"tools":{"items":{"$ref":"#/$defs/WireCatalogEntry"},"type":"array"}},"required":["tools"],"title":"Catalog tool list reply","type":"object"}''')
-
-def validate_tool_catalog(value: Any) -> None:
-    """Validate a value against wire/v1/tool_catalog.schema.json."""
-    _validate_wire_schema(_WIRE_SCHEMA_TOOL_CATALOG, _WIRE_SCHEMA_TOOL_CATALOG, value, "ToolCatalog", "$")
-
-_WIRE_SCHEMA_TOOL: Dict[str, Any] = decode_wire_json(r'''{"$id":"https://yuos.dev/wire/v1/tool.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tool <name> --app <id> --args '<json>'`.","properties":{"app_id":{"description":"App identity under which the tool ran.","type":"string"},"result":{"description":"Tool-specific JSON result."},"status":{"description":"Execution status. Denials are returned as errors, not ToolResult values.","enum":["ok"],"type":"string"},"tool":{"description":"Catalog tool name.","type":"string"}},"required":["tool","app_id","status","result"],"title":"Catalog tool invocation reply","type":"object"}''')
-
-def validate_tool(value: Any) -> None:
-    """Validate a value against wire/v1/tool.schema.json."""
-    _validate_wire_schema(_WIRE_SCHEMA_TOOL, _WIRE_SCHEMA_TOOL, value, "Tool", "$")
 
 

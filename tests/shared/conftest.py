@@ -1,3 +1,3 @@
-"""Reuse the App-owned isolated policy wire fixture for helper tests."""
+"""Reuse the App-owned isolated event wire fixture for helper tests."""
 
-from test_support import unit_policy_bridge
+from test_support import unit_event_bridge

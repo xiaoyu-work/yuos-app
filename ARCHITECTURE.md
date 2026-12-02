@@ -111,7 +111,6 @@ already been published or that every physical device has been exercised.
 | `products/home-integration/` | Home Assistant REST adapter source; external server, accounts, devices and automation state are not imported; OS credentials and egress authority remain separate |
 | `products/messaging-channels/` | Selected Discord, Telegram, Slack and WhatsApp outbound/presentation clients; versioned SDK delegates authenticated owner/sender admission, lifecycle and replay to the OS and ordinary Activity triggers |
 | `yuos-sdk/`, `shared/rust/toolkit/` | Checked-in SDK bindings and shared native toolkit, not an OS source checkout |
-| `shared/python/`, `shared/MODULE.md` | App-owned common client libraries, staged once through the common support package |
 | `shared/rust/gui-argv/` | App-owned compile-time selector adaptation for native parsers; no provider, permission, transport or runtime package |
 | `tools/test.py` | Product/capability-scoped tests using the repository SDK and declared library exports |
 | `tools/release.py`, `tools/release_apt.py`, `tools/release_publish.py` | Independent product/capability Debian versions, real native payloads, immutable Release assets and separately signed retained App APT metadata |
@@ -175,14 +174,10 @@ or SDK publication is needed for source builds. Release tools and dependency
 pins still require their separately approved publication inputs; see
 [publication status](docs/releases.md#platform-publication-status).
 
-Email, delivery and other products use the App-owned common libraries in
-`shared/python`: `_shared`, `gateway._shared` and `canonical_argv`. Development
-composes that local import root with `yuos-sdk/python/src`; installed
-clients use `/usr/lib/yuos/python`. `stage_shared` supplies a separate common
-payload, and individual product staging does not duplicate it. The installed
-file-ownership transition remains a coordinated package rollout, not a
-permission grant or user-data migration. See [shared support](shared/MODULE.md).
-Nested App paths still join with `-` to produce the declared manifest identity.
+Email, delivery and other products use the unified `yuos-sdk` (`yuos-sdk/python/src`
+and `yuos-sdk/rust`), including `atomic`, `paths`, `credentials`, `env_scrub`,
+`canonical_argv`, `channels`, and `browser_bridge`. Nested App paths still join
+with `-` to produce the declared manifest identity.
 
 Each product's `package.json` selects its installed Apps and additional tests.
 The test runner includes each declared App's `test_main.py`, then only the
@@ -252,14 +247,9 @@ separate; the capability group installs only `db` and `kv`, with no native asset
 
 KV owns its complete `server.py`, manifest and `test_server.py`; it has no
 `main.py`. Its UTF-8 string map remains at `$YUOS_DATA_DIR/kv.json` inside the
-distinct `kv` owner/App partition, never Agent memory or DB. The OS still
-authorizes exact-key read/write/delete and full-store read for list/dump before
-dispatch. Those two operations use a fixed wildcard need, not wildcard
-borrowing: the latter could authorize an unfiltered scan using only a
-caller's named-key grants. No stored grant is changed or unioned.
-The `_shared.atomic` library comes from local App-owned `shared/python` in
-development and the common support package's installed Python path, not the
-OS artifact or a private sibling-source lookup. Persistence fixes keep cache snapshots coherent
+distinct `kv` owner/App partition, never Agent memory or DB.
+The `yuos_sdk.atomic` library comes from the unified `yuos-sdk` in
+development and the installed Python path, not a private sibling-source lookup. Persistence fixes keep cache snapshots coherent
 with file contents, serialize read-modify-replace under flock, publish cache
 only after commit, and explicitly use private file modes. Corruption is an
 error, not an empty-store or repair fallback; installed state is not migrated.

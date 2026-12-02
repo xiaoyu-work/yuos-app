@@ -418,7 +418,7 @@ pub struct Arg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub required_when: Option<Needcondition>,
+    pub required_when: Option<Argcondition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeatable: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -444,9 +444,9 @@ pub struct Optionalpositionalgap {
 pub struct Defaultedpositional {
 }
 
-/// needCondition
+/// argCondition
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Needcondition {
+pub struct Argcondition {
     pub kind: String,
     pub arg: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -460,8 +460,6 @@ pub struct Aipolicy {
     pub safety: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origins: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<String>>,
 }
 
 /// mcpService
@@ -473,18 +471,7 @@ pub struct Mcpservice {
     pub transport: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lifecycle: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access: Option<Mcpaccess>,
     pub tools: Vec<Mcptool>,
-}
-
-/// mcpAccess
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Mcpaccess {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub system_agent: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub external_agents: Option<bool>,
 }
 
 /// mcpTool
@@ -576,32 +563,6 @@ pub struct ObjectRef {
     pub revision: Option<String>,
 }
 
-/// Catalog tool invocation reply
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct Tool {
-    pub tool: String,
-    pub app_id: String,
-    pub status: String,
-    pub result: serde_json::Value,
-}
-
-/// Catalog tool list reply
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct ToolCatalog {
-    pub tools: Vec<WireCatalogEntry>,
-}
-
-/// WireCatalogEntry
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct WireCatalogEntry {
-    pub name: String,
-    pub summary: String,
-    pub verb: String,
-    pub stability: String,
-    pub args_schema: serde_json::Value,
-    pub returns_schema: serde_json::Value,
-}
-
 /// Reject values outside the ai.verb enum.
 pub fn validate_ai_verb(value: &str) -> Result<(), String> {
     const ALLOWED: &[&str] = &["ai.chat", "ai.chat.untrusted"];
@@ -649,16 +610,6 @@ pub fn validate_manifest_runtime(value: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("invalid manifest.runtime value: {value}"))
-    }
-}
-
-/// Reject values outside the tool.status enum.
-pub fn validate_tool_status(value: &str) -> Result<(), String> {
-    const ALLOWED: &[&str] = &["ok"];
-    if ALLOWED.iter().any(|a| *a == value) {
-        Ok(())
-    } else {
-        Err(format!("invalid tool.status value: {value}"))
     }
 }
 
@@ -1075,32 +1026,6 @@ pub fn validate_object_ref(value: &serde_json::Value) -> Result<(), WireDecodeEr
 
 pub fn normalize_object_ref_integers(value: &mut serde_json::Value) {
     let schema: serde_json::Value = serde_json::from_str(_WIRE_SCHEMA_OBJECT_REF)
-        .expect("generated wire schema must be valid JSON");
-    normalize_wire_integers(&schema, &schema, value);
-}
-
-const _WIRE_SCHEMA_TOOL_CATALOG: &str = r###"{"$defs":{"WireCatalogEntry":{"additionalProperties":true,"properties":{"args_schema":{"additionalProperties":true,"type":"object"},"name":{"type":"string"},"returns_schema":{"additionalProperties":true,"type":"object"},"stability":{"enum":["stable","experimental"],"type":"string"},"summary":{"type":"string"},"verb":{"type":"string"}},"required":["name","summary","verb","stability","args_schema","returns_schema"],"type":"object"}},"$id":"https://yuos.dev/wire/v1/tool_catalog.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tools`.","properties":{"tools":{"items":{"$ref":"#/$defs/WireCatalogEntry"},"type":"array"}},"required":["tools"],"title":"Catalog tool list reply","type":"object"}"###;
-pub fn validate_tool_catalog(value: &serde_json::Value) -> Result<(), WireDecodeError> {
-    let schema: serde_json::Value = serde_json::from_str(_WIRE_SCHEMA_TOOL_CATALOG)
-        .expect("generated wire schema must be valid JSON");
-    validate_wire_schema(&schema, &schema, value, "ToolCatalog", "$")
-}
-
-pub fn normalize_tool_catalog_integers(value: &mut serde_json::Value) {
-    let schema: serde_json::Value = serde_json::from_str(_WIRE_SCHEMA_TOOL_CATALOG)
-        .expect("generated wire schema must be valid JSON");
-    normalize_wire_integers(&schema, &schema, value);
-}
-
-const _WIRE_SCHEMA_TOOL: &str = r###"{"$id":"https://yuos.dev/wire/v1/tool.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tool <name> --app <id> --args '<json>'`.","properties":{"app_id":{"description":"App identity under which the tool ran.","type":"string"},"result":{"description":"Tool-specific JSON result."},"status":{"description":"Execution status. Denials are returned as errors, not ToolResult values.","enum":["ok"],"type":"string"},"tool":{"description":"Catalog tool name.","type":"string"}},"required":["tool","app_id","status","result"],"title":"Catalog tool invocation reply","type":"object"}"###;
-pub fn validate_tool(value: &serde_json::Value) -> Result<(), WireDecodeError> {
-    let schema: serde_json::Value = serde_json::from_str(_WIRE_SCHEMA_TOOL)
-        .expect("generated wire schema must be valid JSON");
-    validate_wire_schema(&schema, &schema, value, "Tool", "$")
-}
-
-pub fn normalize_tool_integers(value: &mut serde_json::Value) {
-    let schema: serde_json::Value = serde_json::from_str(_WIRE_SCHEMA_TOOL)
         .expect("generated wire schema must be valid JSON");
     normalize_wire_integers(&schema, &schema, value);
 }

@@ -3,7 +3,7 @@
 Source builds use the checked-in `yuos-sdk/rust`, `yuos-sdk/python/src` and
 `shared/rust/toolkit`, never a sibling OS checkout or private OS implementation.
 `test.py` runs declared product/capability contracts with the repository Python
-SDK, local App-owned `shared/python` and declared library exports.
+SDK and declared library exports.
 SDK publication or a platform archive download is not a source-build prerequisite.
 `stage.py` assembles declared App assets without installing them on the host.
 `package_assets.py` stages `installed_assets` declared by a product's
@@ -77,7 +77,7 @@ their upstream workspaces. `stage_native.py` copies declared native assets
 from the same product (including Launcher's compiled-in shared Python backend).
 Binary preparation also resolves the App-owned `shared/rust/gui-argv` Cargo
 dependency, including Settings' nested manifest. This std-only parser helper
-comes from this repository and does not change the SDK or `yuos-app-support`. Native payload preparation detects
+comes from this repository and does not change the SDK. Native payload preparation detects
 its actual Cargo consumers and preserves the root Apache-2.0 license alongside
 their original licenses. Flat/nested mapping and missing-license refusal are
 covered in `tests/release/test_native_payload.py`.
@@ -158,8 +158,8 @@ or workflow `fixtures=true`), never a distribution prerequisite.
 No native product implementation, OS source
 checkout, or installed-system archive dependency is introduced.
 The release layer delegates source staging but removes dependency-owned Python
-trees from consumer packages; `yuos-app-support` and named library owners alone
-install those shared paths. Runtime dependencies target `yuos-core`, `yuos-app-support` and real system
+trees from consumer packages; named library owners alone
+install those shared paths. Runtime dependencies target `yuos-core` and real system
 packages directly rather than virtual ABI packages or an OS source revision. See
 [release commands and prerequisites](../docs/releases.md) and
 `tests/release/` for real dpkg, GnuPG, isolated APT and packaged MCP coverage.
@@ -182,8 +182,8 @@ not OS source, and emits deterministic App archives plus an OpenPGP-signed
 are bound to artifact digests and checked again from the completed archives.
 Operation/GUI and MCP/background entries use the public Linux runtime defaults
 or explicit package-local paths and must be declared signed regular files.
-MCP-only Apps need no invented main entry. Localized `needs[].why`, conditions,
-scopes and service/desktop metadata remain exact manifest data; catalog schemas
+MCP-only Apps need no invented main entry. Manifest `permissions`, conditions,
+and service/desktop metadata remain exact manifest data; catalog schemas
 reject permission choices, review receipts and first-review claims.
 No App entrypoint or root hook runs. Catalog data is never human approval or a
 permission grant; the OS's authenticated review/confirmation/update/activation

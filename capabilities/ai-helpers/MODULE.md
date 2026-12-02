@@ -41,13 +41,12 @@ user-data import or new namespace is introduced.
 ## Ownership and dependency contracts
 
 The only nonstandard imports are `yuos_sdk.ai.chat`, `yuos_sdk.mcp.App`
-and the existing `yuos_runtime.policy.require` / `yuos_runtime.memory.remember`
-client adapters. These carry versioned App requests; OS implementation ownership
+and `yuos_sdk.memory.remember`. These carry versioned App requests; OS implementation ownership
 does not make their interface an entitlement reserved for bundled clients.
 Every App requires the same authenticated Host, capability and sandbox contract,
 with identity used for ownership/session/audit binding, not business-name
-privilege. Development and staged MCP tests use `yuos-sdk/python/src` and
-local `shared/python`, never a sibling OS checkout or copied provider
+privilege. Development and staged MCP tests use `yuos-sdk/python/src`,
+never a sibling OS checkout or copied provider
 implementation. Installed execution uses OS libraries, without runtime
 source downloads.
 

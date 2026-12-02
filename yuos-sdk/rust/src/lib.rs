@@ -1,40 +1,18 @@
 //! # yuos-sdk
 //!
 //! Official Rust SDK for [Yu OS](https://github.com/xiaoyu-work/Yu-OS).
-//! This crate is the typed, language-idiomatic surface a Rust app uses
-//! to add AI capabilities to itself — call the system LLM, expose
-//! tools to the agent, discover the kernel tool catalogue.
-//!
-//! See [the SDK README](https://github.com/xiaoyu-work/Yu-OS/tree/main/yuos-sdk)
-//! and `wire/v1/README.md` for the protocol specification this crate
-//! implements.
-//!
-//! ## Scope
-//!
-//! yuos-sdk is **the AI-facing public surface**. It deliberately
-//! does *not* contain the helpers yuos's own bundled apps use for
-//! self-gating (`policy`) or filesystem-mutation routing (`fs`,
-//! `exec`, `pkg`, `notify`, `net`). Those live in the internal
-//! [`yuos-runtime`](../../../yuos-runtime/) crate, which is not
-//! published. A regular Linux app written for yuos does not need
-//! `yuos-runtime`; it imports `yuos-sdk` only when it wants to call
-//! the system LLM or be invoked as a tool by the system agent.
 //!
 //! ## What's in here
 //!
 //! | Module        | Wire family | Equivalent CLI                  |
 //! |---------------|-------------|---------------------------------|
 //! | [`app`]       | —           | `yu app <id> <command>` and `--gui` |
-//! | [`ai`]        | `ai`        | stable `yu ai chat`            |
+//! | [`ai`]        | `ai`        | stable `yu ai chat` / `yu ai infer` |
 //! | [`mcp`]       | MCP         | App-hosted tools over JSON-RPC  |
-//! | [`tools`]     | `tool`      | `yu ai tool <name> --app <id>` |
+//! | [`memory`]    | `memory`    | `yu __memory`                   |
 //! | [`envelope`]  | shared      | the common reply envelope       |
 //! | [`objects`]   | object_ref  | pure App object identifiers; no dispatch |
 //! | [`generated`] | shared      | typed structs codegen'd from `wire/v1/*.schema.json` |
-//!
-//! Everything except `generated` is hand-written. `generated.rs` is
-//! recomputed by `yuos-sdk/wire/codegen.py` whenever the schemas
-//! change.
 //!
 //! ## Manifest-bound MCP Apps
 //!
@@ -71,7 +49,6 @@ pub mod gui;
 pub mod manifest;
 pub mod mcp;
 pub mod objects;
-pub mod tools;
 
 pub use objects::ObjectRefError;
 

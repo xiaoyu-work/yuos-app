@@ -8,24 +8,24 @@ async fn async_stdin_binary_is_bounded_and_keeps_business_text_out_of_argv() {
     let binary = dir.path().join("yuos");
     let oversized = vec![b'x'; APP_ARGS_STDIN_MAX_BYTES + 1];
     assert!(matches!(yu_call_json_async_with_stdin_binary(
-        &binary, "notification", "post", ["__notifications"], &oversized,
+        &binary, "memory", "remember", ["__memory"], &oversized,
     ).await, Err(BridgeError::Io(error)) if error.kind() == std::io::ErrorKind::InvalidInput));
     std::fs::write(&binary, concat!(
         "#!/usr/bin/python3\nimport sys,json\n",
-        "assert sys.argv[1:]==['--wire=1','__notifications']\n",
+        "assert sys.argv[1:]==['--wire=1','__memory']\n",
         "data=json.load(sys.stdin)\n",
         "print(json.dumps({'wire_version':1,'ok':True,'data':data}))\n",
     )).unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
     let result = yu_call_json_async_with_stdin_binary(
-        &binary, "notification", "post", ["__notifications"], br#"{"body":"private text"}"#,
+        &binary, "memory", "remember", ["__memory"], br#"{"body":"private text"}"#,
     ).await.unwrap();
     assert_eq!(result["body"], "private text");
     let error_binary = write_fake_yu(
         dir.path(), r#"{"ok":false,"wire_version":1,"error":"refused","code":"PERMISSION_DENIED"}"#, 1,
     );
     let error = yu_call_json_async_with_stdin_binary(
-        error_binary, "notification", "post", ["__notifications"], &vec![b' '; 128 * 1024],
+        error_binary, "memory", "remember", ["__memory"], &vec![b' '; 128 * 1024],
     ).await.unwrap_err();
     assert!(error.is_denied(), "an early refusal takes precedence over EPIPE: {error}");
 }
@@ -35,7 +35,7 @@ async fn async_stdin_binary_is_bounded_and_keeps_business_text_out_of_argv() {
 async fn async_explicit_binary_preserves_shared_wire_decoding() {
     let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
     let missing = yu_call_json_async_with_binary(
-        dir.path().join("missing"), "media-player", "status", ["__media-player", "status"],
+        dir.path().join("missing"), "permissions", "status", ["__app-permissions", "status"],
     ).await;
     assert!(matches!(missing, Err(BridgeError::BinaryNotFound(_))));
     for (body, code, accepted) in [
@@ -45,8 +45,8 @@ async fn async_explicit_binary_preserves_shared_wire_decoding() {
         (r#"{"ok":true,"wire_version":1,"data":{}}"#, 1, false),
     ] {
         let binary = write_fake_yu(dir.path(), body, code);
-        let sync = yu_call_json_with_binary(&binary, "media-player", "status", ["__media-player", "status"]);
-        let result = yu_call_json_async_with_binary(&binary, "media-player", "status", ["__media-player", "status"]).await;
+        let sync = yu_call_json_with_binary(&binary, "permissions", "status", ["__app-permissions", "status"]);
+        let result = yu_call_json_async_with_binary(&binary, "permissions", "status", ["__app-permissions", "status"]).await;
         assert_eq!(result.is_ok(), accepted);
         assert_eq!(format!("{result:?}"), format!("{sync:?}"));
     }
@@ -64,7 +64,7 @@ async fn async_explicit_binary_cancellation_kills_and_reaps_the_cli() {
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
     let started = marker.clone();
     let task = tokio::spawn(async move {
-        yu_call_json_async_with_binary(binary, "media-player", "status", ["probe", marker.to_str().unwrap()]).await
+        yu_call_json_async_with_binary(binary, "permissions", "status", ["probe", marker.to_str().unwrap()]).await
     });
     let seen = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
@@ -139,16 +139,16 @@ fn controlled_stdin_transports_share_bounds_and_wire_decoding() {
     let original = std::env::var_os("YUOS_KERNEL_BIN");
     std::env::set_var("YUOS_KERNEL_BIN", dir.path().join("not-created"));
     let oversized = vec![b' '; APP_ARGS_STDIN_MAX_BYTES + 1];
-    let ordinary = yu_call_json_with_stdin("capture", "screenshot", ["__capture"], &oversized);
-    let terminal = yu_call_json_with_stdin_terminal("capture", "screenshot", ["__capture"], &oversized);
+    let ordinary = yu_call_json_with_stdin("memory", "remember", ["__memory"], &oversized);
+    let terminal = yu_call_json_with_stdin_terminal("memory", "remember", ["__memory"], &oversized);
     let bin = write_fake_yu(
         dir.path(),
         r#"{"ok":true,"wire_version":1,"data":{"cancelled":true,"path":null}}"#,
         0,
     );
     std::env::set_var("YUOS_KERNEL_BIN", bin);
-    let response = yu_call_json_with_stdin("capture", "screenshot", ["__capture"], b"{}");
-    let human = yu_call_json_with_stdin_terminal("capture", "screenshot", ["__capture"], b"{}");
+    let response = yu_call_json_with_stdin("memory", "remember", ["__memory"], b"{}");
+    let human = yu_call_json_with_stdin_terminal("memory", "remember", ["__memory"], b"{}");
     match original {
         Some(value) => std::env::set_var("YUOS_KERNEL_BIN", value),
         None => std::env::remove_var("YUOS_KERNEL_BIN"),

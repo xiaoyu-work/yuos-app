@@ -47,7 +47,6 @@ def client(tmp_path, request):
         manifest["mcp"]["entry"] = "summary_mcp.py"
         (app / "app.json").write_text(json.dumps(manifest))
     responses = {
-        "policy": _ok({"decision": "allow"}),
         "ai": _ok({
             "text": SUMMARY, "model": "fixture-model", "provider": "fixture-provider",
             "verb": "ai.chat.untrusted",
@@ -82,10 +81,7 @@ def client(tmp_path, request):
         assert os.environ["YUOS_SESSION"] == "summary-fixture"
         args = sys.argv[2:]
         record = {"app": os.environ["YUOS_APP_ID"], "session": os.environ["YUOS_SESSION"]}
-        if args[:2] == ["__policy", "check"]:
-            assert args[2:] == ["ai.chat.untrusted", "--wild"], args
-            kind = "policy"
-        elif args[:2] == ["ai", "chat"]:
+        if args[:2] == ["ai", "chat"]:
             kind = "ai"
             options = dict(zip(args[2::2], args[3::2], strict=True))
             assert set(options) == {"--app", "--origin", "--prompt-file", "--system-file", "--max-units"}

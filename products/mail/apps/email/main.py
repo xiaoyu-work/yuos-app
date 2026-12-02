@@ -15,14 +15,10 @@ import re
 import sqlite3
 import stat
 import subprocess
+import fcntl
 import sys
 import time
 import uuid
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - Windows host fallback
-    fcntl = None  # type: ignore[assignment]
 
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
@@ -139,8 +135,7 @@ def _lock(path: str) -> int:
     ):
         os.close(descriptor)
         raise ValueError("Mail storage lock must be a private regular file")
-    if fcntl is not None:
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    fcntl.flock(descriptor, fcntl.LOCK_EX)
     return descriptor
 
 

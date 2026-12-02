@@ -67,9 +67,8 @@ def test_browser_package_owns_complete_extension_and_the_single_canonical_host(t
     assert control["X-YuOS-App-Ids"] == "search, web, browser-attached"
     browser_dependencies = {value.strip() for value in control["Depends"].split(",")}
     assert {"yuos-core", "helium-bin (>= 0.22.1.1-1)"} <= browser_dependencies
-    assert "yuos-app-support" not in browser_dependencies
     assert "chromium" not in control["Depends"]
-    assert "Breaks" not in control and "Replaces" not in control
+    assert "Breaks" not in control and "Replaces" not in control and "Provides" not in control
 
 
 def test_browser_fixture_archive_restages_the_declared_extension_and_launcher(tmp_path):

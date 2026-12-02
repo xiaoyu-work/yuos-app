@@ -16,7 +16,7 @@
   "operations": {
     "configure": {
       "label": {
-        "en": "Save legacy local preferences, not owner admission"
+        "en": "Save local preferences, not owner admission"
       },
       "args": [
         {
@@ -30,7 +30,7 @@
         {
           "kind": "update",
           "label": {
-            "en": "Save legacy local preferences, not owner admission"
+            "en": "Save local preferences, not owner admission"
           },
           "recovery": "unknown"
         }
@@ -158,14 +158,11 @@
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
-    "access": {
-      "system_agent": true
-    },
     "tools": [
       {
         "name": "gateway-discord.configure",
         "summary": {
-          "en": "Save legacy local preferences, not owner admission"
+          "en": "Save local preferences, not owner admission"
         },
         "args": [
           {
@@ -179,7 +176,7 @@
           {
             "kind": "update",
             "label": {
-              "en": "Save legacy local preferences, not owner admission"
+              "en": "Save local preferences, not owner admission"
             },
             "recovery": "unknown"
           }

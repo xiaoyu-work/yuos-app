@@ -153,7 +153,7 @@ YuOsApp.ready.then((app) => {
   } else if (app.id === "log") {
     document.getElementById("source-scope").textContent = "App-local JSONL only; not the authoritative system audit trail.";
     document.getElementById("source-health").textContent = "No system source-health tool is declared by this App.";
-    const filters = section("App-local activity log", "This legacy JSONL log lives in the App Host's isolated data directory. It is not the authoritative system audit trail; typed owner-scoped audit-service integration remains pending.");
+    const filters = section("App-local activity log", "This JSONL log lives in the App Host's isolated data directory. It is not the authoritative system audit trail.");
     const appFilter = field(filters, "App ID filter (optional)", { placeholder: "Exact app ID", autocomplete: "off" });
     const status = choose(filters, "Read status filter", [["", "Any status"], ["ok", "OK"], ["error", "Error"]]);
     const limit = field(filters, "Maximum records", { type: "number", min: "1", max: "1000", step: "1", value: "20" });
@@ -177,12 +177,12 @@ YuOsApp.ready.then((app) => {
     const tail = field(filters, "Tail record count (unfiltered)", { type: "number", min: "1", max: "1000", step: "1", value: "10" });
     button(filters, "Load tail", (control) => void request(control, "tail", { n: bounded(tail, "Tail count") }, (value) => render(value, "Chronological tail; no App or status filter.")));
     const manual = ui.node("details", null, { class: "card stack" });
-    manual.append(ui.node("summary", "Record a manual note"), ui.node("p", "Writing needs data.log.write independently of read permission. Notes have source=user and are not chained audit evidence."));
+    manual.append(ui.node("summary", "Record a manual note"), ui.node("p", "Notes have source=user and are not chained audit evidence."));
     const message = field(manual, "Manual note", { rows: "4" }, "textarea");
     const level = choose(manual, "Level", [["info", "Info"], ["debug", "Debug"], ["warn", "Warning"], ["error", "Error"]]);
     button(manual, "Review manual entry...", () => {
       if (!message.value.trim()) throw new Error("Enter a non-empty manual note.");
-      review("write", { message: message.value, level: level.value }, "Append manual note", "Append one user-authored record to this App-local legacy log. Existing records are not rewritten.");
+      review("write", { message: message.value, level: level.value }, "Append manual note", "Append one user-authored record to this App-local log. Existing records are not rewritten.");
     });
     document.getElementById("secondary-actions").append(manual);
   } else root.append(ui.node("p", "This identity has no supported event or log interface.", { class: "empty" }));

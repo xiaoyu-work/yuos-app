@@ -65,12 +65,6 @@ def require_repository_sdk():
         raise ValueError("Missing checked-in Yu OS SDK")
 
 
-REPLACED_DESKTOP_PRODUCTS = {
-    "calendar", "capture", "clipboard", "editor", "files", "launcher",
-    "mail", "media-player", "notifications", "settings", "store", "terminal",
-}
-
-
 def packages_for(selection):
     settings = config()
     if selection == "sets":
@@ -153,7 +147,6 @@ def dependencies(entry, release_version):
         if selected.intersection(dependency["apps"]):
             result.append(package_name(dependency["name"], dependency["kind"]))
     result.extend(settings["dependencies"].get(name, []))
-    result.extend(settings.get("desktop_dependencies", {}).get(name, []))
     return sorted(set(result))
 
 
@@ -172,11 +165,6 @@ def write_control(root, entry, plan, extra_dependencies=()):
                        " Independently updated application payload; authority remains in Yu OS.\n"
                        " Installed App identities, grants and user data remain separate.",
     }
-    if kind == "product" and (entry["variant"] == "unified" or name in REPLACED_DESKTOP_PRODUCTS):
-        desktop_pkg = f"{entry['package']}-desktop"
-        control["Replaces"] = desktop_pkg
-        control["Breaks"] = desktop_pkg
-        control["Provides"] = desktop_pkg
     if entry["apps"]:
         control["X-YuOS-App-Ids"] = ", ".join(entry["apps"])
     (root / "DEBIAN").mkdir()
@@ -229,10 +217,6 @@ def stage_payload(root, entry):
                 shutil.rmtree(path)
             else:
                 path.unlink()
-    for relative, destination in config().get("desktop_assets", {}).get(name, {}).items():
-        origin = source / relative_path(relative)
-        target = root / relative_path(destination)
-        shutil.copytree(origin, target, symlinks=True, ignore=stage.IGNORE)
     stage_wheels(name, root, owner=entry["package"])
 
 

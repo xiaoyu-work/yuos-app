@@ -105,17 +105,14 @@ def mcp_process(app_dir, *, env):
 
 
 @pytest.fixture(autouse=True)
-def unit_policy_bridge(tmp_path, monkeypatch):
-    """Imported only by App unit modules that use the original OS policy stub."""
+def unit_event_bridge(tmp_path, monkeypatch):
+    """Imported only by App unit modules that publish App events."""
     if os.environ.get("YUOS_KERNEL_BIN"):
         return
     stub = tmp_path / "yu"
     stub.write_text(
         '#!/bin/sh\n'
         'case "$1:$2:$3" in\n'
-        '  --wire=1:__policy:check)\n'
-        '    echo \'{"ok":true,"wire_version":1,"data":{"decision":"allow"}}\'\n'
-        '    exit 0;;\n'
         '  --wire=1:__app_event:publish)\n'
         '    cat >/dev/null\n'
         '    echo \'{"ok":true,"wire_version":1,"data":{"accepted":true}}\'\n'

@@ -8,8 +8,8 @@ GUI/resource integration acceptance.
 Each product's `package.json` declares `native_payload.app`, its real
 `program`, and any `auxiliary_programs`. These are build ownership declarations,
 not an App type, trust tier, runtime command loader or privilege allowlist.
-The selected App's existing identity, version, AI policy, MCP tools and their
-`needs` values remain unchanged.
+The selected App's existing identity, version, AI policy, MCP tools and
+`permissions` values remain unchanged.
 
 ## Preparation and signing
 
@@ -32,11 +32,9 @@ All existing authority-path, mode, architecture and inventory checks still
 apply. The native dependency scanner includes ELF libraries in those private
 roots as well as the primary executables.
 An additional GUI is explicit `desktop.entries.<canonical-name>` metadata:
-`entry`, one literal `exec` selector, localized `name` and its own `needs` array.
+`entry`, one literal `exec` selector, and localized `name`.
 Optional `desktop.entry` changes only the default GUI entry, not operations or
-MCP. An omitted default `desktop.needs` retains legacy operation behavior;
-an explicit array (including `[]`) selects only that GUI's own needs.
-Additional GUIs never inherit another surface's needs. Optional `panel_applet`
+MCP. Optional `panel_applet`
 is presentation metadata, not display authority. The published `0.2.1` platform
 pin supplies these public manifest fields. Matching Host support and the
 installed UI/resource acceptance below remain independent requirements.
@@ -180,20 +178,14 @@ It is not a physical-device, KMS or complete installed-image qualification.
 | Surface | Enforced boundary |
 | --- | --- |
 | End-to-end GUI execution | Actual signed native software lanes cover authenticated GUI bootstrap, real configured pixels/PTYs, original argv/resources, Capture modes and protected Player thumbnail overwrite/create. The OS retains exact instance and checked process/resource/PAM retirement; no App is executed through a compatibility wrapper outside the Host. |
-| GUI permissions | Mandatory and optional needs use the ordinary exact-owner flow and live revocation. Protected file read/write/create and OS FileChooser metadata remain separate. Layer-shell requires explicit `ui.panel`; MCP needs are never unioned and neither a returned filename nor installation grants authority. |
-| Files companion | The separate signed `yuos-files-applet` uses its explicit `desktop.entries.applet` and `ui.panel`/Desktop metadata needs. Default Files has real Home-metadata window acceptance; the auxiliary uses the independently checked generic entry/role boundary. The OS FileManager1 facade owns URI transport, without raw App owner-bus access. Physical desktop layout remains deployment qualification. |
+| GUI permissions | Coarse permissions use the OS permission flow and live revocation. Protected file read/write/create and OS FileChooser metadata remain separate. Neither a returned filename nor installation grants authority. |
+| Files companion | The separate signed `yuos-files-applet` uses its explicit `desktop.entries.applet`. Default Files has real Home-metadata window acceptance; the auxiliary uses the independently checked generic entry/role boundary. The OS FileManager1 facade owns URI transport, without raw App owner-bus access. Physical desktop layout remains deployment qualification. |
 | Settings authority ownership | Desktop/first-boot policy remains OS-owned. Native owner config, regional and device flows use closed Root providers with independent named capabilities, while file/folder/save decisions use the shared protected picker and selected-file resources. Empty mandatory startup and every optional right ungranted are verified, without an App permission store or owner-tree mount. |
 | Installed resources and state | Signed read-only resources use `YUOS_APP_RESOURCE_DIR`/`XDG_DATA_DIRS`. Global catalogs use public `/usr`; existing owner config uses typed Root services and pinned files. `YUOS_OWNER_HOME` is path context, not a grant. App data stays private and persists across checked Host/UID replacement; no user-state migration is performed. |
 | Provider/helper executable identity | Capture uses authenticated descriptor-pinned OS portal helpers. Media uses its actual signed live UI and a Root-held output-only sound helper, never an owner bus or wrapper identity. Notifications uses the public bounded presentation contract and one Root delivery consumer. Cancellation, logout, no-clobber publication and checked cleanup remain enforced; uncertain effects are never automatic replay. |
 
-Files' explicit GUI filesystem needs use the coordinated `owner-path` binding:
-`{"kind":"owner-path","path":"**"}` for the primary GUI and
-`{"kind":"owner-path","path":"Desktop/**"}` for the desktop applet. Only Root's
-authenticated owner home resolves these into bounded Path capabilities, with
-normal exact-owner approval rather than missing launcher rights or an Admin
-bootstrap. The producer preserves the relative binding and localized reasons;
-it never expands an App-provided home environment variable. Protected-resource
-and mount checks still apply, including rejection of a home-tree request that
+Files' GUI filesystem permissions use top-level `permissions: ["files", "ai", "memory"]`.
+Protected-resource and mount checks still apply, including rejection of a home-tree request that
 would expose credential roots. Custom desktop locations outside the declared
 tree do not gain a fallback grant.
 

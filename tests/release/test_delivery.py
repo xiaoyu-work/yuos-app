@@ -92,7 +92,7 @@ def test_app_installer_cannot_create_debian_metadata(tmp_path):
     ("yuos-app-capture", "amd64", "binary"),
     ("yuos-app-independent-example", "all", "python"),
 ])
-def test_manifest_needs_remain_declarations_not_installed_grants(deb, name, architecture, runtime):
+def test_manifest_permissions_remain_declarations_not_installed_grants(deb, name, architecture, runtime):
     manifest = json.dumps({
         "id": "example", "runtime": runtime,
         "permissions": ["files"],

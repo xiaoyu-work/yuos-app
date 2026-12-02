@@ -35,12 +35,10 @@ Mark the function that opens your window with ``@desktop``::
 * ``ctx.app_id``  — the kernel-assigned app identity.
 * ``ctx.files``   — file paths the launcher passed (``%F``), if any.
 * ``ctx.ai``      — the :mod:`yuos_sdk.ai` module (gated model access).
-* ``ctx.tools``   — the :mod:`yuos_sdk.tools` module (call other apps).
 * ``ctx.open_agent_overlay(hint=...)`` — summon the "Ask Yu OS" overlay.
 
 The app's own files, sockets, and rendering are World A: use plain
-stdlib for them. The kernel only interposes when you reach for ``ai`` /
-``tools`` or a declared capability verb.
+stdlib for them.
 """
 
 from __future__ import annotations
@@ -58,7 +56,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
-from . import ai, tools
+from . import ai
 from . import generated
 from .kernel import call_json_with_stdin_binary
 
@@ -105,8 +103,6 @@ class GuiContext:
     files: List[str] = field(default_factory=list)
     #: The gated model-access module (:mod:`yuos_sdk.ai`).
     ai: Any = ai
-    #: The cross-app verb-call module (:mod:`yuos_sdk.tools`).
-    tools: Any = tools
 
     def open_agent_overlay(self, hint: Optional[str] = None) -> None:
         """Summon the system "Ask Yu OS" agent overlay.
@@ -201,14 +197,9 @@ def _validate_launcher() -> None:
 def _run_picker(
     mode: str,
     title: str,
-    dev_env: str,
     name: Optional[str] = None,
     file_filter: Optional[str] = None,
 ) -> Optional[str]:
-    if not os.environ.get("YUOS_SESSION"):
-        dev_val = os.environ.get(dev_env)
-        if dev_val is not None:
-            return dev_val or None
     request_id = os.urandom(16).hex()
     payload: dict[str, Any] = {
         "request_id": request_id,
@@ -243,7 +234,7 @@ def _run_picker(
 
 def open_file(title: str = "Open file", *, file_filter: Optional[str] = None) -> Optional[str]:
     """Open the system file picker and return the selected file path, or ``None`` if cancelled."""
-    return _run_picker("file", title, "YUOS_DEV_OPEN_FILE", file_filter=file_filter)
+    return _run_picker("file", title, file_filter=file_filter)
 
 
 def save_file(
@@ -255,12 +246,12 @@ def save_file(
     """Open the system Save dialog and return the chosen path, or ``None`` if cancelled."""
     if not isinstance(default_name, str) or not default_name.strip():
         raise ValueError("save_file: default_name must be a non-empty filename")
-    return _run_picker("save", title, "YUOS_DEV_SAVE_FILE", name=default_name, file_filter=file_filter)
+    return _run_picker("save", title, name=default_name, file_filter=file_filter)
 
 
 def select_folder(title: str = "Select folder") -> Optional[str]:
     """Open the system folder picker and return the selected directory path, or ``None`` if cancelled."""
-    return _run_picker("folder", title, "YUOS_DEV_SELECT_FOLDER")
+    return _run_picker("folder", title)
 
 
 def context(files: Optional[List[str]] = None) -> GuiContext:

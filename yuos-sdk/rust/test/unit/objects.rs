@@ -40,7 +40,7 @@ fn maximum_components_fit_the_uri_ceiling_and_oversized_uris_fail() {
 }
 
 #[test]
-fn legacy_manifests_and_unrevisioned_references_remain_compatible() {
+fn minimal_manifests_and_unrevisioned_references_round_trip() {
     let value = json!({"id": "notes", "version": "1.0.0", "name": {"en": "Notes"}});
     let manifest: Manifest = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(serde_json::to_value(manifest).unwrap(), value);

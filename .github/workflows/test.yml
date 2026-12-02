@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [calendar, clipboard, launcher, editor, files, terminal, store, settings, capture, media-player, notifications]
+        product: [launcher, editor, files, terminal, store, settings, capture, media-player, notifications]
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
@@ -108,79 +108,10 @@ jobs:
         if: matrix.product == 'settings'
         run: sudo apt-get install -y libpipewire-0.3-dev libpulse-dev libxkbregistry-dev libclang-dev gettext libglib2.0-dev
       - run: python3 tools/native_build.py ${{ matrix.product }} test
-      - name: Build and exercise native Notifications executable
+      - name: Build native executable
+        run: python3 tools/native_build.py ${{ matrix.product }} build
+      - name: Check native Notifications no-default-features build
         if: matrix.product == 'notifications'
         run: |
-          sudo apt-get install -y bubblewrap dbus-daemon
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py notifications build
           cargo check --locked --manifest-path build/notifications-native/Cargo.toml \
             --target-dir build/native-target -p yuos-notifications --no-default-features
-          python3 products/notifications/native/test_process.py
-      - name: Build and exercise native Media Player executable
-        if: matrix.product == 'media-player'
-        run: |
-          sudo apt-get install -y bubblewrap dbus-daemon
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py media-player build
-          python3 products/media-player/native/test_process.py
-      - name: Build and exercise native Capture executable
-        if: matrix.product == 'capture'
-        run: |
-          sudo apt-get install -y dbus-daemon
-          python3 tools/native_build.py capture build
-          python3 products/capture/native/test_process.py
-      - name: Build and exercise native Settings executable
-        if: matrix.product == 'settings'
-        run: |
-          sudo apt-get install -y bubblewrap
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py settings build
-          python3 products/settings/native/test_process.py
-      - name: Build and exercise native Store executable
-        if: matrix.product == 'store'
-        run: |
-          sudo apt-get install -y bubblewrap
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py store build
-          python3 products/store/native/test_process.py
-      - name: Build and exercise native Launcher executable
-        if: matrix.product == 'launcher'
-        run: |
-          sudo apt-get install -y bubblewrap
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py launcher build
-          python3 products/launcher/native/test_process.py
-      - name: Build and exercise native Editor executable
-        if: matrix.product == 'editor'
-        run: |
-          python3 tools/native_build.py editor build
-          python3 products/editor/native/test_process.py
-      - name: Build and exercise native Files executables
-        if: matrix.product == 'files'
-        run: |
-          sudo apt-get install -y bubblewrap
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py files build
-          python3 products/files/native/test_process.py
-      - name: Build and exercise native Terminal executable
-        if: matrix.product == 'terminal'
-        run: |
-          sudo apt-get install -y bubblewrap
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          python3 tools/native_build.py terminal build
-          python3 products/terminal/native/test_process.py

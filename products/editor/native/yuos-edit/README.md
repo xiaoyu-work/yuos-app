@@ -26,8 +26,8 @@ The App Host starts `/usr/bin/yuos-edit` with `YUOS_MCP_SERVER=1`.
 defaults, and capability needs; Rust binds only the handlers.
 
 All seven App tools use controlled primitives, never another App:
-filesystem reads/writes/replacements use `yuos_runtime::filesystem`, opening
-uses the fixed `com.yuos.Edit` desktop target, and AI uses SDK
+filesystem reads/writes/replacements use standard `std::fs`, opening
+uses `xdg-open`, and AI uses SDK
 `ai::chat` as `yuos-edit` with `external-content` origin. Summaries do not
 write memory. Replacement proposals do not modify the file.
 

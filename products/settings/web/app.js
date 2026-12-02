@@ -302,7 +302,7 @@ YuOsApp.ready.then((app) => {
     button(capture, "Review camera capture...", () => review("capture", {
       node_id: integer(node, "Camera node ID", 1, 4294967295), expected_serial: integer(serial, "Expected serial", 1, Number.MAX_SAFE_INTEGER),
       destination: path(destination, "Destination"), format: format.value, width: integer(width, "Width", 16, 7680), height: integer(height, "Height", 16, 4320),
-    }, "Capture one image", "This activates the exact camera and writes an image. It needs device.camera:capture and fs.write for the exact new destination."), "primary");
+    }, "Capture one image", "This activates the exact camera and writes an image to the destination."), "primary");
   }
 
   function displays() {
@@ -348,14 +348,14 @@ YuOsApp.ready.then((app) => {
     const brightness = field(layout, "Desired brightness (%)", { type: "number", min: "1", max: "100", step: "1" });
     button(layout, "Review brightness...", () => review("brightness", { backlight: outputName(backlight, 128), percent: integer(brightness, "Brightness", 1, 100) }, "Set backlight brightness", "Change the selected kernel backlight only."));
     const source = field(layout, "Canonical layout source file", { placeholder: "/home/user/layout.json", autocomplete: "off" });
-    button(layout, "Review saved layout...", () => review("apply-layout", { source: path(source, "Layout source") }, "Apply saved layout", "Needs exact layout-file read permission in addition to display management. The whole layout may change.", true));
+    button(layout, "Review saved layout...", () => review("apply-layout", { source: path(source, "Layout source") }, "Apply saved layout", "Apply the saved layout file. The whole layout may change.", true));
     const backup = field(layout, "Owner-bound backup token", { placeholder: "32 hexadecimal characters", autocomplete: "off" });
     button(layout, "Review layout restore...", () => review("restore", { backup_token: token(backup) }, "Restore display layout", "Restore only if the OS accepts this owner-bound backup token.", true));
   }
 
   function desktop() {
     let update = () => {};
-    statusCard("Desktop windows", "Listing uses sys.observe:desktop. Window control is separate, and restart also needs desktop.launch for the exact AppID. These are OS window operations, not calls to another App.", "list", (value) => update(value));
+    statusCard("Desktop windows", "Window control and restart are OS window operations, not calls to another App.", "list", (value) => update(value));
     const controls = section("Selected window", "Selection does not focus or close a window. Unsaved work may be lost by close or restart.");
     const windows = ui.node("div", null, { class: "scroll" }); controls.append(windows);
     const identifier = field(controls, "Exact window identifier returned by list", { maxlength: "512", autocomplete: "off" });

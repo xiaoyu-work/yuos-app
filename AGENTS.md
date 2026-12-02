@@ -25,7 +25,6 @@ source group's `MODULE.md` before changing its boundary.
   explicit; this contract does not itself complete runtime integration.
 - Build against the checked-in `yuos-sdk/rust`, `yuos-sdk/python/src` and
   `shared/rust/toolkit`; never import from a sibling OS checkout.
-  Common App Python libraries belong to local `shared/python`.
   The compile-time native argv adapter belongs to `shared/rust/gui-argv`; it
   selects parsing behavior only and is not an SDK or runtime authority interface.
   Native preparation resolves only declared shared libraries and product-owned

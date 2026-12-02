@@ -1,6 +1,6 @@
 """Static invariants for first-party App manifests.
 
-These checks parse source without importing App entrypoints. They keep legacy
+These checks parse source without importing App entrypoints. They keep
 operation dispatch and direct MCP bindings subordinate to app.json without
 running App code.
 """
@@ -309,31 +309,6 @@ def _handler_map(tree: ast.Module) -> dict[str, str]:
             ):
                 handlers[key.value] = value.id
     return handlers
-
-
-def _capability_verbs(
-    function: ast.FunctionDef,
-    functions: dict[str, ast.FunctionDef],
-    seen: frozenset[str] = frozenset(),
-) -> set[str]:
-    if function.name in seen:
-        return set()
-    verbs: set[str] = set()
-    seen = seen | {function.name}
-    for call in (node for node in ast.walk(function) if isinstance(node, ast.Call)):
-        if (
-            isinstance(call.func, ast.Attribute)
-            and isinstance(call.func.value, ast.Name)
-            and call.func.value.id == "policy"
-            and call.func.attr in {"require", "check"}
-            and call.args
-            and isinstance(call.args[0], ast.Constant)
-            and isinstance(call.args[0].value, str)
-        ):
-            verbs.add(call.args[0].value)
-        elif isinstance(call.func, ast.Name) and call.func.id in functions:
-            verbs.update(_capability_verbs(functions[call.func.id], functions, seen))
-    return verbs
 
 
 def _uses_variadic_join(
@@ -800,41 +775,6 @@ def test_positional_order_and_fixed_path_scopes_are_unambiguous() -> None:
                     drift.append(f"{path}:{surface} default follows positional gap")
                 if arg.get("repeatable") and index != len(positional_args) - 1:
                     drift.append(f"{path}:{surface} repeatable positional before {arg['name']}")
-            for need in declaration.get("needs", []):
-                scope = need.get("scope", {})
-                fixed = scope.get("scope", {}) if scope.get("kind") == "fixed" else {}
-                value = fixed.get("value")
-                if (
-                    fixed.get("kind") in {"path", "host", "name"}
-                    and value in {"*", "**", "/**", "/"}
-                ):
-                    drift.append(f"{path}:{surface} typed wildcard scope {value}")
-                if fixed.get("kind") == "path" and isinstance(value, str) and "$" in value:
-                    drift.append(f"{path}:{surface} unsupported path placeholder {value}")
-    assert not drift, "\n".join(drift)
-
-
-def test_handler_capability_use_is_declared() -> None:
-    drift: list[str] = []
-    for path, tree, manifest in _sources():
-        functions = _function_map(tree)
-        handlers = _handler_map(tree)
-        for operation, declaration in manifest.get("operations", {}).items():
-            handler_name = handlers.get(operation)
-            if handler_name is None:
-                for candidate in (
-                    f"cmd_{operation.replace('-', '_')}",
-                    f"_cmd_{operation.replace('-', '_')}",
-                ):
-                    if candidate in functions:
-                        handler_name = candidate
-                        break
-            if handler_name is None:
-                continue
-            used = _capability_verbs(functions[handler_name], functions)
-            declared = {need["verb"] for need in declaration.get("needs", [])}
-            for verb in sorted(used - declared):
-                drift.append(f"{path}:{operation} uses undeclared capability {verb}")
     assert not drift, "\n".join(drift)
 
 
@@ -1027,7 +967,7 @@ def test_every_manifest_matches_published_schema_contract() -> None:
                 )
                 if not valid:
                     drift.append(f"{path}:{surface}.{arg.get('name')} default type")
-    condition_kinds = set(defs["needCondition"]["properties"]["kind"]["enum"])
+    condition_kinds = set(defs["argCondition"]["properties"]["kind"]["enum"])
 
     for manifest_path in _manifests():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1212,11 +1152,6 @@ def test_manifest_bound_mcp_tools_match_operations() -> None:
                     "operation": expected_args,
                     "tool": tool.get("args", []),
                 }
-            if tool.get("needs", []) != declaration.get("needs", []):
-                drift[f"{path.relative_to(APPS_ROOT)}:{operation}.needs"] = {
-                    "operation": declaration.get("needs", []),
-                    "tool": tool.get("needs", []),
-                }
     assert not drift, drift
 
 
@@ -1245,25 +1180,25 @@ def test_mcp_only_apps_bind_direct_sdk_handlers() -> None:
         )
         expected = [tool["name"] for tool in service.get("tools", [])]
         bound = _mcp_tool_bindings(tree)
-        legacy_run = path.with_name("main.py")
-        defines_legacy_run = legacy_run.is_file() and any(
+        main_py = path.with_name("main.py")
+        defines_run = main_py.is_file() and any(
             isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and node.name == "run"
-            for node in ast.parse(legacy_run.read_text(encoding="utf-8")).body
+            for node in ast.parse(main_py.read_text(encoding="utf-8")).body
         )
         if (
             not imports_sdk_app
             or "serve_manifest_operations" in source
             or len(bound) != len(expected)
             or set(bound) != set(expected)
-            or defines_legacy_run
+            or defines_run
         ):
             drift[relative] = {
                 "expected": sorted(expected),
                 "bound": sorted(bound),
                 "direct_sdk": imports_sdk_app,
-                "legacy_bridge": "serve_manifest_operations" in source,
-                "legacy_run": defines_legacy_run,
+                "operations_bridge": "serve_manifest_operations" in source,
+                "defines_run": defines_run,
             }
     assert not drift, drift
 
@@ -1318,9 +1253,9 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
         "trusted_resolver": "email-provider",
     }
     for field, value in removed_arg_fields.items():
-        legacy = json.loads(json.dumps(operation_first))
-        legacy["operations"]["run"]["args"][0][field] = value
-        assert list(validator.iter_errors(legacy)), field
+        invalid = json.loads(json.dumps(operation_first))
+        invalid["operations"]["run"]["args"][0][field] = value
+        assert list(validator.iter_errors(invalid)), field
 
     mcp_first = {
         "schema_version": 2,
@@ -1330,10 +1265,6 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
         "mcp": {
             "entry": "server.py",
             "lifecycle": "always-on",
-            "access": {
-                "system_agent": True,
-                "external_agents": False,
-            },
             "tools": [
                 {
                     "name": "email.search",
@@ -1355,10 +1286,9 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
     conflicting["session"] = {"tools": []}
     assert list(validator.iter_errors(conflicting))
 
-    for callers in ([], ["crm"], ["crm", "crm"]):
-        app_callers = json.loads(json.dumps(mcp_first))
-        app_callers["mcp"]["access"]["apps"] = callers
-        assert list(validator.iter_errors(app_callers))
+    app_callers = json.loads(json.dumps(mcp_first))
+    app_callers["mcp"]["access"] = {"system_agent": True}
+    assert list(validator.iter_errors(app_callers))
 
     mcp_binding = json.loads(json.dumps(mcp_first))
     mcp_binding["mcp"]["tools"][0]["args"][0]["binding"] = "flag"

@@ -7,7 +7,7 @@ on:
       - "tools/native_build.py"
       - "tools/stage.py"
       - "tools/package_assets.py"
-      - "shared/python/**"
+      - "yuos-sdk/**"
       - "products/*/package.json"
       - "products/browser/extension/**"
       - "products/browser/packaging/**"

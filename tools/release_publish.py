@@ -149,7 +149,7 @@ def assert_initial_publication(github):
     page = 1
     while True:
         _, releases = github.api(f"releases?per_page=100&page={page}")
-        if any(release["tag_name"].startswith(("yuos-app-", "yuos-cap-", "yuos-support-v", "yuos-sets-v"))
+        if any(release["tag_name"].startswith(("yuos-app-", "yuos-cap-", "yuos-sets-v"))
                for release in releases):
             raise ValueError("Prior App releases exist: restore the authenticated APT state, do not initialize")
         if len(releases) < 100:
@@ -338,20 +338,23 @@ def check_hosting_limits(output):
 def compact_previous_snapshot(previous, retained, signing):
     if not previous or not retained:
         return
-    has_retired_support = any(
-        record["package"] == "yuos-app-support" for record in retained["packages"]
+    has_retired_desktop = any(
+        record["package"].endswith("-desktop") for record in retained["packages"]
     )
-    if not has_retired_support and sum(record["size"] for record in retained["packages"]) < 400_000_000:
+    if not has_retired_desktop and sum(record["size"] for record in retained["packages"]) < 400_000_000:
         return
     store_index = previous / "store/index.json"
     referenced_shas = set()
     store_doc = None
     if store_index.is_file():
         store_doc = json.loads(store_index.read_text())
+        retired = set(config().get("retired_store_apps", ()))
         referenced_shas = {
             app["delivery"]["package_sha256"]
             for app in store_doc.get("apps", [])
-            if isinstance(app.get("delivery"), dict) and "package_sha256" in app["delivery"]
+            if app.get("id") not in retired
+            and isinstance(app.get("delivery"), dict)
+            and "package_sha256" in app["delivery"]
         }
     latest_by_pkg = {}
     for record in retained["packages"]:
@@ -363,7 +366,6 @@ def compact_previous_snapshot(previous, retained, signing):
         record["sha256"]
         for record in latest_by_pkg.values()
         if not record["package"].endswith("-desktop")
-        and record["package"] != "yuos-app-support"
     }
     if len(keep_shas) == len(retained["packages"]):
         return

@@ -17,10 +17,7 @@ Preserve App identities, nested installed paths and separate grants.
 
 ## Boundaries
 
-Import `gateway._shared` from App-owned [`shared/python`](../../shared/MODULE.md),
-staged once in the common runtime, never a sibling OS checkout or the unrelated
-`_shared` namespace. Credentials, host-gated
-egress, package signing and installed authority stay OS-owned.
+Import `yuos_sdk` from the unified SDK, never a sibling OS checkout. Credentials, package signing and installed authority stay OS-owned.
 
 The ntfy manifest requires a server for send/status. Do not infer that its old
 docstring's server-resolution description is the current launch contract.

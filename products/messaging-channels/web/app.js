@@ -126,9 +126,9 @@ YuOsApp.ready.then((app) => {
   for (const [inputId, countId] of [["text", "send-count"], ["reply-text", "reply-count"]]) {
     $(inputId).oninput = () => { $(countId).textContent = `${Array.from($(inputId).value).length} characters. Editing does not send anything.`; };
   }
-  $("legacy").hidden = app.id !== "gateway-discord";
+  $("discord-prefs").hidden = app.id !== "gateway-discord";
   if (app.id === "gateway-discord") {
-    $("legacy-form").onsubmit = (event) => {
+    $("discord-prefs-form").onsubmit = (event) => {
       event.preventDefault();
       try {
         function ids(id, required) {
@@ -136,14 +136,14 @@ YuOsApp.ready.then((app) => {
           if (required && !values.length || values.some((value) => !/^[0-9]{1,20}$/.test(value))) throw new Error("Preference lists require exact comma-separated Discord IDs; at least one user is required.");
           return values.join(",");
         }
-        const settings = [`allowed_users=${ids("legacy-users", true)}`];
-        const guilds = ids("legacy-guilds", false); const channels = ids("legacy-channels", false);
+        const settings = [`allowed_users=${ids("discord-users", true)}`];
+        const guilds = ids("discord-guilds", false); const channels = ids("discord-channels", false);
         if (guilds) settings.push(`allowed_guilds=${guilds}`);
         if (channels) settings.push(`allowed_channels=${channels}`);
-        const rpm = Number($("legacy-rpm").value);
+        const rpm = Number($("discord-rpm").value);
         if (!Number.isInteger(rpm) || rpm < 1 || rpm > 60) throw new Error("Requests per minute must be 1-60.");
-        settings.push(`require_mention=${$("legacy-mention").value}`, `requests_per_minute=${rpm}`);
-        review("configure", { settings }, "Save legacy Discord preferences", "These are App-local, non-authoritative preferences, not current Root admission settings. They do not configure, start or authorize ingress. Blank optional lists are left unchanged.", { preference_updates: settings });
+        settings.push(`require_mention=${$("discord-mention").value}`, `requests_per_minute=${rpm}`);
+        review("configure", { settings }, "Save Discord preferences", "These are App-local, non-authoritative preferences, not current Root admission settings. They do not configure, start or authorize ingress. Blank optional lists are left unchanged.", { preference_updates: settings });
       } catch (error) { $("notice").textContent = error.message; }
     };
   }

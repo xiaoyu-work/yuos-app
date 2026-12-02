@@ -13,7 +13,7 @@
   "signing_key": "packaging/apt/archive-key.asc",
   "runtime_dependency": "yuos-core",
   "headless_set": "yuos-apps-agent",
-  "retired_store_apps": ["widget-rail"],
+  "retired_store_apps": ["widget-rail", "panel-calendar", "panel-clipboard"],
   "dependencies": {
     "browser": ["helium-bin (>= 0.22.1.1-1)"],
     "capture": ["xdg-desktop-portal"],
@@ -27,10 +27,6 @@
     "terminal": ["bash"],
     "document-engine": [],
     "http": ["curl", "ca-certificates"]
-  },
-  "desktop_dependencies": {},
-  "desktop_assets": {
-    "mail": {}
   },
   "python_wheels": {
     "files": [

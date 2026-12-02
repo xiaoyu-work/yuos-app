@@ -23,9 +23,7 @@ product tests. The OS owns filesystem authority, sandbox mounts and snapshots.
 | `native/test_process.py` | Authenticated real-binary fixture against synthetic OS/model/Recoll services |
 
 The source move preserves `fs` and `docs`, their manifests, runtime behavior
-and installed paths. Shared helpers come from App-owned
-[`shared/python`](../../shared/MODULE.md); SDK/runtime remain immutable platform
-dependencies.
+and installed paths. Shared helpers come from `yuos-sdk`.
 Files, Editor, and Terminal resolve the same pinned `trash` commit
 `a225f753a88e722aeeb27bb2fb00144739911035` from `Byron/trash-rs` after the
 original fork became unavailable. Only the source location changes.

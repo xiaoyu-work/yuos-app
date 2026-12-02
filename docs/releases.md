@@ -74,7 +74,7 @@ implement the same function; default selection does not confer exclusivity.
 These are plugin-style extension contracts, not a new package kind or plugin flag.
 
 Terminal and desktop review must be consistent OS-owned presentation, independent
-of an App's UI. App purposes come from existing localized `needs[].why` fields.
+of an App's UI. App permissions come from top-level `permissions`.
 The OS owns per-App allow-within-selected-scope, ask and deny decisions and their
 enforcement across GUI, MCP and background execution. No real revocation means
 no enabled UI toggle. This repository does not add a purpose/plugin flag,
@@ -97,7 +97,7 @@ physical-device and public deployment qualifications are not App privileges.
 | --- | --- |
 | App lifecycle and AI independence | Ordinary App launchers, including UID 0, now register through authenticated `yuosd`; the local backend is an explicit unit fixture only. Apps remain independent of an active AI Agent, not of the OS service. Root install/update/rollback coordination and installed acceptance remain in progress; this does not establish publication approval. |
 | OS `core/src/worker/trusted_desktop.rs::verified_entrypoint` | Generic signed package-relative entry admission has replaced the fixed launch table. The nine native producer manifests/payload plans now use it; this does not establish runtime resource or provider integration. |
-| Yu Mail standalone engine | `email` runs as an ordinary sandboxed Python/MCP App with private SQLite mailbox state (`mail`, `mail-sync`, `mail-requests`), brokered IMAP/SMTP (`yuos_sdk.egress`/`yuos_sdk.smtp`), three-pane Web UI, and desktop launcher (`yuos-app-mail-desktop`) without Thunderbird or special host exemptions. |
+| Yu Mail standalone engine | `email` runs as an ordinary Python/MCP App with private SQLite mailbox state (`mail`, `mail-sync`, `mail-requests`), standard IMAP/SMTP (`imaplib`/`smtplib`), three-pane Web UI, and desktop launcher (`yuos-app-mail`) without Thunderbird or special host exemptions. |
 | Browser Native Messaging transport | Socket ownership, kernel Root-peer admission, bounded frames and response correlation now live in the versioned OS browser transport. The App owns only its extension/MCP and unprivileged launchers; no App Host exemption or new identity is introduced. Every tool still uses normal authenticated App hosting and its own exact grants. Final installed browser/extension acceptance remains pending. |
 | OS `core/src/yuosd/packages.rs` | Fixed `pkg` client gating is replaced by the existing Critical `sys.package` authority, exact requested scope and authenticated owner/session. Each client retains its identity; global actions still require explicit wildcard authority and rollback must match recorded inverse state. Effects remain system-wide. No default App grants, installation-review bypass or publication readiness follows. |
 | OS App permission-management service | `system.app-permissions` now accepts independently authorized Apps through the existing High-risk `sys.permissions:manage` capability and authenticated owner, not a fixed Settings identity. It can inspect, request restoration and revoke supported permissions; trusted OS approval, target validation and checked retirement remain mandatory. This does not complete GUI permission acquisition or permit App-owned approval. |
@@ -205,8 +205,8 @@ reserialized or summarized permission projection. `provenance` binds path
 key ID. The original App version is distinct from the distribution version.
 SHA256 fields use 64 lowercase hexadecimal characters; provenance content/key
 IDs retain the public `sha256:` prefix.
-The exact manifest includes operation and MCP scopes, conditions, localized
-`needs[].why`, desktop declarations and service lifecycle. Changes to those
+The exact manifest includes operation and MCP arguments, conditions,
+`permissions`, desktop declarations and service lifecycle. Changes to those
 bytes change the manifest/artifact binding even if an App version is unchanged;
 they do not produce a decision or approval cache. Catalog schemas reject
 App-supplied permission summaries/choices, review receipts, `contract_digest`
@@ -383,10 +383,8 @@ package catalog from each explicitly kinded `package.json`:
 
 | Package | Contents |
 | --- | --- |
-| `yuos-app-<product>` | The product's headless identities, if any |
-| `yuos-app-<product>-desktop` | Native graphical identities, binaries and original installed resources |
+| `yuos-app-<product>` | The product's unified headless and native desktop identities, binaries and installed resources |
 | `yuos-cap-<group>` | Explicit shared-capability client identities |
-| `yuos-app-support` | App-owned `_shared`, `gateway._shared` and `canonical_argv` under `/usr/lib/yuos/python` |
 | `yuos-apps-agent` | Recommended headless set: 51 identities, their libraries and capability clients |
 
 Native-only products such as Editor and Capture have only a `-desktop` package;
@@ -427,15 +425,10 @@ scripts.
 
 Files alone owns `/usr/lib/yuos/python/yuos_files`; Document Engine depends
 directly on `yuos-app-files`. Consumers do not duplicate the export, even
-though standalone development staging can materialize the dependency. Shared
-App Python helpers are owned by `yuos-app-support`, which App packages depend
-on directly without virtual ABI intermediate packages.
-Common safe HTTP/IDNA helpers require Debian `python3-idna (>= 3.3)` and
-`python3-idna (<< 4)` through `yuos-app-support`; consumers do not vendor a
-separate IDNA implementation or install it dynamically.
+though standalone development staging can materialize the dependency.
 
 Apps depend directly on the unified `yuos-core` package alongside
-`yuos-app-support` and any required real system packages; there are no virtual
+any required real system packages; there are no virtual
 `yuos-*-v1` or `yuos-*-v2` package layers. Capability checks and OS services
 (such as `yu __app-permissions`) remain enforced by `yuos-core` at runtime.
 The system Agent ships integrally inside `yuos-core` rather than as an
@@ -657,7 +650,6 @@ manifest.json
 LICENSE
 tools/stage.py
 tools/package_assets.py
-shared/python/
 products/<selected-or-Python-dependency>/
 capabilities/<selected-or-Python-dependency>/
 payload/usr/lib/yuos/apps/<selected-identities>/
@@ -677,10 +669,9 @@ Thus Doc's archive includes its declared Files dependency rather than an
 incomplete or falsely Doc-owned parser. Only selected identities enter
 `payload`; dependency owners' Apps are not installed there.
 
-`tools/stage.py`, `tools/package_assets.py` and `shared/python` preserve the public
+`tools/stage.py` and `tools/package_assets.py` preserve the public
 source/staging contract. The manifest names the canonical `stager` and its
-`asset_helper`; the stager invokes the helper once. Common support still uses
-the explicit `stage.py --shared` command. To restage Browser completely, run
+`asset_helper`; the stager invokes the helper once. To restage Browser completely, run
 `python3 tools/stage.py browser --root <destination>` with the optional `--apps`
 selection. The asset helper's standalone CLI is for asset-only staging, not a
 second pass over an already staged product. Neither downloads SDK/OS sources.

@@ -58,8 +58,6 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
     stage.stage("mail", destination, ["email"])
     python = destination / "usr/lib/yuos/python"
     stage_platform_python(python)
-    control = tmp_path / "wire-control.json"
-    control.write_text('{"deny":null}')
     log = tmp_path / "wire.jsonl"
     peer = tmp_path / "yu"
     peer.write_text(f"#!{sys.executable}\n" + textwrap.dedent("""\
@@ -70,10 +68,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
         assert app in {"calendar", "fs", "email"}
         args = sys.argv[2:]
         record = {"app":app,"args":args}
-        if args[:2] == ["__policy", "check"]:
-            denied = json.loads(Path(os.environ["TEST_CONTROL"]).read_text())["deny"]
-            data = {"decision":"deny" if args[2] == denied else "allow"}
-        elif args[:2] == ["__app_event", "publish"]:
+        if args[:2] == ["__app_event", "publish"]:
             record["event"] = json.loads(sys.stdin.read())
             assert "owner_uid" not in record["event"] and "source" not in record["event"]
             data = {"accepted":True}
@@ -108,7 +103,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
         return {
             "PATH": os.defpath, "PYTHONPATH": str(python), "YUOS_KERNEL_BIN": str(peer),
             "YUOS_SESSION": f"synthetic-{app}", "YUOS_DATA_DIR": str(data),
-            "TEST_CONTROL": str(control), "TEST_LOG": str(log),
+            "TEST_LOG": str(log),
         }
 
     def call(request, name, arguments):
@@ -275,14 +270,14 @@ def test_storage_sdk_stages_independent_db_and_kv_without_platform_code(tmp_path
     assert not (tmp_path / "kv-only/usr/lib/yuos/apps/db").exists()
 
 
-def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_helpers(tmp_path):
+def test_public_mcp_requires_common_runtime_and_never_imports_sibling_helpers(tmp_path):
     root = tmp_path / "installed"
     stage.stage("http", root, kind="capability")
     app = root / "usr/lib/yuos/apps/net"
     python = root / "usr/lib/yuos/python"
-    legacy = app.parent / "_shared"
-    legacy.mkdir()
-    (legacy / "__init__.py").write_text("raise RuntimeError('legacy helper must not load')\n")
+    sibling = app.parent / "_shared"
+    sibling.mkdir()
+    (sibling / "__init__.py").write_text("raise RuntimeError('sibling helper must not load')\n")
     manifest = json.loads((app / "app.json").read_text())
     environment = {
         "PATH": os.defpath, "PYTHONPATH": str(python),
@@ -295,7 +290,7 @@ def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_hel
     )
     assert missing.returncode != 0
     assert "No module named 'yuos_sdk'" in missing.stderr
-    assert "legacy helper must not load" not in missing.stderr
+    assert "sibling helper must not load" not in missing.stderr
     stage_platform_python(python)
     with mcp_process(app, env=environment) as request:
         tools = request("tools/list", {})["tools"]
@@ -305,7 +300,7 @@ def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_hel
         }))
         assert invalid["isError"] is True
         assert "not allowed" in invalid["content"][0]["text"]
-    assert (legacy / "__init__.py").read_text() == "raise RuntimeError('legacy helper must not load')\n"
+    assert (sibling / "__init__.py").read_text() == "raise RuntimeError('sibling helper must not load')\n"
 
 
 def test_mcp_only_app_uses_explicit_tests_without_a_main_module(tmp_path, monkeypatch):
@@ -407,22 +402,11 @@ def test_staged_db_dispatches_with_real_sdk_and_preserves_its_data_namespace(tmp
     for sibling in siblings:
         sibling.parent.mkdir(parents=True, exist_ok=True)
         sibling.write_bytes(b"unrelated private state")
-    policy = tmp_path / "yu"
-    policy.write_text(
-        '#!/bin/sh\n'
-        'test "$1:$2:$3" = "--wire=1:__policy:check" || exit 99\n'
-        'case "$4:$5:$6" in\n'
-        '  data.db.read:--name:existing|data.db.write:--name:existing) decision=allow;;\n'
-        '  *) decision=deny;;\n'
-        'esac\n'
-        'printf \'{"ok":true,"wire_version":1,"data":{"decision":"%s"}}\\n\' "$decision"\n'
-    )
-    policy.chmod(0o755)
     calls = [
         ("query", {"database": "existing", "sql": "SELECT value FROM items"}),
         ("exec", {"database": "existing", "sql": "UPDATE items SET value = 'updated state'"}),
         ("query", {"database": "existing", "sql": "SELECT value FROM items"}),
-        ("query", {"database": "other", "sql": "SELECT 1"}),
+        ("query", {"database": "../other", "sql": "SELECT 1"}),
         ("databases", {}),
     ]
     app = tmp_path / "usr/lib/yuos/apps/db"
@@ -437,7 +421,6 @@ def test_staged_db_dispatches_with_real_sdk_and_preserves_its_data_namespace(tmp
         (app / "app.json").write_text(json.dumps(manifest))
     with mcp_process(app, env={
         "PATH": os.defpath, "PYTHONPATH": str(python), "YUOS_DATA_DIR": str(data),
-        "YUOS_KERNEL_BIN": str(policy),
     }) as request:
         results = [
             request("tools/call", authenticated_mcp_params({
@@ -617,13 +600,6 @@ def test_document_runs_with_only_the_actual_staged_library_and_platform(tmp_path
     stage_platform_python(python)
     document = tmp_path / "synthetic.txt"
     document.write_text("installed shared document parser")
-    policy = tmp_path / "yu"
-    policy.write_text(
-        '#!/bin/sh\n'
-        'test "$1:$2:$3" = "--wire=1:__policy:check" || exit 99\n'
-        'printf \'%s\\n\' \'{"ok":true,"wire_version":1,"data":{"decision":"allow"}}\'\n'
-    )
-    policy.chmod(0o755)
     app = tmp_path / "usr/lib/yuos/apps/doc"
     result = subprocess.run(
         [sys.executable, "-c",
@@ -632,7 +608,7 @@ def test_document_runs_with_only_the_actual_staged_library_and_platform(tmp_path
          f"[{str(document)!r}])}}))"],
         cwd=app, capture_output=True, text=True, check=True, timeout=20,
         env={"PATH": os.defpath, "PYTHONPATH": str(python),
-             "PYTHONDONTWRITEBYTECODE": "1", "YUOS_KERNEL_BIN": str(policy)},
+             "PYTHONDONTWRITEBYTECODE": "1"},
     )
     payload = json.loads(result.stdout)
     assert payload["library"] == str(python / "yuos_files/document.py")

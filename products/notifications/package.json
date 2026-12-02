@@ -1,14 +1,35 @@
 {
-  "web_ui": {"source": "web", "apps": ["yuos-notifications", "notify"]},
-  "apps": ["apps/yuos-notifications", "apps/notify"],
+  "web_ui": {
+    "source": "web",
+    "apps": [
+      "yuos-notifications",
+      "notify"
+    ]
+  },
+  "apps": [
+    "apps/yuos-notifications",
+    "apps/notify"
+  ],
   "tests": [],
-  "native": {"yuos-notifications": "native/yuos-notifications"},
+  "native": {
+    "yuos-notifications": "native/yuos-notifications"
+  },
   "native_kind": "binary",
-  "native_payload": {"app": "yuos-notifications", "program": "yuos-notifications"},
-  "native_packages": ["yuos-notifications", "cosmic-notifications-config", "cosmic-notifications-util"],
-  "native_examples": ["notification-presentation-fixture"],
-  "native_process_test": "native/test_process.py",
+  "native_payload": {
+    "app": "yuos-notifications",
+    "program": "yuos-notifications"
+  },
+  "native_packages": [
+    "yuos-notifications",
+    "cosmic-notifications-config",
+    "cosmic-notifications-util"
+  ],
+  "native_examples": [
+    "notification-presentation-fixture"
+  ],
   "native_assets": {
-    "yuos-notifications": {"app.json": "apps/yuos-notifications/app.json"}
+    "yuos-notifications": {
+      "app.json": "apps/yuos-notifications/app.json"
+    }
   }
 }

@@ -55,7 +55,6 @@ pub(crate) fn yuos_app_package(name: &str) -> bool {
     name.starts_with("yuos-cap-")
         || name.starts_with("yuos-app-")
             && !name.starts_with("yuos-app-python-")
-            && name != "yuos-app-support"
 }
 
 /// Open the Store through its desktop entry, optionally at one package.

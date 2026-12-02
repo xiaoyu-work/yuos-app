@@ -257,18 +257,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "yuos-runtime"
-version = "0.1.0"
-dependencies = [
- "base64",
- "yuos-sdk",
- "libc",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
 name = "yuos-screenshot"
 version = "0.1.0"
 dependencies = [
@@ -277,7 +265,6 @@ dependencies = [
  "clap",
  "yuos-app-gui-argv",
  "yuos-sdk",
- "yuos-runtime",
  "dirs",
  "i18n-embed",
  "i18n-embed-fl",

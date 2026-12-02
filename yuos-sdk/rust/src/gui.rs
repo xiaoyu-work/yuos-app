@@ -120,16 +120,11 @@ fn next_picker_request_id() -> String {
     format!("{high:016x}{seq:016x}")
 }
 
-/// The kernel context handed to a desktop app at launch.
 fn run_picker(
     mode: &str,
     title: &str,
-    dev_env: &str,
     name: Option<&str>,
 ) -> Result<Option<String>, String> {
-    if let (None, Ok(dev_file)) = (std::env::var_os("YUOS_SESSION"), std::env::var(dev_env)) {
-        return Ok((!dev_file.is_empty()).then_some(dev_file));
-    }
     let request_id = next_picker_request_id();
     let mut payload = serde_json::json!({
         "request_id": request_id,
@@ -180,7 +175,7 @@ fn run_picker(
 /// Open the system file picker and return the selected file path, or `None` if cancelled.
 pub fn open_file(title: &str) -> Result<Option<String>, String> {
     let title = if title.is_empty() { "Open file" } else { title };
-    run_picker("file", title, "YUOS_DEV_OPEN_FILE", None)
+    run_picker("file", title, None)
 }
 
 /// Open the system Save dialog and return the chosen path, or `None` if cancelled.
@@ -189,13 +184,13 @@ pub fn save_file(default_name: &str, title: &str) -> Result<Option<String>, Stri
         return Err("save_file: default_name must be non-empty".into());
     }
     let title = if title.is_empty() { "Save file" } else { title };
-    run_picker("save", title, "YUOS_DEV_SAVE_FILE", Some(default_name))
+    run_picker("save", title, Some(default_name))
 }
 
 /// Open the system folder picker and return the selected directory path, or `None` if cancelled.
 pub fn select_folder(title: &str) -> Result<Option<String>, String> {
     let title = if title.is_empty() { "Select folder" } else { title };
-    run_picker("folder", title, "YUOS_DEV_SELECT_FOLDER", None)
+    run_picker("folder", title, None)
 }
 
 #[derive(Debug, Clone)]

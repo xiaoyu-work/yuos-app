@@ -18,7 +18,7 @@ work; Calendar never calls another App.
 The source move preserves the installed `calendar` identity, data paths and
 grants. The OS retains the SDK/runtime, worker isolation, data-partition
 migration, policy and credential authority. App-owned support comes from
-[`shared/python`](../../shared/python).
+`yuos-sdk`.
 
 ## Activity event objects
 

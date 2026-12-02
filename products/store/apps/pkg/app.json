@@ -299,9 +299,6 @@
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
-    "access": {
-      "system_agent": true
-    },
     "tools": [
       {
         "name": "pkg.need",

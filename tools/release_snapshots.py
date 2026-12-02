@@ -262,8 +262,6 @@ def manifest_entries(manifest):
             _gui_entry_path(gui_entry)
         if not any(entry == gui_entry for _, entry in entries):
             entries.append(("GUI" if entries else "operation/GUI", gui_entry))
-        if "needs" in desktop or "optional_needs" in desktop:
-            raise ValueError("App desktop surface must not declare legacy needs or optional_needs; use top-level permissions")
         additional = desktop.get("entries", {})
         if not isinstance(additional, dict) or len(additional) > 64:
             raise ValueError("App additional GUI entries must be an object with at most 64 entries")

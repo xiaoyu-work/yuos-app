@@ -36,8 +36,8 @@ construction or a privileged updater.
   install/update review and activation remain prerequisites. Snapshots are
   explicit development/preflight inputs, never an official Store installation
   fallback. Operation/GUI and MCP/background entry
-  binding follows the public manifest defaults, while `needs[].why` and scope
-  requests remain unchanged data for OS-owned review and enforcement.
+  binding follows the public manifest defaults, while `permissions`
+  remain unchanged data for OS-owned review and enforcement.
 - `../tools/release_store.py` creates a separately signed, freshness-bounded
   `yuos.app-store/v2` index binding every App to its actual signed APT package.
   Publication verifies original CI records, signs App directories through the

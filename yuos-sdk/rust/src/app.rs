@@ -43,80 +43,78 @@ pub fn data_dir() -> std::io::Result<PathBuf> {
     Ok(path)
 }
 
-/// Post a system notification from this App (`ui.notify`).
+/// Post a system notification from this App.
 pub fn notify(summary: &str, body: &str) -> Result<serde_json::Value, crate::BridgeError> {
     if summary.trim().is_empty() {
         return Err(crate::BridgeError::Decode {
-            app: "__notifications".into(),
-            verb: "request".into(),
+            app: "notifications".into(),
+            verb: "notify".into(),
             message: "notify: summary must be non-empty".into(),
         });
     }
-    if std::env::var_os("YUOS_SESSION").is_none() {
-        return Ok(serde_json::json!({ "status": "dev", "summary": summary, "body": body }));
+    let mut cmd = std::process::Command::new("notify-send");
+    if let Ok(app_id) = std::env::var("YUOS_APP_ID") {
+        if !app_id.is_empty() {
+            cmd.args(["-a", &app_id]);
+        }
     }
-    let payload = serde_json::to_vec(&serde_json::json!({
-        "action": "post",
-        "summary": summary,
-        "body": body,
-        "app_name": std::env::var("YUOS_APP_ID").unwrap_or_default(),
-        "icon": "",
-        "expire_ms": 0,
-        "transient": false,
-    }))
-    .map_err(|e| crate::BridgeError::Decode {
-        app: "__notifications".into(),
-        verb: "request".into(),
-        message: e.to_string(),
-    })?;
-    crate::yu_call_json_stdin(
-        "__notifications",
-        "request",
-        [
-            "__notifications",
-            "request",
-            "--request-stdin",
-            "--deadline",
-            "9999999999999",
-        ],
-        &payload,
-        false,
-    )
+    cmd.arg(summary);
+    if !body.is_empty() {
+        cmd.arg(body);
+    }
+    let output = cmd.output().map_err(crate::BridgeError::BinaryNotFound)?;
+    if !output.status.success() {
+        return Err(crate::BridgeError::AppError {
+            app: "notifications".into(),
+            verb: "notify".into(),
+            code: "FAILED".into(),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
+    }
+    Ok(serde_json::json!({ "status": "ok", "summary": summary, "body": body }))
 }
 
-/// Read text from the system clipboard (`clipboard.read`).
+/// Read text from the system clipboard.
 pub fn clipboard_read() -> Result<String, crate::BridgeError> {
-    if std::env::var_os("YUOS_SESSION").is_none() {
-        return Ok(std::env::var("YUOS_DEV_CLIPBOARD").unwrap_or_default());
+    let output = std::process::Command::new("wl-paste")
+        .arg("--no-newline")
+        .output()
+        .map_err(crate::BridgeError::BinaryNotFound)?;
+    if !output.status.success() {
+        return Err(crate::BridgeError::AppError {
+            app: "clipboard".into(),
+            verb: "read".into(),
+            code: "FAILED".into(),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    let res = crate::yu_call_json("__clipboard", "read", ["__clipboard", "read"])?;
-    Ok(res
-        .get("text")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("")
-        .to_string())
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Write text to the system clipboard (`clipboard.write`).
+/// Write text to the system clipboard.
 pub fn clipboard_write(text: &str) -> Result<(), crate::BridgeError> {
-    if std::env::var_os("YUOS_SESSION").is_none() {
-        return Ok(());
+    let mut child = std::process::Command::new("wl-copy")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(crate::BridgeError::BinaryNotFound)?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(text.as_bytes()).map_err(crate::BridgeError::Io)?;
     }
-    let scratch = data_dir()
-        .map_err(crate::BridgeError::BinaryNotFound)?
-        .join(".clipboard-tmp");
-    std::fs::write(&scratch, text).map_err(crate::BridgeError::BinaryNotFound)?;
-    let path_str = scratch.to_string_lossy().to_string();
-    let res = crate::yu_call_json(
-        "__clipboard",
-        "write",
-        ["__clipboard", "write", "--source", &path_str, "--confirm"],
-    );
-    let _ = std::fs::remove_file(&scratch);
-    res.map(|_| ())
+    let output = child.wait_with_output().map_err(crate::BridgeError::Io)?;
+    if !output.status.success() {
+        return Err(crate::BridgeError::AppError {
+            app: "clipboard".into(),
+            verb: "write".into(),
+            code: "FAILED".into(),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
+    }
+    Ok(())
 }
 
-/// Load a secret from the Yu OS credential store (`secret.read`).
+/// Load a secret from the Yu OS credential store.
 pub fn secret(name: &str, namespace: &str) -> Result<String, crate::BridgeError> {
     let name = name.trim();
     if name.is_empty() {
@@ -131,22 +129,6 @@ pub fn secret(name: &str, namespace: &str) -> Result<String, crate::BridgeError>
     } else {
         namespace.trim()
     };
-    let env_key = format!(
-        "YUOS_DEV_SECRET_{}",
-        name.chars()
-            .map(|c| if c.is_ascii_alphanumeric() {
-                c.to_ascii_uppercase()
-            } else {
-                '_'
-            })
-            .collect::<String>()
-    );
-    if let Ok(v) = std::env::var(&env_key).or_else(|_| std::env::var("YUOS_DEV_SECRET")) {
-        return Ok(v);
-    }
-    if std::env::var("YUOS_DEV_MODE").as_deref() == Ok("1") {
-        return Ok(String::new());
-    }
     let res = crate::yu_call_json(
         "credential",
         "load",
@@ -162,93 +144,7 @@ pub fn secret(name: &str, namespace: &str) -> Result<String, crate::BridgeError>
         })
 }
 
-/// Dynamic scope passed to [`check_permission`] or [`require_permission`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PermissionScope {
-    Path(String),
-    Host(String),
-    Name(String),
-    SelfRef(String),
-    Wild,
-    Unscoped,
-}
-
-impl PermissionScope {
-    pub fn path(p: impl Into<String>) -> Self {
-        Self::Path(p.into())
-    }
-    pub fn host(h: impl Into<String>) -> Self {
-        Self::Host(h.into())
-    }
-    pub fn name(n: impl Into<String>) -> Self {
-        Self::Name(n.into())
-    }
-    pub fn self_ref(s: impl Into<String>) -> Self {
-        Self::SelfRef(s.into())
-    }
-}
-
-/// Check whether the current session may exercise `verb` on `scope`.
-pub fn check_permission(
-    verb: &str,
-    scope: PermissionScope,
-) -> Result<serde_json::Value, crate::BridgeError> {
-    let verb = verb.trim();
-    if verb.is_empty() {
-        return Err(crate::BridgeError::Decode {
-            app: "__policy".into(),
-            verb: "check".into(),
-            message: "check_permission: verb must be non-empty".into(),
-        });
-    }
-    if std::env::var("YUOS_DEV_MODE").as_deref() == Ok("1") {
-        return Ok(serde_json::json!({
-            "decision": "allow",
-            "verb": verb,
-            "granted": true,
-        }));
-    }
-    let mut argv = vec!["__policy".to_owned(), "check".to_owned(), verb.to_owned()];
-    match scope {
-        PermissionScope::Path(p) => argv.extend(["--path".into(), p]),
-        PermissionScope::Host(h) => argv.extend(["--host".into(), h]),
-        PermissionScope::Name(n) => argv.extend(["--name".into(), n]),
-        PermissionScope::SelfRef(s) => argv.extend(["--self".into(), s]),
-        PermissionScope::Wild => argv.push("--wild".into()),
-        PermissionScope::Unscoped => {}
-    }
-    let res = crate::yu_call_json("__policy", verb, argv)?;
-    if res.get("decision").is_none() {
-        return Err(crate::BridgeError::Decode {
-            app: "__policy".into(),
-            verb: verb.into(),
-            message: "policy check response omitted `decision`".into(),
-        });
-    }
-    Ok(res)
-}
-
-/// Require that the current session may exercise `verb` on `scope`.
-pub fn require_permission(verb: &str, scope: PermissionScope) -> Result<(), crate::BridgeError> {
-    let decision = check_permission(verb, scope)?;
-    if decision.get("decision").and_then(serde_json::Value::as_str) == Some("allow") {
-        Ok(())
-    } else {
-        let message = decision
-            .get("summary")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("permission denied")
-            .to_owned();
-        Err(crate::BridgeError::AppError {
-            app: "__policy".into(),
-            verb: verb.into(),
-            code: "PERMISSION_DENIED".into(),
-            message,
-        })
-    }
-}
-
-/// Launch a desktop application by freedesktop AppID (`desktop.launch`).
+/// Launch a desktop application by freedesktop AppID.
 pub fn launch_app(app_id: &str, uri: Option<&str>) -> Result<serde_json::Value, crate::BridgeError> {
     let app_id = app_id.trim();
     if app_id.is_empty() {
@@ -258,12 +154,8 @@ pub fn launch_app(app_id: &str, uri: Option<&str>) -> Result<serde_json::Value, 
             message: "launch_app: app_id must be non-empty".into(),
         });
     }
-    let mut argv = vec![
-        "__desktop".to_owned(),
-        "launch".to_owned(),
-        "--app-id".to_owned(),
-        app_id.to_owned(),
-    ];
+    let mut cmd = std::process::Command::new("gtk-launch");
+    cmd.arg(app_id);
     if let Some(u) = uri {
         let u = u.trim();
         if u.is_empty() || u.contains('\0') {
@@ -273,20 +165,25 @@ pub fn launch_app(app_id: &str, uri: Option<&str>) -> Result<serde_json::Value, 
                 message: "launch_app: uri must be non-empty".into(),
             });
         }
-        argv.extend(["--uri".to_owned(), u.to_owned()]);
+        cmd.arg(u);
     }
-    if std::env::var_os("YUOS_SESSION").is_none() {
-        return Ok(serde_json::json!({
-            "launched": true,
-            "app_id": app_id,
-            "uri": uri,
-            "status": "dev",
-        }));
+    let output = cmd.output().map_err(crate::BridgeError::BinaryNotFound)?;
+    if !output.status.success() {
+        return Err(crate::BridgeError::AppError {
+            app: "desktop".into(),
+            verb: "launch".into(),
+            code: "FAILED".into(),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    crate::yu_call_json("desktop", "launch", argv)
+    Ok(serde_json::json!({
+        "launched": true,
+        "app_id": app_id,
+        "uri": uri,
+    }))
 }
 
-/// Open an http(s) or mailto URL in the desktop browser (`desktop.launch`).
+/// Open an http(s) or mailto URL in the desktop browser.
 pub fn open_url(url: &str) -> Result<serde_json::Value, crate::BridgeError> {
     let u = url.trim();
     if !u.starts_with("http://") && !u.starts_with("https://") && !u.starts_with("mailto:") {
@@ -296,10 +193,22 @@ pub fn open_url(url: &str) -> Result<serde_json::Value, crate::BridgeError> {
             message: "open_url: url must start with http://, https://, or mailto:".into(),
         });
     }
-    launch_app("com.yuos.Browser", Some(u))
+    let output = std::process::Command::new("xdg-open")
+        .arg(u)
+        .output()
+        .map_err(crate::BridgeError::BinaryNotFound)?;
+    if !output.status.success() {
+        return Err(crate::BridgeError::AppError {
+            app: "desktop".into(),
+            verb: "launch".into(),
+            code: "FAILED".into(),
+            message: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
+    }
+    Ok(serde_json::json!({ "launched": true, "url": u }))
 }
 
-/// Record a structured App log entry (`data.log.write`) to `data_dir()/logs/app.jsonl` and stderr.
+/// Record a structured App log entry to `data_dir()/logs/app.jsonl` and stderr.
 pub fn log(level: &str, message: &str) -> Result<serde_json::Value, crate::BridgeError> {
     if message.trim().is_empty() {
         return Err(crate::BridgeError::Decode {
@@ -314,9 +223,6 @@ pub fn log(level: &str, message: &str) -> Result<serde_json::Value, crate::Bridg
             verb: "write".into(),
             message: "log: level must be debug, info, warn, or error".into(),
         });
-    }
-    if std::env::var_os("YUOS_SESSION").is_some() {
-        require_permission("data.log.write", PermissionScope::Wild)?;
     }
     let dir = data_dir()
         .map_err(crate::BridgeError::BinaryNotFound)?
@@ -423,13 +329,13 @@ impl App {
         let has_desktop = self.desktop.is_some();
         let Some(function) = self.commands.remove(&name) else {
             if has_desktop {
-                let fallback = serde_json::json!({
+                let unavailable = serde_json::json!({
                     "available": false,
                     "surface": "cli",
                     "command": name,
                     "message": "This feature is only available in the desktop app.",
                 });
-                return writeln!(std::io::stdout(), "{fallback}").map_err(AppError::Output);
+                return writeln!(std::io::stdout(), "{unavailable}").map_err(AppError::Output);
             }
             return Err(AppError::NoCommand(name));
         };
@@ -445,12 +351,12 @@ impl App {
             return function().map_err(AppError::Function);
         }
         if !self.commands.is_empty() {
-            let fallback = serde_json::json!({
+            let unavailable = serde_json::json!({
                 "available": false,
                 "surface": "desktop",
                 "message": "This feature is only available on the command line.",
             });
-            return writeln!(std::io::stdout(), "{fallback}").map_err(AppError::Output);
+            return writeln!(std::io::stdout(), "{unavailable}").map_err(AppError::Output);
         }
         Err(AppError::NoDesktop)
     }

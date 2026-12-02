@@ -103,7 +103,7 @@
       {
         "name": "notify.close",
         "summary": {
-          "en": "Dismiss this App's durable notification and close its desktop presentation. Legacy desktop numeric ids are not accepted."
+          "en": "Dismiss this App's durable notification and close its desktop presentation."
         },
         "args": [
           {
@@ -119,7 +119,7 @@
           {
             "kind": "update",
             "label": {
-              "en": "Dismiss this App's durable notification and close its desktop presentation. Legacy desktop numeric ids are not accepted."
+              "en": "Dismiss this App's durable notification and close its desktop presentation."
             },
             "recovery": "unknown"
           }

@@ -1,6 +1,6 @@
 use crate::generated::{
-    validate_ai, validate_budget_show, validate_mcp_call_context, validate_tool,
-    validate_tool_catalog, WIRE_ENUM, WIRE_MAXIMUM, WIRE_MAX_LENGTH, WIRE_MINIMUM, WIRE_MIN_LENGTH,
+    validate_ai, validate_budget_show, validate_mcp_call_context,
+    WIRE_ENUM, WIRE_MAXIMUM, WIRE_MAX_LENGTH, WIRE_MINIMUM, WIRE_MIN_LENGTH,
     WIRE_PATTERN, WIRE_REQUIRED, WIRE_TYPE, WIRE_UNKNOWN_FIELD,
 };
 
@@ -8,11 +8,11 @@ use crate::generated::{
 fn mcp_effect_bindings_preserve_omission_empty_and_declared_values() {
     use crate::generated::Mcptool;
 
-    let legacy: Mcptool = serde_json::from_value(serde_json::json!({
+    let minimal: Mcptool = serde_json::from_value(serde_json::json!({
         "name": "notes.get", "summary": {"en": "Get note"}
     }))
     .unwrap();
-    assert!(legacy.effects.is_none());
+    assert!(minimal.effects.is_none());
     for value in [
         serde_json::json!({"name":"notes.get","summary":{"en":"Get note"}}),
         serde_json::json!({"name":"notes.get","summary":{"en":"Get note"},"effects":[]}),
@@ -114,7 +114,7 @@ fn integer_validation_uses_json_schema_mathematical_semantics() {
 }
 
 #[test]
-fn validators_accept_v1_tool_inputs_and_reject_malformed_items() {
+fn validators_accept_v1_tool_inputs() {
     for input in [
         serde_json::json!("scalar"),
         serde_json::json!([1, true]),
@@ -124,27 +124,6 @@ fn validators_accept_v1_tool_inputs_and_reject_malformed_items() {
         payload["tool_calls"][0]["input"] = input;
         validate_ai(&payload).unwrap();
     }
-    validate_tool(&serde_json::json!({
-        "tool": "echo",
-        "app_id": "app",
-        "status": "ok",
-        "result": null
-    }))
-    .unwrap();
-
-    let error = validate_tool_catalog(&serde_json::json!({
-        "tools": [{
-            "name": "echo",
-            "summary": "Echo",
-            "verb": "ipc.invoke",
-            "stability": "stable",
-            "args_schema": {},
-            "returns_schema": {}
-        }, 7]
-    }))
-    .unwrap_err();
-    assert_eq!(error.code, WIRE_TYPE);
-    assert_eq!(error.path, "$.tools[1]");
 }
 
 #[test]
@@ -152,8 +131,6 @@ fn root_types_and_budget_show_have_stable_contracts() {
     for root_error in [
         validate_ai(&serde_json::Value::Null).unwrap_err(),
         validate_mcp_call_context(&serde_json::Value::Null).unwrap_err(),
-        validate_tool(&serde_json::Value::Null).unwrap_err(),
-        validate_tool_catalog(&serde_json::Value::Null).unwrap_err(),
     ] {
         assert_eq!(root_error.code, WIRE_TYPE);
         assert_eq!(root_error.path, "$");
@@ -227,9 +204,9 @@ fn mcp_call_context_is_closed() {
 fn operation_effect_bindings_preserve_omission_and_explicit_declarations() {
     use crate::generated::{Operation, Operationeffect};
 
-    let legacy: Operation =
+    let default_op: Operation =
         serde_json::from_value(serde_json::json!({"label": {"en": "Inspect"}})).unwrap();
-    assert!(legacy.effects.is_none());
+    assert!(default_op.effects.is_none());
     let minimal: Operationeffect = serde_json::from_value(serde_json::json!({
         "kind": "read",
         "label": {"en": "Read requested paths"}

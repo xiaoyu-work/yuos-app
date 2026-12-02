@@ -71,16 +71,10 @@ replay or user-data transition is introduced.
 
 ## Dependency contracts and independent evolution
 
-DB imports only Python's standard library, the SDK's
-`yuos_sdk.mcp.App` (`from_manifest`, `tool`, `serve`), and the OS-bundled
-`yuos_runtime.policy.require` export. DB uses exact-name and wildcard policy
-scopes through the wire-v1 decision transport; it neither implements policy nor
-imports the SDK's private dispatcher or any core provider. `yuos_runtime` is a
-first-party bundled interface, not an independently published third-party SDK.
-KV uses the App-owned `_shared.atomic.atomic_write_bytes` export from
-[`shared/python`](../../shared/MODULE.md). `stage_shared()` supplies the separate
-common runtime dependency at `/usr/lib/yuos/python`; development uses the same
-imports from the local shared root. The server does not adjust `sys.path` or
+DB imports only Python's standard library and the SDK's
+`yuos_sdk.mcp.App` (`from_manifest`, `tool`, `serve`).
+KV uses `yuos_sdk.atomic.atomic_write_bytes` from `yuos-sdk`.
+The server does not adjust `sys.path` or
 depend on a sibling source directory. No SDK/runtime or atomic helper is copied
 into the capability payload.
 

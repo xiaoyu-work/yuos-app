@@ -1,4 +1,4 @@
-"""Strict plan persistence is additive to the shared legacy atomic helpers."""
+"""Strict plan persistence and atomic file replacement tests."""
 
 import json
 import os
@@ -64,11 +64,11 @@ def test_strict_json_uses_private_mode_and_valid_utf8(tmp_path):
     assert target.stat().st_mode & 0o777 == 0o600
 
 
-def test_legacy_replacement_keeps_best_effort_behavior(tmp_path):
+def test_default_replacement_keeps_best_effort_behavior(tmp_path):
     target = tmp_path / "record"
     with mock.patch.object(atomic.os, "fsync", side_effect=OSError("unsupported")):
-        atomic.atomic_write_bytes(str(target), b"legacy")
-    assert target.read_bytes() == b"legacy"
+        atomic.atomic_write_bytes(str(target), b"default")
+    assert target.read_bytes() == b"default"
 
 
 def test_existing_atomic_create_remains_no_replace(tmp_path):
