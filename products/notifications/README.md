@@ -7,10 +7,9 @@ The installed binary remains `/usr/bin/yuos-notifications`, with identity
 `com.yuos.Notifications`; the independent native package is
 `yuos-app-notifications-desktop`.
 
-Normal UI and MCP share the existing **OS durable Notification Service**
-through its single desktop delivery consumer. MCP submits bounded intent using
-the versioned SDK and fixed `/usr/local/bin/yu`; it does not open a session bus,
-call another App or maintain a second notification store.
+The native GUI, like upstream COSMIC Notifications, owns
+`org.freedesktop.Notifications` on the user's session bus. Native MCP calls that
+same interface (Notify / CloseNotification) directly.
 
 The Web UI shares a sidebar and compose/receipt layout across both authenticated
 entries, in English or Chinese according to the browser locale. `notify` shows
@@ -19,41 +18,17 @@ receipts from the current page, native post options and exact-ID dismissal.
 Each entry shows its own latest backend response. Window controls and the
 popup-mute preference remain on their existing system surfaces.
 
-## Native MCP 0.2 compatibility
+## Native MCP
 
-- `notify.post` retains summary/body, sender label, theme icon, timeout and
-  transient fields, and adds optional owner/source-scoped `dedupe_key`.
-- It returns a durable `notif-` string ID. `notify.close` accepts only a string
-  returned to the same authenticated App/owner. Old desktop integer IDs are
-  explicitly unsupported; there is no persistent alias table.
-- A sender label is never producer identity. Absolute/file/URL icon paths are
-  explicitly unsupported without file authority.
-- `expire_ms` is -1/default, 0/forever, or positive signed 32-bit milliseconds.
-  It controls popup presentation, not durable activity retention.
-- `transient` omits the desktop history copy, never authoritative OS history.
-  Delivery success and popup expiry are not user acknowledgement.
-- Both tools retain the existing `ui.notify` Wild consent rationale. There is
-  no owner-wide list/preferences/acknowledgement or other-App close authority.
+- `notify.post` keeps summary/body, sender label, theme icon, timeout and
+  transient fields and calls `Notify`; it returns the numeric notification id
+  as a string. `dedupe_key` is accepted and ignored.
+- `notify.close` takes that id and calls `CloseNotification`.
+- `expire_ms` is the freedesktop timeout (-1 default, 0 never, positive ms);
+  `transient` sets the freedesktop `transient` hint.
 
-The original native popup runs only through the authenticated common GUI Host.
-Its explicit `ui.panel` right permits the surface, while separately approved
-`ipc.subscribe:notifications.presentation` permits cross-source display and
-`ipc.invoke` admits exact presentation controls. Neither an App name nor the
-MCP producer's `ui.notify` / own-source inbox rights supply display authority.
-Root is the single automatic desktop consumer and retains DND, retries,
-delivery leases, durable state and checked cleanup. The App receives bounded
-display tickets, not an inbox, database, owner bus or another App's grant.
-
-The OS panel descriptor terminates in an OS-owned helper. Cards, private popup
-mute and exact actions cross the existing public presentation contract.
-The original native close control and card-pointer activation report dismiss
-and acknowledgement through Root; delivery, expiry, eviction and retirement
-alone never acknowledge. Root body text is literal in both original popup and
-panel, without interpreting markup. Native popup mute retains its original key
-and schema in private App HOME, independently of Root DND. Existing owner
-configuration and legacy JSON remain untouched; neither is implicitly imported.
-The retained freedesktop server/private-library paths serve explicit isolated
-compatibility fixtures, not a production unconfined fallback.
+The original native popup renders markup and non-default actions as upstream.
+Native popup mute retains its original key and schema in App HOME.
 
 The full original 40-file fork plus the new presentation/tests is retained:
 standalone lock, nested crates, `.cargo`, Debian/Nix/hook/just/build metadata,
@@ -77,35 +52,25 @@ projections as errors, rather than reading App configuration as a fallback.
 
 `apps/notify` now owns both MCP-only commands and the same human CLI aliases:
 `yu app notify send MESSAGE [--urgent]` and `yu app notify list [--limit N]`.
-They use the shared SDK's fixed installed-binary, cancellable stdin transport.
-The App does not open a bus/database, invoke the native App, claim deliveries,
-or maintain a JSON/SQLite/ID-alias store.
+Send runs `notify-send` against `org.freedesktop.Notifications` on the
+desktop user's session bus.
 
 - `notify.send(message, urgent=false)` requires the existing `ui.notify` Wild
-  grant. Message is 1..4000 plain-text Unicode characters; unsupported controls
-  are rejected (newline/CR/tab remain allowed). There is no truncation.
-  Urgent maps to warning severity; both modes use normal Immediate delivery
-  subject to DND/channel preferences, never the critical DND bypass.
-- Send still returns `{id,message,urgent,timestamp}`. The ID is now a durable
-  `notif-...` string, not eight characters. Timestamp is UTC creation time to
-  seconds, without a suffix. Source is authenticated `app:notify`, never text
-  supplied by the model; owner/task/session come from broker authority.
-- `notify.list(limit=20)` independently requires `data.inbox.read` Wild.
-  Limit is integer 1..100, never a boolean. It exposes only the same owner's
-  `app:notify` records, not native, task or other-App producers.
-  `{notifications,total}` is newest publication first, with the complete
-  retained, unexpired source total even when the returned batch is limited.
-  Rows retain `read` and add `state`; read means the state is not unread
-  (read/acknowledged/dismissed). Delivery alone leaves it false.
+  grant. Urgent maps to freedesktop `critical` urgency, otherwise `normal`.
+- Send returns `{id,message,urgent,timestamp}` with a `notif-...` id and a UTC
+  timestamp to seconds, and appends that record to `sent.jsonl` in the App's
+  data directory.
+- `notify.list(limit=20)` independently requires `data.inbox.read` Wild and
+  returns `{notifications,total}` from `sent.jsonl`, newest first.
 - Native post/close remain native-only; neither identity gains the other's
-  actions or grants. The native App cannot close a guessed notify-produced ID.
+  actions or grants.
 
 **Historical JSON is preserved in place, not imported.** The old
 `notifications.json` is not read, rewritten, deleted, moved, re-owned, chmodded,
 dual-written, backfilled or replayed, even if malformed or obsolete.
 It is explicitly excluded from new lists. No archive browser or importer is
-added, and service failure is an MCP error, never JSON or empty-list fallback.
-Only new OS-service records persist across App/service restart.
+added, and failures are MCP errors, never an empty-list fallback.
+Only new `sent.jsonl` records are listed.
 
 The old filename was relative to the actual launcher `YUOS_DATA_DIR`, not
 universally `/var/lib/yuos`: a worker gets `<data-root>/apps/notify`, ordinarily

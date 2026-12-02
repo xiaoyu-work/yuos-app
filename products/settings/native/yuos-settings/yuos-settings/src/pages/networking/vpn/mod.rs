@@ -1,10 +1,13 @@
 // Copyright 2024 System76 <info@system76.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::path::Path;
+pub mod nmcli;
+
+use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
 use anyhow::Context;
+use cosmic::dialog::file_chooser::FileFilter;
 use cosmic::task;
 use cosmic::{
     Apply, Element, Task,
@@ -12,6 +15,7 @@ use cosmic::{
     iced::{Alignment, Length},
     widget::{self, icon, space::horizontal as horizontal_space, text_input::focus},
 };
+use yuos_settings_network_manager_subscription::nm_secret_agent::{self, PasswordFlag};
 use yuos_settings_network_manager_subscription::{
     self as network_manager, NetworkManagerState, UUID, current_networks::ActiveConnectionInfo,
 };
@@ -19,6 +23,9 @@ use yuos_settings_page::{self as page, Section, section};
 use futures::{FutureExt, SinkExt, StreamExt};
 use indexmap::IndexMap;
 use secure_string::SecureString;
+use tokio::sync::Mutex;
+
+use crate::pages::networking::SecretSender;
 
 pub static SECURE_INPUT_VPN: LazyLock<widget::Id> = LazyLock::new(widget::Id::unique);
 
@@ -51,8 +58,10 @@ pub enum Message {
     KnownConnections(IndexMap<UUID, ConnectionSettings>),
     /// An update from the network manager daemon
     NetworkManager(network_manager::Event),
+    /// An update from the secret agent
+    SecretAgent(network_manager::nm_secret_agent::Event),
     /// Successfully connected to the system dbus.
-    NetworkManagerConnect(network_manager::Connection),
+    NetworkManagerConnect(zbus::Connection),
     /// Updates the password text input
     PasswordUpdate(SecureString),
     /// Refresh devices and their connection profiles
@@ -151,14 +160,6 @@ enum ConnectionType {
     Password,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum PasswordFlag {
-    None,
-    AgentOwned,
-    NotSaved,
-    NotRequired,
-}
-
 #[derive(Clone, Debug)]
 pub enum VpnDialog {
     Error(ErrorKind, String),
@@ -169,6 +170,7 @@ pub enum VpnDialog {
         password: SecureString,
         description: Option<String>,
         password_hidden: bool,
+        tx: SecretSender,
         error: Option<(ErrorKind, String)>,
     },
     RemoveProfile(ConnectionId),
@@ -177,7 +179,7 @@ pub enum VpnDialog {
 
 #[derive(Debug)]
 pub struct NmState {
-    conn: network_manager::Connection,
+    conn: zbus::Connection,
     sender: futures::channel::mpsc::UnboundedSender<network_manager::Request>,
     active_conns: Vec<ActiveConnectionInfo>,
     devices: Vec<network_manager::devices::DeviceInfo>,
@@ -187,6 +189,7 @@ pub struct NmState {
 pub struct Page {
     entity: page::Entity,
     nm_task: Option<tokio::sync::oneshot::Sender<()>>,
+    secret_tx: Option<tokio::sync::mpsc::Sender<nm_secret_agent::Request>>,
     nm_state: Option<NmState>,
     dialog: Option<VpnDialog>,
     view_more_popup: Option<ConnectionId>,
@@ -249,7 +252,7 @@ impl page::Page<crate::pages::Message> for Page {
                 });
 
                 let password = widget::text_input::secure_input(
-                    fl!("os-credential-reference"),
+                    fl!("password"),
                     password.unsecure(),
                     Some(Message::TogglePasswordVisibility),
                     *password_hidden,
@@ -299,7 +302,7 @@ impl page::Page<crate::pages::Message> for Page {
                     .body(if let Some(description) = description.as_ref() {
                         description.clone()
                     } else {
-                        fl!("os-network-credential-help")
+                        fl!("auth-dialog", "vpn-description")
                     })
                     .control(controls)
                     .primary_action(primary_action)
@@ -363,16 +366,23 @@ impl page::Page<crate::pages::Message> for Page {
     }
 
     fn on_enter(&mut self) -> cosmic::Task<crate::pages::Message> {
+        let (tx, rx) = tokio::sync::mpsc::channel(4);
+        self.secret_tx = Some(tx);
         if self.nm_task.is_none() {
             return cosmic::Task::batch([cosmic::task::future(async move {
-                network_manager::connect()
+                zbus::Connection::system()
                     .await
-                    .context("OS NetworkManager provider is unavailable")
+                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(ErrorKind::DbusConnection, why.to_string()),
                         Message::NetworkManagerConnect,
                     )
-            })]);
+            }),
+            cosmic::Task::stream(
+                yuos_settings_network_manager_subscription::nm_secret_agent::secret_agent_stream("com.yuos.Settings.VPN.NetworkManager.SecretAgent", rx),
+            )
+            .map(|m| crate::pages::Message::Vpn(Message::SecretAgent(m))),
+        ]);
         }
 
         cosmic::Task::none()
@@ -426,8 +436,16 @@ impl Page {
             Message::UpdateState(state) => {
                 self.update_active_conns(state);
             }
-            Message::NetworkManager(network_manager::Event::Error(error)) => {
-                return self.update(Message::Error(ErrorKind::UpdatingState, error));
+            Message::NetworkManager(
+                network_manager::Event::ActiveConns | network_manager::Event::Devices,
+            ) => {
+                if let Some(NmState { ref conn, .. }) = self.nm_state {
+                    return cosmic::Task::batch(vec![
+                        update_state(conn.clone()),
+                        update_devices(conn.clone()),
+                        connection_settings(conn.clone()),
+                    ]);
+                }
             }
             Message::NetworkManager(network_manager::Event::Init {
                 conn,
@@ -450,6 +468,9 @@ impl Page {
                     update_devices(conn),
                 ]);
             }
+            Message::NetworkManager(network_manager::Event::Error(error)) => {
+                return self.update(Message::Error(ErrorKind::UpdatingState, error));
+            }
             Message::NetworkManager(_event) => (),
             Message::AddNetwork => return add_network(),
             Message::AddWireGuardDevice(device, filename, path) => {
@@ -461,10 +482,11 @@ impl Page {
                 }
             }
             Message::WireGuardConfig => {
-                if let Some(VpnDialog::WireGuardName(device, _filename, path)) = self.dialog.take()
-                {
+                if let Some(VpnDialog::WireGuardName(device, filename, path)) = self.dialog.take() {
                     return cosmic::task::future(async move {
-                        match super::import_vpn("wireguard", &device, Path::new(&path)).await {
+                        let new_path = path.replace(&filename, &device);
+                        _ = tokio::fs::rename(&path, &new_path).await;
+                        match super::nm_add_vpn_file("wireguard", new_path).await {
                             Ok(_) => Message::Refresh,
                             Err(why) => Message::Error(ErrorKind::Config, why.to_string()),
                         }
@@ -478,12 +500,9 @@ impl Page {
                     let settings = match settings {
                         ConnectionSettings::Vpn(settings) => settings,
                         ConnectionSettings::Wireguard { id } => {
-                            let _connection_name = id.clone();
-                            let uuid = uuid.clone();
+                            let connection_name = id.clone();
                             return cosmic::task::future(async move {
-                                if let Err(why) =
-                                    network_manager::operation("vpn-activate", &uuid, None).await
-                                {
+                                if let Err(why) = nmcli::connect(&connection_name).await {
                                     return Message::Error(
                                         ErrorKind::Connect,
                                         format!("failed to connect to WireGuard VPN: {why}"),
@@ -506,6 +525,7 @@ impl Page {
                                 description: None,
                                 password_hidden: true,
                                 error: None,
+                                tx: Arc::new(Mutex::new(None)),
                             });
                             return task::message(Message::FocusSecureInput);
                         }
@@ -513,9 +533,7 @@ impl Page {
                             let connection_name = settings.id.clone();
                             let username = settings.username.clone();
                             return cosmic::task::future(async move {
-                                if let Err(why) =
-                                    network_manager::vpn_connect(&uuid, None, None).await
-                                {
+                                if let Err(why) = nmcli::connect(&connection_name).await {
                                     return Message::VpnDialogError(VpnDialog::Password {
                                         error: Some((
                                             ErrorKind::Connect,
@@ -528,6 +546,7 @@ impl Page {
                                         password: SecureString::from(""),
                                         password_hidden: true,
                                         // TODO grab from the current dialog
+                                        tx: Arc::new(Mutex::new(None)),
                                     });
                                 }
 
@@ -563,7 +582,18 @@ impl Page {
             Message::Settings(uuid) => {
                 self.close_popup_and_apply_updates();
 
-                return super::edit(Some(uuid.to_string()), "vpn", self.entity);
+                return cosmic::task::future(async move {
+                    super::nm_edit_connection(uuid.as_ref())
+                        .then(|res| async move {
+                            match res {
+                                Ok(_) => Message::Refresh,
+                                Err(why) => {
+                                    Message::Error(ErrorKind::ConnectionEditor, why.to_string())
+                                }
+                            }
+                        })
+                        .await
+                });
             }
             Message::Refresh => {
                 if let Some(NmState { ref conn, .. }) = self.nm_state {
@@ -582,7 +612,98 @@ impl Page {
                     *password = pass;
                 }
             }
-            Message::ConnectWithPassword | Message::RetryWithPassword => {
+            Message::ConnectWithPassword => {
+                let Some(dialog) = self.dialog.take() else {
+                    return Task::none();
+                };
+
+                if let VpnDialog::Password {
+                    id,
+                    uuid,
+                    username,
+                    password,
+                    tx,
+                    ..
+                } = dialog
+                {
+                    let username_unwrapped = username.clone().unwrap_or_default();
+                    let task = self.activate_with_password(
+                        id.clone(),
+                        uuid.clone(),
+                        username_unwrapped.clone(),
+                        password.clone(),
+                    );
+                    let sec_tx = self.secret_tx.clone();
+                    return task
+                        .then(move |_| {
+                            let sec_tx = sec_tx.clone();
+                            let uuid = uuid.clone();
+                            let username = username.clone();
+                            let password = password.clone();
+                            let tx = tx.clone();
+                            let id = id.clone();
+                            Task::future(async move {
+                                let mut guard = tx.lock().await;
+                                if let Some(sender) = guard.take() {
+                                    let _ = sender.send(password);
+                                } else {
+                                    // apply password and username then
+                                    if let Some(sec_tx) = sec_tx {
+                                        let (applied_tx, applied_rx) =
+                                            tokio::sync::oneshot::channel();
+                                        if let Err(err) = sec_tx
+                                            .send(nm_secret_agent::Request::SetSecrets {
+                                                setting_name: "vpn".to_string(),
+                                                uuid: uuid.to_string(),
+                                                secrets: HashMap::from_iter([
+                                                    // username and password
+                                                    (
+                                                        "username".to_string(),
+                                                        username.clone().unwrap_or_default().into(),
+                                                    ),
+                                                    ("password".to_string(), password.clone()),
+                                                ]),
+                                                applied_tx,
+                                            })
+                                            .await
+                                        {
+                                            tracing::error!(%err, "failed to apply secret");
+                                        }
+                                        // wait max 1s for the applied signal
+                                        if let Err(err) = tokio::time::timeout(
+                                            std::time::Duration::from_secs(1),
+                                            applied_rx,
+                                        )
+                                        .await
+                                        {
+                                            tracing::error!(%err, "failed to apply secret");
+                                        }
+                                    }
+                                    // activate
+                                    if let Err(why) = nmcli::connect(&id).await {
+                                        return Message::VpnDialogError(VpnDialog::Password {
+                                            error: Some((
+                                                ErrorKind::Connect,
+                                                format!("failed to connect to VPN: {why}"),
+                                            )),
+                                            id: id.clone(),
+                                            uuid,
+                                            username: username.clone(),
+                                            description: None,
+                                            password,
+                                            password_hidden: true,
+                                            tx: Arc::new(Mutex::new(None)),
+                                        });
+                                    }
+                                }
+
+                                Message::Refresh
+                            })
+                        })
+                        .map(crate::app::Message::from);
+                }
+            }
+            Message::RetryWithPassword => {
                 let Some(dialog) = self.dialog.take() else {
                     return Task::none();
                 };
@@ -595,26 +716,46 @@ impl Page {
                     ..
                 } = dialog
                 {
-                    return cosmic::task::future(async move {
-                        match network_manager::vpn_connect(
-                            &uuid,
-                            username.clone(),
-                            Some(password.unsecure()),
-                        )
-                        .await
-                        {
-                            Ok(()) => Message::Refresh,
-                            Err(error) => Message::VpnDialogError(VpnDialog::Password {
-                                id,
-                                uuid,
-                                username,
-                                password,
-                                description: None,
-                                password_hidden: true,
-                                error: Some((ErrorKind::Connect, error)),
-                            }),
-                        }
-                    });
+                    let username_unwrapped = username.unwrap_or_default();
+                    let sec_tx = self.secret_tx.clone();
+                    let task = self.activate_with_password(
+                        id.clone(),
+                        uuid.clone(),
+                        username_unwrapped.clone(),
+                        password.clone(),
+                    );
+                    return task
+                        .then(move |_| {
+                            let sec_tx = sec_tx.clone();
+                            let uuid = uuid.clone();
+                            let username = username_unwrapped.clone();
+                            let password = password.clone();
+                            Task::future(async move {
+                                if let Some(sec_tx) = sec_tx {
+                                    let (applied_tx, applied_rx) = tokio::sync::oneshot::channel();
+                                    let _ = sec_tx
+                                        .send(nm_secret_agent::Request::SetSecrets {
+                                            setting_name: "vpn".to_string(),
+                                            uuid: uuid.to_string(),
+                                            secrets: HashMap::from_iter([
+                                                // username and password
+                                                ("username".to_string(), username.clone().into()),
+                                                ("password".to_string(), password.clone()),
+                                            ]),
+                                            applied_tx,
+                                        })
+                                        .await;
+                                    // wait max 1s for the applied signal
+                                    let _ = tokio::time::timeout(
+                                        std::time::Duration::from_secs(1),
+                                        applied_rx,
+                                    )
+                                    .await;
+                                }
+                                Message::Activate(uuid)
+                            })
+                        })
+                        .map(crate::app::Message::from);
                 }
             }
             Message::UsernameUpdate(user) => {
@@ -648,6 +789,57 @@ impl Page {
                 self.dialog = Some(vpn_dialog);
                 return task::message(Message::FocusSecureInput);
             }
+            Message::SecretAgent(e) => match e {
+                nm_secret_agent::Event::RequestSecret {
+                    uuid: _,
+                    name,
+                    previous,
+                    description,
+                    tx,
+                } => {
+                    self.dialog = Some(VpnDialog::Password {
+                        id: name.clone(),
+                        uuid: Arc::from(""),
+                        username: None,
+                        description,
+                        password: previous,
+                        password_hidden: true,
+                        tx,
+                        error: None,
+                    });
+                    return task::message(Message::FocusSecureInput);
+                }
+                nm_secret_agent::Event::CancelGetSecrets { uuid: _, name: _ } => {
+                    self.dialog = self
+                        .dialog
+                        .take()
+                        .filter(|d| !matches!(d, &VpnDialog::Password { .. }));
+                }
+                nm_secret_agent::Event::Failed(error) => {
+                    tracing::error!(%error, "secret agent failure");
+                    if let Some(VpnDialog::Password {
+                        id,
+                        uuid,
+                        username,
+                        password,
+                        description,
+                        ..
+                    }) = self.dialog.take()
+                    {
+                        self.dialog = Some(VpnDialog::Password {
+                            error: Some((ErrorKind::DbusConnection, error.to_string())),
+                            id,
+                            uuid,
+                            username,
+                            description,
+                            password,
+                            password_hidden: true,
+                            tx: Arc::new(Mutex::new(None)),
+                        });
+                        return task::message(Message::FocusSecureInput);
+                    }
+                }
+            },
             Message::FocusSecureInput => {
                 // retry until the widget is in the tree and focused or the dialog is removed.
                 if matches!(self.dialog, Some(VpnDialog::Password { .. })) {
@@ -670,13 +862,57 @@ impl Page {
         Task::none()
     }
 
-    fn connect(&mut self, conn: network_manager::Connection) -> Task<crate::app::Message> {
+    fn activate_with_password(
+        &mut self,
+        connection_name: String,
+        uuid: Arc<str>,
+        username: String,
+        password: SecureString,
+    ) -> Task<Message> {
+        cosmic::task::future(async move {
+            if let Err(why) = nmcli::set_username(&connection_name, &username).await {
+                return Message::VpnDialogError(VpnDialog::Password {
+                    error: Some((ErrorKind::WithPassword("username"), why.to_string())),
+                    id: connection_name.clone(),
+                    uuid,
+                    username: Some(username),
+                    description: None,
+                    password,
+                    password_hidden: true,
+                    tx: Arc::new(Mutex::new(None)),
+                });
+            }
+
+            if let Err(why) = nmcli::add_fallback(&connection_name).await {
+                return Message::VpnDialogError(VpnDialog::Password {
+                    error: Some((ErrorKind::Config, why.to_string())),
+                    id: connection_name.clone(),
+                    uuid,
+                    username: Some(username),
+                    password,
+                    description: None,
+                    password_hidden: true,
+                    tx: Arc::new(Mutex::new(None)),
+                });
+            }
+
+            Message::Refresh
+        })
+    }
+
+    fn connect(&mut self, conn: zbus::Connection) -> Task<crate::app::Message> {
         if self.nm_task.is_none() {
             let (canceller, task) =
                 crate::utils::forward_event_loop(move |mut sender| async move {
                     let (tx, mut rx) = futures::channel::mpsc::channel(1);
 
-                    let watchers = std::pin::pin!(network_manager::watch(conn, tx));
+                    let watchers = std::pin::pin!(async move {
+                        futures::join!(
+                            network_manager::watch(conn.clone(), tx.clone()),
+                            network_manager::active_conns::watch(conn.clone(), tx.clone()),
+                            network_manager::devices::watch(conn, true, tx)
+                        )
+                    });
 
                     let forwarder = std::pin::pin!(async move {
                         while let Some(message) = rx.next().await {
@@ -881,7 +1117,7 @@ fn popup_button(message: Message, text: &str) -> Element<'_, Message> {
         .into()
 }
 
-fn update_state(conn: network_manager::Connection) -> Task<crate::app::Message> {
+fn update_state(conn: zbus::Connection) -> Task<crate::app::Message> {
     cosmic::task::future(async move {
         match NetworkManagerState::new(&conn).await {
             Ok(state) => Message::UpdateState(state),
@@ -890,7 +1126,7 @@ fn update_state(conn: network_manager::Connection) -> Task<crate::app::Message> 
     })
 }
 
-fn update_devices(conn: network_manager::Connection) -> Task<crate::app::Message> {
+fn update_devices(conn: zbus::Connection) -> Task<crate::app::Message> {
     cosmic::task::future(async move {
         let filter =
             |device_type| matches!(device_type, network_manager::devices::DeviceType::WireGuard);
@@ -903,86 +1139,156 @@ fn update_devices(conn: network_manager::Connection) -> Task<crate::app::Message
 }
 
 fn add_network() -> Task<crate::app::Message> {
-    crate::file_dialog::open_file(fl!("vpn", "select-file"), true)
+    let Some(dir) = dirs::download_dir().or_else(dirs::home_dir) else {
+        return Task::none();
+    };
+
+    cosmic::dialog::file_chooser::open::Dialog::new()
+        .directory(dir)
+        .title(fl!("vpn", "select-file"))
+        .filter(
+            FileFilter::new("OpenVPN")
+                .mimetype("application/x-openvpn-profile")
+                .glob("*.ovpn"),
+        )
+        .filter(FileFilter::new("WireGuard").glob("*.conf*"))
+        .open_file()
         .then(|result| async move {
             match result {
-                Ok(Some(response)) => {
-                    let Ok(path) = response.to_file_path() else {
-                        return Message::Error(
-                            ErrorKind::WireGuardConfigPath,
-                            fl!("vpn-error", "wireguard-config-path-desc"),
-                        );
-                    };
-                    let filename = path
-                        .file_stem()
-                        .and_then(|value| value.to_str())
-                        .unwrap_or("vpn")
-                        .to_string();
-                    let result =
-                        if path.extension().and_then(|value| value.to_str()) == Some("conf") {
-                            let device = filename
-                                .chars()
-                                .filter(char::is_ascii_alphanumeric)
-                                .take(15)
-                                .collect::<String>()
-                                .to_ascii_lowercase();
-                            return Message::AddWireGuardDevice(
-                                device,
-                                filename,
-                                path.to_string_lossy().into_owned(),
+                Ok(response) => {
+                    let response_str = response.url().as_str();
+                    let result = if let Some(device) = response_str.strip_suffix(".conf") {
+                        let Ok(path) = response.url().to_file_path() else {
+                            return Message::Error(
+                                ErrorKind::WireGuardConfigPath,
+                                fl!("vpn-error", "wireguard-config-path-desc"),
                             );
-                        } else {
-                            super::import_vpn("vpn", &filename, &path).await
                         };
+
+                        let path = path.to_string_lossy().to_string();
+
+                        let filename = device.rsplit_once("/").unwrap_or_default().1;
+
+                        let mut device = filename
+                            .replace(|c: char| !c.is_alphanumeric(), "")
+                            .to_ascii_lowercase();
+
+                        device.truncate(15);
+
+                        return Message::AddWireGuardDevice(device, filename.to_owned(), path);
+                    } else {
+                        super::nm_add_vpn_file("openvpn", response.url().to_file_path().unwrap())
+                            .await
+                    };
 
                     match result {
                         Ok(_) => Message::Refresh,
                         Err(why) => Message::Error(ErrorKind::Config, why.to_string()),
                     }
                 }
-                Ok(None) => Message::CancelDialog,
+                Err(cosmic::dialog::file_chooser::Error::Cancelled) => Message::CancelDialog,
                 Err(why) => Message::Error(ErrorKind::Config, why.to_string()),
             }
         })
         .apply(cosmic::task::future)
 }
 
-fn connection_settings(_conn: network_manager::Connection) -> Task<crate::app::Message> {
+fn connection_settings(conn: zbus::Connection) -> Task<crate::app::Message> {
     let settings = async move {
-        let mut settings = IndexMap::new();
-        for profile in network_manager::profiles().await? {
-            if !matches!(profile["kind"].as_str(), Some("vpn" | "wireguard")) {
-                continue;
-            }
-            let id = profile["name"]
-                .as_str()
-                .ok_or("OS VPN name is unavailable")?
-                .to_string();
-            let uuid = Arc::from(
-                profile["uuid"]
+        let settings = network_manager::dbus::settings::NetworkManagerSettings::new(&conn).await?;
+
+        _ = settings.load_connections(&[]).await;
+
+        let settings = settings
+            // Get a list of known connections.
+            .list_connections()
+            .await?
+            // Prepare for wrapping in a concurrent stream.
+            .into_iter()
+            .map(|conn| async move { conn })
+            // Create a concurrent stream for each connection.
+            .apply(futures::stream::FuturesOrdered::from_iter)
+            // Concurrently fetch settings for each connection, and filter for VPN.
+            .filter_map(|conn| async move {
+                let settings = conn.get_settings().await.ok()?;
+
+                let connection = settings.get("connection")?;
+
+                match connection
+                    .get("type")?
+                    .downcast_ref::<String>()
+                    .ok()?
                     .as_str()
-                    .ok_or("OS VPN UUID is unavailable")?,
-            );
-            let data = if profile["kind"] == "wireguard" {
-                ConnectionSettings::Wireguard { id }
-            } else {
-                ConnectionSettings::Vpn(VpnConnectionSettings {
-                    id,
-                    username: profile["username"].as_str().map(str::to_string),
-                    connection_type: (profile["password_required"] == true)
-                        .then_some(ConnectionType::Password),
-                    password_flag: match profile["password_flag"].as_u64() {
-                        Some(0) => Some(PasswordFlag::None),
-                        Some(1) => Some(PasswordFlag::AgentOwned),
-                        Some(2) => Some(PasswordFlag::NotSaved),
-                        Some(4) => Some(PasswordFlag::NotRequired),
-                        _ => None,
-                    },
-                })
-            };
-            settings.insert(uuid, data);
-        }
-        Ok::<_, String>(settings)
+                {
+                    "vpn" => (),
+
+                    "wireguard" => {
+                        let id = connection.get("id")?.downcast_ref::<String>().ok()?;
+                        let uuid = connection.get("uuid")?.downcast_ref::<String>().ok()?;
+                        return Some((Arc::from(uuid), ConnectionSettings::Wireguard { id }));
+                    }
+
+                    _ => return None,
+                }
+
+                let vpn = settings.get("vpn")?;
+                let id = connection.get("id")?.downcast_ref::<String>().ok()?;
+                let uuid = connection.get("uuid")?.downcast_ref::<String>().ok()?;
+
+                let (connection_type, username, password_flag) = vpn
+                    .get("data")
+                    .and_then(|data| data.downcast_ref::<zbus::zvariant::Dict>().ok())
+                    .map(|dict| {
+                        let (mut connection_type, mut password_flag) = (None, None);
+                        let mut username = vpn
+                            .get("user-name")
+                            .and_then(|u| u.downcast_ref::<String>().ok());
+                        if dict
+                            .get::<String, String>(&String::from("connection-type"))
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            // may be "password" or "password-tls"
+                            .is_some_and(|p| p.starts_with("password"))
+                        {
+                            connection_type = Some(ConnectionType::Password);
+                            username = Some(username.unwrap_or_default());
+
+                            password_flag = dict
+                                .get::<String, String>(&String::from("password-flags"))
+                                .ok()
+                                .flatten()
+                                .and_then(|value| match value.as_str() {
+                                    "0" => Some(PasswordFlag::None),
+                                    "1" => Some(PasswordFlag::AgentOwned),
+                                    "2" => Some(PasswordFlag::NotSaved),
+                                    "4" => Some(PasswordFlag::NotRequired),
+                                    _ => None,
+                                });
+                        }
+
+                        (connection_type, username, password_flag)
+                    })
+                    .unwrap_or_default();
+
+                Some((
+                    Arc::from(uuid),
+                    ConnectionSettings::Vpn(VpnConnectionSettings {
+                        id,
+                        connection_type,
+                        password_flag,
+                        username,
+                    }),
+                ))
+            })
+            // Reduce the settings list into
+            .fold(IndexMap::new(), |mut set, (uuid, data)| async move {
+                set.insert(uuid, data);
+                set
+            })
+            .await;
+
+        Ok::<_, zbus::Error>(settings)
     };
 
     cosmic::task::future(async move {

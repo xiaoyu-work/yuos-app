@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import sqlite3
 import stat
+import subprocess
 import sys
 import time
 import uuid
@@ -1602,9 +1603,15 @@ _sdk_command("attachment_file")(lambda args, _op="attachment_file": run(_op, arg
 _sdk_command("sync")(lambda args, _op="sync": run(_op, args))
 _sdk_command("draft")(lambda args, _op="draft": run(_op, args))
 
-from yuos_sdk.app import desktop as _sdk_desktop, launch_app as _sdk_launch_app  # noqa: E402
+from yuos_sdk.app import desktop as _sdk_desktop  # noqa: E402
 
 
 @_sdk_desktop
 def _open_desktop_gui():
-    return _sdk_launch_app("com.yuos.Mail")
+    result = subprocess.run(
+        ["gio", "launch", "/usr/share/applications/com.yuos.Mail.desktop"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return {"launched": True, "app_id": "com.yuos.Mail"}

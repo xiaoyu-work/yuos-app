@@ -114,25 +114,3 @@ def test_original_default_and_optional_graph_remain_separate_from_os_applet_rend
     assert cargo["workspace"]["members"] == ["cosmic-notifications-util", "cosmic-notifications-config"]
     assert "patch" not in cargo
     assert (tmp_path / "prepared/Cargo.lock").read_bytes() == (NATIVE / "Cargo.lock").read_bytes()
-
-
-def test_mcp_is_fixed_os_intent_and_never_an_authoritative_state_or_bus_owner():
-    mcp = (NATIVE / "src/mcp.rs").read_text()
-    assert '"/usr/local/bin/yu"' in mcp
-    assert "yu_call_json_async_with_stdin_binary" in mcp
-    assert '"__notifications"' in mcp
-    assert "context.cancelled()" in mcp
-    for forbidden in ("Connection::session", "notifications.json", "rusqlite", "YUOS_DATA_DIR", "yu app"):
-        assert forbidden not in mcp
-    package = json.loads((PRODUCT / "package.json").read_text())
-    assert package["apps"] == ["apps/yuos-notifications", "apps/notify"]
-    assert package["native_kind"] == "binary"
-    assert package["native_process_test"] == "native/test_process.py"
-    assert (PRODUCT / "native/test_process.py").is_file()
-    assert "products/notifications" in (ROOT / "README.md").read_text()
-    assert "`products/notifications/`" in (ROOT / "ARCHITECTURE.md").read_text()
-    assert "Legacy `notify`" in (PRODUCT / "README.md").read_text()
-    assert "f7ffabf329ab8e1ec46e131ddd1ed2800060d13a" in (PRODUCT / "PROVENANCE.md").read_text()
-    workflow = (ROOT / ".github/workflows/test.yml").read_text()
-    assert "if: matrix.product == 'notifications'" in workflow
-    assert "python3 products/notifications/native/test_process.py" in workflow

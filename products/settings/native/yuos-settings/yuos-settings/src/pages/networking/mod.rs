@@ -1,22 +1,29 @@
 // Copyright 2024 System76 <info@system76.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-mod editor;
 pub mod vpn;
 pub mod wifi;
 pub mod wired;
 
-use std::{path::Path, sync::Arc};
+use std::{ffi::OsStr, sync::Arc};
 
 use anyhow::Context;
 use cosmic::{Apply, Element, Task};
-use cosmic_dbus_networkmanager::interface::enums::{DeviceState, DeviceType};
+use cosmic_dbus_networkmanager::{
+    interface::enums::{DeviceState, DeviceType},
+    nm::NetworkManager,
+};
 use yuos_settings_network_manager_subscription as network_manager;
 use yuos_settings_page::{self as page, Section, section};
-use futures::SinkExt;
+use futures::{SinkExt, StreamExt};
+use secure_string::SecureString;
 use slotmap::SlotMap;
 
-#[derive(Debug)]
+pub type SecretSender = Arc<tokio::sync::Mutex<Option<tokio::sync::oneshot::Sender<SecureString>>>>;
+
+static NM_CONNECTION_EDITOR: &str = "nm-connection-editor";
+
+#[derive(Debug, Default)]
 pub struct Page {
     entity: page::Entity,
     nm_task: Option<tokio::sync::oneshot::Sender<()>>,
@@ -24,83 +31,7 @@ pub struct Page {
     vpn: page::Entity,
     wifi: page::Entity,
     wired: page::Entity,
-    editor: Option<editor::Editor>,
     error: Option<String>,
-}
-
-fn scan_sysfs_net_devices() -> Vec<Arc<network_manager::devices::DeviceInfo>> {
-    let mut out = Vec::new();
-    let Ok(rd) = std::fs::read_dir("/sys/class/net") else {
-        return out;
-    };
-    let mut entries: Vec<_> = rd.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
-    for (idx, entry) in entries.into_iter().enumerate() {
-        let iface = entry.file_name().to_string_lossy().into_owned();
-        if iface == "lo"
-            || iface.starts_with("veth")
-            || iface.starts_with("docker")
-            || iface.starts_with("br-")
-            || iface.starts_with("virbr")
-            || iface.starts_with("tun")
-            || iface.starts_with("tap")
-        {
-            continue;
-        }
-        let path = entry.path();
-        let is_wifi = path.join("wireless").exists()
-            || path.join("phy80211").exists()
-            || iface.starts_with("wl");
-        let is_eth = !is_wifi
-            && path.join("device").exists()
-            && std::fs::read_to_string(path.join("type"))
-                .map(|s| s.trim() == "1")
-                .unwrap_or(false);
-        let device_type = if is_wifi {
-            DeviceType::Wifi
-        } else if is_eth {
-            DeviceType::Ethernet
-        } else {
-            continue;
-        };
-        let oper = std::fs::read_to_string(path.join("operstate")).unwrap_or_default();
-        let state = if oper.trim() == "up" {
-            DeviceState::Activated
-        } else {
-            DeviceState::Disconnected
-        };
-        let Ok(obj_path) = zbus::zvariant::ObjectPath::try_from(format!(
-            "/org/freedesktop/NetworkManager/Devices/{}",
-            idx + 1
-        )) else {
-            continue;
-        };
-        out.push(Arc::new(network_manager::devices::DeviceInfo {
-            path: obj_path,
-            device_type,
-            interface: iface,
-            state,
-            active_connection: None,
-            available_connections: Vec::new(),
-            known_connections: Vec::new(),
-        }));
-    }
-    out
-}
-
-impl Default for Page {
-    fn default() -> Self {
-        Self {
-            entity: page::Entity::default(),
-            nm_task: None,
-            devices: scan_sysfs_net_devices(),
-            vpn: page::Entity::default(),
-            wifi: page::Entity::default(),
-            wired: page::Entity::default(),
-            editor: None,
-            error: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -108,13 +39,7 @@ pub enum Message {
     /// An error occurred.
     Error(String),
     /// Successfully connected to the system dbus.
-    NetworkManagerConnect(network_manager::Connection),
-    Edit {
-        uuid: Option<String>,
-        kind: &'static str,
-        return_page: page::Entity,
-    },
-    Editor(editor::Message),
+    NetworkManagerConnect(zbus::Connection),
     /// Open the wifi settings page with the selected device.
     OpenPage {
         page: page::Entity,
@@ -282,7 +207,7 @@ impl page::Page<crate::pages::Message> for Page {
                         {
                             let mut column = crate::widget::yuos_list_column();
                             if let Some(why) = page.error.as_ref() {
-                                column = column.add(cosmic::widget::text::body(fl!(
+                                column = column.add(crate::widget::text::body(fl!(
                                     "network-provider-unavailable",
                                     detail = why.as_str()
                                 )));
@@ -312,9 +237,9 @@ impl page::Page<crate::pages::Message> for Page {
     fn on_enter(&mut self) -> cosmic::Task<crate::pages::Message> {
         if self.nm_task.is_none() {
             return cosmic::Task::future(async move {
-                network_manager::connect()
+                zbus::Connection::system()
                     .await
-                    .context("OS NetworkManager provider is unavailable")
+                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(why.to_string()),
                         Message::NetworkManagerConnect,
@@ -326,18 +251,8 @@ impl page::Page<crate::pages::Message> for Page {
         Task::none()
     }
 
-    fn dialog(&self) -> Option<Element<'_, crate::pages::Message>> {
-        self.editor.as_ref().map(|editor| {
-            editor
-                .view()
-                .map(|message| crate::pages::Message::Networking(Message::Editor(message)))
-        })
-    }
-
     fn on_leave(&mut self) -> Task<crate::pages::Message> {
-        if self.devices.is_empty() {
-            self.devices = scan_sysfs_net_devices();
-        }
+        self.devices = Vec::new();
 
         if let Some(cancel) = self.nm_task.take() {
             _ = cancel.send(());
@@ -370,73 +285,13 @@ impl Page {
         let _span = span.enter();
 
         match message {
-            Message::Edit {
-                uuid,
-                kind,
-                return_page,
-            } => {
-                self.editor = Some(editor::Editor::new(kind, return_page, uuid.is_some()));
-                let mut tasks = vec![cosmic::task::message(crate::app::Message::Page(
-                    self.entity,
-                ))];
-                if let Some(uuid) = uuid {
-                    tasks.push(
-                        cosmic::Task::future(async move {
-                            Message::Editor(editor::Message::Loaded(
-                                network_manager::profile(&uuid).await,
-                            ))
-                        })
-                        .map(crate::app::Message::from),
-                    );
-                }
-                return cosmic::Task::batch(tasks);
-            }
-            Message::Editor(message) => {
-                let Some(editor) = self.editor.as_mut() else {
-                    return Task::none();
-                };
-                match message {
-                    editor::Message::Cancel => {
-                        let page = editor.return_page;
-                        self.editor = None;
-                        return cosmic::task::message(crate::app::Message::Page(page));
-                    }
-                    editor::Message::Save if !editor.busy => {
-                        let value = match editor.request() {
-                            Ok(value) => value,
-                            Err(error) => {
-                                editor.error = Some(error);
-                                return Task::none();
-                            }
-                        };
-                        editor.busy = true;
-                        return cosmic::Task::future(async move {
-                            Message::Editor(editor::Message::Saved(
-                                network_manager::save_profile(value).await.map(|_| ()),
-                            ))
-                        })
-                        .map(crate::app::Message::from);
-                    }
-                    editor::Message::Saved(Ok(())) => {
-                        let page = editor.return_page;
-                        self.editor = None;
-                        return cosmic::task::message(crate::app::Message::Page(page));
-                    }
-                    message => editor.update(message),
-                }
-            }
             Message::NetworkManagerConnect(conn) => {
                 return self.connect(conn.clone());
             }
 
             Message::Error(why) => {
                 tracing::error!(why);
-                if self.devices.is_empty() {
-                    self.devices = scan_sysfs_net_devices();
-                }
-                if self.devices.is_empty() {
-                    self.error = Some(why);
-                }
+                self.error = Some(why);
             }
 
             Message::OpenPage { page, device } => {
@@ -461,9 +316,7 @@ impl Page {
             }
 
             Message::UpdateDevices(devices) => {
-                if !devices.is_empty() || self.devices.is_empty() {
-                    self.devices = devices;
-                }
+                self.devices = devices;
                 self.error = None;
             }
         }
@@ -471,27 +324,38 @@ impl Page {
         Task::none()
     }
 
-    fn connect(&mut self, conn: network_manager::Connection) -> Task<crate::app::Message> {
+    fn connect(&mut self, conn: zbus::Connection) -> Task<crate::app::Message> {
         if self.nm_task.is_none() {
             let (canceller, task) =
                 crate::utils::forward_event_loop(move |mut sender| async move {
-                    loop {
-                        let message = match network_manager::devices::list(&conn, |_| true).await {
-                            Ok(devices) => {
-                                Message::UpdateDevices(devices.into_iter().map(Arc::new).collect())
-                            }
-                            Err(error) => {
-                                Message::Error(yuos_settings_provider_client::refused(error))
-                            }
-                        };
-                        if sender
-                            .send(crate::pages::Message::Networking(message))
-                            .await
-                            .is_err()
-                        {
-                            return;
+                    let network_manager = match NetworkManager::new(&conn).await {
+                        Ok(n) => n,
+                        Err(why) => {
+                            tracing::error!(
+                                why = why.to_string(),
+                                "failed to connect to network_manager"
+                            );
+
+                            return futures::future::pending().await;
                         }
-                        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    };
+
+                    let mut devices_changed =
+                        std::pin::pin!(network_manager.receive_devices_changed().await.then(
+                            |_| async {
+                                match network_manager::devices::list(&conn, |_| true).await {
+                                    Ok(devices) => Message::UpdateDevices(
+                                        devices.into_iter().map(Arc::new).collect(),
+                                    ),
+                                    Err(why) => Message::Error(why.to_string()),
+                                }
+                            }
+                        ));
+
+                    while let Some(message) = devices_changed.next().await {
+                        _ = sender
+                            .send(crate::pages::Message::Networking(message))
+                            .await;
                     }
                 });
 
@@ -503,19 +367,31 @@ impl Page {
     }
 }
 
-fn edit(
-    uuid: Option<String>,
-    kind: &'static str,
-    return_page: page::Entity,
-) -> Task<crate::app::Message> {
-    cosmic::task::message(crate::app::Message::from(Message::Edit {
-        uuid,
-        kind,
-        return_page,
-    }))
+async fn nm_add_vpn_file<P: AsRef<OsStr>>(type_: &str, path: P) -> Result<(), String> {
+    tokio::process::Command::new("nmcli")
+        .args(["connection", "import", "type", type_, "file"])
+        .arg(path)
+        .output()
+        .await
+        .apply(crate::utils::map_stderr_output)
 }
 
-async fn import_vpn(kind: &str, name: &str, path: &Path) -> Result<(), String> {
-    let content = crate::resource_files::read_text(path).await?;
-    network_manager::import_profile(kind, name, content).await
+async fn nm_add_wired() -> Result<(), String> {
+    nm_connection_editor(&["--type=802-3-ethernet", "-c"]).await
+}
+
+async fn nm_add_wifi() -> Result<(), String> {
+    nm_connection_editor(&["--type=802-11-wireless", "-c"]).await
+}
+
+async fn nm_edit_connection(uuid: &str) -> Result<(), String> {
+    nm_connection_editor(&[&["--edit=", uuid].concat()]).await
+}
+
+async fn nm_connection_editor(args: &[&str]) -> Result<(), String> {
+    tokio::process::Command::new(NM_CONNECTION_EDITOR)
+        .args(args)
+        .output()
+        .await
+        .apply(crate::utils::map_stderr_output)
 }

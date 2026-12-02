@@ -1,4 +1,4 @@
-"""Find, inspect, and broker launches for installed desktop applications."""
+"""Find, inspect, and launch installed desktop applications."""
 
 from __future__ import annotations
 
@@ -8,16 +8,14 @@ import os
 import pathlib
 import re
 import shlex
-import shutil
 import subprocess
-import sys
+import tempfile
 import unicodedata
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import TypeVar
 
 from yuos_sdk.atomic import atomic_write_bytes  # noqa: E402
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 from yuos_sdk.app import data_dir  # noqa: E402
@@ -35,7 +33,6 @@ DEFAULT_FIND_LIMIT = 10
 DEFAULT_RECENT_LIMIT = 20
 MAX_URI_COUNT = 32
 MAX_URI_BYTES = 4096
-BROKER_TIMEOUT_SECS = int(os.environ.get("YUOS_LAUNCHER_BROKER_TIMEOUT", "120"))
 APP_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
 URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
@@ -361,72 +358,20 @@ def _validate_launch_targets(
     return uris, canonical_paths
 
 
-def _yu_binary() -> str:
-    yu_binary = os.environ.get("YUOS_BIN") or shutil.which("yu")
-    if not yu_binary:
-        raise FileNotFoundError("yu binary not found; Launcher broker unavailable")
-    return yu_binary
-
-
-def _parse_broker_payload(payload_text: str) -> dict[str, object]:
-    if not payload_text:
-        raise RuntimeError("Launcher broker returned no JSON result")
-    try:
-        payload = json.loads(payload_text)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Launcher broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Launcher broker returned a non-object result")
-    return payload
-
-
-def _broker_launch(app_id: str, uris: list[str]) -> dict[str, object]:
-    argv = [_yu_binary(), "__desktop", "launch", "--app-id", app_id]
-    for uri in uris:
-        argv.extend(["--uri", uri])
-    try:
-        completed = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=BROKER_TIMEOUT_SECS,
+def _gio_launch(desktop_path: str, uris: list[str]) -> None:
+    # The launched App inherits our stdio, so wait for gio only and collect
+    # its stderr in a file rather than a pipe.
+    with tempfile.TemporaryFile() as errors:
+        code = subprocess.run(
+            ["gio", "launch", desktop_path, *uris],
             stdin=subprocess.DEVNULL,
-            env=scrub_env(),
+            stdout=subprocess.DEVNULL,
+            stderr=errors,
             check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Launcher broker executable not found: {argv[0]}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Launcher broker: {argv[0]}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Launcher broker exceeded {BROKER_TIMEOUT_SECS}s"
-        ) from exc
-
-    payload_text = (completed.stdout or "").strip()
-    if not payload_text:
-        payload_text = (completed.stderr or "").strip()
-    payload = _parse_broker_payload(payload_text)
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Launcher broker returned an invalid error payload")
-        raise RuntimeError(error)
-    if completed.returncode != 0:
-        raise RuntimeError(f"Launcher broker exited {completed.returncode}")
-    if set(payload) != {"launched", "app_id", "launcher"}:
-        raise RuntimeError("Launcher broker returned an invalid launch result")
-    if payload["launched"] is not True:
-        raise RuntimeError("Launcher broker did not confirm the launch")
-    if payload["app_id"] != app_id:
-        raise RuntimeError("Launcher broker returned the wrong app_id")
-    if not isinstance(payload["launcher"], str) or not payload["launcher"]:
-        raise RuntimeError("Launcher broker returned an invalid launcher")
-    return payload
+        ).returncode
+        if code != 0:
+            errors.seek(0)
+            raise RuntimeError(errors.read().decode(errors="replace").strip())
 
 
 def _now_iso() -> str:
@@ -614,7 +559,7 @@ def open_app(
 
 
 def open_extras(app_id: str, extras: list[str] | None = None) -> dict[str, object]:
-    """Native ordered targets use the same validation and broker as the Python UI."""
+    """Native ordered targets use the same validation and launch as the Python UI."""
     app_id = _validate_app_id(app_id)
     extras = _validate_string_list(extras, "extras")
     if len(extras) > MAX_URI_COUNT:
@@ -642,7 +587,7 @@ def _open_validated(
     for local_path in paths:
         policy.require("fs.read", path=local_path)
     policy.require("desktop.launch", name=app_id)
-    launch = _broker_launch(app_id, uris)
+    _gio_launch(_entry_text(entry, "path"), uris)
     launched_at = _now_iso()
     record: dict[str, object] = {
         "ts": launched_at,
@@ -652,7 +597,9 @@ def _open_validated(
     }
     _append_recent(record)
     return {
-        **launch,
+        "launched": True,
+        "app_id": app_id,
+        "launcher": "gio",
         "name": record["name"],
         "launched_at": launched_at,
         "exec_binary": _entry_text(entry, "exec_binary"),
@@ -679,8 +626,3 @@ def is_running(app_id: str) -> dict[str, object]:
         "running": bool(pids),
         "pids": pids,
     }
-
-from yuos_sdk.app import desktop as _sdk_desktop, launch_app as _sdk_launch_app  # noqa: E402
-@_sdk_desktop
-def _open_desktop_gui():
-    return _sdk_launch_app("yuos-launcher", ["--gui"])

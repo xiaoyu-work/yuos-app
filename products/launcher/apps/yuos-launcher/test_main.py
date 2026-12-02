@@ -82,7 +82,7 @@ def test_list_preserves_hidden_and_recent_limits(service):
                                     ["/x/../y"], ["https://x/\n"], [42]])
 def test_extras_invalid_before_policy_or_launch(service, extras):
     with mock.patch.object(service.policy, "require") as require, mock.patch.object(
-        service, "_broker_launch",
+        service, "_gio_launch",
     ) as launch:
         assert call(service, "open", {"app_id": "Editor", "extras": extras})["isError"]
     require.assert_not_called()
@@ -92,16 +92,16 @@ def test_extras_invalid_before_policy_or_launch(service, extras):
 def test_ordered_targets_exact_authority_and_separate_history(service, tmp_path):
     document = tmp_path / "doc.txt"
     document.write_text("fixture")
-    payload = {"launched": True, "app_id": "Editor", "launcher": "/usr/bin/gtk4-launch"}
-    with mock.patch.object(service, "_find_entry", return_value={"name": "Editor"}), \
+    entry = {"name": "Editor", "path": "/usr/share/applications/Editor.desktop"}
+    with mock.patch.object(service, "_find_entry", return_value=entry), \
             mock.patch.object(service.policy, "require") as require, \
-            mock.patch.object(service, "_broker_launch", return_value=payload) as launch:
+            mock.patch.object(service, "_gio_launch") as launch:
         response = call(service, "open", {
             "app_id": "Editor", "extras": ["https://before", str(document), "https://after"],
         })
     assert not response.get("isError")
     launch.assert_called_once_with(
-        "Editor", ["https://before", document.as_uri(), "https://after"],
+        entry["path"], ["https://before", document.as_uri(), "https://after"],
     )
     assert require.call_args_list == [
         mock.call("fs.read", path=str(document)), mock.call("desktop.launch", name="Editor"),
@@ -120,16 +120,16 @@ def test_catalog_denied_before_reading_entries(service, tmp_path):
     walk.assert_not_called()
 
 
-def test_launch_denied_and_broker_errors_do_not_record_history(service):
+def test_launch_denied_and_launch_errors_do_not_record_history(service):
     with mock.patch.object(service, "_find_entry", return_value={"name": "Editor"}), \
             mock.patch.object(service.policy, "require", side_effect=PermissionError("denied")), \
-            mock.patch.object(service, "_broker_launch") as launch:
+            mock.patch.object(service, "_gio_launch") as launch:
         assert call(service, "open", {"app_id": "Editor"})["isError"]
     launch.assert_not_called()
     assert not Path(service.RECENT_PATH).exists()
     with mock.patch.object(service, "_find_entry", return_value={"name": "Editor"}), \
             mock.patch.object(service.policy, "require"), \
-            mock.patch.object(service, "_broker_launch", side_effect=RuntimeError("broker failed")):
+            mock.patch.object(service, "_gio_launch", side_effect=RuntimeError("launch failed")):
         assert call(service, "open", {"app_id": "Editor"})["isError"]
     assert not Path(service.RECENT_PATH).exists()
 

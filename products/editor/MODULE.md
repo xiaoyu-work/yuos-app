@@ -8,20 +8,18 @@ resources, translations, build inputs and descriptor.
 | `apps/yuos-edit/app.json` | Seven tools, exact file scopes, fixed desktop launch and AI safety/origin policy |
 | `native/yuos-edit/src/main.rs` | Native editor UI and unsaved-buffer AI requests |
 | `native/yuos-edit/src/cli.rs`, `native/yuos-edit/test/unit/cli.rs` | OS-native startup paths and bounded GUI argv regressions |
-| `native/yuos-edit/src/mcp.rs` | Authenticated MCP handlers |
+| `native/yuos-edit/src/mcp.rs` | MCP handlers: Yu OS App permission check, then direct file IO / `gtk4-launch com.yuos.Edit` |
 | `native/yuos-edit/src/yuos_glue/ai.rs` | Shared SDK AI requests; document content remains untrusted |
-| `native/yuos-edit/test/unit/mcp.rs` | Handler and UI AI regression with fake OS services |
-| `native/test_process.py` | Real binary stdio authentication and service-error coverage |
+| `native/test_process.py` | Real binary stdio authentication, direct file IO and permission-error coverage |
 | `native/PROVENANCE.md` | Fork origins and preserved dependency boundary |
 
-The OS retains filesystem authorization, atomic writes, task-owned inverse
-snapshots, desktop execution, AI consent/budget/audit and provider credentials.
-Neither UI nor MCP invokes another App. The UI's unsaved buffer goes directly
-through the same SDK AI helper as MCP; proposals never write files or memory.
-Interactive reload/save and New Window use controlled filesystem and fixed
-desktop services instead of the Files/Terminal Apps. Hot-path direct reads
-remain inside the common sandbox. A denied save stays unsaved and cannot retry
-through App-owned `pkexec`/`tee`; authority and consent stay OS-owned.
+The Editor runs as the logged-in user and reads/writes files directly, as
+upstream COSMIC Edit does. MCP file tools first check the Yu OS App permission
+(`fs.read` / `fs.write` / `desktop.launch`), then use the file itself; New Window
+and `edit.open` launch the `com.yuos.Edit` desktop entry with `gtk4-launch`.
+AI consent/budget/audit and provider credentials stay with Yu OS. Neither UI
+nor MCP invokes another App. The UI's unsaved buffer goes directly through the
+same SDK AI helper as MCP; proposals never write files or memory.
 The existing git-pinned `yuos-files` library is a file chooser dependency,
 not invocation or migration of the Files App.
 The coordinated 0.2.1 GUI requires only owner-relative Home metadata for its

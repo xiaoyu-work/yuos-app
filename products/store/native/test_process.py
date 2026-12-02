@@ -19,8 +19,10 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("store", installed, ["yuos-store"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        subprocess.run([
+        stage("store", installed, ["yuos-store"])
+        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)
+        subprocess.run([
             "just", "--justfile", str(ROOT / "build/store-native/justfile"),
             f"rootdir={installed}", f"bin-src={ROOT / 'build/native-target/debug/yuos-store'}",
             "install",
@@ -42,20 +44,7 @@ def main():
             "if (root/'deny').exists():\n"
             " print(json.dumps({'wire_version':1,'ok':False,'error':{'code':'denied','message':'fixture denied'}}));sys.exit(1)\n"
             "if args[1]=='__policy':data={'decision':'allow','verb':args[3]}\n"
-            "elif args[1]=='__desktop':data={'launched':True,'app_id':'com.yuos.Store','launcher':'/usr/bin/yuos-store'}\n"
-            "elif args[1]=='__package_query':\n"
-            " with (root/'queries').open('a') as f:f.write(json.dumps(args[2:])+'\\n')\n"
-            " if (root/'query-error').exists():\n"
-            "  print(json.dumps({'wire_version':1,'ok':False,'error':{'code':'unavailable','message':'synthetic catalog failure'}}));sys.exit(1)\n"
-            " if args[2]=='search' and len(args)==5:\n"
-            "  query,limit=args[3],int(args[4]);assert 1<=limit<=100\n"
-            "  rows=[{'name':'fixture-one','summary':'First package'},{'name':'fixture-two','summary':'Second package'}]\n"
-            "  data={'query':query,'results':rows[:limit],'count':min(limit,len(rows)),'truncated':limit<len(rows)}\n"
-            " elif args[2:]==['installed']:data={'packages':['fixture-one','fixture-two']}\n"
-            " elif args[2:]==['show','fixture-one']:data={'name':'fixture-one','found':True,'version':'1.2','summary':'First package','description':'Long description'}\n"
-            " else:raise SystemExit(98)\n"
             "else:raise SystemExit(99)\n"
-            "if (root/'wrong-target').exists():data['app_id']='com.yuos.Term'\n"
             "print(json.dumps({'wire_version':1,'ok':True,'data':data}))\n"
         )
         broker.chmod(0o755)
@@ -115,10 +104,6 @@ def main():
                 }},
             })
 
-        def success(reply):
-            assert "error" not in reply and not reply["result"].get("isError"), reply
-            return json.loads(reply["result"]["content"][0]["text"])
-
         request("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                               "clientInfo": {"name": "store-fixture", "version": "1"}})
         process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
@@ -128,15 +113,6 @@ def main():
         }
         assert "error" in request("tools/call", {"name": "store.installed", "arguments": {}})
         assert not (fixture / "calls").exists()
-        result = success(call("search", {"query": "--limit", "limit": 1}))
-        assert result["count"] == 1 and result["truncated"] is True
-        assert success(call("search", {"query": "fixture", "limit": -1}))["count"] == 1
-        assert success(call("installed", {}))["packages"] == ["fixture-one", "fixture-two"]
-        result = success(call("show", {"name": "fixture-one"}))
-        assert result["version"] == "1.2" and result["description"] == "Long description"
-        assert success(call("open", {}))["opened"]
-        assert success(call("open", {"name": "fixture-one"}))["opened"]
-        before = (fixture / "calls").read_bytes()
         for name, args, context in [
             ("search", {"query": ""}, {}), ("search", {"query": "fixture", "limit": "2"}, {}),
             ("show", {"name": "../escape"}, {}), ("open", {"name": "-oHook=id"}, {}),
@@ -145,27 +121,12 @@ def main():
         ]:
             reply = call(name, args, **context)
             assert "error" in reply or reply["result"].get("isError"), reply
-        assert (fixture / "calls").read_bytes() == before
-        (fixture / "query-error").touch()
-        for name, args in [("search", {"query": "fixture"}), ("show", {"name": "fixture-one"}), ("installed", {})]:
-            assert call(name, args)["result"]["isError"]
-        (fixture / "query-error").unlink()
-        before_queries = (fixture / "queries").read_bytes()
+        assert not (fixture / "calls").exists()
         (fixture / "deny").touch()
-        for name, args in [("search", {"query": "fixture"}), ("show", {"name": "fixture-one"}), ("installed", {}), ("open", {})]:
-            assert call(name, args)["result"]["isError"]
-        assert (fixture / "queries").read_bytes() == before_queries
-        (fixture / "deny").unlink()
-        (fixture / "wrong-target").touch()
         assert call("open", {})["result"]["isError"]
         calls = [json.loads(line) for line in (fixture / "calls").read_text().splitlines()]
-        assert all("app" not in args and "__package" not in args and sid == "worker-session" for args, sid in calls)
-        assert any(args[1:] == ["__package_query", "search", "--limit", "1"] for args, _ in calls)
-        assert any(args[1:] == ["__package_query", "show", "fixture-one"] for args, _ in calls)
-        assert any("apt://fixture-one" in args for args, _ in calls)
-        queries = [json.loads(line) for line in (fixture / "queries").read_text().splitlines()]
-        assert queries[0] == ["search", "--limit", "1"]
-        print("Store installed binary: four authenticated tools; controlled catalog/launch, errors, denial, expiry, no local apt/dpkg, App dispatch or package transactions passed")
+        assert calls == [[["--wire=1", "__policy", "check", "proc.spawn", "--name", "yuos-store"], "worker-session"]]
+        print("Store installed binary: four authenticated tools, argument errors, expiry and permission denial passed")
     finally:
         if process is not None:
             process.terminate()

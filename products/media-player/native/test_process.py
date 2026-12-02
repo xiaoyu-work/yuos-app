@@ -1,4 +1,4 @@
-"""Installed Player, isolated authenticated MCP and a private broker/MPRIS fixture."""
+"""Installed Player and its MCP tools against a private session bus and MPRIS fixture."""
 
 import argparse
 import json
@@ -6,18 +6,15 @@ import os
 from pathlib import Path
 import selectors
 import shutil
-import socket
-import struct
 import subprocess
 import sys
-import threading
-import time
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 from stage import stage  # noqa: E402
 
 ACTIONS = {"play", "pause", "stop", "next", "previous", "toggle", "status"}
+PERMISSIONS = ("desktop.media.observe", "desktop.media.control")
 
 
 def line(process, timeout=15):
@@ -29,35 +26,15 @@ def line(process, timeout=15):
         return value
 
 
-def receive(stream, size):
-    data = bytearray()
-    while len(data) < size:
-        chunk = stream.recv(size - len(data))
-        if not chunk:
-            raise EOFError("short broker frame")
-        data.extend(chunk)
-    return bytes(data)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "build/native-target/debug/yuos-player")
     parser.add_argument("--source", type=Path, default=ROOT / "build/media-player-native")
     parser.add_argument("--fixture-binary", type=Path, default=ROOT / "build/native-target/debug/examples/media-player-mpris-fixture")
-    parser.add_argument("--yu-binary", "--yuos-binary", dest="yu_binary", type=Path)
     options = parser.parse_args()
     fixture = ROOT / "build/player-process-fixture"
     fixture.mkdir()
     processes = []
-    stopped = threading.Event()
-    listener = None
-    thread = None
-    failures = []
-    calls = []
-    permissions = {"observe", "control"}
-    delay = threading.Event()
-    arrived = threading.Event()
-    completed = threading.Event()
     try:
         installed = fixture / "installed"
         stage("media-player", installed)
@@ -98,156 +75,43 @@ def main():
         own_name = line(ui).strip()
         assert own_name == f"org.mpris.MediaPlayer2.com.yuos.Player.pid{ui.pid}"
 
-        listener = socket.socket(socket.AF_UNIX)
-        listener.bind(str(fixture / "broker.sock"))
-        listener.settimeout(0.2)
-
-        def serve():
-            while not stopped.is_set():
-                try:
-                    connection, _ = listener.accept()
-                except TimeoutError:
-                    continue
-                try:
-                    with connection:
-                        connection.settimeout(10)
-                        header = receive(connection, 10)
-                        assert header[:6] == b"CBK1\x01\x00"
-                        size, = struct.unpack(">I", header[6:])
-                        assert size < 8192
-                        request = json.loads(receive(connection, size))
-                        assert set(request) == {"v", "id", "command", "params"}
-                        assert request["v"] == 2
-                        assert request["command"] == "system.media-player.control"
-                        params = request["params"]
-                        assert set(params) == {"session", "action", "deadline_unix_ms"}
-                        assert params["session"] == "worker-session"
-                        action = params["action"]
-                        assert action in ACTIONS
-                        calls.append(params)
-                        arrived.set()
-                        while delay.is_set() and not stopped.is_set() and params["deadline_unix_ms"] > time.time() * 1000:
-                            time.sleep(0.01)
-                        permission = "observe" if action == "status" else "control"
-                        error = None
-                        result = None
-                        if permission not in permissions:
-                            error = f"{permission} permission denied"
-                        elif params["deadline_unix_ms"] <= time.time() * 1000:
-                            error = "Media Player deadline expired"
-                        elif ui.poll() is not None:
-                            error = "no native Media Player is running"
-                        else:
-                            response = subprocess.run(
-                                [str(fixture_binary), "--client", own_name, action], env=env,
-                                capture_output=True, text=True, timeout=8,
-                            )
-                            if response.returncode:
-                                error = response.stderr
-                            else:
-                                result = json.loads(response.stdout)
-                        body = {"v": 2, "id": request["id"], "ok": error is None}
-                        if error:
-                            body["error"] = {"code": "not_authorized", "message": error}
-                        else:
-                            body["result"] = result
-                        data = json.dumps(body).encode()
-                        connection.sendall(b"CBK1\x02\x00" + struct.pack(">I", len(data)) + data)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass  # A cancelled client is permitted to close its private call.
-                except Exception as error:
-                    failures.append(error)
-                    stopped.set()
-                finally:
-                    completed.set()
-
-        listener.listen(8)
-        thread = threading.Thread(target=serve)
-        thread.start()
-        cli = fixture / "yu"
-        cli.write_text(
+        broker = fixture / "yu"
+        broker.write_text(
             "#!/usr/bin/python3\n"
-            "import json,os,socket,struct,sys,pathlib\n"
-            "assert 'YUOS_KERNEL_BIN' not in os.environ\n"
-            "assert 'DBUS_SESSION_BUS_ADDRESS' not in os.environ\n"
-            "assert not pathlib.Path('/run/yuos/session-bus').exists()\n"
-            "assert not pathlib.Path('/run/user').exists()\n"
-            "args=sys.argv[1:];assert args[:2]==['--wire=1','__media-player']\n"
-            "assert len(args)==5 and args[3]=='--deadline'\n"
-            "request={'v':2,'id':'fixture-call','command':'system.media-player.control',"
-            "'params':{'session':os.environ['YUOS_SESSION'],'action':args[2],'deadline_unix_ms':int(args[4])}}\n"
-            "def read(s,n):\n"
-            " data=b''\n"
-            " while len(data)<n:\n"
-            "  chunk=s.recv(n-len(data));assert chunk;data+=chunk\n"
-            " return data\n"
-            "with socket.socket(socket.AF_UNIX) as s:\n"
-            " s.connect('/run/yuos/yuosd.sock');data=json.dumps(request).encode()\n"
-            " s.sendall(b'CBK1\\x01\\x00'+struct.pack('>I',len(data))+data)\n"
-            " header=read(s,10);assert header[:6]==b'CBK1\\x02\\x00'\n"
-            " result=json.loads(read(s,struct.unpack('>I',header[6:])[0]))\n"
-            "out={'wire_version':1,'ok':result['ok']}\n"
-            "if result['ok']:out['data']=result['result']\n"
-            "else:out.update(code='PERMISSION_DENIED',error=result['error']['message'])\n"
-            "print(json.dumps(out));sys.exit(0 if result['ok'] else 1)\n"
+            "import json,pathlib,sys\n"
+            "args=sys.argv[1:];assert args[1:3]==['__policy','check'] and args[4:]==['--name','yuos-player']\n"
+            f"allowed=(pathlib.Path({str(fixture)!r})/args[3]).exists()\n"
+            "print(json.dumps({'ok':True,'wire_version':1,'data':{'decision':'allow' if allowed else 'deny','verb':args[3]}}))\n"
         )
-        cli.chmod(0o755)
-        command = [
-            "bwrap", "--die-with-parent", "--unshare-all", "--clearenv",
-            "--ro-bind", "/usr/bin", "/usr/bin", "--ro-bind", "/usr/lib", "/usr/lib",
-            "--ro-bind", "/usr/share", "/usr/share", "--dir", "/usr/local/bin",
-            "--ro-bind", "/lib", "/lib",
-            "--ro-bind", "/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev",
-            "--tmpfs", "/run", "--tmpfs", "/work", "--dir", "/run/yuos",
-            "--ro-bind", str(options.yu_binary.resolve() if options.yu_binary else cli), "/usr/local/bin/yu",
-            "--ro-bind", str(binary), "/work/yuos-player",
-            "--ro-bind", str(installed / "usr/lib/yuos/apps/yuos-player/app.json"), "/work/app.json",
-            "--ro-bind", str(fixture / "broker.sock"), "/run/yuos/yuosd.sock",
-            "--chdir", "/work",
-        ]
-        for name, value in {
-            "YUOS_MCP_SERVER": "1", "YUOS_APP_ID": "yuos-player",
-            "YUOS_APP_MANIFEST": "/work/app.json", "YUOS_SESSION": "worker-session",
-            "YUOS_WORKER_SANDBOX": "1", "YUOS_RUNTIME_DIR": "/run/yuos",
-            "YUOS_DATA_DIR": "/work/data", "HOME": "/work",
-            "XDG_CONFIG_HOME": "/work/config", "XDG_CACHE_HOME": "/work/cache",
-            "TMPDIR": "/work", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
-        }.items():
-            command += ["--setenv", name, value]
-        process = subprocess.Popen([*command, "--", "/work/yuos-player"],
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, text=True)
+        broker.chmod(0o755)
+        for permission in PERMISSIONS:
+            (fixture / permission).touch()
+        mcp_env = {**env, "YUOS_MCP_SERVER": "1", "YUOS_APP_ID": "yuos-player", "YUOS_KERNEL_BIN": str(broker),
+                   "YUOS_APP_MANIFEST": str(installed / "usr/lib/yuos/apps/yuos-player/app.json")}
+        process = subprocess.Popen([str(binary)], env=mcp_env, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         processes.append(process)
         counter = 0
 
-        def send(method, params):
+        def request(method, params):
             nonlocal counter
             counter += 1
             process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": counter,
                                            "method": method, "params": params}) + "\n")
             process.stdin.flush()
-            return counter
-
-        def response(identifier):
             value = json.loads(line(process))
-            assert value["id"] == identifier, value
+            assert value["id"] == counter, value
             return value
 
-        def request(method, params):
-            return response(send(method, params))
-
-        def params(action, arguments=None, **context):
-            return {
+        def call(action, arguments=None, **context):
+            return request("tools/call", {
                 "name": f"player.{action}", "arguments": arguments or {},
                 "_meta": {"yuos.dev/call-context": {
                     "wire_version": 1, "call_id": f"fixture-{counter}", "trace_id": "fixture",
-                    "session_id": "metadata-does-not-select-broker-session", "task_id": "fixture-task",
+                    "session_id": "fixture-session", "task_id": "fixture-task",
                     "caller": {"kind": "system-agent", "id": "fixture", "owner_uid": 1000}, **context,
                 }},
-            }
-
-        def call(action, arguments=None, **context):
-            return request("tools/call", params(action, arguments, **context))
+            })
 
         def success(value):
             assert "error" not in value and not value["result"].get("isError"), value
@@ -265,10 +129,8 @@ def main():
         wrong = json.loads((installed / "usr/lib/yuos/apps/yuos-player/app.json").read_text())
         wrong["id"] = "wrong-identity"
         (fixture / "wrong.json").write_text(json.dumps(wrong))
-        wrong_identity = subprocess.run([
-            *command, "--ro-bind", str(fixture / "wrong.json"), "/work/wrong.json",
-            "--setenv", "YUOS_APP_MANIFEST", "/work/wrong.json", "--", "/work/yuos-player",
-        ], input="", capture_output=True, text=True, timeout=10)
+        wrong_identity = subprocess.run([str(binary)], env={**mcp_env, "YUOS_APP_MANIFEST": str(fixture / "wrong.json")},
+                                        input="", capture_output=True, text=True, timeout=10)
         assert wrong_identity.returncode != 0 and "yuos-player" in wrong_identity.stderr
         denied(request("tools/call", {"name": "player.status", "arguments": {}}))
         for action, arguments, context in [
@@ -277,7 +139,6 @@ def main():
             ("open", {}, {}), ("status", {}, {"deadline_unix_ms": 1}),
         ]:
             denied(call(action, arguments, **context))
-        assert calls == []
         status = success(call("status"))
         assert status == {
             "status": "Paused", "title": "Synthetic visible track 0", "artist": ["Synthetic artist"],
@@ -298,39 +159,16 @@ def main():
         ui.stdin.flush()
         assert line(ui).strip() == "updated"
         assert success(call("status"))["title"] == "Changed in native UI"
-        for permission, action in [("observe", "status"), ("control", "play")]:
-            permissions.remove(permission)
+        for permission, action in [("desktop.media.observe", "status"), ("desktop.media.control", "play")]:
+            (fixture / permission).unlink()
             denied(call(action))
-            permissions.add(permission)
-        delay.set()
-        arrived.clear()
-        completed.clear()
-        cancelled = send("tools/call", params("status"))
-        assert arrived.wait(5)
-        process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/cancelled",
-                                       "params": {"requestId": cancelled, "reason": "fixture cancellation"}}) + "\n")
-        process.stdin.flush()
-        # MCP cancellation deliberately suppresses its response. A subsequent
-        # request must be served promptly, not blocked by the cancelled CLI.
-        request("tools/list", {})
-        delay.clear()
-        assert completed.wait(5)
-        delay.set()
-        completed.clear()
-        timed_out = send("tools/call", params("status", deadline_unix_ms=int(time.time() * 1000) + 100))
-        denied(response(timed_out))
-        delay.clear()
-        assert completed.wait(5)
+            (fixture / permission).touch()
         ui.terminate()
         ui.wait(timeout=5)
         denied(call("play"))
         assert other.poll() is None, other.stderr.read()
-        assert all(value["session"] == "worker-session" for value in calls)
-        assert not failures, failures
-        print("Player installed resources, seven live MCP tools, separate grants, cancellation and no-bus sandbox passed")
+        print("Player installed resources, seven live MCP tools with separate grants over the session-bus MPRIS interface passed")
     finally:
-        delay.clear()
-        stopped.set()
         for process in reversed(processes):
             if process.poll() is None:
                 process.terminate()
@@ -339,10 +177,6 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
-        if thread:
-            thread.join(timeout=10)
-        if listener:
-            listener.close()
         shutil.rmtree(fixture)
 
 

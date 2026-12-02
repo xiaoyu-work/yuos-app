@@ -92,7 +92,7 @@ pub enum Message {
     /// Pan the displays view
     Pan(arrangement::Pan),
     /// Status of an applied display change.
-    RandrResult(Arc<std::io::Result<serde_json::Value>>),
+    RandrResult(Arc<std::io::Result<()>>),
     /// Set the refresh rate of a display.
     RefreshRate(usize),
     /// Set the VRR mode of a display.
@@ -106,7 +106,7 @@ pub enum Message {
     /// Refreshes display outputs.
     Update {
         /// Available outputs from cosmic-randr.
-        randr: Arc<Result<List, cosmic_randr_shell::Error>>,
+        randr: Arc<Result<List, String>>,
     },
     Surface(surface::Action),
 }
@@ -149,11 +149,11 @@ pub struct Page {
     last_pan: f32,
     /// The setting to revert to if the next dialog page is cancelled.
     dialog: Option<Randr>,
-    backup_token: Option<String>,
     /// the instant the setting was changed.
     dialog_countdown: usize,
     show_display_options: bool,
     adjusted_scale: u32,
+    error: Option<String>,
 }
 
 impl Default for Page {
@@ -173,10 +173,10 @@ impl Default for Page {
             display_arrangement_scrollable: widget::Id::unique(),
             last_pan: 0.5,
             dialog: None,
-            backup_token: None,
             dialog_countdown: 0,
             show_display_options: true,
             adjusted_scale: 0,
+            error: None,
         }
     }
 }
@@ -384,21 +384,9 @@ impl Page {
     pub fn update(&mut self, message: Message) -> Task<app::Message> {
         match message {
             Message::RandrResult(result) => {
-                let mut is_restore = false;
-                if let Ok(value) = result.as_ref() {
-                    is_restore = value["restored"].as_bool() == Some(true);
-                    if !is_restore && self.dialog.is_some() {
-                        self.backup_token = value["backup_token"]
-                            .as_str()
-                            .filter(|token| {
-                                token.len() == 32
-                                    && token.bytes().all(|byte| byte.is_ascii_hexdigit())
-                            })
-                            .map(str::to_owned);
-                    }
-                }
                 if let Some(Err(why)) = Arc::into_inner(result) {
-                    tracing::error!(why = why.to_string(), "cosmic-randr error");
+                    tracing::error!(why = why.to_string(), "hyprctl error");
+                    self.error = Some(why.to_string());
                     // Cancel the revert dialog if resolution or refresh rate did not change.
                     // RandR may revert those changes in certain circumstances so showing the
                     // dialog is superfluous and confusing.
@@ -428,7 +416,7 @@ impl Page {
                         }
                     }
                 }
-                if is_restore || (self.dialog.is_none() && self.randr_handle.is_none()) {
+                if self.dialog.is_none() && self.randr_handle.is_none() {
                     return page::Page::on_enter(self).map(app::Message::PageMessage);
                 }
             }
@@ -489,18 +477,6 @@ impl Page {
                     }
                     _ => {}
                 }
-                if let Some(token) = self.backup_token.take() {
-                    return cosmic::Task::future(async move {
-                        let result = yuos_settings_provider_client::call_async(
-                            "display",
-                            "restore",
-                            vec!["--token".into(), token, "--confirm".into()],
-                        )
-                        .await
-                        .map_err(std::io::Error::other);
-                        app::Message::from(Message::RandrResult(Arc::new(result)))
-                    });
-                }
                 if let (Some(revert_request), Some(output)) = (
                     revert,
                     self.list.outputs.get(self.active_display).cloned(),
@@ -512,7 +488,6 @@ impl Page {
 
             Message::DialogComplete => {
                 self.dialog = None;
-                self.backup_token = None;
                 self.dialog_countdown = 0;
             }
 
@@ -630,11 +605,13 @@ impl Page {
                 }
                 match Arc::into_inner(randr) {
                     Some(Ok(outputs)) => {
+                        self.error = None;
                         self.update_displays(outputs);
                     }
 
                     Some(Err(why)) => {
-                        tracing::error!(why = why.to_string(), "error fetching displays");
+                        tracing::error!(why, "error fetching displays");
+                        self.error = Some(why);
                     }
 
                     None => (),
@@ -719,7 +696,6 @@ impl Page {
             return Task::none();
         }
         self.dialog = Some(revert_request);
-        self.backup_token = None;
         self.dialog_countdown = 10;
         cosmic::task::future(async {
             tokio::time::sleep(time::Duration::from_secs(1)).await;
@@ -1080,103 +1056,53 @@ impl Page {
         }
 
         let name = &*output.name;
-        let mut options = vec!["--output".to_owned(), name.to_owned()];
-        let action;
+        let current = output.current.and_then(|id| self.list.modes.get(id));
+        let (mut width, mut height, mut refresh) =
+            current.map_or((0, 0, 0), |mode| (mode.size.0, mode.size.1, mode.refresh_rate));
+        let (mut x, mut y) = output.position;
+        let mut scale = output.scale;
+        let mut transform = output.transform.unwrap_or(Transform::Normal);
+        let mut extra = String::new();
 
         match request {
             Randr::Mirror(from_id) => {
                 let Some(from_output) = self.list.outputs.get(from_id) else {
                     return Task::none();
                 };
-
-                action = "mirror";
-                options.extend(["--from".into(), from_output.name.clone()]);
+                extra = format!(",mirror,{}", from_output.name);
             }
-
-            Randr::Position(x, y) => {
-                action = "position";
-                options.extend(["--x".into(), x.to_string(), "--y".into(), y.to_string()]);
-            }
-
-            Randr::RefreshRate(rate) => {
-                let Some(current) = output.current.and_then(|id| self.list.modes.get(id)) else {
-                    return Task::none();
-                };
-
-                action = "mode";
-                options.extend([
-                    "--refresh".into(),
-                    format!("{}.{:03}", rate / 1000, rate % 1000),
-                    "--width".into(),
-                    current.size.0.to_string(),
-                    "--height".into(),
-                    current.size.1.to_string(),
-                ]);
-            }
-
+            Randr::Position(new_x, new_y) => (x, y) = (new_x, new_y),
+            Randr::RefreshRate(rate) => refresh = rate,
             Randr::VariableRefreshRate(mode) => {
-                let Some(current) = output.current.and_then(|id| self.list.modes.get(id)) else {
-                    return Task::none();
+                let vrr = match mode {
+                    AdaptiveSyncState::Disabled => 0,
+                    AdaptiveSyncState::Always => 1,
+                    AdaptiveSyncState::Auto => 2,
                 };
-
-                action = "mode";
-                options.extend([
-                    "--adaptive-sync".into(),
-                    <&'static str>::from(mode).into(),
-                    "--width".into(),
-                    current.size.0.to_string(),
-                    "--height".into(),
-                    current.size.1.to_string(),
-                ]);
+                extra = format!(",vrr,{vrr}");
             }
-
-            Randr::Resolution(width, height) => {
-                action = "mode";
-                options.extend([
-                    "--width".into(),
-                    width.to_string(),
-                    "--height".into(),
-                    height.to_string(),
-                ]);
-            }
-
-            Randr::Scale(scale) => {
-                let Some(_current) = output.current.and_then(|id| self.list.modes.get(id)) else {
-                    return Task::none();
-                };
-
-                action = "scale";
-                options.extend([
-                    "--scale".into(),
-                    format!("{}.{:02}", scale / 100, scale % 100),
-                ]);
-            }
-
-            Randr::Toggle(enable) => {
-                action = if enable { "enable" } else { "disable" };
-            }
-
-            Randr::Transform(transform) => {
-                let Some(current) = output.current.and_then(|id| self.list.modes.get(id)) else {
-                    return Task::none();
-                };
-
-                action = "mode";
-                options.extend([
-                    "--transform".into(),
-                    transform.to_string(),
-                    "--width".into(),
-                    current.size.0.to_string(),
-                    "--height".into(),
-                    current.size.1.to_string(),
-                ]);
-            }
+            Randr::Resolution(new_width, new_height) => (width, height) = (new_width, new_height),
+            Randr::Scale(new_scale) => scale = f64::from(new_scale) / 100.0,
+            Randr::Toggle(_) => {}
+            Randr::Transform(new_transform) => transform = new_transform,
         }
 
+        let rule = if request == Randr::Toggle(false) {
+            format!("{name},disable")
+        } else {
+            let mode = if width == 0 {
+                "preferred".to_owned()
+            } else {
+                format!("{width}x{height}@{}.{:03}", refresh / 1000, refresh % 1000)
+            };
+            format!(
+                "{name},{mode},{x}x{y},{scale},transform,{}{extra}",
+                crate::display_settings::transform_to_hyprland(transform)
+            )
+        };
+
         tasks.push(cosmic::task::future(async move {
-            let result = yuos_settings_provider_client::call_async("display", action, options)
-                .await
-                .map_err(std::io::Error::other);
+            let result = crate::display_settings::apply_monitor_rule(rule).await;
             app::Message::from(Message::RandrResult(Arc::new(result)))
         }));
         Task::batch(tasks)
@@ -1246,6 +1172,14 @@ pub fn display_configuration() -> Section<crate::pages::Message> {
         .descriptions(descriptions)
         .view::<Page>(move |_binder, page, section| {
             let descriptions = &section.descriptions;
+
+            if page.list.outputs.is_empty()
+                && let Some(error) = page.error.as_deref()
+            {
+                return text::body(error)
+                    .apply(Element::from)
+                    .map(crate::pages::Message::Displays);
+            }
 
             let Some(&active_id) = page.display_tabs.active_data::<OutputKey>() else {
                 return widget::space().into();
@@ -1403,7 +1337,10 @@ pub fn display_configuration() -> Section<crate::pages::Message> {
                     }));
             }
 
-            content.apply(Element::from).map(pages::Message::Displays)
+            content
+                .push_maybe(page.error.as_deref().map(text::body))
+                .apply(Element::from)
+                .map(pages::Message::Displays)
         })
 }
 

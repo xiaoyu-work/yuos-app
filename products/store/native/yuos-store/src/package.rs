@@ -1,4 +1,5 @@
-//! Presentation/correlation only. Root owns consent, execution and completion.
+//! Yu App installs: presentation/correlation only. Yu OS owns consent,
+//! execution and completion of signed Yu App delivery.
 
 use std::{
     fs::{self, OpenOptions},
@@ -9,14 +10,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{Operation, OperationKind, backend::BackendName};
+use crate::Operation;
 
 const HISTORY_LIMIT: usize = 128;
 const INTENT_BYTES: u64 = 64 * 1024;
-pub const FLATPAK_UNAVAILABLE: &str =
-    "OS_PACKAGE_PROVIDER_UNSUPPORTED: Only exact Flatpak installs and updates from configured \
-     signed sources are supported here. Use the system administrator's Flatpak tools for \
-     source changes, local bundles and removals.";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -85,61 +82,25 @@ pub(crate) struct FlatpakTarget {
 }
 
 impl Intent {
+    /// Yu App installs use Yu OS's signed App delivery; other packages go
+    /// directly through PackageKit or Flatpak.
     pub fn for_operation(op: &Operation) -> io::Result<Self> {
-        if op.backend_name != BackendName::Packagekit && !op.backend_name.is_flatpak() {
-            return Err(io::Error::other("The OS Store supports Debian and Flatpak packages"));
-        }
-        if op.infos.iter().any(|info| !info.package_paths.is_empty()) {
-            return Err(io::Error::other(
-                "OS_PACKAGE_SOURCE_UNSUPPORTED: local package archives cannot use the retained \
-                 authenticated APT-channel service. Select a package from an OS-configured \
-                 authenticated repository; no install-files or PackageKit fallback was attempted.",
-            ));
-        }
-        let version = match op.infos.as_slice() {
-            [info] if info.source_id == super::yuos_apps::SOURCE_ID
-                && matches!(op.kind, OperationKind::Install | OperationKind::Update) =>
-            {
-                Some(info.releases.first().ok_or_else(|| io::Error::other(
-                    "The official App has no authenticated release version"))?.version.clone())
-            }
-            _ => None,
+        let [info] = op.infos.as_slice() else {
+            return Err(io::Error::other("Select one Yu App"));
         };
-        let flatpak = if op.backend_name.is_flatpak() {
-            let [info] = op.infos.as_slice() else {
-                return Err(io::Error::other("Select one exact Flatpak application"));
-            };
-            let [reference] = info.flatpak_refs.as_slice() else {
-                return Err(io::Error::other("The selected source does not provide one exact application ref"));
-            };
-            let (scope, remote) = if op.backend_name == BackendName::FlatpakUser {
-                ("user", info.source_id.as_str())
-            } else {
-                ("system", info.source_id.strip_suffix(" (system)").ok_or_else(|| io::Error::other("Missing system Flatpak remote"))?)
-            };
-            Some(FlatpakTarget { scope: scope.into(), remote: remote.into(), reference: reference.clone() })
-        } else { None };
-        let action = match op.kind {
-            OperationKind::Install if flatpak.is_some() => Action::FlatpakInstall,
-            OperationKind::Update if flatpak.is_some() => Action::FlatpakUpdate,
-            _ if flatpak.is_some() => return Err(io::Error::other(FLATPAK_UNAVAILABLE)),
-            OperationKind::Install | OperationKind::Update if version.is_some() => Action::InstallRelease,
-            OperationKind::Install => Action::Install,
-            OperationKind::Uninstall { purge_data: false } => Action::Remove,
-            OperationKind::Uninstall { purge_data: true } => Action::Purge,
-            OperationKind::Update => Action::Upgrade,
-            _ => return Err(io::Error::other("the Root APT service does not change sources")),
-        };
+        let release = info.releases.first().ok_or_else(|| {
+            io::Error::other("The official App has no authenticated release version")
+        })?;
         let mut bytes = [0; 16];
         fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-        let intent = Self {
+        Self {
             invocation_id: bytes.iter().map(|byte| format!("{byte:02x}")).collect(),
-            action,
-            packages: op.infos.iter().flat_map(|info| info.pkgnames.clone()).collect(),
-            version,
-            flatpak,
-        };
-        intent.canonical()
+            action: Action::InstallRelease,
+            packages: info.pkgnames.clone(),
+            version: Some(release.version.clone()),
+            flatpak: None,
+        }
+        .canonical()
     }
 
     pub(crate) fn canonical(mut self) -> io::Result<Self> {
@@ -406,12 +367,7 @@ pub fn submit(op: &Operation) -> io::Result<Tracked> {
     let intent = Intent::for_operation(op)?;
     // Persist only correlation/intent, never authority or a cached success.
     intent.save()?;
-    let mode = if intent.action == Action::InstallRelease {
-        Mode::Submit
-    } else {
-        Mode::Review
-    };
-    Ok(refresh(&intent, mode))
+    Ok(refresh(&intent, Mode::Submit))
 }
 
 pub fn refresh(intent: &Intent, mode: Mode) -> Tracked {

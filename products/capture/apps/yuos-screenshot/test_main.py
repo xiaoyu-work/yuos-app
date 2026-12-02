@@ -87,7 +87,6 @@ def test_native_build_keeps_the_original_portal_graph_and_only_rewrites_runtime(
     production = "\n".join(path.read_text() for path in (NATIVE / "src").glob("*.rs"))
     assert "yuos_sdk::fs::" not in production
     assert "yuos_sdk::exec::" not in production
-    assert 'yuos_sdk::capture::screenshot' in production
     package = json.loads((PRODUCT / "package.json").read_text())
     assert package["native_process_test"] == "native/test_process.py"
     assert package["native_examples"] == ["capture-portal-fixture"]

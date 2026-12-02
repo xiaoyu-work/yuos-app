@@ -290,7 +290,6 @@ pub enum Message {
     CategoryResults(&'static [Category], Vec<SearchResult>),
     CategoryIconsLoaded(&'static [Category], Vec<(usize, widget::icon::Handle)>),
     CheckUpdates,
-    SourcesRefreshed(Result<(), String>),
     YuOsCatalog(Result<yuos_apps::Catalog, String>),
     UpdateQueryFailed(BackendName, String),
     Config(Config),
@@ -321,6 +320,7 @@ pub enum Message {
     OpenDesktopId(String),
     Operation(OperationKind, BackendName, AppId, Arc<AppInfo>),
     PeriodicUpdateCheck,
+    PendingComplete(u64),
     PendingHandoff(u64, package::Tracked),
     PackageIntent(String, package::Mode),
     PackageIntentUpdated(package::Tracked),
@@ -482,7 +482,6 @@ pub struct App {
         HashMap<BackendName, (Arc<atomic::AtomicBool>, cosmic::iced::task::Handle)>,
     pub fetching_backends: bool,
     pub refreshing_sources: bool,
-    pub refresh_error: Option<String>,
     pub update_errors: BTreeMap<BackendName, String>,
     pub yuos_catalog: Option<Result<yuos_apps::Catalog, String>>,
     pub update_apps_in_progress: bool,
@@ -560,14 +559,14 @@ impl App {
     fn operation(&mut self, operation: Operation) {
         let id = self.pending_operation_id;
         self.pending_operation_id += 1;
-        if operation.backend_name == BackendName::Packagekit {
+        if operation.is_yuos_app() {
             let names: Vec<_> = operation.infos.iter().flat_map(|info| &info.pkgnames).collect();
             let conflict = self.root_operations.values().find(|request| {
                 !request.terminal()
                     && request.intent.packages.iter().any(|name| names.contains(&name))
             });
             let inflight = self.pending_operations.values().any(|(op, _)| {
-                op.backend_name == BackendName::Packagekit
+                op.is_yuos_app()
                     && op.infos.iter().flat_map(|info| &info.pkgnames)
                         .any(|name| names.contains(&name))
             });
@@ -2159,7 +2158,6 @@ impl Application for App {
             applet_placement_buttons,
             fetching_backends: false,
             refreshing_sources: false,
-            refresh_error: None,
             update_errors: BTreeMap::new(),
             yuos_catalog: None,
             update_apps_scheduled: false,
@@ -2785,6 +2783,11 @@ impl Application for App {
                         move |msg_tx: futures::channel::mpsc::Sender<Message>| async move {
                             let msg_tx = Arc::new(tokio::sync::Mutex::new(msg_tx));
                             let res = match backend_opt {
+                                _ if op.is_yuos_app() => tokio::task::spawn_blocking(move || {
+                                    package::submit(&op).map(Some).map_err(|error| error.to_string())
+                                })
+                                .await
+                                .unwrap(),
                                 Some(backend) => {
                                     let on_progress = {
                                         let msg_tx = msg_tx.clone();
@@ -2799,7 +2802,10 @@ impl Application for App {
                                         })
                                     };
                                     tokio::task::spawn_blocking(move || {
-                                        backend.operation(&op, on_progress).map_err(|error| error.to_string())
+                                        backend
+                                            .operation(&op, on_progress)
+                                            .map(|()| None)
+                                            .map_err(|error| error.to_string())
                                     })
                                     .await
                                     .unwrap()
@@ -2812,7 +2818,10 @@ impl Application for App {
                                     let _ = msg_tx
                                         .lock()
                                         .await
-                                        .send(Message::PendingHandoff(id, request))
+                                        .send(match request {
+                                            Some(request) => Message::PendingHandoff(id, request),
+                                            None => Message::PendingComplete(id),
+                                        })
                                         .await;
                                 }
                                 Err(err) => {

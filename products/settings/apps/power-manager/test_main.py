@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from test_support import authenticated_mcp_params, load_local_module
+from test_support import load_local_module
 
 
 main = load_local_module(
@@ -57,63 +57,3 @@ def test_manifest_and_discovery_keep_confirmation_and_separate_power_scope(mcp_a
         assert [
             (need["verb"], need["scope"]) for need in tool["needs"]
         ] == [("sys.power", {"kind": "wild"})]
-
-
-@pytest.mark.parametrize("action", ACTIONS)
-@pytest.mark.parametrize("confirm", [False, None, 0, 1, "true"])
-def test_power_requires_exact_confirm_before_policy(action, confirm):
-    with mock.patch.object(main.policy, "require") as require:
-        with pytest.raises(ValueError, match=f"{action} requires confirm=true"):
-            main.request_power(action, confirm)
-    require.assert_not_called()
-
-
-@pytest.mark.parametrize("transport", ["direct", "mcp"])
-@pytest.mark.parametrize("action", ["status", *ACTIONS])
-def test_all_routes_use_exact_power_scopes(mcp_app, transport, action):
-    completed = mock.Mock(
-        returncode=0,
-        stdout=json.dumps({"requested": True}),
-        stderr="",
-    )
-    with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-        main.policy, "require"
-    ) as require, mock.patch.object(main.subprocess, "run", return_value=completed) as run:
-        if transport == "direct":
-            result = main.status() if action == "status" else main.request_power(action, True)
-        else:
-            response = mcp_app._handle_request(
-                "tools/call",
-                authenticated_mcp_params({
-                    "name": f"power-manager.{action}",
-                    "arguments": {} if action == "status" else {"confirm": True},
-                }),
-                True,
-            )
-            result = response["structuredContent"]
-    if action == "status":
-        require.assert_called_once_with("sys.observe", name="power")
-    else:
-        require.assert_called_once_with("sys.power", wild=True)
-    run.assert_called_once()
-    expected = ["/usr/local/bin/yu", "__power", action]
-    if action != "status":
-        expected.append("--confirm")
-    assert run.call_args.args[0] == expected
-    assert run.call_args.kwargs["timeout"] == main.TIMEOUT_SECS
-    assert run.call_args.kwargs["stdin"] is main.subprocess.DEVNULL
-    assert result["requested"] is True
-
-
-def test_broker_error_raises():
-    completed = mock.Mock(
-        returncode=1,
-        stdout=json.dumps({"error": "reboot failed"}),
-        stderr="",
-    )
-    with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-        main.policy, "require"
-    ) as require, mock.patch.object(main.subprocess, "run", return_value=completed):
-        with pytest.raises(RuntimeError, match="reboot failed"):
-            main.request_power("reboot", True)
-    require.assert_called_once_with("sys.power", wild=True)

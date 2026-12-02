@@ -3,20 +3,18 @@
 | Path | Responsibility |
 | --- | --- |
 | `apps/yuos-notifications/app.json` | Two MCP tools, preserved identity/`ui.notify` grant and explicit durable-ID compatibility |
-| `apps/notify/` | Complete Python send/list facade, bounded validation, shared SDK client, separate grants and manifest-dispatch/history-preservation tests |
-| `test_notify_process.py` | Installed Python MCP in an empty-root/no-bus sandbox, actual SDK wire decoding, explicit errors and cancellation (canned responses only) |
+| `apps/notify/` | Python send/list App: `notify-send` to `org.freedesktop.Notifications`, sent history in its own data directory (`sent.jsonl`), separate grants |
 | `web/` | Shared English/Chinese layout for two separate authenticated Web entries: notify history/send and native post receipts/dismissal |
 | `native/yuos-notifications/src/app.rs` | Layer Shell banner layout, popup timers, configuration and presentation |
-| `native/yuos-notifications/src/mcp.rs` | Bounded post/close intent via the fixed installed SDK CLI; no session bus |
-| `native/yuos-notifications/src/subscriptions/` | Freedesktop server, sender-bound numeric handles and private human panel interaction |
-| `native/yuos-notifications/src/subscriptions/managed.rs` | Published-SDK GUI resource client, real UI acceptance, plain-text cards and exact presentation actions |
+| `native/yuos-notifications/src/mcp.rs` | `notify.post`/`notify.close` call `org.freedesktop.Notifications` Notify/CloseNotification on the session bus |
+| `native/yuos-notifications/src/subscriptions/` | Freedesktop server (owns `org.freedesktop.Notifications`), sender-bound numeric handles and panel interaction |
 | `native/yuos-notifications/cosmic-notifications-config/` | Private product preferences and existing storage schema |
 | `native/yuos-notifications/cosmic-notifications-util/` | Private notification, markup and image presentation implementation |
 | `native/yuos-notifications/src/presentation.rs` | App-owned adaptation to the OS-defined rendering/preferences contract |
 | `native/yuos-notifications/src/presentation/images.rs` | App-owned theme lookup, bounded raster/vector preparation and normalized pixels/masks |
-| `native/yuos-notifications/test/unit/` | Actual MCP validation, UI model/timers and sender ownership |
+| `native/yuos-notifications/test/unit/` | UI model/timers and sender ownership |
 | `native/yuos-notifications/examples/notification-presentation-fixture.rs` | Headless use of the real native subscription on an explicit private bus |
-| `native/test_process.py` | Original installer, isolated actual native MCP, typed wire intent, cancellation and explicit failures |
+| `native/test_process.py` | Original installer, actual native MCP against the presentation fixture on a private session bus |
 | `package.json` | Complete standalone workspace, separately built private packages and installed descriptor |
 
 The config/util libraries remain private App implementation; they are no
@@ -55,9 +53,9 @@ still follows the OS theme and inherited button/icon state at render time.
 
 The authoritative Notification Service, owner/App identity, consent, audit,
 SQLite history, retention, DND, channel preferences and delivery leases/retries
-remain in `yuos`. Its Root-held GUI resource is the single automatic desktop
-consumer; this product never claims that queue, reads the core database, or
-duplicates durable state. External freedesktop presentations remain untrusted
+remain in `yuos`. The native App, like upstream COSMIC Notifications, owns
+`org.freedesktop.Notifications` on the user's session bus and never reads the
+core database or duplicates durable state. External freedesktop presentations remain untrusted
 and do not gain authority from hints or display labels. The original preference
 schema remains private to App HOME; no owner configuration mount or implicit
 legacy import is introduced. Legacy `notify` JSON is explicitly preserved in place and
@@ -77,10 +75,10 @@ python3 tools/native_build.py notifications build
 python3 products/notifications/native/test_process.py
 ```
 
-The process fixture accepts `--binary`, `--source`, and `--yuos-binary` for
-immutable OS-composed source and the actual CLI. Without the last option it
-uses a fixture-only wire CLI and canned broker responses, not an OS provider
-copy. `--fixture-root` selects a fresh private directory under `build/` for
+The process fixture accepts `--binary`, `--source` and `--fixture-binary`
+(the `notification-presentation-fixture` example) for immutable OS-composed
+source. It runs the MCP against that fixture's `org.freedesktop.Notifications`
+server on a private `dbus-daemon`. `--fixture-root` selects a fresh private directory under `build/` for
 independent validation without reusing another process fixture.
 Real strict-worker/authority/SQLite/delivery/native-subscription acceptance
 is owned by the OS's
@@ -98,23 +96,9 @@ published platform 0.2.1, never a sibling OS source dependency or new pin.
 
 `native_payload` prepares the real `bin/yuos-notifications` as the signed
 primary/MCP entry with original licenses and all installer resources.
-The legacy primary command enters the common Host. GUI startup refuses an
-unmanaged invocation rather than opening an owner bus. The signed surface
-requests high-risk `ui.panel`, exact named
-`ipc.subscribe:notifications.presentation` for cross-source display and
-independent `ipc.invoke` for exact actions/private popup mute. Root binds the
-selected declaration to this live owner/App/session/process and keeps the
-desktop queue, DND, leases and checked cleanup. No App name grants these rights.
-Own-source `data.inbox.read` and MCP `ui.notify` remain independent and never
-inherit the display resource. The real original UI sends acceptance only after
-its notification update; delivery remains distinct from acknowledgement.
-Root notification body data stays literal in both the popup and panel
-projection. Panel icons preserve their artwork while downsampling to 64 pixels
-for the bounded broker packet; the popup uses its existing icon lookup.
-The OS shell descriptor never enters the App and supplies no raw bus or config.
-OS disposable native cases 42–43 cover actual signed popup pixels, descriptor
-preferences/dismissal, original pointer acknowledgement and checked retirement;
-physical-display and installed-image acceptance remain separate gates.
+The legacy primary command enters the common Host. Like upstream COSMIC
+Notifications, the GUI owns `org.freedesktop.Notifications` on the session bus,
+renders markup and shows non-default actions.
 See [native payloads](../../docs/native-payloads.md).
 
 Notifications has no CLI argument parser: ordinary argv, including `--gui`,

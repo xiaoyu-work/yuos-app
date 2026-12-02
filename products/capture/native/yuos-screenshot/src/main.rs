@@ -1,7 +1,8 @@
+use ashpd::desktop::screenshot::Screenshot;
 use clap::{ArgAction, Parser};
-use std::{fs, path::PathBuf};
+use std::{collections::HashMap, fs, path::PathBuf};
+use zbus::{Connection, proxy, zvariant::Value};
 
-mod gui;
 mod localize;
 mod mcp;
 
@@ -35,9 +36,23 @@ struct Args {
     /// The directory to save the screenshot to, if not performing an interactive screenshot
     #[clap(short, long)]
     save_dir: Option<PathBuf>,
-    /// Retired private provider mode; capture helpers belong to the OS.
-    #[clap(long, hide = true, conflicts_with = "save_dir")]
-    portal_capture_stdout: bool,
+}
+
+#[proxy(assume_defaults = true)]
+trait Notifications {
+    /// Call the org.freedesktop.Notifications.Notify D-Bus method
+    #[allow(clippy::too_many_arguments)]
+    fn notify(
+        &self,
+        app_name: &str,
+        replaces_id: u32,
+        app_icon: &str,
+        summary: &str,
+        body: &str,
+        actions: &[&str],
+        hints: HashMap<&str, &Value<'_>>,
+        expire_timeout: i32,
+    ) -> zbus::Result<u32>;
 }
 
 /// Options that drive a single screenshot capture, shared by CLI and
@@ -78,58 +93,108 @@ impl std::fmt::Display for CaptureError {
 }
 
 pub(crate) async fn capture(opts: CaptureOptions) -> Result<CaptureOutcome, CaptureError> {
-    if !opts.interactive {
-        if yuos_sdk::gui::is_gui_launch() {
-            return gui::save_capture(opts.save_dir, opts.modal).await;
-        }
-        let dir = opts
-            .save_dir
-            .or_else(dirs::picture_dir)
-            .ok_or_else(|| CaptureError::Io("failed to locate picture directory".into()))?;
-        if !dir.is_dir() {
-            return Err(CaptureError::Io(format!(
-                "screenshot destination is not an existing directory: {}",
-                dir.display()
-            )));
-        }
-        let dir = fs::canonicalize(dir).map_err(|e| CaptureError::Io(e.to_string()))?;
-        return noninteractive(dir, opts.modal, true).await;
+    if opts.interactive {
+        return portal(true, opts.modal).await;
     }
-    gui::capture(opts.modal).await
+    let dir = opts
+        .save_dir
+        .or_else(dirs::picture_dir)
+        .ok_or_else(|| CaptureError::Io("failed to locate picture directory".into()))?;
+    noninteractive(dir, opts.modal).await
 }
 
+/// Take a portal screenshot and move it into `dir`, as upstream does for
+/// non-interactive captures.
 pub(crate) async fn noninteractive(
     dir: PathBuf,
     modal: bool,
-    human_cli: bool,
 ) -> Result<CaptureOutcome, CaptureError> {
-    let dir = dir
-        .to_str()
-        .ok_or_else(|| CaptureError::Io("directory must be UTF-8".into()))?
-        .to_owned();
-    let result = tokio::task::spawn_blocking(move || {
-        if human_cli {
-            yuos_sdk::capture::screenshot_from_terminal(&dir, modal)
-        } else {
-            yuos_sdk::capture::screenshot(&dir, modal)
-        }
-    })
-    .await
-    .map_err(|e| CaptureError::Other(format!("capture service worker: {e}")))?
-    .map_err(|e| CaptureError::Other(format!("OS capture service: {e}")))?;
+    let outcome = portal(false, modal).await?;
+    if outcome.cancelled || outcome.path.is_empty() {
+        return Ok(outcome);
+    }
+    let name = jiff::Zoned::now()
+        .strftime("Screenshot_%Y-%m-%d_%H-%M-%S.png")
+        .to_string();
+    let path = dir.join(name);
+    if fs::rename(&outcome.path, &path).is_err() {
+        fs::copy(&outcome.path, &path)
+            .map_err(|e| CaptureError::Io(format!("failed to save {}: {e}", path.display())))?;
+        fs::remove_file(&outcome.path)
+            .map_err(|e| CaptureError::Io(format!("failed to remove {}: {e}", outcome.path)))?;
+    }
     Ok(CaptureOutcome {
-        path: result.path.unwrap_or_default(),
-        cancelled: result.cancelled,
+        path: path.to_string_lossy().into_owned(),
+        cancelled: false,
     })
 }
 
-async fn send_notification(path: &str) -> Result<(), CaptureError> {
+async fn portal(interactive: bool, modal: bool) -> Result<CaptureOutcome, CaptureError> {
+    let response = Screenshot::request()
+        .interactive(interactive)
+        .modal(modal)
+        .send()
+        .await
+        .map_err(|e| CaptureError::Portal(format!("failed to send screenshot request: {e}")))?
+        .response();
+
+    let response = match response {
+        Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Cancelled)) => {
+            return Ok(CaptureOutcome {
+                path: String::new(),
+                cancelled: true,
+            });
+        }
+        Err(err) => {
+            return Err(CaptureError::Portal(format!(
+                "error taking screenshot: {err}"
+            )));
+        }
+        Ok(response) => response,
+    };
+
+    let uri = response.uri();
+    let path = match uri.scheme() {
+        "file" => uri
+            .to_file_path()
+            .map_err(|_| CaptureError::Other(format!("unsupported response URI '{uri}'")))?
+            .to_string_lossy()
+            .into_owned(),
+        "clipboard" => String::new(),
+        scheme => {
+            return Err(CaptureError::Other(format!(
+                "unsupported scheme '{scheme}'"
+            )));
+        }
+    };
+
+    Ok(CaptureOutcome {
+        path,
+        cancelled: false,
+    })
+}
+
+async fn send_notification(path: &str) -> zbus::Result<()> {
+    let connection = Connection::session().await?;
     let message = if path.is_empty() {
         fl!("screenshot-saved-to-clipboard")
     } else {
         fl!("screenshot-saved-to")
     };
-    gui::notify(fl!("yuos-screenshot"), message, path.to_string()).await
+    NotificationsProxy::new(&connection)
+        .await?
+        .notify(
+            &fl!("yuos-screenshot"),
+            0,
+            "com.yuos.Screenshot",
+            &message,
+            path,
+            &[],
+            HashMap::from([("transient", &Value::Bool(true))]),
+            5000,
+        )
+        .await?;
+    Ok(())
 }
 
 //TODO: better error handling
@@ -151,11 +216,6 @@ async fn main() {
     ));
 
     crate::localize::localize();
-
-    if args.portal_capture_stdout {
-        eprintln!("private Capture pipe mode is OS-owned; use the authenticated capture service");
-        std::process::exit(1);
-    }
 
     let outcome = match capture(CaptureOptions {
         interactive: args.interactive,
@@ -190,7 +250,6 @@ async fn main() {
         std::process::exit(1);
     }
 }
-
 #[cfg(test)]
 mod tests {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/test/unit/main.rs"));

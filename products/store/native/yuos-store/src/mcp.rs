@@ -1,8 +1,8 @@
 //! MCP tool surface for `yuos-store`.
 //!
 //! Launched with `YUOS_MCP_SERVER=1`, the binary becomes a stdio MCP
-//! server instead of opening the store GUI. Queries use the controlled OS
-//! package reader under this App's authenticated observation grants.
+//! server instead of opening the store GUI. Queries read APT directly as the
+//! user through the compiled-in `pkg` backend (`apt-cache` / `dpkg-query`).
 //!
 //! The authoritative tool catalog and capability contract live in
 //! `apps/yuos-store/app.json`.
@@ -138,6 +138,8 @@ impl Tool for OpenTool {
             _ => return ToolResult::error("invalid package name"),
         };
         let res = tokio::task::spawn_blocking(move || {
+            yuos_sdk::policy::require("proc.spawn", yuos_sdk::policy::Scope::name("yuos-store"))
+                .map_err(std::io::Error::other)?;
             crate::product::open(name.as_deref())
         })
         .await;

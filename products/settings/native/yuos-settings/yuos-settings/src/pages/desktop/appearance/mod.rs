@@ -404,7 +404,7 @@ impl Page {
                 };
 
                 tasks.push(cosmic::task::future(async move {
-                    let res = crate::resource_files::read_text(&path).await;
+                    let res = tokio::fs::read_to_string(&path).await;
                     if let Some(b) = res.ok().and_then(|s| ron::de::from_str(&s).ok()) {
                         Message::ImportSuccess(Box::new(b))
                     } else {
@@ -432,7 +432,7 @@ impl Page {
                         return crate::app::Message::None;
                     };
 
-                    let write_result = crate::resource_files::write_text(&path, &builder).await;
+                    let write_result = tokio::fs::write(&path, &builder).await;
 
                     match write_result {
                         Ok(_) => Message::ExportSuccess,

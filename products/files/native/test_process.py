@@ -19,8 +19,10 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("files", installed, ["yuos-files"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/files-fixture"
+        stage("files", installed, ["yuos-files"])
+        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)
+        namespace = "/run/files-fixture"
         (fixture / "owner/.recoll/xapiandb").mkdir(parents=True)
         (fixture / "work").mkdir()
         (fixture / "work/a.txt").write_text("untrusted document")
@@ -36,8 +38,6 @@ def main():
             "if (root/'deny').exists():\n"
             " print(json.dumps({'wire_version':1,'ok':False,'error':{'code':'denied','message':'fixture denied'}}));sys.exit(1)\n"
             "if args[1]=='__policy': data={'decision':'allow','verb':args[3]}\n"
-            "elif args[1]=='__desktop':\n"
-            f" data={{'launched':True,'app_id':'com.yuos.Files','launcher':'/usr/bin/gtk4-launch','directory':{namespace + '/work'!r}}}\n"
             "elif args[1]=='ai':\n"
             " prompt=pathlib.Path(args[args.index('--prompt-file')+1]).read_text()\n"
             " with (root/'prompts').open('a') as f:f.write(prompt+'\\n')\n"
@@ -140,7 +140,6 @@ def main():
         assert success(call("list", {"path": namespace + "/work"}))["entries"]
         assert success(call("metadata", {"path": path}))["tags"] == ["fixture"]
         assert success(call("search", {"root": namespace + "/work", "query": "a.txt"}))["matches"]
-        assert success(call("reveal", {"path": path}))["opened"] == namespace + "/work"
         assert success(call("explain", {"path": path}))["text"] == "proposal"
         assert success(call("summarize", {"path": path}))["text"] == "proposal"
         assert success(call("find_similar", {"path": path}))["matches"][0]["snippet"] == "fixture match"

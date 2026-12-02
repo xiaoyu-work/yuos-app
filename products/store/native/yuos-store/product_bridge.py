@@ -1,8 +1,6 @@
-"""Private adapters over Store's compiled-in catalog and OS policy/snapshots."""
+"""Private adapters over Store's compiled-in package commands."""
 
-from yuos_sdk import policy, snapshot
-import shutil
-import stat
+from yuos_sdk import policy
 
 
 def dispatch(request):
@@ -13,21 +11,6 @@ def dispatch(request):
         return backend.cmd_list([])
     if operation == "show":
         return backend.cmd_show([args["name"]])
-    if operation == "remove_data":
-        if os.environ.get("YUOS_MCP_SERVER") == "1":
-            raise ValueError("human UI data deletion is unavailable in MCP")
-        path = args["path"]
-        if not isinstance(path, str) or not path or "\0" in path:
-            raise ValueError("invalid data path")
-        path = os.path.abspath(path)
-        policy.require("fs.delete", path=path)
-        metadata = os.lstat(path)
-        snapshot.snapshot(path, "rm", session_id=os.environ.get("YUOS_SESSION") or None)
-        if stat.S_ISDIR(metadata.st_mode):
-            shutil.rmtree(path)
-        else:
-            os.remove(path)
-        return {"removed": path}
     raise ValueError("unknown private Store operation")
 
 
@@ -36,6 +19,6 @@ try:
     print(json.dumps(result))
     if result.get("error"):
         raise SystemExit(1)
-except (policy.PolicyError, OSError, ValueError, TypeError, KeyError) as error:
+except (policy.PolicyError, OSError, RuntimeError, ValueError, TypeError, KeyError) as error:
     print(json.dumps({"error": str(error)}))
     raise SystemExit(1)

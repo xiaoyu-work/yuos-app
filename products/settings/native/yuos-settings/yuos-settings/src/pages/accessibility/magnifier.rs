@@ -347,9 +347,6 @@ impl Page {
             Message::Event(AccessibilityEvent::Magnifier(value)) => {
                 self.magnifier_state = value;
             }
-            Message::Event(AccessibilityEvent::Error(error)) => {
-                tracing::warn!(%error, "OS magnifier provider refused the request");
-            }
             Message::Event(
                 AccessibilityEvent::Bound(_) | AccessibilityEvent::ScreenFilter { .. },
             ) => {}

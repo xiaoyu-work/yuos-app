@@ -21,7 +21,6 @@ main = load_local_module(
 )
 DEFAULT_SEARCH_LIMIT = main.DEFAULT_SEARCH_LIMIT
 MAX_SEARCH_LIMIT = main.MAX_SEARCH_LIMIT
-_apt_install = main._apt_install
 _parse_search_args = main._parse_search_args
 _valid_package_name = main._valid_package_name
 cmd_need = main.cmd_need
@@ -32,9 +31,7 @@ run = main.run
 
 @contextmanager
 def _allow_policy():
-    with mock.patch.object(main.policy, "require", lambda *a, **kw: None), mock.patch.object(
-        main, "_yu_binary", return_value="/usr/local/bin/yu"
-    ):
+    with mock.patch.object(main.policy, "require", lambda *a, **kw: None):
         yield
 
 
@@ -102,69 +99,9 @@ class PackageInstallTests(unittest.TestCase):
         self.assertIn("error", result)
         require.assert_not_called()
 
-    def test_install_uses_hidden_yuosd_broker(self):
-        payload = json.dumps({"status": "accepted", "accepted": True, "request_id": "a" * 32})
-        with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-            main.subprocess,
-            "run",
-            return_value=_fake_completed(stdout=payload),
-        ) as runner:
-            installed, failed, errors, pending = _apt_install(["curl"])
-        self.assertEqual(installed, [])
-        self.assertEqual(failed, [])
-        self.assertEqual(errors, {})
-        argv = runner.call_args[0][0]
-        self.assertEqual(argv, [
-            "/usr/local/bin/yu", "__package", "--retained", "ensure-packages", "curl",
-        ])
-        self.assertEqual(pending[0]["request_id"], "a" * 32)
-        self.assertNotIn("after", pending[0])
-
-    def test_need_submits_one_batch_before_the_requesting_app_can_be_retired(self):
-        payload = json.dumps({"status": "accepted", "accepted": True, "request_id": "b" * 32})
-        with _allow_policy(), mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-            main.subprocess, "run", return_value=_fake_completed(stdout=payload)
-        ) as runner:
-            result = cmd_need(["curl", "git"])
-        runner.assert_called_once()
-        self.assertEqual(runner.call_args.args[0], [
-            "/usr/local/bin/yu", "__package", "--retained", "ensure-packages", "curl", "git"
-        ])
-        self.assertEqual(result["status"], "accepted")
-        self.assertEqual(result["preflight"], "retained")
-        self.assertEqual(result["installed"], [])
-        self.assertEqual(result["failed"], [])
-        self.assertEqual(result["transactions"][0]["packages"], ["curl", "git"])
-
-    def test_payload_result_without_a_root_handoff_is_not_success(self):
-        payload = json.dumps({"package": "curl", "after": {"installed": True}})
-        with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-            main.subprocess, "run", return_value=_fake_completed(stdout=payload)
-        ):
-            installed, failed, errors, pending = _apt_install(["curl"])
-        self.assertEqual(installed, [])
-        self.assertEqual(failed, ["curl"])
-        self.assertIn("handoff", errors["curl"])
-        self.assertEqual(pending, [])
-
-    def test_remove_uses_exact_package_scope(self):
-        payload = json.dumps({"status": "accepted", "accepted": True, "request_id": "c" * 32})
-        with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-            main.policy, "require"
-        ) as require, mock.patch.object(
-            main.subprocess, "run", return_value=_fake_completed(stdout=payload)
-        ):
-            result = main.run("remove", ["curl"])
-        require.assert_called_once_with("sys.package", name="curl")
-        self.assertEqual(result["status"], "accepted")
-        self.assertNotIn("changed", result)
-
     def test_update_requires_wild_package_permission(self):
-        payload = json.dumps({"action": "update-index"})
-        with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-            main.policy, "require"
-        ) as require, mock.patch.object(
-            main.subprocess, "run", return_value=_fake_completed(stdout=payload)
+        with mock.patch.object(main.policy, "require") as require, mock.patch.object(
+            main.subprocess, "run", return_value=_fake_completed()
         ):
             main.run("update", [])
         require.assert_called_once_with("sys.package", wild=True)
@@ -184,59 +121,6 @@ class CmdSearchTests(unittest.TestCase):
             result = cmd_search(["--limit", "5"])
         self.assertIn("error", result)
 
-    def test_returns_catalog_response_through_the_os_reader(self):
-        response = {
-            "query": "image", "count": 1,
-            "results": [{"name": "imagemagick", "summary": "Image tools"}],
-            "truncated": True, "hint": "Refine the query",
-        }
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value=response
-        ) as reader, mock.patch.object(main.subprocess, "run") as local:
-            result = cmd_search(["image"])
-        self.assertEqual(result, response)
-        self.assertEqual(reader.call_args.args, (
-            "/usr/local/bin/yu", ["__package_query", "search", "image", "25"], b"",
-        ))
-        local.assert_not_called()
-
-    def test_unavailable_runtime_has_no_local_apt_fallback(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            side_effect=main.kernel.KernelUnavailable("no package reader"),
-        ), mock.patch.object(main.subprocess, "run") as local:
-            result = cmd_search(["foo"])
-        self.assertEqual(result["results"], [])
-        self.assertIn("no package reader", result["error"])
-        local.assert_not_called()
-
-    def test_os_denial_is_preserved_and_does_not_run_apt(self):
-        denial = {"wire_version": 1, "ok": False, "code": "PERMISSION_DENIED", "error": "scope denied"}
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            side_effect=main.kernel.KernelDenied(denial),
-        ), mock.patch.object(main.subprocess, "run") as local:
-            result = cmd_search(["foo"])
-        self.assertEqual(result["results"], [])
-        self.assertEqual(result["denial"], denial)
-        local.assert_not_called()
-
-    def test_passes_one_canonical_query_and_bounded_limit(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value={"results": []}
-        ) as reader:
-            cmd_search(["pdf", "viewer", "--limit", "10"])
-        self.assertEqual(reader.call_args.args[1], ["__package_query", "search", "pdf viewer", "10"])
-
-    def test_option_like_query_is_data_not_apt_configuration(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value={"results": []}
-        ) as reader:
-            cmd_search(["--", "-oAPT::Update::Pre-Invoke=id"])
-        self.assertEqual(reader.call_args.args[1], [
-            "__package_query", "search", "-oAPT::Update::Pre-Invoke=id", "25",
-        ])
-
 
 # ---------------------------------------------------------------------------
 # cmd_show
@@ -247,62 +131,6 @@ class CmdShowTests(unittest.TestCase):
         result = cmd_show([])
         self.assertIn("error", result)
 
-    def test_returns_structured_metadata(self):
-        response = {
-            "name": "imagemagick", "found": True, "version": "8:6.9.11.60",
-            "section": "graphics", "homepage": "https://imagemagick.org/",
-            "installed_size": "100", "depends": "libc6, libmagickcore",
-            "summary": "image manipulation programs -- binaries",
-            "description": "ImageMagick is a collection of tools for creating images.",
-        }
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value=response
-        ) as reader:
-            result = cmd_show(["imagemagick"])
-        self.assertEqual(result, response)
-        self.assertEqual(reader.call_args.args[1], ["__package_query", "show", "imagemagick"])
-
-    def test_unknown_package_returns_not_found(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            return_value={"name": "nope", "found": False, "error": "no package found"},
-        ):
-            result = cmd_show(["nope"])
-        self.assertFalse(result["found"])
-        self.assertEqual(result["name"], "nope")
-        self.assertIn("no package", result["error"])
-
-    def test_os_reader_missing(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            side_effect=main.kernel.KernelUnavailable("no package reader"),
-        ):
-            result = cmd_show(["foo"])
-        self.assertFalse(result["found"])
-        self.assertIn("no package reader", result["error"])
-
-    def test_installed_snapshot_keeps_versions_and_does_not_parse_local_dpkg(self):
-        response = {"packages": ["fixture-one"], "versions": {"fixture-one": "2.0"}}
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value=response
-        ) as reader, mock.patch.object(main.subprocess, "run") as local:
-            self.assertEqual(main.cmd_list([]), response)
-        self.assertEqual(reader.call_args.args[1], ["__package_query", "installed"])
-        local.assert_not_called()
-        available = {
-            "name": "FixtureCommand", "available": True,
-            "type": "command", "details": "found at /usr/bin/FixtureCommand",
-        }
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary", return_value=available
-        ) as reader, mock.patch.object(main.subprocess, "run") as local, mock.patch.object(
-            main.shutil, "which"
-        ) as lookup:
-            self.assertEqual(main.cmd_has(["FixtureCommand"]), available)
-        self.assertEqual(reader.call_args.args[1], ["__package_query", "available", "FixtureCommand"])
-        local.assert_not_called()
-        lookup.assert_not_called()
-
 
 # ---------------------------------------------------------------------------
 # run() dispatcher
@@ -312,24 +140,6 @@ class RunDispatcherTests(unittest.TestCase):
     def test_unknown_command(self):
         result = run("flarp", [])
         self.assertIn("error", result)
-
-    def test_search_dispatch(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            return_value={"count": 1, "results": [{"name": "abc", "summary": "a thing"}]},
-        ):
-            result = run("search", ["abc"])
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["results"][0]["name"], "abc")
-
-    def test_show_dispatch(self):
-        with _allow_policy(), mock.patch.object(
-            main.kernel, "call_json_with_stdin_binary",
-            return_value={"name": "abc", "found": True, "version": "1", "summary": "thing"},
-        ):
-            result = run("show", ["abc"])
-        self.assertTrue(result["found"])
-        self.assertEqual(result["name"], "abc")
 
 
 @pytest.mark.parametrize(("command", "arguments", "handler", "positionals"), [

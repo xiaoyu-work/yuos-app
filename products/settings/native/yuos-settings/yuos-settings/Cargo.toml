@@ -33,7 +33,6 @@ cosmic-randr-shell.workspace = true
 cosmic-randr = { workspace = true, optional = true }
 cosmic-settings-config = { git = "https://github.com/pop-os/cosmic-settings-daemon", optional = true }
 yuos-settings-page = { path = "../page" }
-yuos-settings-provider-client = { path = "../crates/provider-client" }
 yuos-settings-accessibility-subscription = { path = "../subscriptions/accessibility", optional = true }
 yuos-settings-a11y-manager-subscription = { path = "../subscriptions/a11y-manager", optional = true }
 yuos-settings-airplane-mode-subscription = { path = "../subscriptions/airplane-mode", optional = true }
@@ -62,7 +61,6 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 indexmap = "2.13.0"
 itertools = "0.14.0"
-kdl = "=6.5.0"
 itoa = "1.0.17"
 libcosmic.workspace = true
 iced_winit.workspace = true
@@ -169,6 +167,8 @@ page-input = [
     "cosmic-comp-config",
     "gettext",
     "dep:cosmic-settings-config",
+    "dep:locale1",
+    "dep:zbus",
     "dep:udev",
     "dep:xkeysym",
     "wayland",

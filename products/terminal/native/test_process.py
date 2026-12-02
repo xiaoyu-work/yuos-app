@@ -19,8 +19,10 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("terminal", installed, ["yuos-term"])        python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/terminal-fixture"
+        stage("terminal", installed, ["yuos-term"])
+        python = installed / "usr/lib/yuos/python"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)
+        namespace = "/run/terminal-fixture"
         (fixture / "owner").mkdir()
         (fixture / "work").mkdir()
         broker = fixture / "yu"
@@ -33,9 +35,7 @@ def main():
             "if (root/'deny').exists():\n"
             " print(json.dumps({'wire_version':1,'ok':False,'error':{'code':'denied','message':'fixture denied'}}));sys.exit(1)\n"
             "if args[1]=='__policy':data={'decision':'allow','verb':args[3]}\n"
-            "elif args[1]=='__desktop':data={'launched':True,'app_id':'com.yuos.Term','launcher':'/usr/bin/yuos-term'}\n"
             "else:raise SystemExit(99)\n"
-            "if (root/'wrong-target').exists():data['app_id']='com.yuos.Edit'\n"
             "print(json.dumps({'wire_version':1,'ok':True,'data':data}))\n"
         )
         broker.chmod(0o755)
@@ -140,31 +140,26 @@ def main():
         assert success(call("which", {"program": "fixture-missing"})) == {
             "program": "fixture-missing", "path": None, "found": False,
         }
-        assert success(call("open", {}))["opened"]
-        assert success(call("open", {"cwd": namespace + "/work/a #é"}))["opened"]
         before = (fixture / "calls").read_bytes()
         for name, args, context in [
             ("run", {"command": ""}, {}), ("run", {"command": "fixture-command", "arguments": [1]}, {}),
             ("which", {"program": ""}, {}), ("open", {"cwd": 42}, {}),
-            ("open", {"cwd": "relative"}, {}), ("run", {"command": "fixture-command"}, {"deadline_unix_ms": 1}),
+            ("run", {"command": "fixture-command"}, {"deadline_unix_ms": 1}),
         ]:
             response = call(name, args, **context)
             assert "error" in response or response["result"].get("isError"), response
         assert (fixture / "calls").read_bytes() == before
         (fixture / "deny").touch()
         for name, arguments in [
-            ("run", {"command": "fixture-command"}), ("which", {"program": "fixture-command"}), ("open", {}),
+            ("run", {"command": "fixture-command"}), ("which", {"program": "fixture-command"}),
         ]:
             assert call(name, arguments)["result"]["isError"]
         (fixture / "deny").unlink()
-        (fixture / "wrong-target").touch()
-        assert call("open", {})["result"]["isError"]
         calls = [json.loads(line) for line in (fixture / "calls").read_text().splitlines()]
         assert all("app" not in args and session == "worker-session" for args, session in calls)
-        assert any("file:///run/terminal-fixture/work/a%20%23%C3%A9" in args for args, _ in calls)
         assert any(args[1:] == ["__policy", "check", "proc.spawn", "--name", "fixture-command"] for args, _ in calls)
         assert not (fixture / "data/proc").exists()
-        print("Terminal binary: three authenticated tools, command/PATH/launch success, timeout, denial, expiry, no App intercall or session substitution passed")
+        print("Terminal binary: three authenticated tools, command/PATH success, timeout, denial, expiry, no App intercall or session substitution passed")
     finally:
         if process is not None:
             process.terminate()

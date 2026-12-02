@@ -89,7 +89,7 @@ impl Model {
         &mut self,
         path: OwnedObjectPath,
         update: Vec<AdapterUpdate>,
-        connection: Connection,
+        connection: zbus::Connection,
     ) -> Option<impl Future<Output = Event> + Send + 'static> {
         if let Some(existing) = self.adapters.get_mut(&path) {
             tracing::debug!("Adapter {} updated: {update:#?}", existing.address);
@@ -147,10 +147,11 @@ impl Model {
     }
 }
 
+#[derive(Default)]
 pub struct Page {
     model: Model,
 
-    connection: Option<Connection>,
+    connection: Option<zbus::Connection>,
     dialog: Option<Dialog>,
     heading: String,
 
@@ -160,21 +161,6 @@ pub struct Page {
     service_is_active: bool,
 
     subscription: Option<tokio::sync::oneshot::Sender<()>>,
-}
-
-impl Default for Page {
-    fn default() -> Self {
-        Self {
-            model: Model::default(),
-            connection: None,
-            dialog: None,
-            heading: String::new(),
-            bluez_service_unknown: false,
-            service_is_enabled: true,
-            service_is_active: true,
-            subscription: None,
-        }
-    }
 }
 
 impl page::Page<crate::pages::Message> for Page {
@@ -197,11 +183,9 @@ impl page::Page<crate::pages::Message> for Page {
     }
 
     fn on_enter(&mut self) -> cosmic::Task<crate::pages::Message> {
-        self.service_is_enabled = true;
-        self.service_is_active = true;
-        self.bluez_service_unknown = false;
+        // TODO start stream for new device
         cosmic::task::future(async move {
-            match yuos_settings_bluetooth_subscription::connect().await {
+            match zbus::Connection::system().await {
                 Ok(connection) => Message::DBusConnect(connection),
                 Err(why) => Message::DBusConnectFailed(why),
             }
@@ -280,7 +264,7 @@ impl page::Page<crate::pages::Message> for Page {
 pub enum Message {
     BluetoothEvent(Event),
     ConnectDevice(OwnedObjectPath),
-    DBusConnect(Connection),
+    DBusConnect(zbus::Connection),
     DBusConnectFailed(zbus::Error),
     DisconnectDevice(OwnedObjectPath),
     ForgetDevice(OwnedObjectPath),
@@ -342,6 +326,8 @@ impl Page {
 
                 Event::NameHasNoOwner => {
                     self.connection = None;
+                    self.service_is_active = false;
+                    self.service_is_enabled = false;
                     if let Some(abort_handle) = self.subscription.take() {
                         _ = abort_handle.send(());
                     }
@@ -509,11 +495,6 @@ impl Page {
             }
 
             Message::SetActive(active) => {
-                self.model.active = if active {
-                    Active::Enabled
-                } else {
-                    Active::Disabled
-                };
                 if let Some(connection) = self.connection.clone() {
                     if let Some((path, adapter)) = self.model.get_selected_adapter_mut() {
                         adapter.enabled = if active {
@@ -536,58 +517,35 @@ impl Page {
                         })
                         .chain(Task::done(Message::UpdateStatus.into()));
                     }
-                    if !self.model.adapters.is_empty() {
-                        let tasks: Vec<Task<Message>> = self
-                            .model
-                            .adapters
-                            .iter_mut()
-                            .map(|(path, adapter)| {
-                                adapter.enabled = if active {
-                                    Active::Enabling
+                    let tasks: Vec<Task<Message>> = self
+                        .model
+                        .adapters
+                        .iter_mut()
+                        .map(|(path, adapter)| {
+                            adapter.enabled = if active {
+                                Active::Enabling
+                            } else {
+                                Active::Disabling
+                            };
+                            cosmic::task::future(change_adapter_status(
+                                connection.clone(),
+                                path.clone(),
+                                active,
+                            ))
+                            .then(|event| {
+                                if matches!(event, Event::Ok) {
+                                    Task::none()
                                 } else {
-                                    Active::Disabling
-                                };
-                                cosmic::task::future(change_adapter_status(
-                                    connection.clone(),
-                                    path.clone(),
-                                    active,
-                                ))
-                                .then(|event| {
-                                    if matches!(event, Event::Ok) {
-                                        Task::none()
-                                    } else {
-                                        Task::done(event.into())
-                                    }
-                                })
+                                    Task::done(event.into())
+                                }
                             })
-                            .collect();
+                        })
+                        .collect();
 
-                        return cosmic::task::batch(tasks)
-                            .chain(Task::done(Message::UpdateStatus.into()));
-                    }
+                    return cosmic::task::batch(tasks)
+                        .chain(Task::done(Message::UpdateStatus.into()));
                 }
-                return cosmic::task::future(async move {
-                    if active {
-                        systemd::enable_bluetooth().await;
-                        let _ = yuos_settings_provider_client::call_async(
-                            "bluetooth",
-                            "power",
-                            vec!["--state".into(), "on".into()],
-                        )
-                        .await;
-                    } else {
-                        let _ = yuos_settings_provider_client::call_async(
-                            "bluetooth",
-                            "power",
-                            vec!["--state".into(), "off".into()],
-                        )
-                        .await;
-                    }
-                    match yuos_settings_bluetooth_subscription::connect().await {
-                        Ok(connection) => Message::DBusConnect(connection),
-                        Err(why) => Message::DBusConnectFailed(why),
-                    }
-                });
+                tracing::warn!("No DBus connection ready");
             }
 
             Message::UpdateStatus => {
@@ -595,8 +553,8 @@ impl Page {
             }
 
             Message::DBusConnect(connection) => {
-                self.service_is_active = true;
-                self.service_is_enabled = true;
+                self.service_is_active = systemd::is_bluetooth_active();
+                self.service_is_enabled = systemd::is_bluetooth_enabled();
                 self.connection = Some(connection.clone());
 
                 let get_adapters_fut = get_adapters(connection.clone());
@@ -732,7 +690,7 @@ impl Page {
                     systemd::activate_bluetooth().await;
                     tokio::time::sleep(Duration::from_secs(3)).await;
 
-                    match yuos_settings_bluetooth_subscription::connect().await {
+                    match zbus::Connection::system().await {
                         Ok(connection) => Message::DBusConnect(connection),
                         Err(why) => Message::DBusConnectFailed(why),
                     }
@@ -744,7 +702,7 @@ impl Page {
                     systemd::enable_bluetooth().await;
                     tokio::time::sleep(Duration::from_secs(3)).await;
 
-                    match yuos_settings_bluetooth_subscription::connect().await {
+                    match zbus::Connection::system().await {
                         Ok(connection) => Message::DBusConnect(connection),
                         Err(why) => Message::DBusConnectFailed(why),
                     }
@@ -754,8 +712,8 @@ impl Page {
             Message::DBusConnectFailed(why) => {
                 tracing::error!("dbus connection failed. {why:?}");
                 self.connection = None;
-                self.service_is_active = true;
-                self.service_is_enabled = true;
+                self.service_is_active = false;
+                self.service_is_enabled = false;
                 if let Some(abort_handle) = self.subscription.take() {
                     _ = abort_handle.send(());
                 }
@@ -776,13 +734,41 @@ fn status() -> Section<crate::pages::Message> {
         .view::<Page>(move |_binder, page, section| {
             let descriptions = &section.descriptions;
 
+            fn bluetooth_service_issue<'a>(
+                description: String,
+                label: String,
+                message: Message,
+            ) -> Element<'a, crate::pages::Message> {
+                widget::settings::item::builder(description)
+                    .control(widget::button::suggested(label).on_press(message.into()))
+                    .apply(|control| Element::from(crate::widget::yuos_section().add(control)))
+            }
+
+            if page.bluez_service_unknown {
+                let control = crate::widget::text::body(fl!("bluetooth", "unknown"));
+
+                return Element::from(crate::widget::yuos_section().add(control));
+            } else if !page.service_is_enabled {
+                return bluetooth_service_issue(
+                    fl!("bluetooth", "disabled"),
+                    fl!("enable"),
+                    Message::ServiceEnable,
+                );
+            } else if !page.service_is_active {
+                return bluetooth_service_issue(
+                    fl!("bluetooth", "inactive"),
+                    fl!("activate"),
+                    Message::ServiceEnable,
+                );
+            }
+
             let status = page
                 .model
                 .get_selected_adapter()
                 .map_or(page.model.active, |(_, adapter)| adapter.enabled);
 
             let mut bluetooth_toggle = settings::item::builder(&descriptions[bluetooth]);
-            if !page.heading.is_empty() && matches!(status, Active::Enabling | Active::Enabled) {
+            if matches!(status, Active::Enabling | Active::Enabled) {
                 bluetooth_toggle = bluetooth_toggle.description(&page.heading);
             }
 
@@ -1026,29 +1012,33 @@ fn multiple_adapter() -> Section<crate::pages::Message> {
 impl page::AutoBind<crate::pages::Message> for Page {}
 
 mod systemd {
-    pub async fn activate_bluetooth() {
-        let _ = yuos_settings_provider_client::call_async(
-            "systemd",
-            "start",
-            vec!["bluetooth.service".into()],
-        )
-        .await;
+    use futures::FutureExt;
+
+    pub fn activate_bluetooth() -> impl Future<Output = ()> + Send {
+        tokio::process::Command::new("systemctl")
+            .args(["start", "bluetooth"])
+            .status()
+            .map(|_| ())
     }
 
-    pub async fn enable_bluetooth() {
-        let _ = yuos_settings_provider_client::call_async(
-            "systemd",
-            "enable",
-            vec!["bluetooth.service".into()],
-        )
-        .await;
+    pub fn enable_bluetooth() -> impl Future<Output = ()> + Send {
+        tokio::process::Command::new("systemctl")
+            .args(["enable", "--now", "bluetooth"])
+            .status()
+            .map(|_| ())
     }
 
     pub fn is_bluetooth_enabled() -> bool {
-        true
+        std::process::Command::new("systemctl")
+            .args(["is-enabled", "bluetooth"])
+            .status()
+            .is_ok_and(|status| status.success())
     }
 
     pub fn is_bluetooth_active() -> bool {
-        true
+        std::process::Command::new("systemctl")
+            .args(["is-active", "bluetooth"])
+            .status()
+            .is_ok_and(|status| status.success())
     }
 }

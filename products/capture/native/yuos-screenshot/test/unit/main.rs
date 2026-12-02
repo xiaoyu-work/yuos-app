@@ -4,7 +4,6 @@ use super::*;
 fn native_cli_preserves_original_interactive_modal_and_notification_defaults() {
     let args = Args::try_parse_from(["yuos-screenshot"]).unwrap();
     assert!(args.interactive && args.modal && args.notify);
-    assert!(!args.portal_capture_stdout);
     assert_eq!(args.save_dir, None);
     let args = Args::try_parse_from([
         "yuos-screenshot",
@@ -17,15 +16,6 @@ fn native_cli_preserves_original_interactive_modal_and_notification_defaults() {
     .unwrap();
     assert!(!args.interactive && !args.modal && !args.notify);
     assert_eq!(args.save_dir, Some(PathBuf::from("shots")));
-    assert!(
-        Args::try_parse_from([
-            "yuos-screenshot",
-            "--portal-capture-stdout",
-            "--save-dir",
-            "/work"
-        ])
-        .is_err()
-    );
 }
 
 fn launch_args(argv: &[&str], gui: bool) -> Result<Args, clap::Error> {
@@ -43,7 +33,6 @@ fn native_gui_argv_preserves_capture_options_and_values() {
         vec!["--interactive=false", "--modal=false", "--notify=false"],
         vec!["--save-dir", "shots with spaces"],
         vec!["--save-dir=--gui", "--notify=false"],
-        vec!["--portal-capture-stdout", "--modal=false"],
     ] {
         let mut direct = vec!["yuos-screenshot"];
         direct.extend_from_slice(&arguments);
@@ -66,7 +55,6 @@ fn native_gui_argv_retains_clap_help_version_and_valid_errors() {
         vec!["--save-dir", "--gui"],
         vec!["--", "--gui"],
         vec!["--interactive", "false"],
-        vec!["--portal-capture-stdout", "--save-dir", "shots"],
     ] {
         let mut direct = vec!["yuos-screenshot"];
         direct.extend_from_slice(&arguments);

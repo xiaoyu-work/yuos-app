@@ -127,7 +127,7 @@ impl Backend for Pkgar {
         &self,
         _op: &Operation,
         _f: Box<dyn FnMut(f32) + 'static>,
-    ) -> Result<crate::package::Tracked, Box<dyn Error>> {
+    ) -> Result<(), Box<dyn Error>> {
         Err("Pkgar::operation not implemented".into())
     }
 }

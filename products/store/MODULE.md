@@ -7,39 +7,33 @@ translations, assets, original Cargo graph and `flathub-stats` workspace member.
 | Path | Responsibility |
 | --- | --- |
 | `apps/pkg/app.json` | CLI/MCP arguments and existing package/observation capabilities |
-| `apps/pkg/main.py` | Controlled OS catalog/details/inventory/availability reads and retained `yu __package` mutation/ensure requests |
+| `apps/pkg/main.py` | `apt-cache`/`dpkg-query` reads as the user; PackageKit (`pkcon`) install/remove/upgrade/refresh; `pkexec` purge/hold |
 | `apps/pkg/server.py` | Runtime adapter from manifest operations to SDK MCP |
-| `apps/pkg/test_main.py` | Catalog client validation, scoped broker requests and all MCP operation routes |
+| `apps/pkg/test_main.py` | Search arguments, package-name validation and all MCP operation routes |
 | `package.json` | Product-owned staging and test inputs |
 | `apps/yuos-store/app.json` | Unchanged four-tool native descriptor and independent grants |
-| `native/yuos-store/src/mcp.rs` | Three catalog queries and fixed Store activation |
+| `native/yuos-store/src/mcp.rs` | Three package queries (via the embedded `pkg` backend) and Store activation via `gtk4-launch` |
 | `native/yuos-store/src/argparse.rs`, `native/yuos-store/test/unit/argparse.rs` | Native search/helper arguments, bounded Host GUI selector adaptation and parser regressions |
-| `native/yuos-store/src/product.rs`, `product_bridge.py` | Controlled OS catalog reads; embedded human filesystem/snapshot and fixed desktop adapters |
+| `native/yuos-store/src/product.rs`, `product_bridge.py` | Embedded `pkg` search/show/list (APT read directly as the user), Yu App catalog query and desktop-entry activation |
 | `native/yuos-store/src/yuos_apps.rs` | Yu Apps navigation, official release versions and exact install/update actions |
-| `native/yuos-store/src/package.rs`, `backend/{packagekit,flatpak}.rs` | Exact Debian and Flatpak intents, retained Root handoff, status and read-only recovery; controlled catalog, inventory and update queries |
+| `native/yuos-store/src/backend/{packagekit,flatpak}.rs` | Upstream COSMIC Store backends: PackageKit D-Bus and libflatpak, run as the user |
+| `native/yuos-store/src/package.rs` | Yu App install/update handoff to Yu OS, status and read-only recovery |
 | `native/test_process.py` | Real binary/resource installation and authenticated synthetic stdio fixture |
 
-Preserve the installed `pkg` identity and existing permissions. The OS package
-provider now accepts any client with the existing Critical `sys.package` scope
-and matching authenticated owner/session; it does not require a `pkg` name.
-It still serializes transactions and records mutation/rollback state. Package
-effects are system-wide, and this grants neither native Store nor any other
-App new default authority. No installed package database, apt configuration or
-OS provider code moves into this repository. Product code never invokes another
-App, and the GUI must not gain authority by forwarding through `pkg`.
+Preserve the installed `pkg` identity and existing permissions. `pkg` runs as
+the logged-in user: search/show/list/has read `apt-cache`, `dpkg-query` and
+`PATH` directly; need/remove/upgrade/install-version/update/upgrade-all call
+PackageKit through `pkcon` (polkit `org.freedesktop.packagekit.package-install`,
+`package-remove`, `system-update`, `system-sources-refresh`). PackageKit has no
+purge or hold transaction, so purge/hold/unhold run `pkexec apt-get purge` /
+`pkexec apt-mark` (polkit `org.freedesktop.policykit.exec`). Tool errors are
+returned unchanged. Product code never invokes another App, and the GUI must
+not gain authority by forwarding through `pkg`.
 
-Payload mutations now require the retained Root handoff contract. `accepted`
+Native Store Yu App installs use the retained Root handoff contract. `accepted`
 means only that Root saved the request, not that any package was installed,
 removed or restored. Root may retire affected Apps, including this caller.
-`need` submits one bounded `ensure-packages` intent (at most 128). After accepting
-the exact package authority once, Root determines missing targets under the same
-installed-state digest as its concrete APT plan. Already-installed targets are
-not explicit install/upgrade targets. The immediate result marks
-`preflight: retained`; its empty installed/already-present arrays are not a
-completed inventory. Even an all-present request first returns an accepted
-receipt; the Root plan/status records already-present and missing targets.
-The App never waits for its own retirement or reports pending packages as
-installed. Root derives a payload/dependency impact closure rather than stopping
+Root derives a payload/dependency impact closure rather than stopping
 every installed App by default. If helper, trigger or shared-runtime effects
 cannot be bounded, the existing protected OS review channel must separately
 confirm the all-App stop for the exact plan and impact before any such stop.
@@ -59,53 +53,24 @@ python3 tools/native_build.py store build
 python3 products/store/native/test_process.py
 ```
 
-Tests mock package queries and mutations; they do not install or remove software.
-The three `pkg` catalog operations use the same OS reader through the published
-Python SDK kernel transport. Their existing permission checks and result fields
-remain; the App no longer parses or directly opens APT/dpkg catalog state.
-The shared Web inventory copy describes the new installed-state snapshot rather
-than treating dpkg selections as installation proof. Named availability also
-uses the exact existing `sys.observe` scope through the OS reader. Root checks
-real installed state first, then executable presence as the authenticated owner
-against a fixed system PATH. The App receives the same package/command/not-found
-result without raw package state, a caller PATH
-or execution of the named command. A query failure is explicit, never a local
-fallback.
-`need` performs no local package preflight and does not request observation
-permission as a substitute for its exact Critical mutation authorization.
-Older runtimes reject its closed ensure action; there is no plain-install fallback.
-Native MCP uses the public SDK's generic call primitive for the closed
-`yu __package_query` search/details/installed interface. Root independently
-requires `sys.observe:packages` for search/list and the exact named observation
-scope for details. The App receives metadata, not raw system D-Bus or APT/dpkg
-state mounts; package mutation authority does not substitute for read access.
-An older runtime refuses the interface without a local-query fallback.
-The installed-process fixture supplies a synthetic OS reader and no local
-apt/dpkg executable. The worker's authenticated session stays intact; call
-metadata does not grant pkg authority.
-The remaining human filesystem adapter still embeds the product library and
-uses isolated system Python with installed OS SDK/runtime and App-owned common
-support from `/usr/lib/yuos/python`; it never invokes another App entrypoint.
-Human-only Flatpak data cleanup checks `fs.delete` and snapshots before removal;
-ref-file reads check `fs.read`. Both adapters reject MCP use. New Window and
-`store.open` use a fixed broker target under `proc.spawn:yuos-store`.
-Native Debian install/remove/purge/update actions now submit one exact single
-or bounded batch intent to the existing Root package controller. The GUI declares
-only ordinary `sys.observe:packages` as mandatory, settled through the normal
-protected GUI read review. It starts without Critical package authority.
-Changing the query clears the selected detail before the new search starts.
-Delayed results cannot undo a selection made while those results were pending,
-even when the displayed list still came from an earlier query.
-Explicit search submission or activation still opens its search results.
-Its optional package declaration describes the feature, not consent.
-Root binds this exact signed GUI, owner/session, action, package set and
-invocation. Actions outside the official release flow still use protected
-Critical `sys.package` reviews. Only Root redeems these decisions for one
-exact package use; the GUI's startup grant is never widened.
-The package-only private GUI transport/shared wiring needs coordinated OS
-integration; older CLIs/daemons fail closed without a provider fallback.
+Tests do not install or remove software.
+Native MCP `store.search` / `store.installed` / `store.show` run the embedded
+`pkg` backend, which reads `apt-cache` / `dpkg-query` directly as the user.
+`store.open` checks `proc.spawn:yuos-store` and launches the `com.yuos.Store`
+desktop entry with `gtk4-launch` (optionally `apt://<name>`); New Window does
+the same.
 
-The client saves intent/correlation in its own authenticated `YUOS_DATA_DIR`
+The GUI uses the upstream COSMIC Store backends as the logged-in user:
+PackageKit over D-Bus (`org.freedesktop.PackageKit`) for the Debian catalog
+(AppStream files read directly), installed/updates queries, cache refresh and
+install/remove/update transactions, and libflatpak for Flatpak remotes.
+PackageKit asks polkit (`org.freedesktop.packagekit.package-install`,
+`package-remove`, `system-update`, `system-sources-refresh`); Flatpak uses its
+own system helper polkit actions for the system installation. Errors from
+PackageKit/Flatpak are shown directly. Yu App packages are hidden from the
+PackageKit views; Yu Apps install and update only through Yu OS (below).
+
+For Yu App installs, the client saves intent/correlation in its own authenticated `YUOS_DATA_DIR`
 before dispatch, and reopens cached intents as **unconfirmed**, never as cached
 success. A resumed intent can request OS review only, without spending decisions
 or replaying effects. Root terminal reconciliation may trim this local pending
@@ -125,38 +90,17 @@ Unknown `/usr` readers still require the separate protected global-impact
 review in top-level OS Approvals (`yu agent serve --open`). The same Root
 controller still refuses changes to the active `yuos-core` package.
 
-The upstream `packagekit` backend/source identifier stays stable, but Debian
-metadata no longer uses a system D-Bus connection or PackageKit daemon.
-It reads revision-paged standard AppStream XML through the public SDK and keeps
-the original product-owned localization, Component-to-AppInfo conversion,
-add-ons, package grouping and UI. Every page requires live ordinary read
-authority; changed, incomplete or unconfigured catalogs are errors, never a
-local-file/raw-bus fallback or a cached authorization verdict. Inventory and
-updates use the same controlled OS reader, including real installed/candidate
-versions. No payload mutator, interactive polkit transaction or privileged cache
-refresh runs inside the Store process.
-Local `.deb` files are explicitly unsupported by the authenticated APT-channel
-transport; metadata is not authority to install arbitrary archives. Their
-inspection and GStreamer codec resolution also fail explicitly until controlled
-OS providers exist rather than reintroducing a raw PackageKit path.
-
 **Yu Apps** uses the signed `yuos-app` catalog for the native architecture.
 For an authorized owner, clicking **Install** or **Update** confirms the exact
 signed version without a second App or permission dialog. It neither installs
 a snapshot nor grants standing App or package permissions. **Linux Apps** uses the existing
-localized AppStream views for OS-approved APT sources and configured signed
-Flatpak remotes. A Flatpak install or update selects one exact application ref
-in one user or system installation. The Root provider binds its resolved signed
-commits and dependencies into the protected review. No Flatpak IDs enter
-Debian, and the GUI needs no raw repository mounts or root D-Bus access.
-Local archives, removals, rebases and remote changes are unsupported for Flatpak.
+localized AppStream views for APT sources (PackageKit) and Flatpak remotes
+(libflatpak), as upstream COSMIC Store does.
 
-**Check for updates** asks the OS to fetch signed source metadata separately
-from payload transactions, then reloads the installed and candidate versions.
+**Check for updates** refreshes the PackageKit cache and Flatpak metadata, then
+reloads the installed and candidate versions and the Yu App catalog.
 The Updates view separates Yu App releases from Linux and system updates.
-Update All applies to the Linux and system section, with separate reviews
-for Flatpak apps. Yu App upgrades are selected individually.
-These features use the OS store service in `yuos-core` directly. The Agent
+Update All applies to the Linux and system section. Yu App upgrades are selected individually. The Agent
 Web Store remains a separate Web-only catalog and does not present Linux packages.
 
 The separate clean-CI Store lane at OS source

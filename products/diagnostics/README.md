@@ -1,21 +1,15 @@
 # Diagnostics
 
 `hardware-center` exposes nine MCP tools for the system summary, CPU, GPU,
-PCI, USB, memory, storage, drivers and thermals. All use the existing named
-hardware observation capability through the Yu OS broker.
+PCI, USB, memory, storage, drivers and thermals, read with the standard
+`lscpu`/`lspci`/`lsusb`/`lsblk` tools and `/proc`/`/sys`.
 
-`crash-doctor` exposes recent crashes, diagnosis and backtrace tools through
-the separate sensitive crash capability. Query bounds, defaults and canonical
-coredump IDs are preserved; journal/coredump access and debugger execution
-remain OS-owned.
+`crash-doctor` exposes recent crashes, diagnosis and backtrace tools backed by
+the systemd journal and `coredumpctl`.
 
-`netdiag` exposes interface, route, DNS, TCP and staged diagnosis tools.
-Its private runtime bridge delegates to the OS network provider without
-opening sockets in the App. Exact target scopes, explicit TCP ports and probe
-budgets remain enforced.
+`netdiag` exposes interface, route, DNS, TCP and staged diagnosis tools using
+`ip`, `resolvectl` and a direct TCP connect probe.
 
-The App source and interface belong here; privileged collection and
-authorization remain OS-owned. These source moves preserve installed identities
-and permissions; product grouping must not combine diagnostic authority.
+Each App keeps its own permission; product grouping does not combine them.
 
 See [MODULE.md](MODULE.md) for source navigation and commands.

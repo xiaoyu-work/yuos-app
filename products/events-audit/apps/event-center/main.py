@@ -1,99 +1,66 @@
-"""event-center — persistent system event subscriptions and pidfd watches."""
+"""event-center — system event history from the systemd journal."""
 
 import json
 import os
-import shutil
 import subprocess
-import sys
-
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 
 
-SOURCES = frozenset({"udev", "systemd", "journal", "storage", "security", "process"})
-TIMEOUT_SECS = int(os.environ.get("YUOS_EVENT_CENTER_TIMEOUT", "120"))
+SOURCE_MATCHES = {
+    "udev": ["--dmesg"],
+    "systemd": ["_PID=1"],
+    "journal": [],
+    "storage": ["--dmesg", "--grep", r"I/O error|EXT4-fs|BTRFS|XFS|nvme|ata[0-9]|blk_update_request"],
+    "security": ["SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10"],
+    "process": ["MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1"],
+}
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(
-    action: str,
-    source: str | None = None,
-    limit: int | None = None,
-    pid: int | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Event Center broker unavailable"
-        )
-    argv = [yu_bin, "__events", action]
-    if source is not None:
-        argv.extend(["--source", source])
-    if limit is not None:
-        argv.extend(["--limit", str(limit)])
-    if pid is not None:
-        argv.extend(["--pid", str(pid)])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Event Center broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Event Center broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(f"Event Center broker exceeded {TIMEOUT_SECS}s") from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Event Center broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Event Center broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Event Center broker returned an invalid error payload")
-        raise RuntimeError(error)
+def _run(argv: list[str]) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Event Center broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _events(limit: int, *matches: str) -> list[dict]:
+    output = _run([
+        "journalctl", "--no-pager", "--quiet", "--output=json", "--reverse",
+        "-n", str(limit), *matches,
+    ])
+    events = []
+    for line in output.splitlines():
+        entry = json.loads(line)
+        events.append({
+            "timestamp_us": int(entry["__REALTIME_TIMESTAMP"]),
+            "priority": entry.get("PRIORITY"),
+            "identifier": entry.get("SYSLOG_IDENTIFIER") or entry.get("_COMM"),
+            "pid": entry.get("_PID"),
+            "unit": entry.get("_SYSTEMD_UNIT"),
+            "message": entry.get("MESSAGE"),
+        })
+    return events
 
 
 def status() -> dict:
     policy.require("sys.events", name="observe")
-    return _broker("status")
+    return {
+        "sources": sorted(SOURCE_MATCHES),
+        "journal": _run(["journalctl", "--disk-usage"]).strip(),
+    }
 
 
 def recent(limit: int = 100, source: str | None = None) -> dict:
-    if not isinstance(limit, int) or isinstance(limit, bool):
-        raise ValueError("event limit must be an integer")
-    if not 1 <= limit <= 1000:
-        raise ValueError("recent limit must be 1..1000")
-    if source is not None and (not isinstance(source, str) or source not in SOURCES):
-        raise ValueError(f"unknown event source: {source}")
     policy.require("sys.events", name="observe")
-    return _broker("recent", source=source, limit=limit)
+    events = _events(limit, *SOURCE_MATCHES[source or "journal"])
+    return {"source": source, "events": events, "count": len(events)}
 
 
 def watch_pid(pid: int) -> dict:
-    if not isinstance(pid, int) or isinstance(pid, bool):
-        raise ValueError("pid must be an integer")
-    if not 1 <= pid <= 2**32 - 1:
-        raise ValueError("pid must be a positive 32-bit integer")
     policy.require("sys.events", name="observe")
-    return _broker("watch-pid", pid=pid)
+    return {
+        "pid": pid,
+        "running": os.path.exists(f"/proc/{pid}"),
+        "events": _events(100, f"_PID={pid}"),
+    }

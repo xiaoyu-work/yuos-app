@@ -21,10 +21,12 @@ def main():
     fixture = ROOT / "build/launcher-process-fixture"
     fixture.mkdir()
     process = None
-    try:        installed = fixture / "installed"
+    try:
+        installed = fixture / "installed"
         stage("launcher", installed, ["yuos-launcher"])
         python = installed / "usr/lib/yuos/python"
-        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        applications = fixture / "applications"
+        shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)
+        applications = fixture / "applications"
         applications.mkdir()
         for name in ("Editor", "Other"):
             (applications / f"{name}.desktop").write_text(
@@ -41,11 +43,6 @@ def main():
             "  else\n"
             "   echo '{\"ok\":true,\"wire_version\":1,\"data\":{\"decision\":\"allow\"}}'\n"
             "  fi;;\n"
-            " __desktop:launch:--app-id)\n"
-            "  if [ -f /fixture/fail ]; then\n"
-            "   echo '{\"error\":\"fixture launch failed\"}'; exit 1\n"
-            "  fi\n"
-            "  echo '{\"launched\":true,\"app_id\":\"Editor\",\"launcher\":\"fixture\"}';;\n"
             " *) exit 99;;\n"
             "esac\n"
         )
@@ -124,16 +121,8 @@ def main():
         assert call("open", {"app_id": "Editor"})["isError"]
         (fixture / "deny").unlink()
         assert call("open", {"app_id": "Editor", "extras": ["--unsafe"]})["isError"]
-        (fixture / "fail").touch()
-        assert call("open", {"app_id": "Editor"})["isError"]
-        (fixture / "fail").unlink()
         assert call("recent", {})["structuredContent"] == {"recent": []}
-        result = call("open", {"app_id": "Editor", "extras": ["https://example.invalid"]})
-        assert not result.get("isError"), result
-        assert result["structuredContent"]["launched"] is True
-        assert call("recent", {})["structuredContent"]["recent"][0]["app_id"] == "Editor"
         calls = (fixture / "broker-calls").read_text()
-        assert "__desktop launch --app-id Editor --uri https://example.invalid" in calls
         assert "__policy check desktop.launch --name Editor" in calls
         assert "app launcher" not in calls
         print("Native executable: authenticated tools, exact policy, errors and isolated history passed")

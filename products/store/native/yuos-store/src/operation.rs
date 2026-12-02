@@ -68,10 +68,14 @@ impl fmt::Display for RepositoryRemoveError {
 impl std::error::Error for RepositoryRemoveError {}
 
 impl Operation {
+    /// Yu Apps are delivered by Yu OS rather than a package backend.
+    pub fn is_yuos_app(&self) -> bool {
+        self.infos
+            .iter()
+            .any(|info| info.source_id == crate::yuos_apps::SOURCE_ID)
+    }
+
     pub fn pending_text(&self, progress: i32) -> String {
-        if self.backend_name == BackendName::Packagekit {
-            return format!("Requesting protected Root review/handoff for {:?}; package effects are not confirmed.", self.kind);
-        }
         //TODO: translate
         let verb = match &self.kind {
             OperationKind::Install => "Installing",

@@ -4,11 +4,11 @@ WIP COSMIC media player
 ## Yu OS MCP service
 
 The App Host starts `/usr/bin/yuos-player` with `YUOS_MCP_SERVER=1`.
-This mode uses the fixed OS playback adapter and the authenticated
-`yuos-player` tool catalog. It holds no desktop session bus and never
-selects another player. The normal GStreamer/libcosmic UI publishes live
-state and accepts the same native playback commands over its own MPRIS
-endpoint. See the [product guide](../../README.md) for permissions,
+This mode checks the Yu OS App permission and then controls the running
+player through its own MPRIS endpoint (`org.mpris.MediaPlayer2.com.yuos.Player.*`)
+on the session bus; it never selects another player. The normal
+GStreamer/libcosmic UI publishes live state and accepts the same playback
+commands over that endpoint. See the [product guide](../../README.md) for permissions,
 builds and limitations.
 
 ## Native GUI arguments

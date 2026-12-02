@@ -1,17 +1,4 @@
 dbus-connection-error = Failed to connect to DBus
-os-credential-reference = OS credential reference (namespace/name)
-os-network-credential-help = Enter a credential reference stored in the OS, for example network/home. Settings never sends a plaintext password or opens the owner secret bus. The exact secret permission is independent of network control.
-os-network-profile = Network profile
-os-network-save = Save profile
-os-network-name-required = A profile name is required.
-os-network-name = Profile name
-os-network-interface = Interface (empty for automatic selection)
-os-network-autoconnect = Connect automatically
-os-network-ipv4-method = IPv4 method (auto, manual, disabled, link-local, shared)
-os-network-addresses = IPv4 addresses with prefixes, separated by commas
-os-network-gateway = IPv4 gateway (optional)
-os-network-dns = IPv4 DNS servers, separated by commas
-os-network-security = Wi-Fi security (open, psk, eap)
 ok = OK
 unknown = Unknown
 
@@ -159,7 +146,7 @@ disconnect = Disconnect
 forget = Forget
 known-networks = Known networks
 network-and-wireless = Network & wireless
-network-provider-unavailable = The OS network service is unavailable or not authorized. Other settings are unaffected. { $detail }
+network-provider-unavailable = NetworkManager is unavailable: { $detail }
 network-name = Network Name
 no-networks = No networks have been found.
 no-vpn = No VPN connections available.
@@ -605,8 +592,6 @@ dialog = Dialog
 ## Sound
 
 sound = Sound
-sound-provider-unavailable = The OS audio service is unavailable or not authorized. Other settings are unaffected. { $detail }
-
 sound-output = Output
     .volume = Output volume
     .device = Output device
@@ -940,27 +925,9 @@ time-format = Date & time format
 
 time-region = Region & language
 
-users-password-admin-hint = Enter the account’s password here. Yu OS asks for administrator authentication separately.
-users-icon-requirement = Choose a local image of at most 1 MiB. The OS requires exact read permission on this file; Settings does not copy it to a differently authorized path.
-users-refresh-error = Current account state could not be refreshed. Any previous operation outcome above is unchanged. { $detail }
-
-regional-settings = OS regional settings
-    .working = Waiting for the OS service. No change is confirmed yet.
-    .confirmed = The OS confirmed the requested change.
-    .denied = The OS did not authorize this change. { $detail }
-    .review = OS review is required ({ $review }). Use the OS approval gate or yu review; Settings cannot approve.
-    .unavailable = The OS service is unavailable; no change was dispatched. { $detail }
-    .unconfirmed = The result is not confirmed and the change may have applied. Refresh before retrying. { $detail }
-    .partial = System locale: { $system } Account language: { $owner } These are separate changes; no rollback is implied.
-    .local-error = Local preference settings could not all be saved. { $detail }
-    .local-only = The preference list was saved locally. No system or account-language change was requested.
-    .refresh-error = Current regional settings could not be refreshed. { $detail }
-    .invalid-hostname = Enter a hostname of at most 64 ASCII characters, with letter, digit or hyphen labels separated by dots.
-
-owner-preferences-error = Owner desktop settings are not confirmed. No private App setting substitutes for the OS owner's preferences. { $detail }
 keyboard-system-defaults = Apply layout to system and login defaults
 keyboard-system-defaults-apply = Apply system defaults
-keyboard-system-defaults-description = Separate OS permission is required. This does not change your owner-only typing preferences.
+keyboard-system-defaults-description = Sets the keyboard layout of the login screen and console through systemd-localed. Administrator authentication may be required.
 
 formatting = Formatting
     .dates = Dates
@@ -1082,10 +1049,7 @@ yuos-system-updates = System Updates
 yuos-update-description = Check and install signed updates for Yu OS and its desktop.
 yuos-update-check = Check for updates
 yuos-update-download = Download and prepare
-yuos-update-cancel = Cancel scheduled install
 yuos-update-restart = Restart and install
-yuos-update-checked = Last checked: { $time }
-yuos-update-held = { $versions } (held by administrator)
 yuos-update-automatic = Automatic updates
 yuos-update-automatic-help = Check daily and prepare signed updates. Installation happens at the next restart.
 yuos-update-auto-restart = Automatic restart
@@ -1095,14 +1059,10 @@ yuos-setting-turn-off = Turn off
 yuos-settings-refresh = Refresh
 yuos-settings-working = Waiting for Yu OS…
 yuos-update-unchecked = No update check has completed.
-yuos-update-checking = Checking the signed Yu OS channel…
 yuos-update-available = Yu OS updates are available.
 yuos-update-current = Your installed Yu OS packages are up to date.
-yuos-update-downloading = Downloading updates…
 yuos-update-ready = Updates will install before sign-in at the next restart.
 yuos-update-save-work = Save your work before restarting. Your apps will close during the update.
-yuos-update-installed = The last system update was installed successfully.
-yuos-update-failed = The update did not complete.
 
 ## System: About
 

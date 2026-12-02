@@ -1,90 +1,39 @@
-"""camera-manager — PipeWire camera discovery and still capture."""
+"""camera-manager — PipeWire camera discovery and still capture with ffmpeg."""
 
 import json
-import os
-import shutil
 import subprocess
-import sys
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
+from yuos_sdk import policy
 
 
-TIMEOUT_SECS = int(os.environ.get("YUOS_CAMERA_MANAGER_TIMEOUT", "180"))
+CODECS = {"png": "png", "jpeg": "mjpeg"}
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(
-    action: str,
-    node_id: int | None = None,
-    expected_serial: int | None = None,
-    destination: str | None = None,
-    image_format: str | None = None,
-    width: int | None = None,
-    height: int | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Camera Manager broker unavailable"
-        )
-    argv = [yu_bin, "__camera", action]
-    for flag, value in [
-        ("--node-id", node_id),
-        ("--expected-serial", expected_serial),
-        ("--destination", destination),
-        ("--format", image_format),
-        ("--width", width),
-        ("--height", height),
-    ]:
-        if value is not None:
-            argv.extend([flag, str(value)])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Camera Manager broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Camera Manager broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Camera Manager broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Camera Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Camera Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Camera Manager broker returned an invalid error payload")
-        raise RuntimeError(error)
+def _run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Camera Manager broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _cameras() -> list[dict]:
+    return [
+        {
+            "node_id": item["id"],
+            "serial": int(props["object.serial"]),
+            "name": props.get("node.description") or props.get("node.name"),
+            "device": props.get("api.v4l2.path"),
+        }
+        for item in json.loads(_run("pw-dump"))
+        if item["type"] == "PipeWire:Interface:Node"
+        for props in [item["info"]["props"]]
+        if props.get("media.class") == "Video/Source"
+    ]
 
 
 def status() -> dict:
     policy.require("sys.observe", name="camera")
-    return _broker("status")
+    return {"cameras": _cameras()}
 
 
 def capture(
@@ -95,38 +44,25 @@ def capture(
     width: int = 1280,
     height: int = 720,
 ) -> dict:
-    if (
-        type(node_id) is not int
-        or type(expected_serial) is not int
-        or type(width) is not int
-        or type(height) is not int
-    ):
-        raise ValueError("node id, serial, and dimensions must be integers")
-    if (
-        not 1 <= node_id <= 2**32 - 1
-        or expected_serial <= 0
-        or not 16 <= width <= 7680
-        or not 16 <= height <= 4320
-    ):
-        raise ValueError("node id, serial, or dimensions are out of bounds")
-    if not isinstance(destination, str):
-        raise ValueError("destination must be a path")
-    canonical_destination = os.path.join(
-        os.path.realpath(os.path.dirname(destination)),
-        os.path.basename(destination),
-    )
-    if canonical_destination != destination or os.path.lexists(canonical_destination):
-        raise ValueError("destination must be a canonical new path")
-    if not isinstance(image_format, str) or image_format not in {"png", "jpeg"}:
-        raise ValueError("format must be png or jpeg")
     policy.require("device.camera", name="capture")
-    policy.require("fs.write", path=canonical_destination)
-    return _broker(
-        "capture",
-        node_id=node_id,
-        expected_serial=expected_serial,
-        destination=canonical_destination,
-        image_format=image_format,
-        width=width,
-        height=height,
+    policy.require("fs.write", path=destination)
+    cameras = [
+        camera
+        for camera in _cameras()
+        if camera["node_id"] == node_id and camera["serial"] == expected_serial
+    ]
+    if not cameras or not cameras[0]["device"]:
+        raise RuntimeError(f"camera node {node_id} (serial {expected_serial}) not found")
+    _run(
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-f", "v4l2", "-video_size", f"{width}x{height}", "-i", cameras[0]["device"],
+        "-frames:v", "1", "-c:v", CODECS[image_format], "-f", "image2",
+        "-n", destination,
     )
+    return {
+        "destination": destination,
+        "format": image_format,
+        "width": width,
+        "height": height,
+        "node_id": node_id,
+    }

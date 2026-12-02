@@ -13,9 +13,9 @@ import stat
 import time
 import uuid
 
-from yuos_sdk.atomic import _fsync_dir, atomic_write_json
+from yuos_sdk.atomic import _fsync_dir, atomic_create_bytes, atomic_write_bytes, atomic_write_json
 from yuos_sdk.objects import format_reference
-from yuos_sdk import file_changes, policy, snapshot
+from yuos_sdk import policy, snapshot
 
 MAX_TEXT_BYTES = 65536
 MAX_PLAN_BYTES = 1024 * 1024
@@ -78,12 +78,9 @@ def _digest(value):
 
 
 def _path(value):
-    try:
-        file_changes.validate_path(value)
-        path = os.path.realpath(value)
-        file_changes.validate_path(path)
-    except file_changes.FileChangeError as error:
-        raise PlanError("invalid_args", str(error)) from error
+    if not isinstance(value, str) or not os.path.isabs(value) or "\0" in value:
+        raise PlanError("invalid_args", "file plan path must be absolute")
+    path = os.path.realpath(value)
     if len(path.encode("utf-8")) > 1024:
         raise PlanError(
             "unsupported_file", "file plan paths must fit the 1024-byte object identity limit"
@@ -124,8 +121,6 @@ def _identity(metadata):
 
 
 def _read_target(path):
-    # An exact read mount need not expose an absent target's parent directory.
-    # The broker checks host absence and parent existence before creating it.
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
@@ -471,25 +466,18 @@ def plan_apply(
         try:
             record["snapshot"] = snapshot.snapshot(path, "write", session_id=session_id)
             content = _text_bytes(record["after_text"])
-            result = file_changes.replace_file(
-                path, record["before"], content, session_id=session_id
-            )
-            if (
-                not isinstance(result, dict)
-                or result.get("path") != path or result.get("sha256") != _hash(content)
-                or type(result.get("bytes")) is not int or result["bytes"] != len(content)
-                or type(result.get("changed")) is not bool
-                or (
-                    not result["changed"]
-                    and (record["before"] is None or record["before_text"] != record["after_text"])
+            changed = record["before"] is None or record["before_text"] != record["after_text"]
+            if record["before"] is None:
+                atomic_create_bytes(path, content, 0o600)
+            elif changed:
+                atomic_write_bytes(
+                    path, content, stat.S_IMODE(record["before"]["mode"]), strict=True
                 )
-            ):
-                raise PlanError("plan_indeterminate", "file broker returned an inconsistent result")
             record["state"] = "applied"
             record["applied_at"] = _timestamp(_now())
-            record["changed"] = result["changed"]
+            record["changed"] = changed
             _save(directory, record)
-        except (OSError, RuntimeError, file_changes.FileChangeError, PlanError) as error:
+        except (OSError, RuntimeError, PlanError) as error:
             record["state"] = "indeterminate"
             record["applied_at"] = None
             record["changed"] = None

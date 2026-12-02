@@ -49,29 +49,13 @@ pub fn command(operation: &str, arguments: Value) -> io::Result<Value> {
     Ok(value)
 }
 
-pub fn open(cwd: Option<&str>) -> Result<(), yuos_sdk::BridgeError> {
-    let mut args = vec![
-        "__desktop".to_string(), "launch".into(), "--app-id".into(), "com.yuos.Term".into(),
-    ];
+/// Open another Terminal window by spawning this executable, as upstream does.
+pub fn open(cwd: Option<&str>) -> io::Result<()> {
+    let mut command = Command::new(std::env::current_exe()?);
     if let Some(cwd) = cwd {
-        if cwd.is_empty() || cwd.contains('\0') || !Path::new(cwd).is_absolute() {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cwd must be an absolute path").into());
-        }
-        let trimmed = cwd.trim_end_matches('/');
-        let uri = url::Url::from_file_path(if trimmed.is_empty() { "/" } else { trimmed }).map_err(|_| {
-            io::Error::new(io::ErrorKind::InvalidInput, "invalid working directory")
-        })?;
-        args.extend(["--uri".into(), uri.to_string()]);
+        command.args(["--working-directory", cwd]);
     }
-    let value = yuos_sdk::yu_call_json("desktop", "launch", args)?;
-    if value["launched"] != true || value["app_id"] != "com.yuos.Term"
-        || value["launcher"] != "/usr/bin/yuos-term"
-    {
-        return Err(yuos_sdk::BridgeError::Decode {
-            app: "desktop".into(), verb: "launch".into(),
-            message: "provider did not confirm native Terminal launch".into(),
-        });
-    }
+    command.env_remove("YUOS_MCP_SERVER").stdin(Stdio::null()).spawn()?;
     Ok(())
 }
 

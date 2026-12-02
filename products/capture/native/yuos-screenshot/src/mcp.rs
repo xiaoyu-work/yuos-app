@@ -2,9 +2,9 @@
 //!
 //! When spawned with `YUOS_MCP_SERVER=1`, `yuos-screenshot` flips
 //! into a tiny MCP stdio server that exposes one tool —
-//! `screenshot.capture` — backed by the same non-interactive OS service
-//! as the CLI. Interactive destination/clipboard selection remains a human
-//! portal action, never a way to escape the MCP output-directory grant.
+//! `screenshot.capture` — backed by the same non-interactive
+//! xdg-desktop-portal Screenshot request as the CLI. Interactive
+//! destination/clipboard selection remains a human portal action.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -65,7 +65,18 @@ impl Tool for CaptureTool {
             Err(error) => return ToolResult::error(error),
         };
 
-        let result = noninteractive(directory, modal, false).await;
+        let save_dir = directory.to_string_lossy().into_owned();
+        let permitted = tokio::task::spawn_blocking(move || {
+            yuos_sdk::policy::require("desktop.capture", yuos_sdk::policy::Scope::name("screen"))?;
+            yuos_sdk::policy::require("fs.write", yuos_sdk::policy::Scope::path(save_dir))
+        })
+        .await;
+        match permitted {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => return ToolResult::error(error.to_string()),
+            Err(error) => return ToolResult::error(error.to_string()),
+        }
+        let result = noninteractive(directory, modal).await;
         match result {
             Ok(outcome) if outcome.cancelled => ToolResult::text(
                 json!({"cancelled": true, "path": null}).to_string(),

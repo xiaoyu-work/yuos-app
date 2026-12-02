@@ -1,147 +1,122 @@
-"""network-manager — NetworkManager control through the root yuosd broker."""
+"""network-manager — NetworkManager control through nmcli."""
 
-import json
-import os
-import shutil
 import subprocess
-import sys
-from typing import Literal
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
+from yuos_sdk import policy
+from yuos_sdk.credentials import load_credential
 
 
-TIMEOUT_SECS = int(os.environ.get("YUOS_NETWORK_MANAGER_TIMEOUT", "180"))
-RadioState = Literal["on", "off"]
+CONNECTION_FIELDS = "NAME,UUID,TYPE,DEVICE,ACTIVE,STATE"
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _require_name(value: object, label: str) -> str:
-    if not isinstance(value, str) or not value:
-        raise ValueError(f"{label} must be a non-empty string")
-    return value
-
-
-def _broker(
-    action: str,
-    target: str | None = None,
-    state: RadioState | None = None,
-    credential: str | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Network Manager broker unavailable"
-        )
-    argv = [yu_bin, "__network", action]
-    if target is not None:
-        argv.extend(["--target", target])
-    if state is not None:
-        argv.extend(["--state", state])
-    if credential is not None:
-        argv.extend(["--credential", credential])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            f"Network Manager broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Network Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Network Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Network Manager broker returned an invalid error payload")
-        raise RuntimeError(error)
+def _nmcli(*args: str) -> str:
+    result = subprocess.run(
+        ["nmcli", *args], capture_output=True, text=True, check=False
+    )
     if result.returncode != 0:
-        raise RuntimeError(f"Network Manager broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _split(line: str) -> list[str]:
+    # nmcli --terse escapes ':' and '\' inside values with a backslash.
+    fields, current, escaped = [], "", False
+    for character in line:
+        if escaped:
+            current += character
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == ":":
+            fields.append(current)
+            current = ""
+        else:
+            current += character
+    fields.append(current)
+    return fields
+
+
+def _rows(fields: str, *args: str) -> list[dict]:
+    keys = [key.lower().replace("-", "_") for key in fields.split(",")]
+    output = _nmcli("--terse", "--fields", fields, *args)
+    return [dict(zip(keys, _split(line))) for line in output.splitlines() if line]
 
 
 def status() -> dict:
     policy.require("sys.observe", name="network")
-    return _broker("status")
+    general = _rows("STATE,CONNECTIVITY,NETWORKING,WIFI-HW,WIFI,WWAN-HW,WWAN", "general")
+    return {
+        **general[0],
+        "devices": _rows("DEVICE,TYPE,STATE,CONNECTION", "device"),
+    }
 
 
 def list_wifi() -> dict:
     policy.require("sys.observe", name="network")
-    return _broker("wifi-list")
+    fields = "IN-USE,SSID,BSSID,SIGNAL,SECURITY,CHAN,DEVICE"
+    return {"networks": _rows(fields, "device", "wifi", "list")}
 
 
 def list_connections() -> dict:
     policy.require("sys.observe", name="network")
-    return _broker("connection-list")
+    return {"connections": _rows(CONNECTION_FIELDS, "connection", "show")}
 
 
 def list_vpns() -> dict:
     policy.require("sys.observe", name="network")
-    return _broker("vpn-list")
+    connections = _rows(CONNECTION_FIELDS, "connection", "show")
+    return {
+        "profiles": [
+            connection
+            for connection in connections
+            if connection["type"] in {"vpn", "wireguard"}
+        ]
+    }
 
 
 def connect_wifi(ssid: str, credential: str | None = None) -> dict:
-    ssid = _require_name(ssid, "ssid")
-    if credential is not None:
-        credential = _require_name(credential, "credential")
     policy.require("net.manage", name="wifi")
+    args = ["device", "wifi", "connect", ssid]
     if credential is not None:
         policy.require("secret.read", name=credential)
-    return _broker("wifi-connect", target=ssid, credential=credential)
+        namespace, _, name = credential.rpartition("/")
+        password, error = load_credential(name, namespace=namespace or "default")
+        if error:
+            raise RuntimeError(error)
+        args.extend(["password", password])
+    return {"ssid": ssid, "result": _nmcli(*args).strip()}
 
 
 def disconnect_wifi(device: str) -> dict:
-    device = _require_name(device, "device")
     policy.require("net.manage", name="wifi")
-    return _broker("wifi-disconnect", target=device)
+    return {"device": device, "result": _nmcli("device", "disconnect", device).strip()}
 
 
 def forget_wifi(connection: str) -> dict:
-    connection = _require_name(connection, "connection")
     policy.require("net.manage", name="wifi")
-    return _broker("wifi-forget", target=connection)
+    return {
+        "connection": connection,
+        "result": _nmcli("connection", "delete", connection).strip(),
+    }
 
 
-def _require_state(value: object, action: str) -> RadioState:
-    if not isinstance(value, str) or value not in {"on", "off"}:
-        raise ValueError(f"{action} requires on|off")
-    return value
-
-
-def set_wifi(state: RadioState) -> dict:
-    state = _require_state(state, "wifi-toggle")
+def set_wifi(state: str) -> dict:
     policy.require("net.manage", name="wifi")
-    return _broker("wifi-toggle", state=state)
+    _nmcli("radio", "wifi", state)
+    return {"wifi": state}
 
 
-def set_airplane_mode(state: RadioState) -> dict:
-    state = _require_state(state, "airplane")
+def set_airplane_mode(state: str) -> dict:
     policy.require("net.manage", name="airplane")
-    return _broker("airplane", state=state)
+    _nmcli("radio", "all", "off" if state == "on" else "on")
+    return {"airplane": state}
 
 
 def activate_vpn(profile: str) -> dict:
-    profile = _require_name(profile, "profile")
     policy.require("net.manage", name="vpn")
-    return _broker("vpn-up", target=profile)
+    return {"profile": profile, "result": _nmcli("connection", "up", profile).strip()}
 
 
 def deactivate_vpn(profile: str) -> dict:
-    profile = _require_name(profile, "profile")
     policy.require("net.manage", name="vpn")
-    return _broker("vpn-down", target=profile)
+    return {"profile": profile, "result": _nmcli("connection", "down", profile).strip()}

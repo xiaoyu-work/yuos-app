@@ -15,49 +15,25 @@ navigation and hairline-grouped sections on the normal page background. The Appe
 theme, roundness and density messages behind the compact controls. These
 presentation choices do not write owner preferences or add device authority;
 all settings still use their existing authenticated clients and error states.
-Native owner preferences now consume the generic bounded OS
-`system.desktop-preferences.control` service through the published SDK's
-fixed-binary transport. The private App HOME contains presentation caches,
-never a substitute owner configuration or a mount of the owner's `.config`.
-Independent optional named IPC read/write requests cover each preference
-resource; they grant nothing at startup. Custom XKB metadata has a separate
-read-only resource for the owner's two standard catalog files. Public XKB
-catalogs remain ordinary read-only system resources.
-
-The retained Accessibility, Sound, Display, regional/time and User interfaces
-consume typed Root services rather than native privileged buses. Sound keeps
-its original model and volume conversion while the OS owns PipeWire
-enumeration/control; output, microphone and routing requests remain separate.
-Display confirmation uses owner-bound OS rollback receipts. The icon chooser
-uses the private OS metadata picker; an icon mutation still requires its exact
-file-read and identity permissions. Picker results are not grants.
-The retained Network, Bluetooth and Power pages also use the existing typed
-Root services. Network keeps separate Ethernet, Wi-Fi, VPN and airplane
-rights, credential references and independently authorized saved-Wi-Fi
-sharing. Its profile editor replaces the external management executable;
-closed profile fields retain revisions, unknown settings and existing WPA3
-configuration. VPN imports read the selected file through the separate exact
-file service and reject executable hooks and external credential/certificate
-references. Bluetooth retains its original pairing confirmation UI while Root
-owns finite discovery and pairing correlations. Service startup is independently
-limited to `bluetooth.service`. Power observes real aggregate UPower state;
-profile changes require `ipc.invoke:desktop.power.profile`, never shutdown
-authority. Automatic theme switching asks the location provider for city-level
-coordinates only while enabled.
-
-Retained shared config crates still expose some upstream namespace constants.
-The private cache adapter maps only those closed constants to the installed
-OS namespaces, including shortcuts, window rules and background state. This
-does not add an owner path or grant. A missing preference grant/cache must not
-crash shortcut search or turn a default value into a confirmed save.
-The same OS picker supplies file/folder/save references for icons, wallpaper,
-theme import/export and VPN import; theme text reads/writes cross the separate
-capability-gated filesystem service. The original pages, feature graph,
-resources and licenses remain.
-Exact Parent-held file scopes can narrow the optional Home ceiling through the
-ordinary GUI admission path. A chooser result never expands those scopes;
-unrelated files remain denied. These source and unit/process regressions are
-not substitutes for the disposable signed-GUI acceptance lane.
+The native Settings window runs as the logged-in user and, like upstream COSMIC
+Settings, talks directly to the standard services; polkit authorizes privileged
+changes for the local active session. Desktop preferences are the user's own
+cosmic-config files (`com.yuos.*` IDs). Network, Wi-Fi and VPN use
+NetworkManager over D-Bus with the NetworkManager secret agent for password
+prompts; adding or editing a profile opens `nm-connection-editor`, and VPN
+import, username and fallback-cipher changes use `nmcli`. Bluetooth uses BlueZ
+(`org.bluez`) and starts `bluetooth.service` with `systemctl`. Sound uses
+PipeWire. Accessibility uses AT-SPI, the COSMIC accessibility Wayland protocol
+and the Settings Daemon config. Power reads UPower and sets profiles through
+power-profiles-daemon (or system76-power). Date, time zone and NTP use
+timedated; locale and the login keyboard layout use localed; the per-user
+language uses AccountsService; the hostname uses hostnamed. Users use
+AccountsService with the `org.freedesktop.accounts.user-administration` polkit
+action. Displays read `hyprctl -j monitors all` and apply `hyprctl keyword
+monitor` rules (runtime only); the scale/resolution confirmation dialog reverts
+with the previous rule. Automatic theme switching uses the location portal.
+File choosers use the xdg-desktop-portal; selected files are read and written
+with ordinary file APIs. Errors show the service's own D-Bus/CLI error text.
 
 The OS-started system Settings window changes lasting App choices through the
 private GUI broker. The Applications page shows only choices the OS supports,
@@ -65,10 +41,12 @@ binds changes to the displayed App revision, and reloads the actual state
 after a change. The shared MCP client cannot submit these owner decisions.
 Exact secret and icon-file authority remain separate requirements.
 
-**Sign-in** and **System Updates** use the closed OS machine settings interface
-from the system-launched Settings window. The App displays confirmed state;
-automatic login, signed APT, administrator authentication, and restart
-decisions remain OS-owned. These controls are not exposed through MCP.
+**Sign-in** sets automatic login through AccountsService
+`User.SetAutomaticLogin`. **System Updates** refreshes and lists updates and
+downloads them as a prepared offline update through PackageKit; **Restart and
+install** calls PackageKit `Offline.Trigger("reboot")` and logind `Reboot`.
+Only the automatic update/restart policy, which has no freedesktop service,
+still uses `yu __system-settings`. These controls are not exposed through MCP.
 
 **System & accounts → AI Budget** uses the same protected Settings transport
 to show the owner's confirmed aggregate App AI usage and edit the monthly
@@ -84,132 +62,135 @@ configuration file or run inference inside the sandbox.
 | Path | Responsibility |
 | --- | --- |
 | `apps/accessibility-manager/app.json` | Separate observation/control scopes and closed toggle/filter choices |
-| `apps/accessibility-manager/main.py` | Validated `yu __accessibility` requests |
+| `apps/accessibility-manager/main.py` | AT-SPI `org.a11y.Status` + Orca screen reader, Hyprland `cursor:zoom_factor` magnifier and `decoration:screen_shader` invert/color filters |
 | `apps/accessibility-manager/server.py` | Direct SDK MCP handlers |
-| `apps/accessibility-manager/test_main.py` | All SDK routes/choices, exact scopes and pre-policy validation |
+| `apps/accessibility-manager/test_main.py` | Manifest scopes and SDK tool discovery |
 | `apps/audio-manager/app.json` | Separate audio observation, output, microphone and media-route scopes |
-| `apps/audio-manager/main.py`, `server.py` | Validated `yu __audio` requests and direct SDK MCP handlers |
-| `apps/audio-manager/test_main.py` | Direct/SDK routes, exact scopes/argv, numeric bounds and broker errors |
+| `apps/audio-manager/main.py`, `server.py` | Direct `wpctl`/`pw-dump`/`pw-cli` PipeWire control and SDK MCP handlers |
+| `apps/audio-manager/test_main.py` | SDK tool discovery |
 | `apps/bluetooth-manager/app.json` | Observation/control scopes, scan default and pairing contracts |
-| `apps/bluetooth-manager/main.py`, `server.py` | Validated `yu __bluetooth` requests and SDK handlers; pairing responses use stdin |
-| `apps/bluetooth-manager/test_main.py` | Direct/SDK routes, MAC/ID normalization, validation and stdin-only pairing responses |
+| `apps/bluetooth-manager/main.py`, `server.py` | BlueZ over system D-Bus (`busctl`), `bluetoothctl` discovery and SDK handlers; pairing uses the session's BlueZ agent |
+| `apps/bluetooth-manager/test_main.py` | Manifest/handler alignment |
 | `apps/camera-manager/app.json` | Separate observation, camera capture and exact destination write scopes |
-| `apps/camera-manager/main.py`, `server.py` | Validated `yu __camera` requests and SDK handlers with bounded capture dimensions |
-| `apps/camera-manager/test_main.py` | Direct/SDK PNG/JPEG routes, default/explicit dimensions and pre-policy validation |
+| `apps/camera-manager/main.py`, `server.py` | PipeWire camera inventory (`pw-dump`), `ffmpeg` V4L2 still capture and SDK handlers |
+| `apps/camera-manager/test_main.py` | Manifest scopes and SDK tool discovery |
 | `apps/display-manager/app.json` | Observation/manage scopes, exact layout-read scope and explicit confirmation |
-| `apps/display-manager/main.py`, `server.py` | Validated `yu __display` requests and direct SDK handlers |
-| `apps/display-manager/test_main.py` | Direct/SDK routes, optional mode fields, numeric bounds and strict confirmation |
+| `apps/display-manager/main.py`, `server.py` | Hyprland `hyprctl` monitor rules, logind `SetBrightness`, per-user backup tokens and SDK handlers |
+| `apps/display-manager/test_main.py` | Manifest/handler alignment |
 | `apps/desktop-manager/app.json` | Separate desktop observation, window control and exact AppID launch grants |
-| `apps/desktop-manager/main.py`, `server.py` | Validated `yu __desktop` window requests and direct SDK handlers |
-| `apps/desktop-manager/test_main.py` | All direct/SDK routes, exact scopes/argv, identifier validation and broker failures |
+| `apps/desktop-manager/main.py`, `server.py` | Hyprland `hyprctl` clients/dispatch, `gtk-launch` relaunch and SDK handlers |
+| `apps/desktop-manager/test_main.py` | Manifest scopes |
 | `apps/location-manager/app.json` | Existing location grant, five accuracy choices and city default |
-| `apps/location-manager/main.py`, `server.py` | Validated `yu __location` requests and direct SDK handlers |
-| `apps/location-manager/test_main.py` | Both direct/SDK routes across every accuracy/default and pre-policy validation |
+| `apps/location-manager/main.py`, `server.py` | GeoClue2 fixes via its `where-am-i` client, offline `zone1970.tab` timezone suggestion and SDK handlers |
+| `apps/location-manager/test_main.py` | Manifest accuracy/grant and SDK tool discovery |
 | `apps/network-manager/app.json` | Separate observation/Wi-Fi/VPN/airplane scopes and conditional exact secret grant |
-| `apps/network-manager/main.py`, `server.py` | Validated `yu __network` requests and SDK handlers using credential references |
-| `apps/network-manager/test_main.py` | All direct/SDK routes, open/protected Wi-Fi, radio states and exact scopes/argv |
+| `apps/network-manager/main.py`, `server.py` | Direct `nmcli` NetworkManager control; credential references resolved through the Yu OS secret store |
+| `apps/network-manager/test_main.py` | SDK tool discovery |
 | `apps/power-manager/app.json` | Separate power observation and critical system power grant; explicit true confirmation |
-| `apps/power-manager/main.py`, `server.py` | Validated `yu __power` requests and direct SDK handlers |
-| `apps/power-manager/test_main.py` | All direct/SDK routes, strict confirmation for all six mutations and broker errors |
+| `apps/power-manager/main.py`, `server.py` | `upower --dump` status, `systemctl` logind power actions and SDK handlers |
+| `apps/power-manager/test_main.py` | Manifest confirmation/scopes and SDK tool discovery |
 | `apps/printer-manager/app.json` | Separate discovery/queue/print/control grants and exact source-file read scope |
-| `apps/printer-manager/main.py`, `server.py` | Validated `yu __printer` requests and SDK handlers with bounded print options |
-| `apps/printer-manager/test_main.py` | Direct/SDK routes, optional printer, all duplex choices, print defaults and strict cancel confirmation |
+| `apps/printer-manager/main.py`, `server.py` | CUPS `lpstat`/`lpoptions`/`lp`/`cancel` and SDK handlers |
+| `apps/printer-manager/test_main.py` | Manifest scopes and cancel confirmation |
 | `apps/user-manager/app.json` | Separate identity observation/manage grants and exact password credential read |
-| `apps/user-manager/main.py`, `server.py` | Validated `yu __users` requests and SDK handlers; no password plaintext |
-| `apps/user-manager/test_main.py` | All direct/SDK routes, optional creation fields, group/token normalization and destructive confirmation |
+| `apps/user-manager/main.py`, `server.py` | AccountsService over D-Bus (`busctl`), `pkexec` shadow-utils for groups and SDK handlers; passwords come from credential references |
+| `apps/user-manager/test_main.py` | Manifest needs and handler signatures |
 | `package.json` | Product-owned staging and test inputs |
 | `native/yuos-settings/` | Entire independent GPL workspace, lock, all page/subscription crates and resource/config/translation inputs |
-| `native/yuos-settings/yuos-settings/src/mcp.rs` | Static page catalog/search and fixed OS Settings activation |
+| `native/yuos-settings/yuos-settings/src/mcp.rs` | Static page catalog/search and `settings.open`, which starts `/usr/bin/yuos-settings <page>` |
 | `native/yuos-settings/yuos-settings/src/permissions.rs`, `src/pages/applications/permissions.rs` | OS permission client and Applications UI for lasting owner choices |
-| `native/yuos-settings/yuos-settings/src/regional_settings.rs`, `src/pages/time/region.rs`, `src/pages/system/about.rs` | Public SDK regional client and pending/error/partial-result UI; locale, owner language and static hostname setters remain OS-owned |
-| `native/yuos-settings/yuos-settings/src/user_settings.rs`, `src/pages/system/users/mod.rs` | Local Users UI with protected UID targets, private password input, and exact icon-source paths |
-| `native/yuos-settings/subscriptions/network-manager/`, `yuos-settings/src/pages/networking/` | Typed metadata/profile clients, original wired/Wi-Fi/VPN presentations, independent credential-reference use/export and no native bus/secret-agent/management executable |
-| `native/yuos-settings/subscriptions/bluetooth/`, `yuos-settings/src/pages/bluetooth/` | Root metadata/control, finite scans, exact pairing correlations and independent exact-unit startup |
-| `native/yuos-settings/yuos-settings/src/pages/power/backend/`, `src/subscription/daytime.rs` | Confirmed Root power/profile state and opt-in city-level solar scheduling; no raw UPower/location portal |
-| `native/yuos-settings/yuos-settings/src/yuos_glue.rs`, `src/human.rs`, `human_bridge.py` | Human-only controlled filesystem/process/policy/snapshot adapters and SDK Agent context; no App dispatch |
-| `native/test_build.py`, `native/test_process.py` | Workspace/default graph, synthetic human adapters, installed resources, authenticated stdio MCP and clean-environment native permission client |
+| `native/yuos-settings/yuos-settings/src/pages/time/`, `src/pages/system/about.rs` | timedated, localed, AccountsService language and hostnamed |
+| `native/yuos-settings/yuos-settings/src/pages/system/users/`, `src/pages/system/machine.rs` | AccountsService users and automatic login; PackageKit updates |
+| `native/yuos-settings/subscriptions/network-manager/`, `yuos-settings/src/pages/networking/` | NetworkManager D-Bus, secret agent, `nm-connection-editor` and `nmcli` |
+| `native/yuos-settings/subscriptions/bluetooth/`, `yuos-settings/src/pages/bluetooth/` | BlueZ D-Bus and `bluetooth.service` |
+| `native/yuos-settings/yuos-settings/src/pages/power/backend/`, `src/subscription/daytime.rs` | UPower, power-profiles-daemon/system76-power and the location portal |
+| `native/yuos-settings/yuos-settings/src/display_settings.rs`, `src/pages/display/` | Hyprland `hyprctl` monitor list and rules |
+| `native/yuos-settings/yuos-settings/src/owner_config.rs` | The user's cosmic-config with the `com.yuos.*` config IDs |
+| `native/yuos-settings/yuos-settings/src/yuos_glue.rs` | Ask Yu launches for the current page or search |
+| `native/test_build.py`, `native/test_process.py` | Workspace/default graph, installed resources, authenticated stdio MCP and clean-environment native permission client |
 
 Preserve the installed App identity. Status requires `sys.observe` scope
 `accessibility`; mutations require `ui.accessibility` scope `control`.
-The OS owns user-session validation, Wayland helper execution, AT-SPI state
-changes and serialization. Existing accessibility state does not move.
+The App runs as the desktop user: the screen reader sets AT-SPI
+`org.a11y.Status.ScreenReaderEnabled` and starts/stops Orca, the magnifier sets
+Hyprland `cursor:zoom_factor`, and invert/color filters write one screen shader
+under the App data directory and apply it with `hyprctl keyword`.
 
 `audio-manager` keeps its separate installed identity. Status uses
 `sys.observe:audio`, output controls use `device.audio:output`, input controls
 use `device.microphone:input`, and defaults/routes/profiles use
-`device.media-route:pipewire`. The OS owns user-session validation, PipeWire
-and WirePlumber execution, and mutation serialization. Source relocation does
-not change live volume, mute, routing or profile state.
+`device.media-route:pipewire`. The App talks to the user's PipeWire session
+directly: `pw-dump` for status, `wpctl` for volume/mute/default/profile and
+`pw-cli set-param ... Route` for routes.
 
 `bluetooth-manager` retains `sys.observe:bluetooth` for status and
-`device.bluetooth:control` for device operations. BlueZ execution, saved device
-state, owner-bound pairing sessions and their lifetime remain OS-owned.
-Pairing responses stay off broker argv and go through stdin. Relocation does
-not pair, forget, trust or change any live device.
+`device.bluetooth:control` for device operations. It calls BlueZ on the system
+bus with `busctl` and keeps one `bluetoothctl` session open for bounded scans.
+`pair` completes synchronously; PIN/passkey prompts go to the session's BlueZ
+agent, so `pair-status`/`pair-respond`/`pair-cancel` report that no separate
+pairing session exists.
 
 `camera-manager` retains `sys.observe:camera` for status. Capture requires both
 `device.camera:capture` and `fs.write` on the exact canonical new destination.
-The OS owns user-session/PipeWire access, node-serial revalidation, GStreamer
-execution and bounded, non-overwriting image persistence. Relocation does not
-move captured images or activate cameras.
+The App lists PipeWire `Video/Source` nodes, matches node id and serial, and
+captures one frame from the node's V4L2 device with `ffmpeg -n` (never
+overwriting).
 
 `display-manager` retains `sys.observe:display` and `device.display:manage`.
 Applying a layout also requires `fs.read` on its exact canonical source path.
-Apply/restore require explicit confirmation. COSMIC output control, kernel
-backlights, mutation serialization and owner-bound backup/restore state remain
-OS-owned; source relocation does not change the current display layout.
+Apply/restore require explicit confirmation. Outputs are Hyprland monitor
+rules applied with `hyprctl keyword monitor`; layout files contain
+`monitor = ...` lines. Backlight changes use logind `Session.SetBrightness`.
+Every change first saves the previous rules/brightness under a backup token in
+the App data directory, which `restore` re-applies.
 
 `desktop-manager` retains `sys.observe:desktop` for listing and
 `desktop.window:control` for focus/close/restart. Restart also requires
-`desktop.launch` for the exact compositor AppID. The OS owns Wayland access,
-window identity checks, close completion and native relaunch. This uses a typed
-OS service, not another App's business/MCP interface; the App cannot invoke the
-separate `launcher`-owned generic launch route.
+`desktop.launch` for the exact compositor AppID. Windows come from
+`hyprctl -j clients` and are focused/closed with `hyprctl dispatch`; restart
+closes the AppID's windows and relaunches it with `gtk-launch`.
 
 `location-manager` keeps the existing `device.location` Wild-scope grant for
-both queries, its five accuracy choices and the `city` default. GeoClue access
-runs under the requesting desktop user through the OS helper; offline timezone
-suggestions stay OS-owned and do not change the system timezone. Relocation
-does not add permissions, perform location requests or move location data.
+both queries, its five accuracy choices and the `city` default. Fixes come
+from GeoClue2 through its `where-am-i` client as the desktop user; timezone
+suggestions pick the nearest `zone1970.tab` zone offline and do not change the
+system timezone.
 
 `network-manager` preserves `sys.observe:network` and separate `net.manage`
 scopes for `wifi`, `vpn` and `airplane`. Wi-Fi credentials are optional references
-requiring exact `secret.read`; only the OS loads the password. NetworkManager
-execution, profile/device validation, mutation serialization and before/after
-state collection remain OS-owned. No saved profiles, passwords or live network
-state move, and the App does not execute `nmcli` directly.
+requiring exact `secret.read`; the App loads the password from the Yu OS
+secret store and passes it to `nmcli`. All NetworkManager calls run as the
+desktop user through `nmcli`; polkit authorizes privileged changes.
 
 `power-manager` retains `sys.observe:power` for status and the existing
 `sys.power` Wild-scope grant for six machine-wide actions. Each action requires
-the exact boolean `confirm=true` before policy. UPower/logind access, capability
-checks, mutation serialization and power execution remain OS-owned. Neither
-source relocation nor product tests issue real sleep, reboot or shutdown calls.
+the exact boolean `confirm=true`. Status parses `upower --dump`; actions run
+`systemctl <action>` so logind and polkit decide. Product tests never issue real
+sleep, reboot or shutdown calls.
 
 `printer-manager` retains `sys.observe:printing` for discovery/capabilities
 and separate `device.printer` scopes for queue observation, printing and
 control. Printing also requires `fs.read` on the exact canonical source;
-cancellation requires explicit confirmation. CUPS execution, pinned source-file
-descriptors, job-owner checks and mutation serialization remain OS-owned.
-Existing queues/documents stay in place; tests do not submit or cancel real jobs.
+cancellation requires explicit confirmation. The App runs the CUPS client tools
+(`lpstat`, `lpoptions`, `lp`, `cancel`) as the desktop user; CUPS enforces job
+ownership. Tests do not submit or cancel real jobs.
 
 `user-manager` retains `sys.observe:identities` for status and
 `sys.identity:manage` for mutations. Password changes also require exact
-`secret.read` authority on a credential reference. Local account/group state,
-password handling, shadow utilities, shell allowlisting and owner-bound rollback
-remain OS-owned. Deletion retains home directories; destructive actions keep
-explicit confirmation. Tests do not change real users, groups or passwords.
+`secret.read` authority on a credential reference. Accounts go through
+AccountsService (`CreateUser`, `DeleteUser`, `SetLocked`, `SetShell`,
+`SetPassword` with an `openssl passwd -6` hash); groups use `pkexec`
+`groupadd`/`groupdel`/`gpasswd`/`usermod`. Deletion retains home directories;
+there are no identity backups, so `restore` reports that. Tests do not change
+real users, groups or passwords.
 
 Settings organizes interfaces, not a union of authority. Each provider must
 retain its own App identity, scope checks and consent boundary. Apps do not
 call one another. Native MCP preserves `settings.list_pages`, `settings.search`
-and `settings.open`. The first two require no device authority; opening uses
-only `proc.spawn:yuos-settings` at the fixed OS Settings target. Optional page
-ids are checked against the native CLI's page commands before crossing the
-service boundary, including its existing magnifier and dock/panel-applet pages.
-The OS activates this fixed target through the authenticated owner's independent
-user systemd service manager, with a closed environment and startup
-acknowledgement rather than waiting for the GUI to exit. Daemon and worker
-`NoNewPrivileges` remain intact; no session service means an explicit error.
+and `settings.open`. The first two require no device authority; opening starts
+the installed `/usr/bin/yuos-settings` launcher with the page as its argument.
+Optional page ids are checked against the native CLI's page commands first,
+including its existing magnifier and dock/panel-applet pages.
 
 Four new manifest-authoritative tools are `settings.permissions_list`,
 `settings.permissions_show`, `settings.permissions_request` and
@@ -218,7 +199,7 @@ The Applications UI and MCP use the same OS service; identity comes from the
 authenticated broker session, never MCP metadata or user-provided owner
 fields. Neither client invokes the privileged approval helper, offers grant
 durations, or imports the OS review presenter.
-Permission and fixed-launch clients explicitly select `/usr/local/bin/yu`
+Permission clients explicitly select `/usr/local/bin/yu`
 through the SDK's shared wire/error transport. A sanitized desktop PATH and absent `YUOS_KERNEL_BIN` are
 supported without process-wide environment mutation or another subprocess
 implementation.
@@ -242,92 +223,39 @@ permission-management service without a separate virtual package. Source develop
 raw socket/file authority or a silent success fallback. No live device/user
 state or independent manager grants are migrated.
 
-The native human UI retains its original Wayland and unrelated configuration
-query behavior, not the eleven Apps' combined grants. Region/language and About
-mutations instead use `yu __regional-settings` through the published SDK's
-fixed `/usr/local/bin/yu` transport. Locale changes require `sys.locale`
-Name `system`; the owner's AccountsService preference requires `sys.language`
-Name `self`; static hostname requires `sys.hostname` Name `static`.
-No caller owner, bus, path, command, approval or privilege escalation is sent.
-Only matching OS confirmations update displayed state. Denied, review-required,
-unavailable, stale and ambiguous outcomes remain visible; separate system and
-owner-language writes never imply rollback. Local preference lists remain
-App-owned, and partial clock-format persistence errors are reported separately.
+The GUI's optional declarations remain independent of MCP and the eleven
+management identities. The keyboard page writes the user's compositor
+`xkb_config`; a separate explicit action sets the system/login layout through
+localed `SetX11Keyboard`.
 
-The Users page uses the fixed-binary SDK transport to `yu __users` for
-metadata and non-password edits. `status` and the closed
-`show-user --user NAME --uid UID` require `sys.observe:identities`.
-`rename-user --new-name`, `set-full-name --full-name`, `set-account-type
---account-type standard|administrator` and `set-icon --icon` retain
-`sys.identity:manage`. Each binds the expected managed local account name/UID;
-owner, session, live authority and fixed AccountsService backend custody are
-OS-owned. Rename preserves AccountsService's login/cache semantics without
-moving the home, renaming groups or inventing a migration. Real-name changes
-preserve other GECOS fields, and account types retain the distro-defined
-administrator-group set rather than substituting a guessed sudo group.
+Privileged changes are authorized by polkit for the local active session:
+`org.freedesktop.NetworkManager.network-control`,
+`org.freedesktop.NetworkManager.enable-disable-wifi`,
+`org.freedesktop.NetworkManager.settings.modify.system`/`.own`,
+`org.bluez` device operations, `org.freedesktop.systemd1.manage-units` and
+`manage-unit-files` (Bluetooth service), `org.freedesktop.timedate1.set-timezone`,
+`set-ntp`, `org.freedesktop.locale1.set-locale`, `set-keyboard`,
+`org.freedesktop.hostname1.set-static-hostname`,
+`org.freedesktop.accounts.user-administration`,
+`org.freedesktop.accounts.change-own-user-data`,
+`org.freedesktop.accounts.set-login-option`,
+`net.hadess.PowerProfiles.switch-profile`,
+`org.freedesktop.packagekit.system-sources-refresh`,
+`org.freedesktop.packagekit.system-update`,
+`org.freedesktop.packagekit.trigger-offline-update` and
+`org.freedesktop.login1.reboot`.
 
-Icon mutation additionally spends `fs.read` on the exact selected source,
-opens it under the authenticated owner's filesystem identity without symlink
-traversal, rejects protected stores, hardlinks and non-regular/oversized files,
-and hands only a bounded sealed snapshot to AccountsService. The UI explicitly
-requires an image of at most 1 MiB: it no longer silently resizes/copies to an
-unrelated temporary path with different authority. Add User and Change Password
-send one bounded password request on stdin through the private, OS-started
-Settings channel. Yu OS authenticates a local administrator separately and
-handles the system password policy. Passwords are not placed in arguments, stored
-in the vault, or returned in results. The default icon is only presentation;
-changing it still needs exact `fs.read` on
-`/usr/share/pixmaps/faces/pop-robot.png`. A failed later step reports partial
-creation, stops immediately and never deletes, rolls back or retries the account.
-Results are bound to their requested action/target/value; stale loads cannot
-replace a newer query or mutation state, and an observation denial never
-replaces the preceding mutation outcome.
+OS `desktop/initial-setup/src/page/user.rs` still requests
+`com.yuos.Settings.Users.Admin` for first-boot account setup; that policy
+belongs to the OS initial-setup component. Product install/uninstall and Debian
+delivery contain no polkit file; the complete-payload validator still rejects
+any App-supplied replacement.
 
-The GUI's explicit optional declarations remain independent of MCP and the
-eleven management identities. Missing rights do not block startup and do not
-silently become App-private preference writes. Locale, account-language,
-hostname, keyboard-default and system-time changes each retain their exact
-OS capability. File reads/writes may inherit only already-delegated bounded
-scopes; neither picker metadata nor a configuration resource supplies them.
-Authenticated GUI custody and protected resource admission remain Root-owned.
-Two desktop/first-boot consumers retain OS-owned policy:
-
-- The keyboard page writes owner compositor `xkb_config` through its named
-  preference resource. A separate explicit action applies system/login
-  defaults under `sys.locale:keyboard`, with matching localed readback.
-  Settings Daemon imports system changes into owner preferences but no longer
-  promotes an owner config write into a privileged system-keyboard change.
-- OS `desktop/initial-setup/src/page/user.rs` still requests
-  `com.yuos.Settings.Users.Admin` while creating/configuring accounts and
-  performing UID/transaction-bound first-boot rollback. Its home-overlay setup
-  and delete-new-home recovery are not the generic User Manager's deliberately
-  home-retaining deletion contract. The pre-login authority/session/credential
-  and home transaction require separate OS-owned coordination.
-
-No direct ModemManager control or transient-hostname setter exists in this
-native App graph. The original policies now belong to the OS initial-setup
-component, with their action identifiers, translations and authorization
-semantics retained for these OS clients. Product install/uninstall and Debian
-delivery contain neither authority file; the complete-payload validator still
-rejects any App-supplied replacement. This does not grant Apps a user bus or
-the OS clients' authority. No account/home data is removed or migrated.
-First-boot account/home transactions are not imported into the App or its
-generic User service. Native process/PAM and real-device acceptance remain
-separate gates; a source build or an OS response is not a new grant.
-
-Focused Rust tests are `regional_settings`, `pages::time::region` and
-`pages::system::about`, plus `users_service` in the independent
-`yuos-settings` binary package. Run `python3 tools/native_build.py settings test`;
-preparation uses the checked-in `yuos-sdk/rust` and `shared/rust/toolkit`.
-Do not combine upstream native packages or import an OS tree.
-
-Former filesystem/exec App
-bridges now use controlled OS text writes, registered process spawning and
-human-only SDK policy/snapshot adapters. Queries remain timeout/output bounded
-and credential-scrubbed. These adapters reject MCP before any policy or effect.
-Provider credentials, consent, settings-daemon/config services and user state
-stay OS-owned. Source completion is not backend/data consolidation or visual
-and hardware acceptance.
+Focused Rust tests include `pages::time::region`, `pages::power::backend` and
+`pages::display` in the independent `yuos-settings` binary package. Run
+`python3 tools/native_build.py settings test`; preparation uses the checked-in
+`yuos-sdk/rust` and `shared/rust/toolkit`. Do not combine upstream native
+packages or import an OS tree.
 
 ```bash
 python3 tools/test.py settings
@@ -354,8 +282,8 @@ The native parser removes one leading `--gui` only in SDK-observed GUI mode,
 then retains the existing Clap pages, help/version, errors and OS-string theme
 paths. Help/version and parser errors exit before GUI localization/resource
 initialization; no debug-source resource mount is needed to parse them.
-MCP dispatch remains first. This does not create a GUI operation key,
-declare the pending regional needs or acquire any missing launch authority.
+MCP dispatch remains first. This does not create a GUI operation key or
+acquire any missing launch authority.
 The focused parser filter is `native_gui_argv_` in the binary's `test/unit/main.rs`.
 The original installer's polkit rules/actions remain rejected before output,
 never stripped or exempted. Signed ELF/resource fixtures are separate

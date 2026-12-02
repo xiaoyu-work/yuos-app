@@ -421,7 +421,15 @@ def copy(src: str, dst: str, *, session_id: str | None = None) -> dict:
         _copy_file(src, dst)
     return {"from": src, "to": dst, "kind": "dir" if is_dir else "file"}
 
-from yuos_sdk.app import desktop as _sdk_desktop, launch_app as _sdk_launch_app  # noqa: E402
+from yuos_sdk.app import desktop as _sdk_desktop  # noqa: E402
+
+
 @_sdk_desktop
 def _open_desktop_gui():
-    return _sdk_launch_app("yuos-files", ["--gui"])
+    result = subprocess.run(
+        ["gio", "launch", "/usr/share/applications/com.yuos.Files.desktop"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return {"launched": True, "app_id": "com.yuos.Files"}

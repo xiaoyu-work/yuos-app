@@ -1,12 +1,61 @@
-//! MCP controls the same native playback state through the fixed OS adapter.
-//! No session-bus transport, media URL, process launch or other App is exposed.
+//! MCP checks the Yu OS App permission, then controls the running Media Player
+//! through its own MPRIS interface (`org.mpris.MediaPlayer2.Player`) on the
+//! session bus.
 
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use serde_json::{Value, json};
 use yuos_sdk::mcp::{App, AppError, CallContext, Tool, ToolResult};
-use serde_json::Value;
+use zbus::zvariant::OwnedValue;
+
+const BUS_PREFIX: &str = "org.mpris.MediaPlayer2.com.yuos.Player.";
+
+async fn player(connection: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> {
+    let names = zbus::fdo::DBusProxy::new(connection).await?.list_names().await?;
+    let name = names
+        .into_iter()
+        .find(|name| name.as_str().starts_with(BUS_PREFIX))
+        .ok_or_else(|| zbus::Error::Failure("no Media Player is running".into()))?;
+    zbus::Proxy::new(
+        connection,
+        name.to_string(),
+        "/org/mpris/MediaPlayer2",
+        "org.mpris.MediaPlayer2.Player",
+    )
+    .await
+}
+
+async fn control(action: &str) -> zbus::Result<Value> {
+    let connection = zbus::Connection::session().await?;
+    let player = player(&connection).await?;
+    if action == "status" {
+        let status: String = player.get_property("PlaybackStatus").await?;
+        let mut metadata: HashMap<String, OwnedValue> = player.get_property("Metadata").await?;
+        let text = |value: OwnedValue| String::try_from(value).ok();
+        let title = metadata.remove("xesam:title").and_then(text);
+        let url = metadata.remove("xesam:url").and_then(text);
+        let album = metadata.remove("xesam:album").and_then(text);
+        let artist = metadata
+            .remove("xesam:artist")
+            .and_then(|value| Vec::<String>::try_from(value).ok())
+            .unwrap_or_default();
+        let length = metadata.remove("mpris:length").and_then(|value| i64::try_from(value).ok());
+        return Ok(json!({"status":status,"title":title,"url":url,
+            "album":album,"artist":artist,"length_micros":length}));
+    }
+    let method = match action {
+        "play" => "Play",
+        "pause" => "Pause",
+        "stop" => "Stop",
+        "next" => "Next",
+        "previous" => "Previous",
+        _ => "PlayPause",
+    };
+    player.call::<_, _, ()>(method, &()).await?;
+    Ok(json!({"ok":true}))
+}
 
 struct PlayerTool(&'static str);
 
@@ -21,20 +70,21 @@ impl Tool for PlayerTool {
         if !input.as_object().is_some_and(|value| value.is_empty()) {
             return ToolResult::error("Media Player tools take no arguments");
         }
-        let deadline = match SystemTime::now().duration_since(UNIX_EPOCH) {
-            Ok(now) => (now.as_millis() as u64 + 5000).min(context.deadline_unix_ms().unwrap_or(u64::MAX)),
-            Err(_) => return ToolResult::error("invalid system clock"),
-        };
         let action = self.0.strip_prefix("player.").expect("fixed tool name");
-        let deadline = deadline.to_string();
-        let call = yuos_sdk::yu_call_json_async_with_binary(
-            "/usr/local/bin/yu", "media-player", action,
-            ["__media-player", action, "--deadline", &deadline],
-        );
+        let verb = if action == "status" { "desktop.media.observe" } else { "desktop.media.control" };
+        let permitted = tokio::task::spawn_blocking(move || {
+            yuos_sdk::policy::require(verb, yuos_sdk::policy::Scope::name("yuos-player"))
+        })
+        .await;
+        match permitted {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => return ToolResult::error(error.to_string()),
+            Err(error) => return ToolResult::error(error.to_string()),
+        }
         tokio::select! {
             biased;
             _ = context.cancelled() => ToolResult::error("Media Player call cancelled"),
-            result = call => match result {
+            result = control(action) => match result {
                 Ok(value) => ToolResult::text(value.to_string()),
                 Err(error) => ToolResult::error(error.to_string()),
             },

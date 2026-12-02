@@ -1,13 +1,9 @@
 # Yu OS Store
 
 The `pkg` App searches and inspects the local apt catalog, reports installed
-packages and submits package changes to the Yu OS broker. Its thirteen
-existing CLI operations and MCP tools keep their identities, arguments and
-permissions.
-
-Privileged package execution, transaction serialization, audit and rollback
-remain OS-owned. This move does not alter the installed package database or
-APT update mechanism.
+packages and installs, removes or upgrades them through PackageKit (`pkcon`),
+which polkit authorizes for the logged-in user. Its thirteen existing CLI
+operations and MCP tools keep their identities, arguments and permissions.
 
 The complete native `yuos-store` fork now lives in `native/yuos-store`,
 including its original default renderer, Flatpak/PackageKit UI, translations,

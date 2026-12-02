@@ -47,6 +47,17 @@ pub fn map_stderr_output(result: io::Result<process::Output>) -> Result<(), Stri
     })
 }
 
+/// Run a command and return its stdout, or its stderr as the error.
+pub fn command_stdout(program: &str, args: &[&str]) -> io::Result<String> {
+    let output = process::Command::new(program).args(args).output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 /// Creates a slab with predefined items
 #[macro_export]
 macro_rules! slab {

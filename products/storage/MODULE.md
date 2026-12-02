@@ -6,24 +6,16 @@ filesystem checks, mounting, unmounting and ejecting devices.
 | Path | Responsibility |
 | --- | --- |
 | `apps/storage-manager/app.json` | Separate observation, diagnosis and exact device mount scopes |
-| `apps/storage-manager/main.py` | Canonical device validation and `yu __storage` requests |
+| `apps/storage-manager/main.py` | `lsblk` inventory and UDisks2 (`udisksctl`, `Filesystem.Check` over D-Bus) calls as the user |
 | `apps/storage-manager/server.py` | Direct SDK MCP handlers |
-| `apps/storage-manager/test_main.py` | Device validation, error/timeout handling and all SDK routes |
 | `package.json` | Product-owned staging and test inputs |
 
-Preserve the installed `storage-manager` identity. The OS provider owns block
-device verification, session-bound UDisks2 execution, operation serialization,
-SMART diagnostics and offline no-repair filesystem checking.
-
+The App runs as the logged-in user and calls UDisks2 directly; polkit
+(`org.freedesktop.udisks2.*`) authorizes mount, unmount, power-off and checks.
 Observation uses `sys.observe` scope `storage`, health/check use `sys.storage`
-scope `diagnose`, and mount/unmount/eject use the exact canonical device path
-under `sys.mount`. No format/repair operation or new confirmation parameter
-is introduced. Source relocation does not move mounted data or give the App
-access to other products' databases.
+scope `diagnose`, and mount/unmount/eject use the device path under
+`sys.mount`. UDisks2 errors are returned unchanged.
 
 ```bash
-python3 tools/test.py storage
 python3 tools/stage.py storage --root build/storage-stage
 ```
-
-Tests use synthetic device/broker responses and never operate on live storage.

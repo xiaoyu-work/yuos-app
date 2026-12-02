@@ -315,9 +315,6 @@ impl Page {
             Message::Event(AccessibilityEvent::Bound(version)) => {
                 self.wayland_available = Some(version);
             }
-            Message::Event(AccessibilityEvent::Error(error)) => {
-                tracing::warn!(%error, "OS accessibility provider refused the request");
-            }
             Message::Event(AccessibilityEvent::Magnifier(value)) => {
                 self.magnifier_state = value;
             }

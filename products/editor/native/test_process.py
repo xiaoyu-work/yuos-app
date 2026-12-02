@@ -28,14 +28,7 @@ def main():
             "with (root / 'calls').open('a') as f: f.write(json.dumps(args) + '\\n')\n"
             "if (root / 'deny').exists():\n"
             " print(json.dumps({'ok':False,'wire_version':1,'error':{'code':'denied','message':'fixture denied'}})); sys.exit(1)\n"
-            "if args[1] == '__filesystem':\n"
-            " request = json.load(sys.stdin)\n"
-            " with (root / 'requests').open('a') as f: f.write(json.dumps(request) + '\\n')\n"
-            " if request['action'] == 'read': data = {'path':request['path'],'content':'untrusted document'}\n"
-            " elif request['action'] == 'write': data = {'path':request['path'],'bytes':len(request['content'].encode())}\n"
-            " else: data = {'replacements':1}\n"
-            "elif args[1] == '__desktop':\n"
-            " data = {'launched':True,'app_id':'com.yuos.Edit','launcher':'/usr/bin/gtk4-launch'}\n"
+            "if args[1] == '__policy': data = {'decision':'allow','verb':args[3]}\n"
             "elif args[1] == 'ai':\n"
             " prompt = pathlib.Path(args[args.index('--prompt-file')+1]).read_text()\n"
             " with (root / 'prompts').open('a') as f: f.write(prompt + '\\n')\n"
@@ -105,14 +98,14 @@ def main():
             "name": "edit.write", "arguments": {"path": "/work/document", "content": "bad"},
         })
         assert not (fixture / "calls").exists()
-        path = "/work/document"
+        path = str(fixture / "document")
+        Path(path).write_text("untrusted document")
         assert success(call("read", {"path": path}))["content"] == "untrusted document"
-        assert success(call("write", {"path": path, "content": ""}))["written"]
         assert success(call("replace_range", {
             "path": path, "find": "document", "replace": "proposal",
         }))["replacements"] == 1
-        assert success(call("open", {"path": "/work/a #é.txt"}))["opened"]
-        assert success(call("open", {}))["opened"]
+        assert Path(path).read_text() == "untrusted proposal"
+        assert success(call("write", {"path": path, "content": "untrusted document"}))["written"]
         for tool in ("summarize", "explain", "rewrite"):
             arguments = {"path": path}
             if tool == "rewrite":
@@ -139,12 +132,10 @@ def main():
         assert len(ai) == 3
         assert all(args[args.index("--app") + 1] == "yuos-edit" for args in ai)
         assert all(args[args.index("--origin") + 1] == "external-content" for args in ai)
-        assert any("file:///work/a%20%23%C3%A9.txt" in args for args in calls)
         prompts = [json.loads(line) for line in (fixture / "prompts").read_text().splitlines()]
         assert all(prompt["document"] == "untrusted document" for prompt in prompts)
-        requests = [json.loads(line) for line in (fixture / "requests").read_text().splitlines()]
-        assert sum(request["action"] in ("write", "replace") for request in requests) == 2
-        print("Editor binary: authenticated seven tools, expiry, service denial, fixed launch and AI identity passed")
+        assert Path(path).read_text() == "untrusted document"
+        print("Editor binary: authenticated seven tools, expiry, permission denial and AI identity passed")
     finally:
         if process is not None:
             process.terminate()

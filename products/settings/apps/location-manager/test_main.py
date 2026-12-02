@@ -6,7 +6,7 @@ from unittest import mock
 
 import pytest
 
-from test_support import authenticated_mcp_params, load_local_module
+from test_support import load_local_module
 
 
 main = load_local_module(
@@ -47,52 +47,3 @@ def test_manifest_and_sdk_discovery_preserve_accuracy_and_location_grant(mcp_app
         assert [
             (need["verb"], need["scope"]) for need in tool["needs"]
         ] == [("device.location", {"kind": "wild"})]
-
-
-@pytest.mark.parametrize("transport", ["direct", "mcp"])
-@pytest.mark.parametrize("action", ["locate", "timezone"])
-@pytest.mark.parametrize("accuracy", [None, "country", "city", "neighborhood", "street", "exact"])
-def test_queries_require_location_capability(mcp_app, transport, action, accuracy):
-    completed = mock.Mock(
-        returncode=0,
-        stdout=json.dumps({"provider": "geoclue2"}),
-        stderr="",
-    )
-    with mock.patch.dict(os.environ, {"YUOS_BIN": "/usr/local/bin/yu"}), mock.patch.object(
-        main.policy, "require"
-    ) as require, mock.patch.object(main.subprocess, "run", return_value=completed) as run:
-        arguments = {} if accuracy is None else {"accuracy": accuracy}
-        if transport == "direct":
-            result = main.query(action, **arguments)
-        else:
-            response = mcp_app._handle_request(
-                "tools/call",
-                authenticated_mcp_params({
-                    "name": f"location-manager.{action}", "arguments": arguments,
-                }),
-                True,
-            )
-            result = response["structuredContent"]
-    require.assert_called_once_with("device.location", wild=True)
-    assert result["provider"] == "geoclue2"
-    run.assert_called_once()
-    assert run.call_args.args[0] == [
-        "/usr/local/bin/yu", "__location", action, "--accuracy",
-        "city" if accuracy is None else accuracy,
-    ]
-    assert run.call_args.kwargs["timeout"] == main.TIMEOUT_SECS
-    assert run.call_args.kwargs["stdin"] is main.subprocess.DEVNULL
-
-
-def test_invalid_accuracy_is_rejected_before_policy():
-    with mock.patch.object(main.policy, "require") as require:
-        with pytest.raises(ValueError, match="accuracy must be"):
-            main.query("timezone", "gps")
-    require.assert_not_called()
-
-
-def test_unknown_action_is_rejected_before_policy():
-    with mock.patch.object(main.policy, "require") as require:
-        with pytest.raises(ValueError, match="unknown location action"):
-            main.query("set-timezone")
-    require.assert_not_called()

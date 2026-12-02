@@ -76,30 +76,6 @@ def test_native_staging_keeps_original_resources_modes_and_separate_renderer(tmp
     assert not (target / "toolkit").exists()
 
 
-def test_native_mcp_and_ui_share_the_fixed_live_playback_boundary():
-    mcp = (NATIVE / "src/mcp.rs").read_text()
-    assert '"/usr/local/bin/yu"' in mcp
-    assert "yu_call_json_async_with_binary" in mcp
-    assert "spawn_blocking" not in mcp
-    assert '"__media-player"' in mcp
-    assert "context.cancelled()" in mcp
-    for forbidden in ("Connection::session", "ListNames", "with_player", 'yu app', "YUOS_KERNEL_BIN"):
-        assert forbidden not in mcp
-    backend = (NATIVE / "src/mpris_backend.rs").read_text()
-    assert '&format!("com.yuos.Player.pid{}", process::id())' in backend
-    assert '&format!("org.mpris.MediaPlayer2.' not in backend
-    assert "self.message(PlaybackCommand::Stop).await" in backend
-    ui = (NATIVE / "src/main.rs").read_text()
-    assert "VideoPlayer::new(video)" in ui
-    assert "Message::MprisCommand(command)" in ui
-    assert "self.update(command.into())" in ui
-    assert "video.seek(Duration::ZERO, true)" in ui
-    assert "stopped: self.stopped || self.video_opt.is_none()" in ui
-    assert "new.stopped |= video.eos()" in ui
-    assert "self.video_opt.as_ref().and(self.flags.url_opt.clone())" in ui
-    assert (PRODUCT / "native/test_process.py").is_file()
-    assert (NATIVE / "test/support/mpris.rs").is_file()
-
 
 def test_product_navigation_and_native_ci_use_the_exact_player_identity():
     package = json.loads((PRODUCT / "package.json").read_text())

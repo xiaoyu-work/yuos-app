@@ -1,219 +1,111 @@
-"""display-manager — COSMIC output and backlight control."""
+"""display-manager — Hyprland output control through hyprctl and logind backlight."""
 
 import json
-import math
-import os
-import re
-import shutil
 import subprocess
-import sys
-import unicodedata
+import uuid
+from pathlib import Path
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
+from yuos_sdk import policy
+from yuos_sdk.app import data_dir
 
-from yuos_sdk import policy  # noqa: E402
 
-
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")
-TOKEN_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
-TRANSFORMS = frozenset(
-    {
-        "normal",
-        "rotate90",
-        "rotate180",
-        "rotate270",
-        "flipped",
-        "flipped90",
-        "flipped180",
-        "flipped270",
-    }
+TRANSFORMS = (
+    "normal",
+    "rotate90",
+    "rotate180",
+    "rotate270",
+    "flipped",
+    "flipped90",
+    "flipped180",
+    "flipped270",
 )
-ADAPTIVE = frozenset({"true", "automatic", "false"})
-TIMEOUT_SECS = int(os.environ.get("YUOS_DISPLAY_MANAGER_TIMEOUT", "180"))
+ADAPTIVE_SYNC = {"false": 0, "true": 1, "automatic": 2}
+BACKLIGHTS = Path("/sys/class/backlight")
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _name(raw: object, kind: str, maximum: int) -> str:
-    if (
-        not isinstance(raw, str)
-        or not 1 <= len(raw) <= maximum
-        or NAME_RE.fullmatch(raw) is None
-    ):
-        raise ValueError(f"invalid {kind}")
-    return raw
-
-
-def _output(raw: object) -> str:
-    return _name(raw, "output", 64)
-
-
-def _backlight(raw: object) -> str:
-    return _name(raw, "backlight", 128)
-
-
-def _integer(raw: object, name: str, minimum: int, maximum: int) -> int:
-    if isinstance(raw, bool) or not isinstance(raw, int):
-        raise ValueError(f"{name} must be an integer")
-    if not minimum <= raw <= maximum:
-        raise ValueError(f"{name} must be {minimum}..{maximum}")
-    return raw
-
-
-def _number(
-    raw: object,
-    name: str,
-    minimum: float,
-    maximum: float,
-) -> float:
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        raise ValueError(f"{name} must be a number")
-    value = float(raw)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{name} must be {minimum:g}..{maximum:g}")
-    return value
-
-
-def _choice(raw: object, name: str, choices: frozenset[str]) -> str:
-    if not isinstance(raw, str) or raw not in choices:
-        raise ValueError(f"invalid {name}")
-    return raw
-
-
-def _layout_source(raw: object) -> str:
-    message = (
-        "layout source must be an absolute canonical non-symlink path "
-        "without control characters"
-    )
-    if (
-        not isinstance(raw, str)
-        or not os.path.isabs(raw)
-        or len(raw) > 4096
-        or any(unicodedata.category(character) == "Cc" for character in raw)
-    ):
-        raise ValueError(message)
-    canonical = os.path.realpath(raw)
-    if canonical != raw or os.path.islink(raw):
-        raise ValueError(message)
-    return canonical
-
-
-def _backup_token(raw: object) -> str:
-    if not isinstance(raw, str) or TOKEN_RE.fullmatch(raw) is None:
-        raise ValueError("backup token must be exactly 32 hexadecimal characters")
-    return raw.lower()
-
-
-def _require_confirmation(action: str, confirm: object) -> None:
-    if confirm is not True:
-        raise ValueError(f"{action} requires confirm=true")
-
-
-def _parse_payload(payload_text: str) -> dict:
-    try:
-        payload = json.loads(payload_text)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Display Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Display Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "Display Manager broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
-    return payload
-
-
-def _broker(
-    action: str,
-    *,
-    output: str | None = None,
-    source_output: str | None = None,
-    width: int | None = None,
-    height: int | None = None,
-    refresh: float | None = None,
-    scale: float | None = None,
-    x: int | None = None,
-    y: int | None = None,
-    transform: str | None = None,
-    adaptive_sync: str | None = None,
-    source: str | None = None,
-    backlight: str | None = None,
-    percent: int | None = None,
-    token: str | None = None,
-    confirm: bool = False,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Display Manager broker unavailable"
-        )
-    argv = [yu_bin, "__display", action]
-    options = (
-        ("--output", output),
-        ("--from", source_output),
-        ("--width", width),
-        ("--height", height),
-        ("--refresh", refresh),
-        ("--scale", scale),
-        ("--x", x),
-        ("--y", y),
-        ("--transform", transform),
-        ("--adaptive-sync", adaptive_sync),
-        ("--source", source),
-        ("--backlight", backlight),
-        ("--percent", percent),
-        ("--token", token),
-    )
-    for flag, value in options:
-        if value is not None:
-            argv.extend([flag, str(value)])
-    if confirm:
-        argv.append("--confirm")
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Display Manager broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Display Manager broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Display Manager broker exceeded {TIMEOUT_SECS}s for {action}"
-        ) from exc
-
-    payloads = []
-    for output_text in (
-        (result.stdout or "").strip(),
-        (result.stderr or "").strip(),
-    ):
-        if not output_text:
-            continue
-        payloads.append(_parse_payload(output_text))
-        if result.returncode == 0:
-            break
+def _run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Display Manager broker exited {result.returncode}")
-    if not payloads:
-        raise RuntimeError("Display Manager broker returned invalid JSON")
-    return payloads[0]
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _monitors() -> list[dict]:
+    return json.loads(_run("hyprctl", "-j", "monitors", "all"))
+
+
+def _backlights() -> list[dict]:
+    return [
+        {
+            "name": path.name,
+            "brightness": int((path / "brightness").read_text()),
+            "max_brightness": int((path / "max_brightness").read_text()),
+        }
+        for path in sorted(BACKLIGHTS.glob("*"))
+    ]
+
+
+def _rule(monitor: dict, monitors: list[dict]) -> str:
+    """Render one Hyprland `monitor=` rule from `hyprctl -j monitors` state."""
+    if monitor["disabled"]:
+        return f"{monitor['name']},disable"
+    mode = "preferred"
+    if monitor["width"]:
+        mode = f"{monitor['width']}x{monitor['height']}"
+        if monitor["refreshRate"]:
+            mode += f"@{float(monitor['refreshRate']):.3f}"
+    rule = (
+        f"{monitor['name']},{mode},{monitor['x']}x{monitor['y']},{float(monitor['scale']):g},"
+        f"transform,{monitor['transform']},vrr,{int(monitor['vrr'])}"
+    )
+    names = {str(item["id"]): item["name"] for item in monitors}
+    if monitor.get("mirrorOf", "none") in names:
+        rule += f",mirror,{names[monitor['mirrorOf']]}"
+    return rule
+
+
+def _keyword_monitor(rule: str) -> None:
+    output = _run("hyprctl", "keyword", "monitor", rule).strip()
+    if output != "ok":
+        raise RuntimeError(output)
+
+
+def _set_brightness(backlight: str, value: int) -> None:
+    _run(
+        "busctl", "call", "org.freedesktop.login1",
+        "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session",
+        "SetBrightness", "ssu", "backlight", backlight, str(value),
+    )
+
+
+def _backup() -> str:
+    token = uuid.uuid4().hex
+    monitors = _monitors()
+    state = {
+        "rules": [_rule(monitor, monitors) for monitor in monitors],
+        "backlights": {item["name"]: item["brightness"] for item in _backlights()},
+    }
+    (data_dir() / f"display-{token}.json").write_text(json.dumps(state))
+    return token
+
+
+def _apply(rules: list[str]) -> dict:
+    token = _backup()
+    for rule in rules:
+        _keyword_monitor(rule)
+    return {"applied": rules, "backup_token": token}
+
+
+def _monitor(monitors: list[dict], name: str) -> dict:
+    for monitor in monitors:
+        if monitor["name"] == name:
+            return monitor
+    raise RuntimeError(f"output {name} not found")
+
+
+def _change(output: str, **changes) -> dict:
+    monitors = _monitors()
+    return _apply([_rule({**_monitor(monitors, output), **changes}, monitors)])
 
 
 def _manage() -> None:
@@ -222,34 +114,28 @@ def _manage() -> None:
 
 def status() -> dict:
     policy.require("sys.observe", name="display")
-    return _broker("status")
+    return {"outputs": _monitors(), "backlights": _backlights()}
 
 
 def enable(output: str) -> dict:
-    output = _output(output)
     _manage()
-    return _broker("enable", output=output)
+    return _change(output, disabled=False)
 
 
 def disable(output: str) -> dict:
-    output = _output(output)
     _manage()
-    return _broker("disable", output=output)
+    return _change(output, disabled=True)
 
 
 def mirror(output: str, source_output: str) -> dict:
-    output = _output(output)
-    source_output = _output(source_output)
     _manage()
-    return _broker("mirror", output=output, source_output=source_output)
+    source = _monitor(_monitors(), source_output)
+    return _change(output, mirrorOf=str(source["id"]))
 
 
 def position(output: str, x: int, y: int) -> dict:
-    output = _output(output)
-    x = _integer(x, "x", -32768, 32768)
-    y = _integer(y, "y", -32768, 32768)
     _manage()
-    return _broker("position", output=output, x=x, y=y)
+    return _change(output, x=x, y=y)
 
 
 def mode(
@@ -263,62 +149,49 @@ def mode(
     y: int | None = None,
     transform: str | None = None,
 ) -> dict:
-    output = _output(output)
-    width = _integer(width, "width", 1, 16384)
-    height = _integer(height, "height", 1, 16384)
-    if adaptive_sync is not None:
-        adaptive_sync = _choice(adaptive_sync, "adaptive-sync mode", ADAPTIVE)
-    if refresh is not None:
-        refresh = _number(refresh, "refresh", 1.0, 1000.0)
-    if scale is not None:
-        scale = _number(scale, "scale", 0.5, 4.0)
-    if x is not None:
-        x = _integer(x, "x", -32768, 32768)
-    if y is not None:
-        y = _integer(y, "y", -32768, 32768)
-    if (x is None) != (y is None):
-        raise ValueError("x and y must be provided together")
-    if transform is not None:
-        transform = _choice(transform, "transform", TRANSFORMS)
     _manage()
-    return _broker(
-        "mode",
-        output=output,
-        width=width,
-        height=height,
-        refresh=refresh,
-        scale=scale,
-        x=x,
-        y=y,
-        transform=transform,
-        adaptive_sync=adaptive_sync,
-    )
+    changes = {"width": width, "height": height, "refreshRate": refresh}
+    if adaptive_sync is not None:
+        changes["vrr"] = ADAPTIVE_SYNC[adaptive_sync]
+    if scale is not None:
+        changes["scale"] = scale
+    if x is not None and y is not None:
+        changes.update(x=x, y=y)
+    if transform is not None:
+        changes["transform"] = TRANSFORMS.index(transform)
+    return _change(output, **changes)
 
 
 def scale(output: str, scale: float) -> dict:
-    output = _output(output)
-    scale = _number(scale, "scale", 0.5, 4.0)
     _manage()
-    return _broker("scale", output=output, scale=scale)
+    return _change(output, scale=scale)
 
 
 def apply_layout(source: str, confirm: bool) -> dict:
-    source = _layout_source(source)
-    _require_confirmation("apply-layout", confirm)
+    """Apply every `monitor = ...` rule from a Hyprland config snippet."""
     _manage()
     policy.require("fs.read", path=source)
-    return _broker("apply-layout", source=source, confirm=True)
+    rules = [
+        line.split("=", 1)[1].strip()
+        for line in Path(source).read_text().splitlines()
+        if line.strip().startswith("monitor") and "=" in line
+    ]
+    return _apply(rules)
 
 
 def brightness(backlight: str, percent: int) -> dict:
-    backlight = _backlight(backlight)
-    percent = _integer(percent, "brightness percent", 1, 100)
     _manage()
-    return _broker("brightness", backlight=backlight, percent=percent)
+    maximum = int((BACKLIGHTS / backlight / "max_brightness").read_text())
+    token = _backup()
+    _set_brightness(backlight, round(maximum * percent / 100))
+    return {"backlight": backlight, "percent": percent, "backup_token": token}
 
 
 def restore(backup_token: str, confirm: bool) -> dict:
-    backup_token = _backup_token(backup_token)
-    _require_confirmation("restore", confirm)
     _manage()
-    return _broker("restore", token=backup_token, confirm=True)
+    state = json.loads((data_dir() / f"display-{backup_token.lower()}.json").read_text())
+    for rule in state["rules"]:
+        _keyword_monitor(rule)
+    for backlight, value in state["backlights"].items():
+        _set_brightness(backlight, value)
+    return {"restored": backup_token, "applied": state["rules"]}

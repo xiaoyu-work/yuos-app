@@ -1,64 +1,55 @@
-"""firewall-manager — scoped, reversible nftables rules."""
+"""firewall-manager — firewalld rich rules over firewalld's D-Bus API (firewall-cmd)."""
 
 import ipaddress
 import json
-import os
-import re
-import shutil
 import subprocess
-import sys
-
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
+import uuid
 
 from yuos_sdk import policy  # noqa: E402
+from yuos_sdk.app import data_dir  # noqa: E402
 
 
-ID_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
-IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
-TIMEOUT_SECS = int(os.environ.get("YUOS_FIREWALL_MANAGER_TIMEOUT", "180"))
-ACTIONS = frozenset({"allow", "deny"})
-DIRECTIONS = frozenset({"input", "output"})
-PROTOCOLS = frozenset({"tcp", "udp"})
+OUTPUT_POLICY = "yuos-output"
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
+def _firewall_cmd(*arguments: str) -> str:
+    result = subprocess.run(
+        ["firewall-cmd", *arguments], capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout.strip()
 
 
-def _choice(value: object, label: str, choices: frozenset[str]) -> str:
-    if not isinstance(value, str) or value not in choices:
-        expected = " or ".join(sorted(choices))
-        raise ValueError(f"{label} must be {expected}")
-    return value
+def _scope_flag(scope: str) -> str:
+    kind, name = scope.split(":", 1)
+    return f"--{kind}={name}"
 
 
-def _port(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("port must be an integer")
-    if not 1 <= value <= 65535:
-        raise ValueError("port must be 1..65535")
-    return value
+def _rules() -> list[str]:
+    rules = []
+    for zone in _firewall_cmd("--permanent", "--get-zones").split():
+        listed = _firewall_cmd("--permanent", f"--zone={zone}", "--list-rich-rules")
+        rules += [f"zone:{zone}|{rule}" for rule in listed.splitlines()]
+    if OUTPUT_POLICY in _firewall_cmd("--permanent", "--get-policies").split():
+        listed = _firewall_cmd("--permanent", f"--policy={OUTPUT_POLICY}", "--list-rich-rules")
+        rules += [f"policy:{OUTPUT_POLICY}|{rule}" for rule in listed.splitlines()]
+    return rules
 
 
-def _remote_cidr(value: object) -> str:
-    if not isinstance(value, str):
-        raise ValueError("remote must be a CIDR string")
-    try:
-        return str(ipaddress.ip_network(value, strict=False))
-    except ValueError as exc:
-        raise ValueError("invalid remote CIDR") from exc
+def _change(operation: str, rule_ids: list[str]) -> None:
+    for rule_id in rule_ids:
+        scope, rule = rule_id.split("|", 1)
+        _firewall_cmd("--permanent", _scope_flag(scope), f"--{operation}-rich-rule={rule}")
+    _firewall_cmd("--reload")
 
 
-def _interface(value: object) -> str:
-    if not isinstance(value, str) or IFACE_RE.fullmatch(value) is None:
-        raise ValueError("invalid interface name")
-    return value
-
-
-def _identifier(value: object, label: str) -> str:
-    if not isinstance(value, str) or ID_RE.fullmatch(value) is None:
-        raise ValueError(f"{label} must be exactly 32 hexadecimal characters")
-    return value.lower()
+def _ensure_output_policy() -> None:
+    if OUTPUT_POLICY in _firewall_cmd("--permanent", "--get-policies").split():
+        return
+    _firewall_cmd("--permanent", f"--new-policy={OUTPUT_POLICY}")
+    _firewall_cmd("--permanent", f"--policy={OUTPUT_POLICY}", "--add-ingress-zone=HOST")
+    _firewall_cmd("--permanent", f"--policy={OUTPUT_POLICY}", "--add-egress-zone=ANY")
 
 
 def _require_confirmation(action: str, confirm: object) -> None:
@@ -66,96 +57,14 @@ def _require_confirmation(action: str, confirm: object) -> None:
         raise ValueError(f"{action} requires confirm=true")
 
 
-def _parse_payload(payload_text: str) -> dict:
-    try:
-        payload = json.loads(payload_text)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Firewall Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Firewall Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "Firewall Manager broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
-    return payload
-
-
-def _broker(
-    action: str,
-    *,
-    rule_action: str | None = None,
-    direction: str | None = None,
-    protocol: str | None = None,
-    port: int | None = None,
-    remote: str | None = None,
-    interface: str | None = None,
-    rule_id: str | None = None,
-    token: str | None = None,
-    confirm: bool = False,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Firewall Manager broker unavailable"
-        )
-    argv = [yu_bin, "__firewall", action]
-    for flag, value in [
-        ("--rule-action", rule_action),
-        ("--direction", direction),
-        ("--protocol", protocol),
-        ("--port", str(port) if port is not None else None),
-        ("--remote", remote),
-        ("--interface", interface),
-        ("--rule-id", rule_id),
-        ("--token", token),
-    ]:
-        if value is not None:
-            argv.extend([flag, value])
-    if confirm:
-        argv.append("--confirm")
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Firewall Manager broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Firewall Manager broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Firewall Manager broker exceeded {TIMEOUT_SECS}s for {action}"
-        ) from exc
-
-    payloads = []
-    for output in (result.stdout.strip(), result.stderr.strip()):
-        if not output:
-            continue
-        payloads.append(_parse_payload(output))
-        if result.returncode == 0:
-            break
-    if result.returncode != 0:
-        raise RuntimeError(f"Firewall Manager broker exited {result.returncode}")
-    if not payloads:
-        raise RuntimeError("Firewall Manager broker returned invalid JSON")
-    return payloads[0]
-
-
 def status() -> dict:
     policy.require("sys.observe", name="firewall")
-    return _broker("status")
+    return {
+        "state": _firewall_cmd("--state"),
+        "default_zone": _firewall_cmd("--get-default-zone"),
+        "active_zones": _firewall_cmd("--get-active-zones"),
+        "rules": _rules(),
+    }
 
 
 def add(
@@ -166,40 +75,48 @@ def add(
     remote: str | None = None,
     interface: str | None = None,
 ) -> dict:
-    action = _choice(action, "action", ACTIONS)
-    direction = _choice(direction, "direction", DIRECTIONS)
-    protocol = _choice(protocol, "protocol", PROTOCOLS)
-    port = _port(port)
-    if remote is not None:
-        remote = _remote_cidr(remote)
-    if interface is not None:
-        interface = _interface(interface)
     policy.require("net.firewall", name="manage")
-    return _broker(
-        "add",
-        rule_action=action,
-        direction=direction,
-        protocol=protocol,
-        port=port,
-        remote=remote,
-        interface=interface,
-    )
+    if direction == "output":
+        if interface is not None:
+            raise ValueError("firewalld binds interfaces to zones; interface applies to input rules only")
+        _ensure_output_policy()
+        scope = f"policy:{OUTPUT_POLICY}"
+    else:
+        zone = (
+            _firewall_cmd(f"--get-zone-of-interface={interface}")
+            if interface is not None else _firewall_cmd("--get-default-zone")
+        )
+        scope = f"zone:{zone}"
+    rule = "rule"
+    if remote is not None:
+        network = ipaddress.ip_network(remote, strict=False)
+        side = "source" if direction == "input" else "destination"
+        rule += f' family="ipv{network.version}" {side} address="{network}"'
+    rule += f' port port="{port}" protocol="{protocol}" {"accept" if action == "allow" else "reject"}'
+    rule_id = f"{scope}|{rule}"
+    _change("add", [rule_id])
+    return {"rule_id": rule_id, "added": True}
 
 
 def delete(rule_id: str) -> dict:
-    rule_id = _identifier(rule_id, "rule_id")
     policy.require("net.firewall", name="manage")
-    return _broker("delete", rule_id=rule_id)
+    _change("remove", [rule_id])
+    return {"rule_id": rule_id, "removed": True}
 
 
 def clear(confirm: bool) -> dict:
     _require_confirmation("clear", confirm)
     policy.require("net.firewall", name="manage")
-    return _broker("clear", confirm=True)
+    rules = _rules()
+    token = uuid.uuid4().hex
+    (data_dir() / f"firewall-{token}.json").write_text(json.dumps(rules), encoding="utf-8")
+    _change("remove", rules)
+    return {"removed": rules, "backup_token": token}
 
 
 def restore(backup_token: str, confirm: bool) -> dict:
-    backup_token = _identifier(backup_token, "backup_token")
     _require_confirmation("restore", confirm)
     policy.require("net.firewall", name="manage")
-    return _broker("restore", token=backup_token, confirm=True)
+    rules = json.loads((data_dir() / f"firewall-{backup_token}.json").read_text(encoding="utf-8"))
+    _change("add", rules)
+    return {"restored": rules, "backup_token": backup_token}

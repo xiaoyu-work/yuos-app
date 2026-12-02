@@ -15,10 +15,3 @@ fn mcp_cannot_use_human_ui_mutation_adapter() {
     assert!(mkdir.unwrap_err().to_string().contains("unavailable in MCP"));
     assert!(write.unwrap_err().to_string().contains("unavailable in MCP"));
 }
-
-#[test]
-fn launch_rejects_invalid_directory_before_invoking_os() {
-    for path in ["", "relative", "/bad\0path"] {
-        assert!(open(Some(path)).is_err());
-    }
-}

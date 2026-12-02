@@ -1,114 +1,91 @@
-"""desktop-manager — COSMIC Wayland toplevel discovery and control."""
+"""desktop-manager — Hyprland window discovery and control through hyprctl."""
 
 import json
 import os
-import re
-import shutil
 import subprocess
-import sys
+import tempfile
+import time
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
-
-
-TIMEOUT_SECS = int(os.environ.get("YUOS_DESKTOP_MANAGER_TIMEOUT", "120"))
-APP_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$")
+from yuos_sdk import policy
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _validate_identifier(value: object) -> str:
-    if (
-        not isinstance(value, str)
-        or not 1 <= len(value) <= 512
-        or value.startswith("-")
-        or any(character in "\r\n\x00" or ord(character) < 32 for character in value)
-    ):
-        raise ValueError(
-            "identifier must be a valid window identifier returned by list"
-        )
-    return value
-
-
-def _validate_app_id(value: object) -> str:
-    if not isinstance(value, str) or APP_ID_RE.fullmatch(value) is None:
-        raise ValueError("app_id must be an exact desktop AppID returned by list")
-    return value
-
-
-def _broker(
-    action: str,
-    identifier: str | None = None,
-    app_id: str | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Desktop Manager broker unavailable"
-        )
-    argv = [yu_bin, "__desktop", action]
-    if identifier is not None:
-        argv.extend(["--identifier", identifier])
-    if app_id is not None:
-        argv.extend(["--app-id", app_id])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except (FileNotFoundError, PermissionError) as exc:
-        raise RuntimeError(f"Desktop Manager broker execution failed: {exc}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            f"Desktop Manager broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Desktop Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Desktop Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "Desktop Manager broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
+def _hyprctl(*args: str) -> str:
+    result = subprocess.run(
+        ["hyprctl", *args], capture_output=True, text=True, check=False
+    )
     if result.returncode != 0:
-        raise RuntimeError(f"Desktop Manager broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _dispatch(*args: str) -> None:
+    output = _hyprctl("dispatch", *args).strip()
+    if output != "ok":
+        raise RuntimeError(output)
+
+
+def _clients() -> list[dict]:
+    return json.loads(_hyprctl("-j", "clients"))
+
+
+def _launch(*argv: str) -> None:
+    # The launched App inherits our stdio, so wait for the launcher process
+    # only and collect its stderr in a file rather than a pipe.
+    with tempfile.TemporaryFile() as errors:
+        code = subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=errors,
+            check=False,
+        ).returncode
+        if code != 0:
+            errors.seek(0)
+            raise RuntimeError(errors.read().decode(errors="replace").strip())
 
 
 def list_windows() -> dict:
     policy.require("sys.observe", name="desktop")
-    return _broker("list")
+    return {
+        "windows": [
+            {
+                "identifier": client["address"],
+                "app_id": client["class"],
+                "title": client["title"],
+                "pid": client["pid"],
+                "workspace": client["workspace"]["name"],
+                "focused": client["focusHistoryID"] == 0,
+            }
+            for client in _clients()
+        ]
+    }
 
 
 def focus_window(identifier: str) -> dict:
-    identifier = _validate_identifier(identifier)
     policy.require("desktop.window", name="control")
-    return _broker("focus", identifier=identifier)
+    _dispatch("focuswindow", f"address:{identifier}")
+    return {"identifier": identifier, "focused": True}
 
 
 def close_window(identifier: str) -> dict:
-    identifier = _validate_identifier(identifier)
     policy.require("desktop.window", name="control")
-    return _broker("close", identifier=identifier)
+    _dispatch("closewindow", f"address:{identifier}")
+    return {"identifier": identifier, "closed": True}
 
 
 def restart_application(identifier: str, app_id: str) -> dict:
-    identifier = _validate_identifier(identifier)
-    app_id = _validate_app_id(app_id)
     policy.require("desktop.window", name="control")
     policy.require("desktop.launch", name=app_id)
-    return _broker("restart", identifier=identifier, app_id=app_id)
+    windows = [client for client in _clients() if client["class"] == app_id]
+    if identifier not in {client["address"] for client in windows}:
+        raise RuntimeError(f"window {identifier} does not belong to {app_id}")
+    for client in windows:
+        _dispatch("closewindow", f"address:{client['address']}")
+    pids = {client["pid"] for client in windows}
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and any(
+        os.path.exists(f"/proc/{pid}") for pid in pids
+    ):
+        time.sleep(0.1)
+    _launch("gtk-launch", app_id)
+    return {"identifier": identifier, "app_id": app_id, "restarted": True}

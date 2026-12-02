@@ -120,6 +120,7 @@ impl App {
 
             Message::BackendUpdateFinished => {
                 self.fetching_backends = false;
+                self.refreshing_sources = false;
                 self.repos_changing.clear();
             }
 
@@ -150,31 +151,6 @@ impl App {
                     return Task::none();
                 }
                 self.refreshing_sources = true;
-                self.refresh_error = None;
-                return Task::perform(async {
-                    let jobs = [
-                        tokio::task::spawn_blocking(|| crate::product::query("refresh", serde_json::json!({}))),
-                        #[cfg(feature = "flatpak")]
-                        tokio::task::spawn_blocking(|| crate::product::query("flatpak-refresh", serde_json::json!({}))),
-                    ];
-                    let mut errors = Vec::new();
-                    for job in jobs {
-                        match job.await {
-                            Ok(Ok(value)) => {
-                                if let Some(error) = value["error"].as_str() {
-                                    errors.push(error.to_string());
-                                }
-                            }
-                            Ok(Err(error)) => errors.push(error.to_string()),
-                            Err(error) => errors.push(error.to_string()),
-                        }
-                    }
-                    if errors.is_empty() { Ok(()) } else { Err(errors.join("; ")) }
-                }, |result| action::app(Message::SourcesRefreshed(result)));
-            }
-            Message::SourcesRefreshed(result) => {
-                self.refreshing_sources = false;
-                self.refresh_error = result.err();
                 return self.update_backends(true);
             }
             Message::YuOsCatalog(result) => {
@@ -484,6 +460,39 @@ impl App {
                     package_ids: vec![package_id],
                     infos: vec![info],
                 });
+            }
+            Message::PendingComplete(id) => {
+                if let Some((op, _)) = self.pending_operations.remove(&id) {
+                    for (package_id, info) in op.package_ids.iter().zip(op.infos.iter()) {
+                        self.waiting_installed.push((
+                            op.backend_name,
+                            info.source_id.clone(),
+                            package_id.clone(),
+                        ));
+                        self.waiting_updates.push((
+                            op.backend_name,
+                            info.source_id.clone(),
+                            package_id.clone(),
+                        ));
+                    }
+                }
+
+                let mut tasks = Vec::with_capacity(self.backends.len() * 2 + 1);
+                if self.pending_operations.is_empty() {
+                    self.progress_operations.clear();
+                    if !self.repos_changing.is_empty() {
+                        return Task::batch([
+                            self.update_notification(),
+                            self.update_backends(true),
+                        ]);
+                    }
+                    tasks.push(self.update_notification());
+                }
+                for (name, backend) in self.backends.clone() {
+                    tasks.push(self.update_backend_installed(name.clone(), backend.clone()));
+                    tasks.push(self.update_backend_updates(name, backend));
+                }
+                return Task::batch(tasks);
             }
             Message::PendingHandoff(id, request) => {
                 self.pending_operations.remove(&id);
@@ -1059,7 +1068,7 @@ impl App {
             }
             Message::WindowNew => {
                 if let Err(err) = crate::product::open(None) {
-                    log::error!("failed to open Store: {}", crate::yuos_glue::user_message(&err));
+                    log::error!("failed to open Store: {err}");
                 }
             },
             Message::SelectPlacement(selection) => {

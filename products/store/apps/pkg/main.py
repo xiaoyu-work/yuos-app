@@ -1,29 +1,19 @@
 """pkg — Declarative capability management for Yu OS.
 
-Say what you need, not how to install it.
+Say what you need, not how to install it. Catalog queries read apt directly;
+install, remove and upgrade go through PackageKit (`pkcon`), which polkit
+authorizes for the active session user.
 """
 
-import json
-import os
 import re
 import shutil
 import subprocess
-import sys
-import time
-
-# Keep credentials out of the OS package client process.
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
-from yuos_sdk import kernel  # noqa: E402
 
 
 DEFAULT_SEARCH_LIMIT = 25
 MAX_SEARCH_LIMIT = 100
-
-# Retained package requests and bounded metadata queries use separate deadlines.
-QUERY_TIMEOUT_SECS = 60
-INSTALL_TIMEOUT_SECS = int(os.environ.get("YUOS_PKG_INSTALL_TIMEOUT", "900"))
 PACKAGE_NAME_RE = re.compile(
     r"^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9][a-z0-9-]*)?$"
 )
@@ -37,132 +27,60 @@ def _valid_package_name(package):
     )
 
 
-def _yu_binary():
-    explicit = os.environ.get("YUOS_BIN")
-    if explicit:
-        return explicit
-    return shutil.which("yu")
+def _run(argv):
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
-def _package_query(action, *arguments):
-    binary = _yu_binary()
-    if not binary:
-        return {"error": "yu binary not found; package catalog provider unavailable"}
-    try:
-        return kernel.call_json_with_stdin_binary(
-            binary,
-            ["__package_query", action, *arguments],
-            b"",
-            deadline_unix_ms=time.time_ns() // 1_000_000 + QUERY_TIMEOUT_SECS * 1000,
-        )
-    except kernel.KernelDenied as error:
-        return {"error": str(error), "denial": error.payload}
-    except kernel.KernelUnavailable as error:
-        return {"error": f"package catalog provider unavailable: {error}"}
+def _pkcon(*arguments):
+    output = _run(["pkcon", "--noninteractive", "--plain", *arguments])
+    return {"action": arguments[0], "output": output.strip()}
 
 
-def _package_broker(action, package=None, version=None, packages=None):
-    """Run one privileged package action through yuosd."""
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        return {"error": "yu binary not found; privileged package broker unavailable"}
-    payload_action = action not in ("update-index", "hold", "unhold")
-    argv = [yu_bin, "__package"]
-    if payload_action:
-        argv.append("--retained")
-    argv.append(action)
-    if package is not None:
-        argv.append(package)
-    if version is not None:
-        argv.append(version)
-    if packages is not None:
-        argv.extend(packages)
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=INSTALL_TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except PermissionError as exc:
-        return {"error": str(exc)}
-    except FileNotFoundError as exc:
-        return {"error": str(exc)}
-    except subprocess.TimeoutExpired:
-        return {"error": f"package broker exceeded {INSTALL_TIMEOUT_SECS}s"}
-
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError:
-        return {"error": "package broker returned invalid JSON"}
-    if result.returncode != 0 and "error" not in payload:
-        payload["error"] = (
-            payload.get("stderr_tail")
-            or f"package broker exited {result.returncode}"
-        )
-    if payload_action and not payload.get("error"):
-        request = payload.get("request_id")
-        if (
-            payload.get("accepted") is not True
-            or payload.get("status") != "accepted"
-            or not isinstance(request, str)
-            or not re.fullmatch(r"[a-f0-9]{32}", request)
-        ):
-            return {"error": "Root package handoff was not confirmed; inspect status before retrying"}
-    return payload
+def _installed_versions():
+    output = _run([
+        "dpkg-query", "-W", "-f", "${Package}\t${Version}\t${db:Status-Abbrev}\n",
+    ])
+    versions = {}
+    for line in output.splitlines():
+        name, version, status = line.split("\t")
+        if status.startswith("ii"):
+            versions[name] = version
+    return versions
 
 
-def _apt_install(packages):
-    """Submit one retained transaction before the caller can be retired."""
-    installed = []
-    failed = []
-    errors = {}
-    pending = []
-    for pkg in packages:
-        if not _valid_package_name(pkg):
-            failed.append(pkg)
-            errors[pkg] = "invalid Debian package name"
-            continue
-    valid = [pkg for pkg in packages if pkg not in failed]
-    if valid:
-        payload = _package_broker("ensure-packages", packages=valid)
-        if payload.get("error"):
-            failed.extend(valid)
-            errors.update({pkg: payload["error"] for pkg in valid})
-        else:
-            pending.append({**payload, "packages": valid})
-    return installed, failed, errors, pending
+def _parse_control(text):
+    fields = {}
+    key = None
+    for line in text.splitlines():
+        if not line:
+            break
+        if line[0] in " \t" and key:
+            fields[key] += "\n" + line.strip()
+        elif ":" in line:
+            key, value = line.split(":", 1)
+            fields[key] = value.strip()
+    return fields
 
 
 def cmd_need(args):
     """Ensure packages are installed, only installing what's missing."""
     if not args:
         return {"error": "need requires at least one package name"}
-    if len(args) > 128:
-        return {"error": "need accepts at most 128 packages per retained transaction"}
-
     for pkg in args:
         if not _valid_package_name(pkg):
             return {"error": f"invalid Debian package name: {pkg!r}"}
         policy.require("sys.package", name=pkg)
 
-    installed, failed, errors, pending = _apt_install(args)
-
-    response = {
-        "installed": installed,
-        "already_present": [],
-        "failed": failed,
-    }
-    if errors:
-        response["errors"] = errors
-    if pending:
-        response["status"] = "accepted"
-        response["preflight"] = "retained"
-        response["transactions"] = pending
+    installed = _installed_versions()
+    present = [pkg for pkg in args if pkg.split(":")[0] in installed]
+    missing = [pkg for pkg in args if pkg not in present]
+    response = {"installed": [], "already_present": present, "failed": []}
+    if missing:
+        response["transaction"] = _pkcon("install", *missing)
+        response["installed"] = missing
     return response
 
 
@@ -170,13 +88,15 @@ def cmd_has(args):
     """Check if a capability is available."""
     if not args:
         return {"error": "has requires a name argument"}
-
     name = args[0]
-    if not name or name.startswith("-") or "/" in name or "\x00" in name:
-        return {"error": f"invalid package or command name: {name!r}"}
     policy.require("sys.observe", name=name)
-
-    return _package_query("available", name)
+    command = shutil.which(name)
+    if command:
+        return {"name": name, "available": True, "type": "command", "details": f"found at {command}"}
+    version = _installed_versions().get(name)
+    if version:
+        return {"name": name, "available": True, "type": "package", "details": f"installed {version}"}
+    return {"name": name, "available": False}
 
 
 def _parse_search_args(args):
@@ -203,18 +123,25 @@ def cmd_search(args):
     """
     if not args:
         return {"error": "search requires a query"}
-
     try:
         query, limit = _parse_search_args(args)
     except ValueError as exc:
         return {"error": str(exc)}
-
     if not query:
         return {"error": "search requires a query"}
-
     policy.require("sys.observe", name="packages")
 
-    return {"results": [], **_package_query("search", query, str(limit))}
+    lines = _run(["apt-cache", "search", "--", *query.split()]).splitlines()
+    results = []
+    for line in lines[:limit]:
+        name, _, summary = line.partition(" - ")
+        results.append({"name": name, "summary": summary})
+    return {
+        "query": query,
+        "count": len(results),
+        "results": results,
+        "truncated": len(lines) > limit,
+    }
 
 
 def cmd_show(args):
@@ -225,19 +152,32 @@ def cmd_show(args):
     """
     if not args:
         return {"error": "show requires a package name"}
-
     name = args[0]
     if not _valid_package_name(name):
         return {"name": name, "found": False, "error": "invalid Debian package name"}
     policy.require("sys.observe", name=name)
 
-    return {"name": name, "found": False, **_package_query("show", name)}
+    fields = _parse_control(_run(["apt-cache", "show", "--no-all-versions", name]))
+    summary, _, description = fields.get("Description", "").partition("\n")
+    return {
+        "name": name,
+        "found": True,
+        "version": fields.get("Version"),
+        "section": fields.get("Section"),
+        "homepage": fields.get("Homepage"),
+        "installed_size": fields.get("Installed-Size"),
+        "depends": fields.get("Depends"),
+        "summary": summary,
+        "description": description,
+        "installed_version": _installed_versions().get(name),
+    }
 
 
 def cmd_list(args):
-    """List installed packages through the controlled OS reader."""
+    """List installed packages from the dpkg database."""
     policy.require("sys.observe", name="packages")
-    return {"packages": [], **_package_query("installed")}
+    versions = _installed_versions()
+    return {"packages": sorted(versions), "versions": versions}
 
 
 def _single_package_action(command, args):
@@ -245,31 +185,39 @@ def _single_package_action(command, args):
         return {"error": f"{command} requires one valid Debian package name"}
     package = args[0]
     policy.require("sys.package", name=package)
-    return _package_broker(command, package)
+    if command == "remove":
+        return _pkcon("remove", package)
+    if command == "upgrade":
+        return _pkcon("update", package)
+    # PackageKit has no purge or hold transaction; these use apt itself.
+    if command == "purge":
+        argv = ["pkexec", "apt-get", "purge", "-y", "--", package]
+    else:
+        argv = ["pkexec", "apt-mark", command, "--", package]
+    return {"action": command, "output": _run(argv).strip()}
 
 
 def cmd_install_version(args):
     if len(args) != 2 or not _valid_package_name(args[0]):
         return {"error": "install-version requires <package> <version>"}
     package, version = args
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:+~-]{0,254}", version):
-        return {"error": f"invalid Debian package version: {version!r}"}
     policy.require("sys.package", name=package)
-    return _package_broker("install-version", package, version)
+    fields = _parse_control(_run(["apt-cache", "show", f"{package}={version}"]))
+    return _pkcon("install", f"{package};{version};{fields['Architecture']};")
 
 
 def cmd_update(args):
     if args:
         return {"error": "update takes no arguments"}
     policy.require("sys.package", wild=True)
-    return _package_broker("update-index")
+    return _pkcon("refresh")
 
 
 def cmd_upgrade_all(args):
     if args:
         return {"error": "upgrade-all takes no arguments"}
     policy.require("sys.package", wild=True)
-    return _package_broker("upgrade-all")
+    return _pkcon("update")
 
 
 def run(command, args):
@@ -304,6 +252,8 @@ def run(command, args):
         return {"error": str(denied), "denial": denied.denial}
     except policy.PolicyUnavailable as exc:
         return {"error": f"capability check failed: {exc}"}
+    except RuntimeError as exc:
+        return {"error": str(exc)}
 
 from yuos_sdk.app import command as _sdk_command  # noqa: E402
 _sdk_command("need")(lambda args, _op="need": run(_op, args))
@@ -320,7 +270,15 @@ _sdk_command("unhold")(lambda args, _op="unhold": run(_op, args))
 _sdk_command("update")(lambda args, _op="update": run(_op, args))
 _sdk_command("upgrade-all")(lambda args, _op="upgrade-all": run(_op, args))
 
-from yuos_sdk.app import desktop as _sdk_desktop, launch_app as _sdk_launch_app  # noqa: E402
+from yuos_sdk.app import desktop as _sdk_desktop  # noqa: E402
+
+
 @_sdk_desktop
 def _open_desktop_gui():
-    return _sdk_launch_app("yuos-store", ["--gui"])
+    result = subprocess.run(
+        ["gio", "launch", "/usr/share/applications/com.yuos.Store.desktop"],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return {"launched": True, "app_id": "com.yuos.Store"}

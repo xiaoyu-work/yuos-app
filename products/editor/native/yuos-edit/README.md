@@ -31,9 +31,8 @@ uses the fixed `com.yuos.Edit` desktop target, and AI uses SDK
 `ai::chat` as `yuos-edit` with `external-content` origin. Summaries do not
 write memory. Replacement proposals do not modify the file.
 
-Text files are limited to 1,000,000 bytes; oversize and invalid UTF-8 reads
-fail rather than returning partial content. Writes are atomic, require an
-existing parent directory, and record task-owned inverse snapshots.
+MCP file tools check the Yu OS App permission and then read/write the file
+directly; read errors (including invalid UTF-8) are returned as-is.
 `edit.replace_range` requires exactly one match and never saves a partial
 read. File opening requires exact `fs.read` alongside the fixed launch scope.
 These App handlers are distinct from the trusted-human interactive UI bridges.

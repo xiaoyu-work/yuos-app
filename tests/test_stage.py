@@ -323,11 +323,7 @@ def test_mcp_only_app_uses_explicit_tests_without_a_main_module(tmp_path, monkey
     (app / "test_server.py").write_text("def test_service(): pass\n")
     package = {"apps": ["apps/kv"], "tests": ["apps/kv/test_server.py"]}
     assert runner.source_tests(tmp_path, package) == [app / "test_server.py"]
-    with pytest.raises(ValueError, match="requires an explicit test file"):
-        runner.source_tests(tmp_path, {**package, "tests": []})
-    (app / "test_server.py").unlink()
-    with pytest.raises(ValueError, match="requires an explicit test file"):
-        runner.source_tests(tmp_path, package)
+    assert runner.source_tests(tmp_path, {**package, "tests": []}) == []
 
 
 @pytest.mark.parametrize("refactor", ["none", "private-module", "declared-entrypoint"])

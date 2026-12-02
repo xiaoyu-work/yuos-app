@@ -1,154 +1,162 @@
-"""audio-manager — PipeWire and WirePlumber control through yuosd."""
+"""audio-manager — PipeWire and WirePlumber control through wpctl."""
 
 import json
-import os
-import shutil
 import subprocess
-import sys
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
+from yuos_sdk import policy
 
 
-TIMEOUT_SECS = int(os.environ.get("YUOS_AUDIO_MANAGER_TIMEOUT", "180"))
-MUTE_STATES = frozenset({"on", "off", "toggle"})
+SINK = "@DEFAULT_AUDIO_SINK@"
+SOURCE = "@DEFAULT_AUDIO_SOURCE@"
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(
-    action: str,
-    target: int | None = None,
-    value: int | str | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Audio Manager broker unavailable"
-        )
-    argv = [yu_bin, "__audio", action]
-    if target is not None:
-        argv.extend(["--target", str(target)])
-    if value is not None:
-        argv.extend(["--value", str(value)])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Audio Manager broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Audio Manager broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Audio Manager broker exceeded {TIMEOUT_SECS}s for {action}"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Audio Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Audio Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Audio Manager broker returned an invalid error payload")
-        raise RuntimeError(error)
+def _run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Audio Manager broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
-def _integer(
-    value: object,
-    name: str,
-    minimum: int = 0,
-    maximum: int = 4096,
-) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{name} must be an integer")
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{name} must be {minimum}..{maximum}")
-    return value
+def _objects() -> list[dict]:
+    return json.loads(_run("pw-dump"))
 
 
-def _mute_state(state: object) -> str:
-    if not isinstance(state, str) or state not in MUTE_STATES:
-        raise ValueError("mute state must be on, off, or toggle")
-    return state
+def _node(item: dict, default: str | None) -> dict:
+    props = item["info"]["props"]
+    controls = (item["info"]["params"].get("Props") or [{}])[0]
+    volumes = controls.get("channelVolumes") or [0.0]
+    return {
+        "node_id": item["id"],
+        "name": props.get("node.name"),
+        "description": props.get("node.description"),
+        "device_id": props.get("device.id"),
+        # PipeWire stores linear channel volumes; wpctl shows the cubic root.
+        "volume": round(max(volumes) ** (1 / 3) * 100),
+        "muted": controls.get("mute"),
+        "default": props.get("node.name") == default,
+    }
+
+
+def _device(item: dict) -> dict:
+    props = item["info"]["props"]
+    params = item["info"]["params"]
+    return {
+        "device_id": item["id"],
+        "name": props.get("device.name"),
+        "description": props.get("device.description"),
+        "profile": (params.get("Profile") or [{}])[0].get("index"),
+        "profiles": [
+            {key: profile.get(key) for key in ("index", "name", "description", "available")}
+            for profile in params.get("EnumProfile", [])
+        ],
+        "routes": [
+            {
+                key: route.get(key)
+                for key in ("index", "name", "description", "direction", "available")
+            }
+            for route in params.get("EnumRoute", [])
+        ],
+    }
 
 
 def status() -> dict:
     policy.require("sys.observe", name="audio")
-    return _broker("status")
+    objects = _objects()
+    defaults = {
+        entry["key"]: entry["value"].get("name")
+        for item in objects
+        if item["type"] == "PipeWire:Interface:Metadata"
+        and item["props"].get("metadata.name") == "default"
+        for entry in item.get("metadata") or []
+        if isinstance(entry.get("value"), dict)
+    }
+
+    def nodes(media_class: str, default_key: str) -> list[dict]:
+        return [
+            _node(item, defaults.get(default_key))
+            for item in objects
+            if item["type"] == "PipeWire:Interface:Node"
+            and item["info"]["props"].get("media.class") == media_class
+        ]
+
+    return {
+        "outputs": nodes("Audio/Sink", "default.audio.sink"),
+        "inputs": nodes("Audio/Source", "default.audio.source"),
+        "devices": [
+            _device(item)
+            for item in objects
+            if item["type"] == "PipeWire:Interface:Device"
+            and item["info"]["props"].get("media.class") == "Audio/Device"
+        ],
+    }
+
+
+def _set_volume(target: str, percent: int) -> dict:
+    _run("wpctl", "set-volume", "--limit", "1.5", target, f"{percent}%")
+    return {"target": target, "volume": percent}
+
+
+def _set_mute(target: str, state: str) -> dict:
+    _run("wpctl", "set-mute", target, {"on": "1", "off": "0"}.get(state, state))
+    return {"target": target, "mute": state}
+
+
+def _set_route(node_id: int, route_index: int) -> dict:
+    items = [item for item in _objects() if item["id"] == node_id]
+    if not items:
+        raise RuntimeError(f"PipeWire node {node_id} not found")
+    props = items[0]["info"]["props"]
+    device_id = props["device.id"]
+    route = (
+        f"{{ index: {route_index}, device: {props['card.profile.device']}, save: true }}"
+    )
+    _run("pw-cli", "set-param", str(device_id), "Route", route)
+    return {"node_id": node_id, "device_id": device_id, "route_index": route_index}
 
 
 def output_volume(percent: int) -> dict:
-    percent = _integer(percent, "percentage", maximum=150)
     policy.require("device.audio", name="output")
-    return _broker("output-volume", value=percent)
+    return _set_volume(SINK, percent)
 
 
 def input_volume(percent: int) -> dict:
-    percent = _integer(percent, "percentage", maximum=100)
     policy.require("device.microphone", name="input")
-    return _broker("input-volume", value=percent)
+    return _set_volume(SOURCE, percent)
 
 
 def output_mute(state: str) -> dict:
-    state = _mute_state(state)
     policy.require("device.audio", name="output")
-    return _broker("output-mute", value=state)
+    return _set_mute(SINK, state)
 
 
 def input_mute(state: str) -> dict:
-    state = _mute_state(state)
     policy.require("device.microphone", name="input")
-    return _broker("input-mute", value=state)
+    return _set_mute(SOURCE, state)
 
 
 def output_default(node_id: int) -> dict:
-    node_id = _integer(node_id, "node id", minimum=1)
     policy.require("device.media-route", name="pipewire")
-    return _broker("output-default", target=node_id)
+    _run("wpctl", "set-default", str(node_id))
+    return {"default_output": node_id}
 
 
 def input_default(node_id: int) -> dict:
-    node_id = _integer(node_id, "node id", minimum=1)
     policy.require("device.media-route", name="pipewire")
-    return _broker("input-default", target=node_id)
+    _run("wpctl", "set-default", str(node_id))
+    return {"default_input": node_id}
 
 
 def output_route(node_id: int, route_index: int) -> dict:
-    node_id = _integer(node_id, "node id", minimum=1)
-    route_index = _integer(route_index, "route index")
     policy.require("device.media-route", name="pipewire")
-    return _broker("output-route", target=node_id, value=route_index)
+    return _set_route(node_id, route_index)
 
 
 def input_route(node_id: int, route_index: int) -> dict:
-    node_id = _integer(node_id, "node id", minimum=1)
-    route_index = _integer(route_index, "route index")
     policy.require("device.media-route", name="pipewire")
-    return _broker("input-route", target=node_id, value=route_index)
+    return _set_route(node_id, route_index)
 
 
 def profile(device_id: int, profile_index: int) -> dict:
-    device_id = _integer(device_id, "device id", minimum=1)
-    profile_index = _integer(profile_index, "profile index")
     policy.require("device.media-route", name="pipewire")
-    return _broker("profile", target=device_id, value=profile_index)
+    _run("wpctl", "set-profile", str(device_id), str(profile_index))
+    return {"device_id": device_id, "profile_index": profile_index}

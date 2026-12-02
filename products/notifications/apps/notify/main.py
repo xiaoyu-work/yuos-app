@@ -1,33 +1,51 @@
-"""Notify intent and validation; durable state belongs to the OS service."""
+"""Notify — desktop notifications through org.freedesktop.Notifications."""
 
 from __future__ import annotations
 
-import unicodedata
+import json
+import subprocess
+import uuid
+from datetime import datetime, timezone
 
-from client import request
+from yuos_sdk import policy
+from yuos_sdk.app import data_dir
+
+
+def _history():
+    return data_dir() / "sent.jsonl"
 
 
 def send(message: str, urgent: bool = False) -> dict[str, object]:
-    if not isinstance(message, str) or not message.strip():
-        raise ValueError("message must be a non-empty string")
-    if len(message) > 4000:
-        raise ValueError("message must contain at most 4000 characters")
-    if any(unicodedata.category(ch) == "Cc" and ch not in "\n\r\t" for ch in message):
-        raise ValueError("message contains unsupported control characters")
-    message.encode("utf-8")
-    if type(urgent) is not bool:
-        raise ValueError("urgent must be a boolean")
-    return request({"action": "send", "message": message, "urgent": urgent})
+    policy.require("ui.notify", wild=True)
+    result = subprocess.run(
+        [
+            "notify-send",
+            "--app-name=Notify",
+            f"--urgency={'critical' if urgent else 'normal'}",
+            "--",
+            "Notify",
+            message,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    record = {
+        "id": f"notif-{uuid.uuid4().hex}",
+        "message": message,
+        "urgent": urgent,
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    with _history().open("a", encoding="utf-8") as history:
+        history.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return record
 
 
 def list_notifications(limit: int = 20) -> dict[str, object]:
-    if not isinstance(limit, int) or isinstance(limit, bool):
-        raise ValueError("limit must be an integer")
-    if not 1 <= limit <= 100:
-        raise ValueError("limit must be 1..100")
-    return request({"action": "list", "limit": limit})
-
-from yuos_sdk.app import desktop as _sdk_desktop, launch_app as _sdk_launch_app  # noqa: E402
-@_sdk_desktop
-def _open_desktop_gui():
-    return _sdk_launch_app("yuos-notifications", ["--gui"])
+    policy.require("data.inbox.read", wild=True)
+    path = _history()
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    records = [json.loads(line) for line in reversed(lines) if line]
+    return {"notifications": records[:limit], "total": len(records)}

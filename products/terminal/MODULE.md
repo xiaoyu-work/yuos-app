@@ -14,7 +14,7 @@ registry remain separate; this source move does not consolidate sessions.
 | `apps/yuos-term/` | Native descriptor and independent three-tool/grant contracts |
 | `native/yuos-term/` | Full terminal renderer, PTYs, configuration, resources, packaging and tests |
 | `native/yuos-term/src/cli.rs`, `native/yuos-term/test/unit/cli.rs` | Native option/command parsing and bounded GUI argv regressions |
-| `native/yuos-term/src/product.rs` | Compiled-in shared command adapter and controlled OS filesystem/desktop clients |
+| `native/yuos-term/src/product.rs` | Compiled-in shared command adapter, direct UI file writes and New Window (spawns itself) |
 | `native/test_process.py` | Real authenticated stdio binary with isolated command and OS-service fixtures |
 | `package.json` | Product-owned staging and test inputs |
 
@@ -28,10 +28,10 @@ background registry. The worker's authenticated broker session stays intact:
 caller metadata never replaces it or manufactures snapshot authority. Command
 children retain environment scrubbing and the native Host sandbox/grants.
 
-UI state writes use controlled filesystem snapshots with separately authorized
-missing parents. MCP cannot use the human UI write adapter. New Window and
-`term.open` use the fixed OS Terminal target under the existing
-`proc.spawn:yuos-term` grant, not a widened desktop capability.
+UI state writes go directly to the user's files. MCP cannot use the human UI
+write adapter. New Window and `term.open` spawn this Terminal executable (with
+`--working-directory`), as upstream COSMIC Terminal does; `term.open` first
+checks the existing `proc.spawn:yuos-term` grant.
 Ask Yu OS's bounded anonymous context transport, existing configurable
 shell Copilot integration, PTY startup, renderer fallback and password-manager
 integration are retained. No credentials, histories or user state are moved.
@@ -49,7 +49,6 @@ registries; the direct execution regression runs a short-lived Python child.
 Native process tests require bubblewrap and use synthetic broker/command
 executables, never an interactive shell, GUI or live keyring. `just install`
 in the generated native tree retains upstream desktop/icon/metainfo paths.
-Native builds require the paired OS's fixed Terminal desktop service at runtime.
 
 Native startup uses shared `yuos-app-gui-argv` with the published SDK's
 GUI-launch signal, removing only one leading Host `--gui` after MCP dispatch.

@@ -16,9 +16,11 @@ pub async fn transform(
 ) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
         context.check_cancelled().map_err(|e| e.to_string())?;
-        let document = yuos_sdk::filesystem::read(&path).map_err(|e| e.to_string())?;
+        let path = super::authorize("fs.read", &path)?;
+        let document = std::fs::read_to_string(&path)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         context.check_cancelled().map_err(|e| e.to_string())?;
-        let text = transform_text(document.content, operation, instruction)?;
+        let text = transform_text(document, operation, instruction)?;
         context.check_cancelled().map_err(|e| e.to_string())?;
         Ok(text)
     })

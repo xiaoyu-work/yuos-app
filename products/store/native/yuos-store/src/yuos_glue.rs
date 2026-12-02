@@ -1,5 +1,4 @@
-//! Human Store UI adapters to OS policy, snapshots and Agent activation.
-//! Package effects use the retained Root service, never provider dialogs.
+//! Human Store UI adapters and Agent activation.
 
 use std::{io, path::Path};
 use yuos_sdk::ask_yu;
@@ -28,12 +27,6 @@ pub(crate) fn read_path(path: &Path) -> Result<std::path::PathBuf, BridgeError> 
 
 pub fn read_bytes(path: &Path) -> Result<Vec<u8>, BridgeError> {
     Ok(std::fs::read(read_path(path)?)?)
-}
-
-pub fn fs_rm(path: &Path) -> Result<(), BridgeError> {
-    human_ui()?;
-    crate::product::query("remove_data", serde_json::json!({"path": path}))?;
-    Ok(())
 }
 
 #[derive(Serialize)]

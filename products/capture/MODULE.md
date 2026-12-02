@@ -4,13 +4,12 @@
 | --- | --- |
 | `apps/yuos-screenshot/app.json` | One MCP tool, fixed native identity and separate screen/output grants |
 | `web/` | English and Simplified Chinese Host views for a new non-interactive capture and the latest 20 completed responses on that page |
-| `native/yuos-screenshot/src/main.rs` | Original interactive/modal/notify CLI and translations; shared non-interactive OS client |
-| `native/yuos-screenshot/src/gui.rs` | Published-SDK generic clients for private per-window OS portal status and source-bound notifications; no user bus or file access from returned metadata |
-| `native/yuos-screenshot/src/mcp.rs` | Strict pre-service arguments and manifest-bound authenticated MCP |
+| `native/yuos-screenshot/src/main.rs` | Original interactive/modal/notify CLI: xdg-desktop-portal Screenshot via ashpd, save into Pictures, `org.freedesktop.Notifications` Notify |
+| `native/yuos-screenshot/src/mcp.rs` | MCP tool: Yu OS permission check, then the same non-interactive portal capture |
 | `native/yuos-screenshot/src/localize.rs` | Original embedded notifications in 72 locales |
-| `native/yuos-screenshot/test/unit/` | CLI, strict correlated GUI outcomes, argument validation and localization regressions |
+| `native/yuos-screenshot/test/unit/` | CLI, argument validation and localization regressions |
 | `native/yuos-screenshot/test/support/portal.rs` | Fixture-only private D-Bus portal; no display or live capture |
-| `native/test_process.py` | Real installed resources/binary and published-SDK MCP/GUI/notification clients against an isolated fake OS wire, with no user bus |
+| `native/test_process.py` | Real installed resources/binary and MCP argument/permission errors, with no user bus |
 | `package.json` | Descriptor/native source, fixture example and process-test declarations |
 
 The original standalone ashpd/zbus/Tokio graph, release profile and lock remain
@@ -26,34 +25,15 @@ modal preference and, if supplied, an authorized absolute output directory.
 The view does not manage native window controls, request additional grants,
 preview files, or persist response history.
 
-The OS owns capture permission, authenticated session selection, its portal
-helper, deadlines, output-directory pinning, non-overwriting persistence
-and task snapshots. Non-interactive CLI and MCP share that OS service,
-not another App. Human-only interactive requests use the common Host's private
-per-window OS request/status path through the existing SDK generic CLI helper.
-The signed GUI explicitly requests screen capture, notification and Home
-metadata permission through normal Root approval, never MCP's destination-write
-needs. Destinations
-and clipboard actions remain in the OS portal; their user settings do not move.
-File results are display metadata only and are never opened or moved by the App.
-The human non-interactive GUI path locates its existing Home destination only
-through the controlled metadata view. Its optional Home-write declaration is
-eligibility, not startup authority. Existing SDK request/status/reserve creation
-calls obtain one separate protected exact-filename decision before requesting
-PNG bytes. The App writes only the reserved scratch and checks canonical
-`created` after the provider's atomic no-replace finalization. Existing/racing
-targets never overwrite or become successful output. This selected-file path
-retains the platform's 8-MiB per-file limit; MCP still uses its separate exact
-directory-write grant and original bounded OS service.
-
-Root retains a single correlation and immutable modal choice per window,
-checks the original live GUI lease without a short human-response timeout, and
-cancels on stop/revocation/logout. Only the OS helper's terminal portal Response
-or acknowledged Close plus checked process exit can retire that request;
-uncertain cleanup remains pending. Clipboard success and cancellation remain
-different outcomes. `--notify` retains the original localized text, icon,
-transient presentation and five-second timeout through the generic sealed
-App/source Notification Service. There is no direct D-Bus fallback.
+Like upstream COSMIC Screenshot, the App runs as the logged-in user and asks
+xdg-desktop-portal (`org.freedesktop.portal.Screenshot`) for the image. The
+interactive CLI keeps the portal's own destination/clipboard choice. The
+non-interactive CLI and MCP request a non-interactive portal screenshot and
+move it into the chosen directory (default: XDG Pictures) as
+`Screenshot_<date>.png`. `--notify` calls `org.freedesktop.Notifications.Notify`
+on the session bus with the original localized text, icon, transient hint and
+five-second timeout. MCP first checks the Yu OS App permissions
+`desktop.capture:screen` and `fs.write:<save_dir>`.
 
 From the repository root on Linux/WSL:
 
@@ -65,10 +45,9 @@ python3 products/capture/native/test_process.py
 ```
 
 The process runner requires the existing `just` installer and a verified public
-platform cache. It installs only into an isolated build fixture and supplies a
-fake controlled OS wire, not capture/permission authority. The matching OS
-Capture tests separately exercise the real non-root helper and private portal.
-No live desktop, user image or installed state is accessed.
+platform cache. It installs only into an isolated build fixture and checks MCP
+argument and permission errors with a fake `yu` policy reply. Portal capture and
+notifications need a real desktop session.
 The process runner also accepts `--binary <built-binary> --source <native-inputs>`
 to exercise an OS-composed build from the same immutable source.
 
@@ -80,14 +59,5 @@ preserving its original defaults, boolean/value syntax, save-path bytes,
 help/version, errors and MCP-first ordering. CLI early exits precede localization;
 MCP retains its existing localization initialization. The focused parser filter is
 `native_gui_argv_` in `test/unit/main.rs`.
-Both OS providers use their own gated `yuosd` helper, never this App's
-compatibility launcher. The obsolete hidden `--portal-capture-stdout` mode now
-refuses explicitly, rather than contacting a user bus from ordinary App code.
 This does not establish physical portal/display, installed-package or whole
 native acceptance; see [native payloads](../../docs/native-payloads.md).
-
-The private OS `native-capture` acceptance selection stages and signs this real
-ELF/resources with the unchanged published platform, enters authenticated PAM
-and the common Host, settles normal owner/window/output reviews and contacts the
-actual protected installed OS helper. Its synthetic portal is not physical
-screen/region/destination UI evidence.

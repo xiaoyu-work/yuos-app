@@ -1,67 +1,66 @@
-"""config-editor — validated, atomic, rollback-capable /etc edits."""
+"""config-editor — validated /etc edits with owner-held backups.
+
+Writes to /etc need root; there is no standard D-Bus service for arbitrary
+configuration files, so apply/restore run one `pkexec` step that polkit
+authorizes (org.freedesktop.policykit.exec).
+"""
 
 import json
 import os
-import re
-import shutil
+import stat
 import subprocess
-import sys
-
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
+import uuid
 
 from yuos_sdk import policy  # noqa: E402
+from yuos_sdk.app import data_dir  # noqa: E402
 
 
-TOKEN_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
-TIMEOUT_SECS = int(os.environ.get("YUOS_CONFIG_EDITOR_TIMEOUT", "180"))
+APPLY_SCRIPT = 'set -e; if [ -e "$1" ]; then cp -a -- "$1" "$2"; fi; cp -- "$3" "$1"'
+RESTORE_SCRIPT = 'set -e; if [ -e "$2" ]; then cp -a -- "$2" "$1"; else rm -f -- "$1"; fi'
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
+def _run(argv: list[str]) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
-def _canonical_target(raw: object) -> str:
-    if (
-        not isinstance(raw, str)
-        or not raw.startswith("/")
-        or len(raw) > 4096
-        or "\x00" in raw
-    ):
-        raise ValueError("target must be an absolute /etc path")
-    if os.path.lexists(raw):
-        if os.path.islink(raw):
-            raise ValueError("target symlinks are not allowed")
-        canonical = os.path.realpath(raw)
-    else:
-        parent = os.path.realpath(os.path.dirname(raw))
-        canonical = os.path.join(parent, os.path.basename(raw))
-    if canonical == "/etc" or not canonical.startswith("/etc/"):
-        raise ValueError("target must resolve below /etc")
-    if canonical != raw:
-        raise ValueError(f"use the canonical target path: {canonical}")
-    return canonical
+def _backups():
+    path = data_dir() / "config-backups"
+    path.mkdir(mode=0o700, exist_ok=True)
+    return path
 
 
-def _canonical_source(raw: object) -> str:
-    if (
-        not isinstance(raw, str)
-        or not os.path.isabs(raw)
-        or len(raw) > 4096
-        or "\x00" in raw
-    ):
-        raise ValueError("source must be an absolute file path")
-    if os.path.islink(raw):
-        raise ValueError("source symlinks are not allowed")
-    canonical = os.path.realpath(raw)
-    if canonical != raw:
-        raise ValueError(f"use the canonical source path: {canonical}")
-    return canonical
+def _validator(target: str) -> list[str] | None:
+    if target == "/etc/sudoers" or target.startswith("/etc/sudoers.d/"):
+        return ["visudo", "-c", "-f"]
+    if target == "/etc/ssh/sshd_config" or target.startswith("/etc/ssh/sshd_config.d/"):
+        return ["sshd", "-t", "-f"]
+    if target == "/etc/fstab":
+        return ["findmnt", "--verify", "--tab-file"]
+    if target.endswith(".sh"):
+        return ["sh", "-n"]
+    return None
 
 
-def _backup_token(raw: object) -> str:
-    if not isinstance(raw, str) or TOKEN_RE.fullmatch(raw) is None:
-        raise ValueError("backup_token must be exactly 32 hexadecimal characters")
-    return raw.lower()
+def _validate(target: str, source: str) -> dict:
+    if target.endswith(".json"):
+        try:
+            with open(source, encoding="utf-8") as handle:
+                json.load(handle)
+        except ValueError as error:
+            return {"valid": False, "validator": "json", "output": str(error)}
+        return {"valid": True, "validator": "json", "output": ""}
+    command = _validator(target)
+    if command is None:
+        return {"valid": True, "validator": None, "output": ""}
+    result = subprocess.run([*command, source], capture_output=True, text=True, check=False)
+    return {
+        "valid": result.returncode == 0,
+        "validator": command[0],
+        "output": (result.stdout + result.stderr).strip(),
+    }
 
 
 def _require_confirmation(action: str, confirm: object) -> None:
@@ -69,99 +68,46 @@ def _require_confirmation(action: str, confirm: object) -> None:
         raise ValueError(f"{action} requires confirm=true")
 
 
-def _broker(
-    action: str,
-    target: str,
-    *,
-    source: str | None = None,
-    token: str | None = None,
-    confirm: bool = False,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Safe Config Editor broker unavailable"
-        )
-    argv = [yu_bin, "__config", action, "--target", target]
-    if source is not None:
-        argv.extend(["--source", source])
-    if token is not None:
-        argv.extend(["--token", token])
-    if confirm:
-        argv.append("--confirm")
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Safe Config Editor broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Safe Config Editor broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Safe Config Editor broker exceeded {TIMEOUT_SECS}s for {action}"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(
-            "Safe Config Editor broker returned invalid JSON"
-        ) from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError(
-            "Safe Config Editor broker returned a non-object result"
-        )
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "Safe Config Editor broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"Safe Config Editor broker exited {result.returncode}"
-        )
-    return payload
-
-
 def inspect(target: str) -> dict:
-    target = _canonical_target(target)
     policy.require("sys.config", path=target)
-    return _broker("inspect", target)
+    info = os.stat(target)
+    command = _validator(target)
+    return {
+        "target": target,
+        "size": info.st_size,
+        "mode": oct(stat.S_IMODE(info.st_mode)),
+        "uid": info.st_uid,
+        "gid": info.st_gid,
+        "validator": "json" if target.endswith(".json") else command and command[0],
+    }
 
 
 def validate(target: str, source: str) -> dict:
-    target = _canonical_target(target)
-    source = _canonical_source(source)
     policy.require("sys.config", path=target)
     policy.require("fs.read", path=source)
-    return _broker("validate", target, source=source)
+    return {"target": target, "source": source, **_validate(target, source)}
 
 
 def apply(target: str, source: str, confirm: bool) -> dict:
-    target = _canonical_target(target)
-    source = _canonical_source(source)
     _require_confirmation("apply", confirm)
     policy.require("sys.config", path=target)
     policy.require("fs.read", path=source)
-    return _broker("apply", target, source=source, confirm=True)
+    validation = _validate(target, source)
+    if not validation["valid"]:
+        raise RuntimeError(validation["output"] or f"{target} failed validation")
+    token = uuid.uuid4().hex
+    backups = _backups()
+    (backups / f"{token}.json").write_text(json.dumps({"target": target}), encoding="utf-8")
+    _run(["pkexec", "/bin/sh", "-c", APPLY_SCRIPT, "sh", target, str(backups / token), source])
+    return {"target": target, "backup_token": token, "validation": validation}
 
 
 def restore(target: str, backup_token: str, confirm: bool) -> dict:
-    target = _canonical_target(target)
-    backup_token = _backup_token(backup_token)
     _require_confirmation("restore", confirm)
     policy.require("sys.config", path=target)
-    return _broker("restore", target, token=backup_token, confirm=True)
+    backups = _backups()
+    record = json.loads((backups / f"{backup_token}.json").read_text(encoding="utf-8"))
+    if record["target"] != target:
+        raise ValueError(f"backup {backup_token} belongs to {record['target']}")
+    _run(["pkexec", "/bin/sh", "-c", RESTORE_SCRIPT, "sh", target, str(backups / backup_token)])
+    return {"target": target, "backup_token": backup_token, "restored": True}

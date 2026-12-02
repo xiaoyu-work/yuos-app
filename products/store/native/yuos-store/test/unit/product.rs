@@ -15,7 +15,6 @@ fn package_names_cannot_be_options_paths_or_launch_uris() {
         "a b",
     ] {
         assert!(!valid_package_name(name), "{name}");
-        assert!(open(Some(name)).is_err());
     }
     assert!(!valid_package_name(&"x".repeat(256)));
 }
@@ -27,7 +26,6 @@ fn mcp_process_cannot_use_human_filesystem_adapters() {
         std::env::set_var("YUOS_MCP_SERVER", "1");
     }
     assert!(crate::yuos_glue::read_bytes(std::path::Path::new("/not-accessed")).is_err());
-    assert!(crate::yuos_glue::fs_rm(std::path::Path::new("/not-accessed")).is_err());
     let intent = crate::package::Intent {
         invocation_id: "a".repeat(32),
         action: crate::package::Action::Install,
@@ -51,7 +49,6 @@ fn mcp_process_cannot_use_human_filesystem_adapters() {
 mod retained_packages {
     use crate::package::{self, Action, Intent, Mode, State, Tracked};
     use serde_json::json;
-    use std::sync::Arc;
 
     fn intent(action: Action) -> Intent {
         Intent {
@@ -184,30 +181,5 @@ mod retained_packages {
         let mut injected = good;
         injected["approved"] = json!(true);
         assert!(package::decode(&request, injected).is_err());
-    }
-
-    #[test]
-    fn flatpak_and_local_deb_never_enter_the_debian_intent_transport() {
-        let info = Arc::new(crate::AppInfo {
-            pkgnames: vec!["fixture-one".into()],
-            ..Default::default()
-        });
-        let mut operation = crate::Operation {
-            kind: crate::OperationKind::Install,
-            backend_name: crate::backend::BackendName::FlatpakUser,
-            package_ids: vec![crate::AppId::new("org.example.Fixture")],
-            infos: vec![info],
-        };
-        assert!(Intent::for_operation(&operation).is_err());
-        operation.backend_name = crate::backend::BackendName::Packagekit;
-        Arc::make_mut(&mut operation.infos[0])
-            .package_paths
-            .push("/local.deb".into());
-        assert!(
-            Intent::for_operation(&operation)
-                .unwrap_err()
-                .to_string()
-                .contains("OS_PACKAGE_SOURCE_UNSUPPORTED")
-        );
     }
 }

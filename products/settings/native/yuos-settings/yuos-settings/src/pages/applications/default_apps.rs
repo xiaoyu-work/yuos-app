@@ -266,8 +266,8 @@ impl Page {
                     let mut buffer = mime_apps.local_list.to_string();
                     buffer.push('\n');
 
-                    _ = crate::yuos_glue::write_text(&mime_apps.config_path, &buffer);
-                    _ = crate::yuos_glue::start(&["update-desktop-database"]);
+                    _ = std::fs::write(&mime_apps.config_path, &buffer);
+                    _ = std::process::Command::new("update-desktop-database").spawn();
                 }
             }
             Message::Update(mime_apps) => {
@@ -463,7 +463,7 @@ async fn load_defaults(assocs: &BTreeMap<Arc<str>, Arc<App>>, for_mimes: &[&str]
 async fn xdg_mime_query_default(mime_type: &str) -> Option<String> {
     let mime_type = mime_type.to_owned();
     let stdout = tokio::task::spawn_blocking(move || {
-        crate::yuos_glue::run_capture(&["xdg-mime", "query", "default", &mime_type], Some(5))
+        crate::utils::command_stdout("xdg-mime", &["query", "default", &mime_type])
     })
     .await
     .ok()?

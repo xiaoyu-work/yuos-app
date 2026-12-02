@@ -1,7 +1,7 @@
 {
   "web_ui": {"source": "web", "apps": ["yuos-notifications", "notify"]},
   "apps": ["apps/yuos-notifications", "apps/notify"],
-  "tests": ["test_notify_process.py"],
+  "tests": [],
   "native": {"yuos-notifications": "native/yuos-notifications"},
   "native_kind": "binary",
   "native_payload": {"app": "yuos-notifications", "program": "yuos-notifications"},

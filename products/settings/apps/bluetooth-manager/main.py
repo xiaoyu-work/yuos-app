@@ -1,223 +1,152 @@
-"""bluetooth-manager — BlueZ discovery and lifecycle control."""
+"""bluetooth-manager — BlueZ control over the system D-Bus."""
 
 import json
-import os
-import re
-import shutil
 import subprocess
-import sys
-import unicodedata
+import time
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
+from yuos_sdk import policy
 
 
-ADDRESS_RE = re.compile(r"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-PAIRING_ID_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
-TIMEOUT_SECS = int(os.environ.get("YUOS_BLUETOOTH_MANAGER_TIMEOUT", "240"))
-
-
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _address(raw: object, name: str) -> str:
-    if not isinstance(raw, str) or ADDRESS_RE.fullmatch(raw) is None:
-        raise ValueError(f"{name} must be a Bluetooth MAC address")
-    return raw.upper()
-
-
-def _state(raw: object) -> str:
-    if not isinstance(raw, str) or raw not in {"on", "off"}:
-        raise ValueError("state must be on or off")
-    return raw
-
-
-def _scan_seconds(raw: object) -> int:
-    if isinstance(raw, bool) or not isinstance(raw, int):
-        raise ValueError("scan seconds must be an integer")
-    if not 1 <= raw <= 60:
-        raise ValueError("scan seconds must be 1..60")
-    return raw
-
-
-def _pairing_id(raw: object) -> str:
-    if not isinstance(raw, str) or PAIRING_ID_RE.fullmatch(raw) is None:
-        raise ValueError("pairing id must be exactly 32 hexadecimal characters")
-    return raw.lower()
-
-
-def _pairing_response(raw: object) -> str:
-    if (
-        not isinstance(raw, str)
-        or not 1 <= len(raw) <= 32
-        or any(unicodedata.category(character) == "Cc" for character in raw)
-    ):
-        raise ValueError(
-            "pairing response must be a string of 1..32 characters without controls"
-        )
-    return raw
-
-
-def _parse_payload(payload_text: str) -> dict:
-    try:
-        payload = json.loads(payload_text)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(
-            "Bluetooth Manager broker returned invalid JSON"
-        ) from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Bluetooth Manager broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "Bluetooth Manager broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
-    return payload
-
-
-def _broker(
-    action: str,
-    *,
-    adapter: str | None = None,
-    device: str | None = None,
-    state: str | None = None,
-    seconds: int | None = None,
-    pairing_id: str | None = None,
-    response: str | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Bluetooth Manager broker unavailable"
-        )
-    argv = [yu_bin, "__bluetooth", action]
-    if adapter is not None:
-        argv.extend(["--adapter", adapter])
-    if device is not None:
-        argv.extend(["--device", device])
-    if state is not None:
-        argv.extend(["--state", state])
-    if seconds is not None:
-        argv.extend(["--seconds", str(seconds)])
-    if pairing_id is not None:
-        argv.extend(["--pairing-id", pairing_id])
-    if response is not None:
-        argv.append("--response-stdin")
-    run_options = {
-        "capture_output": True,
-        "text": True,
-        "timeout": TIMEOUT_SECS,
-        "env": scrub_env(),
-        "check": False,
-    }
-    if response is None:
-        run_options["stdin"] = subprocess.DEVNULL
-    else:
-        run_options["input"] = f"{response}\n"
-    try:
-        result = subprocess.run(argv, **run_options)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Bluetooth Manager broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Bluetooth Manager broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Bluetooth Manager broker exceeded {TIMEOUT_SECS}s for {action}"
-        ) from exc
-
-    payloads = []
-    for output in (
-        (result.stdout or "").strip(),
-        (result.stderr or "").strip(),
-    ):
-        if not output:
-            continue
-        payloads.append(_parse_payload(output))
-        if result.returncode == 0:
-            break
+def _run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Bluetooth Manager broker exited {result.returncode}")
-    if not payloads:
-        raise RuntimeError("Bluetooth Manager broker returned invalid JSON")
-    return payloads[0]
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
+
+
+def _call(path: str, interface: str, method: str, *args: str) -> None:
+    _run("busctl", "--timeout=120", "call", "org.bluez", path, interface, method, *args)
+
+
+def _set(path: str, interface: str, name: str, value: bool) -> None:
+    _run("busctl", "set-property", "org.bluez", path, interface, name, "b", str(value).lower())
+
+
+def _inventory(interface: str) -> list[dict]:
+    reply = json.loads(
+        _run(
+            "busctl", "--json=short", "call", "org.bluez", "/",
+            "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
+        )
+    )
+    return [
+        {
+            "path": path,
+            **{key.lower(): value["data"] for key, value in interfaces[interface].items()},
+        }
+        for path, interfaces in reply["data"][0].items()
+        if interface in interfaces
+    ]
+
+
+def _adapter_path(adapter: str) -> str:
+    for item in _inventory("org.bluez.Adapter1"):
+        if item["address"].upper() == adapter.upper():
+            return item["path"]
+    raise RuntimeError(f"Bluetooth adapter {adapter} not found")
+
+
+def _device_path(adapter: str, device: str) -> str:
+    return f"{_adapter_path(adapter)}/dev_{device.upper().replace(':', '_')}"
 
 
 def status() -> dict:
     policy.require("sys.observe", name="bluetooth")
-    return _broker("status")
+    return {
+        "adapters": _inventory("org.bluez.Adapter1"),
+        "devices": _inventory("org.bluez.Device1"),
+    }
 
 
 def power(adapter: str, state: str) -> dict:
-    adapter = _address(adapter, "adapter")
-    state = _state(state)
     policy.require("device.bluetooth", name="control")
-    return _broker("power", adapter=adapter, state=state)
+    _set(_adapter_path(adapter), "org.bluez.Adapter1", "Powered", state == "on")
+    return {"adapter": adapter, "powered": state == "on"}
 
 
 def scan(adapter: str, seconds: int = 10) -> dict:
-    adapter = _address(adapter, "adapter")
-    seconds = _scan_seconds(seconds)
     policy.require("device.bluetooth", name="control")
-    return _broker("scan", adapter=adapter, seconds=seconds)
-
-
-def _device_action(action: str, adapter: str, device: str) -> dict:
-    adapter = _address(adapter, "adapter")
-    device = _address(device, "device")
-    policy.require("device.bluetooth", name="control")
-    return _broker(action, adapter=adapter, device=device)
+    path = _adapter_path(adapter)
+    # A discovery session lives as long as its D-Bus client, so keep one
+    # bluetoothctl process open for the whole scan window.
+    process = subprocess.Popen(
+        ["bluetoothctl"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    process.stdin.write(f"select {adapter}\nscan on\n")
+    process.stdin.flush()
+    time.sleep(seconds)
+    output, _ = process.communicate("scan off\nquit\n")
+    failures = [line.strip() for line in output.splitlines() if "Failed" in line]
+    if failures:
+        raise RuntimeError("\n".join(failures))
+    return {
+        "adapter": adapter,
+        "devices": [
+            device
+            for device in _inventory("org.bluez.Device1")
+            if device["adapter"] == path
+        ],
+    }
 
 
 def pair(adapter: str, device: str) -> dict:
-    return _device_action("pair", adapter, device)
-
-
-def pair_status(pairing_id: str) -> dict:
-    pairing_id = _pairing_id(pairing_id)
     policy.require("device.bluetooth", name="control")
-    return _broker("pair-status", pairing_id=pairing_id)
+    # BlueZ asks the session's default agent for any PIN/passkey; without one
+    # it falls back to NoInputNoOutput ("just works") pairing.
+    _call(_device_path(adapter, device), "org.bluez.Device1", "Pair")
+    return {"adapter": adapter, "device": device, "paired": True}
 
 
-def pair_respond(pairing_id: str, response: str) -> dict:
-    pairing_id = _pairing_id(pairing_id)
-    response = _pairing_response(response)
-    policy.require("device.bluetooth", name="control")
-    return _broker(
-        "pair-respond",
-        pairing_id=pairing_id,
-        response=response,
+def _no_pairing_session() -> dict:
+    raise RuntimeError(
+        "bluetooth-manager.pair completes pairing directly through BlueZ; "
+        "there is no separate pairing session"
     )
 
 
+def pair_status(pairing_id: str) -> dict:
+    return _no_pairing_session()
+
+
+def pair_respond(pairing_id: str, response: str) -> dict:
+    return _no_pairing_session()
+
+
 def pair_cancel(pairing_id: str) -> dict:
-    pairing_id = _pairing_id(pairing_id)
-    policy.require("device.bluetooth", name="control")
-    return _broker("pair-cancel", pairing_id=pairing_id)
+    return _no_pairing_session()
 
 
 def connect(adapter: str, device: str) -> dict:
-    return _device_action("connect", adapter, device)
+    policy.require("device.bluetooth", name="control")
+    _call(_device_path(adapter, device), "org.bluez.Device1", "Connect")
+    return {"adapter": adapter, "device": device, "connected": True}
 
 
 def disconnect(adapter: str, device: str) -> dict:
-    return _device_action("disconnect", adapter, device)
+    policy.require("device.bluetooth", name="control")
+    _call(_device_path(adapter, device), "org.bluez.Device1", "Disconnect")
+    return {"adapter": adapter, "device": device, "connected": False}
 
 
 def trust(adapter: str, device: str) -> dict:
-    return _device_action("trust", adapter, device)
+    policy.require("device.bluetooth", name="control")
+    _set(_device_path(adapter, device), "org.bluez.Device1", "Trusted", True)
+    return {"adapter": adapter, "device": device, "trusted": True}
 
 
 def untrust(adapter: str, device: str) -> dict:
-    return _device_action("untrust", adapter, device)
+    policy.require("device.bluetooth", name="control")
+    _set(_device_path(adapter, device), "org.bluez.Device1", "Trusted", False)
+    return {"adapter": adapter, "device": device, "trusted": False}
 
 
 def forget(adapter: str, device: str) -> dict:
-    return _device_action("forget", adapter, device)
+    policy.require("device.bluetooth", name="control")
+    path = _adapter_path(adapter)
+    device_path = f"{path}/dev_{device.upper().replace(':', '_')}"
+    _call(path, "org.bluez.Adapter1", "RemoveDevice", "o", device_path)
+    return {"adapter": adapter, "device": device, "forgotten": True}

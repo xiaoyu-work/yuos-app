@@ -1,6 +1,5 @@
 """Real bounded plans and direct MCP contracts against synthetic OS authority."""
 
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import errno
 import io
 import json
@@ -8,7 +7,6 @@ import os
 from pathlib import Path
 import stat
 import sys
-import threading
 from types import SimpleNamespace
 from unittest import mock
 
@@ -26,7 +24,6 @@ plans = load_local_module(APP_DIR / "file_plans.py", "yuos_test_fs_file_plans")
 main = load_local_module(APP_DIR / "main.py", "yuos_test_fs_main_for_plans")
 from yuos_sdk import atomic
 
-REAL_REPLACE_FILE = plans.file_changes.replace_file
 REAL_SNAPSHOT = plans.snapshot.snapshot
 
 
@@ -42,26 +39,9 @@ def environment(tmp_path, monkeypatch):
     monkeypatch.setattr(plans.policy, "require", require)
     monkeypatch.setattr(plans.snapshot, "snapshot", snapshot)
 
-    def replace(path, expected, content, *, session_id):
-        assert Path(path).is_relative_to(tmp_path)
-        assert session_id
-        current, before = plans._read_target(path)
-        if current != expected:
-            raise plans.file_changes.FileChangeError("synthetic target conflict")
-        changed = expected is None or before.encode("utf-8") != content
-        if changed:
-            mode = stat.S_IMODE(expected["mode"]) if expected else 0o600
-            atomic.atomic_write_bytes(path, content, mode=mode, strict=True)
-        return {
-            "path": path, "bytes": len(content), "changed": changed,
-            "sha256": plans._hash(content),
-        }
-
-    rpc = mock.create_autospec(REAL_REPLACE_FILE, side_effect=replace)
-    monkeypatch.setattr(plans.file_changes, "replace_file", rpc)
     return SimpleNamespace(
         root=tmp_path, data=data, target=target,
-        require=require, snapshot=snapshot, rpc=rpc, replace=replace,
+        require=require, snapshot=snapshot,
     )
 
 
@@ -126,7 +106,6 @@ def test_prepare_produces_real_diff_private_data_and_object_reference(environmen
     ])
     assert environment.require.call_count == 2
     environment.snapshot.assert_not_called()
-    environment.rpc.assert_not_called()
 
 
 def test_baseline_binds_bytes_identity_mode_and_nanosecond_timestamps(environment):
@@ -168,36 +147,6 @@ def test_creation_needs_no_parent_visibility_or_write_during_prepare(environment
         mock.call("fs.read", path=str(target)),
         mock.call("data.db.write", name=plans.STORE_SCOPE),
     ]
-    environment.rpc.assert_not_called()
-
-
-def test_apply_bracket_is_on_disk_before_snapshot_and_exact_broker_call(environment):
-    plan = prepare(environment)
-
-    def snapshot(*args, **kwargs):
-        assert json.loads(stored(plan).read_text())["state"] == "applying"
-        return "private-snapshot"
-
-    def replace(*args, **kwargs):
-        assert json.loads(stored(plan).read_text())["state"] == "applying"
-        return environment.replace(*args, **kwargs)
-
-    environment.snapshot.side_effect = snapshot
-    environment.rpc.side_effect = replace
-    result = apply(plan)
-    validate_file_change_plan(result)
-    assert result["state"] == "applied" and result["changed"] is True
-    assert result["snapshot"] == "private-snapshot"
-    assert environment.target.read_text() == "after\n"
-    environment.snapshot.assert_called_once_with(
-        plan["path"], "write", session_id="test-session"
-    )
-    baseline = json.loads(stored(plan).read_text())["before"]
-    environment.rpc.assert_called_once_with(
-        plan["path"], baseline, b"after\n", session_id="test-session"
-    )
-    expect_error("plan_consumed", apply, plan)
-    environment.rpc.assert_called_once()
 
 
 def test_absent_and_unchanged_apply_results_are_explicit(environment):
@@ -233,7 +182,6 @@ def test_target_fingerprint_conflicts_are_consumed_not_overwritten(environment, 
     assert environment.target.read_bytes() == before_apply
     assert json.loads(stored(plan).read_text())["state"] == "conflicted"
     expect_error("plan_consumed", apply, plan)
-    environment.rpc.assert_not_called()
     environment.snapshot.assert_not_called()
 
 
@@ -247,7 +195,6 @@ def test_target_becoming_unsupported_is_also_a_non_replayable_conflict(environme
         environment.target.mkdir()
     expect_error("plan_conflict", apply, plan)
     expect_error("plan_consumed", apply, plan)
-    environment.rpc.assert_not_called()
 
 
 def test_changed_proposal_cannot_reuse_an_old_review(environment):
@@ -259,25 +206,6 @@ def test_changed_proposal_cannot_reuse_an_old_review(environment):
     expect_error("plan_conflict", apply, plan)
     expect_error("plan_consumed", apply, plan, review=record["review"])
     assert environment.target.read_text() == "before\n"
-    environment.rpc.assert_not_called()
-
-
-def test_lost_response_after_replacement_persists_unknown_outcome_without_replay(environment):
-    plan = prepare(environment)
-
-    def replace_then_fail(*args, **kwargs):
-        environment.replace(*args, **kwargs)
-        raise plans.file_changes.FileChangeError("lost response after replacement")
-
-    environment.rpc.side_effect = replace_then_fail
-    message = expect_error("plan_indeterminate", apply, plan)
-    assert "lost response" in message
-    assert environment.target.read_text() == "after\n"
-    record = json.loads(stored(plan).read_text())
-    assert record["state"] == "indeterminate" and record["changed"] is None
-    assert record["applied_at"] is None and "lost response" in record["diagnostic"]
-    expect_error("plan_indeterminate", apply, plan)
-    environment.rpc.assert_called_once()
 
 
 @pytest.mark.parametrize("state", ["applying", "indeterminate"])
@@ -287,27 +215,6 @@ def test_existing_unknown_bracket_never_replays(environment, state):
     record["state"] = state
     stored(plan).write_text(json.dumps(record))
     expect_error("plan_indeterminate", apply, plan)
-    environment.rpc.assert_not_called()
-
-
-def test_uncertain_diagnostics_stay_bounded(environment):
-    plan = prepare(environment)
-    environment.rpc.side_effect = plans.file_changes.FileChangeError("é" * 3000)
-    expect_error("plan_indeterminate", apply, plan)
-    record = json.loads(stored(plan).read_text())
-    assert "[truncated]" in record["diagnostic"]
-    assert len(record["diagnostic"].encode("utf-8")) <= 4096
-    assert record["state"] == "indeterminate"
-
-
-@pytest.mark.parametrize("result", [None, {}, {"changed": False}])
-def test_malformed_broker_results_never_become_success(environment, result):
-    plan = prepare(environment)
-    environment.rpc.side_effect = None
-    environment.rpc.return_value = result
-    expect_error("plan_indeterminate", apply, plan)
-    expect_error("plan_indeterminate", apply, plan)
-    environment.rpc.assert_called_once()
 
 
 def test_applied_record_failure_is_indeterminate_even_if_target_changed(environment, monkeypatch):
@@ -340,7 +247,6 @@ def test_failed_unknown_record_preserves_original_applying_bracket(environment, 
     assert json.loads(stored(plan).read_text())["state"] == "applying"
     assert environment.target.read_text() == "after\n"
     expect_error("plan_indeterminate", apply, plan)
-    environment.rpc.assert_called_once()
 
 
 def test_applying_fsync_failure_stops_before_snapshot_or_broker(environment, monkeypatch):
@@ -356,7 +262,6 @@ def test_applying_fsync_failure_stops_before_snapshot_or_broker(environment, mon
     assert json.loads(stored(plan).read_text())["state"] == "applying"
     expect_error("plan_indeterminate", apply, plan)
     environment.snapshot.assert_not_called()
-    environment.rpc.assert_not_called()
 
 
 def test_new_directory_ancestors_are_synced_before_prepare_reports_success(environment, monkeypatch):
@@ -378,7 +283,6 @@ def test_snapshot_failure_keeps_unknown_bracket_and_skips_broker(environment):
     environment.snapshot.side_effect = OSError("snapshot failed")
     expect_error("plan_indeterminate", apply, plan)
     assert environment.target.read_text() == "before\n"
-    environment.rpc.assert_not_called()
 
 
 @pytest.mark.parametrize("value", ["", None, 1, True])
@@ -388,7 +292,6 @@ def test_apply_requires_authenticated_session_without_ambient_fallback(environme
     environment.require.reset_mock()
     expect_error("plan_context", apply, plan, session_id=value)
     environment.require.assert_not_called()
-    environment.rpc.assert_not_called()
     assert json.loads(stored(plan).read_text())["state"] == "draft"
 
 
@@ -399,7 +302,6 @@ def test_confirmation_is_explicit_boolean_before_policy(environment, confirm):
     expect_error("invalid_args", apply, plan, confirm=confirm)
     expect_error("invalid_args", plans.plan_prune, plan["path"], confirm)
     environment.require.assert_not_called()
-    environment.rpc.assert_not_called()
 
 
 @pytest.mark.parametrize("content", [None, 1, b"bytes", "x\0y", "\ud800", "x" * 65537])
@@ -407,7 +309,6 @@ def test_content_validation_precedes_policy(environment, content):
     with pytest.raises(plans.PlanError):
         prepare(environment, content)
     environment.require.assert_not_called()
-    environment.rpc.assert_not_called()
     assert not list(environment.data.iterdir())
 
 
@@ -417,15 +318,7 @@ def test_lifetime_is_bounded_typed_integer_before_policy(environment, value):
     environment.require.assert_not_called()
 
 
-@pytest.mark.parametrize("suffix", ["*", "[1]", "\ud800", "/../other", "\0"])
-def test_nonliteral_paths_fail_before_policy(environment, suffix):
-    expect_error(
-        "invalid_args", plans.plan_write, str(environment.target) + suffix, "content"
-    )
-    environment.require.assert_not_called()
-
-
-@pytest.mark.parametrize("path", ["relative", "/", "", None, 12])
+@pytest.mark.parametrize("path", ["relative", "", None, 12])
 def test_invalid_paths_fail_before_policy(environment, path):
     expect_error("invalid_args", plans.plan_write, path, "content")
     environment.require.assert_not_called()
@@ -436,7 +329,6 @@ def test_expired_plans_are_visible_but_never_applied(environment, monkeypatch):
     monkeypatch.setattr(plans, "_now", lambda: plans._seconds(plan["expires_at"]))
     expect_error("plan_expired", apply, plan)
     assert plans.plan_show(plan["path"], plan["plan_id"])["state"] == "expired"
-    environment.rpc.assert_not_called()
 
 
 def test_show_uses_latest_plan_and_fresh_target_read_authority(environment, monkeypatch):
@@ -468,7 +360,6 @@ def test_denied_apply_has_no_effect_and_preserves_draft(environment):
         apply(plan)
     assert json.loads(stored(plan).read_text())["state"] == "draft"
     assert environment.target.read_text() == "before\n"
-    environment.rpc.assert_not_called()
     environment.snapshot.assert_not_called()
 
 
@@ -489,7 +380,6 @@ def test_unsupported_targets_are_not_read_as_ordinary_text(environment, kind):
     else:
         os.setxattr(environment.target, "user.plan-fixture", b"kept")
     expect_error("unsupported_file", prepare, environment)
-    environment.rpc.assert_not_called()
 
 
 @pytest.mark.parametrize("kind", ["symlink", "hardlink", "public", "fifo", "directory"])
@@ -511,7 +401,6 @@ def test_stored_records_require_private_regular_single_link_files(environment, k
     with pytest.raises((plans.PlanError, OSError)):
         apply(plan)
     assert environment.target.read_text() == "before\n"
-    environment.rpc.assert_not_called()
 
 
 @pytest.mark.parametrize("source", ["target", "record"])
@@ -573,7 +462,6 @@ def test_corrupt_records_are_errors_not_repaired_or_trusted(environment, kind):
     path.write_text(contents)
     expect_error("plan_invalid", apply, plan)
     assert path.read_text() == contents
-    environment.rpc.assert_not_called()
 
 
 def test_cross_target_identity_cannot_select_another_targets_record(environment):
@@ -583,7 +471,6 @@ def test_cross_target_identity_cannot_select_another_targets_record(environment)
     with pytest.raises(FileNotFoundError):
         apply(plan, path=str(other))
     assert other.read_text() == "other"
-    environment.rpc.assert_not_called()
 
 
 def test_plan_limit_requires_explicit_retired_record_pruning(environment, monkeypatch):
@@ -613,30 +500,6 @@ def test_prune_preserves_live_and_unknown_plans_and_never_changes_target(environ
     assert environment.target.read_text() == "after\n"
 
 
-def test_cooperative_concurrent_apply_is_serialized_and_never_replayed(environment):
-    plan = prepare(environment)
-    entered, release = threading.Event(), threading.Event()
-
-    def blocked_replace(*args, **kwargs):
-        entered.set()
-        assert release.wait(5)
-        return environment.replace(*args, **kwargs)
-
-    environment.rpc.side_effect = blocked_replace
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        first = executor.submit(apply, plan)
-        try:
-            assert entered.wait(5)
-            second = executor.submit(apply, plan)
-            with pytest.raises(FutureTimeout):
-                second.result(timeout=0.1)
-        finally:
-            release.set()
-        assert first.result(timeout=5)["state"] == "applied"
-        expect_error("plan_consumed", second.result, timeout=5)
-    environment.rpc.assert_called_once()
-
-
 def test_mcp_plan_content_is_explicit_and_never_reads_protocol_stdin(server, environment, monkeypatch):
     unreadable = mock.Mock(spec=io.TextIOBase)
     unreadable.read.side_effect = AssertionError("protocol stdin was read")
@@ -661,29 +524,6 @@ def test_mcp_errors_keep_plan_code_and_error_flag(server, environment):
     assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
 
 
-def test_mcp_apply_uses_each_authenticated_session_not_process_environment(server, environment, monkeypatch):
-    monkeypatch.setenv("YUOS_SESSION", "stale-service-session")
-    for session in ("first-session", "second-session"):
-        plan = prepare(environment, session)
-        result = call(server, "plan_apply", {
-            "path": plan["path"], "plan": plan["plan_id"], "review": plan["review"],
-            "confirm": True,
-        }, session=session)
-        assert result["isError"] is False, result
-        assert environment.rpc.call_args.kwargs == {"session_id": session}
-        assert environment.snapshot.call_args.kwargs == {"session_id": session}
-    plan = prepare(environment)
-    environment.require.reset_mock()
-    result = call(server, "plan_apply", {
-        "path": plan["path"], "plan": plan["plan_id"], "review": plan["review"],
-        "confirm": True,
-    }, session=None)
-    assert result["isError"] is True
-    assert result["structuredContent"]["code"] == "plan_context"
-    environment.require.assert_not_called()
-    assert environment.rpc.call_count == 2
-
-
 def test_mcp_never_accepts_a_forged_session_argument(server, environment):
     plan = prepare(environment)
     environment.require.reset_mock()
@@ -693,7 +533,6 @@ def test_mcp_never_accepts_a_forged_session_argument(server, environment):
     })
     assert result["isError"] is True
     environment.require.assert_not_called()
-    environment.rpc.assert_not_called()
 
 
 def test_public_mcp_prepare_show_and_prune_use_the_declared_entrypoint(environment, unit_policy_bridge):

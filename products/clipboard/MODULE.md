@@ -5,9 +5,9 @@ Own `clipboard-manager`'s status/types/read/write/clear MCP tools and its Web se
 | Path | Responsibility |
 | --- | --- |
 | `apps/clipboard-manager/app.json` | Selection read/write grants, exact source read and clear confirmation |
-| `apps/clipboard-manager/main.py` | Selection/MIME/source validation and typed `yu __clipboard` requests |
+| `apps/clipboard-manager/main.py` | Direct `wl-paste`/`wl-copy` (wl-clipboard) access as the desktop user |
 | `apps/clipboard-manager/server.py` | Direct SDK MCP handlers |
-| `apps/clipboard-manager/test_main.py` | Direct/SDK routes, selection defaults, scopes, validation and broker errors |
+| `apps/clipboard-manager/test_main.py` | Manifest selection scopes, source read and clear confirmation |
 | `web/` | Independent selection UI and reviewed clipboard actions |
 | `PROVENANCE.md` | Source origin and ownership |
 | `package.json` | Product-owned staging and test inputs |
@@ -23,14 +23,13 @@ canonical source path. Clear requires exact true confirmation. The primary
 selection is opt-in; omitted MIME stays omitted at the App boundary so the OS
 can supply its existing default.
 
-The OS owns user-session/Wayland validation, wl-clipboard execution, bounded
-content transfer, source descriptors and write serialization. App code does
-not read the compositor or execute wl-copy/wl-paste directly. Relocation copies
-no clipboard contents, history or session state.
+The App runs `wl-paste --list-types`/`wl-paste` and `wl-copy` (with
+`--primary`, `--type` and `--clear` as requested) in the desktop user's Wayland
+session. Non-UTF-8 content is returned as base64.
 
 ```bash
 python3 tools/test.py clipboard
 python3 tools/stage.py clipboard --root build/clipboard-stage
 ```
 
-Tests use synthetic broker responses, never live clipboard content.
+Tests read only manifests, never live clipboard content.

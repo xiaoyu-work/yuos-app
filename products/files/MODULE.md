@@ -7,8 +7,8 @@ product tests. The OS owns filesystem authority, sandbox mounts and snapshots.
 | --- | --- |
 | `apps/fs/app.json` | Eighteen MCP tools with exact scopes, object resolvers and declarative effect previews |
 | `apps/fs/main.py` | Bounded text/binary IO, metadata, search and file operations |
-| `apps/fs/file_plans.py` | Private bounded proposals, real diffs, review fingerprints, durable lifecycle and brokered apply |
-| `apps/fs/server.py` | Direct SDK MCP handlers with authenticated snapshot/replacement sessions and structured plan errors |
+| `apps/fs/file_plans.py` | Private bounded proposals, real diffs, review fingerprints, durable lifecycle and direct atomic apply |
+| `apps/fs/server.py` | Direct SDK MCP handlers with authenticated snapshot sessions and structured plan errors |
 | `apps/fs/test_main.py`, `apps/fs/test_file_plans.py` | Filesystem, framing, validation, authority and staged-change regressions |
 | `apps/docs/app.json` | Four document MCP tools with unchanged Recoll and filesystem scopes |
 | `apps/docs/main.py`, `apps/docs/server.py` | Owner-scoped Recoll queries, indexing, status and configuration |
@@ -17,7 +17,7 @@ product tests. The OS owns filesystem authority, sandbox mounts and snapshots.
 | `apps/yuos-files/` | Seven native MCP tools and authority/staging regressions |
 | `native/yuos-files/` | Complete native UI/library and companion executable, original toolkit graph and resources |
 | `native/yuos-files/src/cli.rs`, `native/yuos-files/test/unit/cli.rs` | Primary Files argv parsing and path/URI regressions |
-| `native/yuos-files/src/yuos_glue/` | Shared product bridge, SDK AI and fixed OS reveal |
+| `native/yuos-files/src/yuos_glue/` | Shared product bridge, SDK AI and desktop-entry reveal |
 | `native/yuos-files/product_bridge.py` | Private compiled-in adapter over canonical filesystem/Recoll/parser libraries |
 | `python/yuos_files/document.py` | Named shared descriptor-safe parsing/conversion export, also consumed by the Document Engine capability client |
 | `native/test_process.py` | Authenticated real-binary fixture against synthetic OS/model/Recoll services |
@@ -72,10 +72,10 @@ Apply requires an explicit path, plan UUID, exact review digest and
 nanosecond modification/change times. After rechecking normal exact read/write
 authority and the baseline, it durably records `applying` before snapshot or
 replacement. App-owned shared atomic helpers strictly sync records and their
-directory entries. Replacement is exclusively the OS public
-`system.file.replace` broker via `yuos_runtime.file_changes.replace_file`;
-neither this App nor its manifest broadens parent mounts to rename a target.
-Both snapshot and replacement receive `current_context().session_id`, never
+directory entries. The App then writes the user's file itself: an atomic
+temp-file rename preserving the baseline mode, or an exclusive `0600` create
+for a new file; an unchanged proposal is not rewritten.
+The snapshot receives `current_context().session_id`, never
 the persistent service's ambient session. Conflicted, consumed and uncertain
 plans cannot replay. Confirmed pruning removes only retired private records,
 not target files, live drafts or unresolved outcomes.
@@ -89,9 +89,7 @@ recovery metadata remain previews; a reported snapshot is not OS rollback
 evidence.
 
 This source requires the public SDK `yuos_sdk.objects` reference helpers,
-the file-plan wire shape and manifest `objects`/MCP `effects` metadata, plus
-the session-aware runtime signature
-`replace_file(path, expected, content, *, session_id=...)`. Validate with the
+the file-plan wire shape and manifest `objects`/MCP `effects` metadata. Validate with the
 checked-in SDK through
 [the normal build tooling](../../tools/MODULE.md#local-sdk-development);
 publication and pin adoption remain coordinated owner decisions. No sibling
@@ -111,13 +109,8 @@ existing MCP dispatch. Direct `--gui` remains a path; `--` is not a delimiter.
 Managed GUI launches suppress upstream daemonization so the common Host retains
 their actual process lifetime; unmanaged launch flags remain unchanged.
 
-The managed default GUI with no file arguments can listen for its own
-`reopen` event on the private OS desktop connection. While subscribed it
-retains its tabs when the last window closes, but suspends ordinary UI
-watchers when idle and windowless. Clicking Files in the Dock reopens a
-window in the same process. File → Quit and Ctrl+Q still exit once pending
-operations are finished. Argument-bound launches and standalone use keep
-their previous close behavior.
+Like upstream COSMIC Files, closing the last window exits once pending
+operations are finished; File → Quit and Ctrl+Q close the window.
 Native flags, config-gated Recents, file-URL canonicalization and the separate
 ordered location/URI vectors are unchanged. Non-UTF-8 native path bytes are
 preserved. The `cli::tests::` Rust filter exercises the actual parser with

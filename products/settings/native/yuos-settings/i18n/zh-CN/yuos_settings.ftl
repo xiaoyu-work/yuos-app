@@ -78,12 +78,11 @@ disconnect = 断开连接
 forget = 忘记
 known-networks = 已知网络
 network-and-wireless = 网络与无线
-network-provider-unavailable = 系统网络服务不可用或未获授权，其他设置不受影响。{ $detail }
+network-provider-unavailable = NetworkManager 不可用：{ $detail }
 no-networks = 未找到任何网络。
 no-vpn = 没有可用的 VPN 连接。
 password = 密码
 password-confirm = 确认密码
-users-password-admin-hint = 在这里输入该账号的密码。Yu OS 会另外要求管理员验证。
 remove = 移除
 settings = 设置
 ai-search-no-results = 没有匹配 “{ $query }” 的设置页面。
@@ -460,7 +459,6 @@ dialog = 对话框
 ## Sound
 
 sound = 声音
-sound-provider-unavailable = 系统音频服务不可用或未获授权，其他设置不受影响。{ $detail }
 sound-output = 输出
     .volume = 输出音量
     .device = 输出设备
@@ -848,10 +846,7 @@ yuos-system-updates = 系统更新
 yuos-update-description = 检查并安装已签名的 Yu OS 和桌面更新。
 yuos-update-check = 检查更新
 yuos-update-download = 下载并准备安装
-yuos-update-cancel = 取消计划安装
 yuos-update-restart = 重启并安装
-yuos-update-checked = 上次检查：{ $time }
-yuos-update-held = { $versions }（管理员已锁定版本）
 yuos-update-automatic = 自动更新
 yuos-update-automatic-help = 每天检查并准备已签名的更新，下次重启时安装。
 yuos-update-auto-restart = 自动重启
@@ -861,14 +856,10 @@ yuos-setting-turn-off = 关闭
 yuos-settings-refresh = 刷新
 yuos-settings-working = 正在等待 Yu OS…
 yuos-update-unchecked = 尚未完成更新检查。
-yuos-update-checking = 正在检查 Yu OS 签名更新源…
 yuos-update-available = 有可用的 Yu OS 更新。
 yuos-update-current = 已安装的 Yu OS 软件包是最新版本。
-yuos-update-downloading = 正在下载更新…
 yuos-update-ready = 更新将在下次重启时、登录之前安装。
 yuos-update-save-work = 重启前请保存工作。更新期间会关闭应用。
-yuos-update-installed = 上次系统更新已成功安装。
-yuos-update-failed = 更新未完成。
 
 ## System: About
 
@@ -970,4 +961,3 @@ xdg-entry-displays-keywords = Yu OS;显示器;屏幕;
 no-search-results = 无网络符合您的搜索。
 workspaces-navigation = 导航
     .wraparound = 使用快捷键和手势在第一个和最后个工作区间切换
-owner-preferences-error = 无法确认系统所有者的桌面设置，App 私有设置不会替代所有者偏好。{ $detail }

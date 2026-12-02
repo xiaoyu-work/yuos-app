@@ -515,8 +515,6 @@ pub enum Message {
     Undo(usize),
     UndoTrash(widget::ToastId, Arc<[PathBuf]>),
     UndoTrashStart(Vec<TrashItem>),
-    DesktopConnection(bool),
-    DesktopReopen,
     Quit,
     WindowClose,
     WindowCloseRequested(window::Id),
@@ -879,8 +877,6 @@ pub struct App {
     config: Config,
     state: State,
     mode: Mode,
-    desktop_resident: bool,
-    quitting: bool,
     app_themes: Vec<String>,
     compio_tx: mpsc::Sender<Pin<Box<dyn Future<Output = ()> + Send>>>,
     context_page: ContextPage,
@@ -4300,8 +4296,6 @@ impl Application for App {
             config: flags.config,
             state: flags.state,
             mode: flags.mode,
-            desktop_resident: false,
-            quitting: false,
             app_themes,
             compio_tx,
             context_page: ContextPage::Preview(None, PreviewKind::Selected),
@@ -5696,9 +5690,7 @@ impl Application for App {
                 }
             }
             Message::MaybeExit => {
-                if !self.desktop_resident && self.core.main_window_id().is_none()
-                    && self.pending_operations.is_empty()
-                {
+                if self.core.main_window_id().is_none() && self.pending_operations.is_empty() {
                     // Exit if window is closed and there are no pending operations
                     process::exit(0);
                 }
@@ -7105,39 +7097,7 @@ impl Application for App {
             Message::UndoTrashStart(items) => {
                 return self.operation(Operation::Restore { items });
             }
-            Message::DesktopConnection(connected) => {
-                self.desktop_resident = connected && !self.quitting;
-                if !connected {
-                    return self.update(Message::MaybeExit);
-                }
-            }
-            Message::DesktopReopen if self.quitting => {}
-            Message::DesktopReopen => {
-                if let Some(id) = self.core.main_window_id() {
-                    return window::gain_focus(id);
-                }
-                let mut settings = window::Settings {
-                    size: self.size.unwrap_or(Size::new(1024.0, 768.0)),
-                    min_size: Some(Size::new(360.0, 180.0)),
-                    transparent: true,
-                    blur: true,
-                    exit_on_close_request: false,
-                    ..Default::default()
-                };
-                #[cfg(target_os = "linux")]
-                {
-                    settings.platform_specific.application_id = Self::APP_ID.to_owned();
-                }
-                let (id, open) = window::open(settings);
-                self.core.set_main_window_id(Some(id));
-                return Task::batch([
-                    open.discard(),
-                    self.update(Message::TabMessage(None, tab::Message::Reload)),
-                ]);
-            }
             Message::Quit => {
-                self.quitting = true;
-                self.desktop_resident = false;
                 return self.update(Message::WindowClose);
             }
             Message::WindowClose => {
@@ -9525,18 +9485,6 @@ impl Application for App {
             )
         }));
 
-        if matches!(self.mode, Mode::App)
-            && yuos_sdk::gui::is_gui_launch()
-            && std::env::var("YUOS_ARGS_JSON").as_deref() == Ok("[]")
-        {
-            let desktop = Subscription::run(crate::yuos_glue::desktop_events);
-            if self.desktop_resident && self.core.main_window_id().is_none()
-                && self.windows.is_empty() && self.pending_operations.is_empty()
-            {
-                return desktop;
-            }
-            subscriptions.push(desktop);
-        }
         Subscription::batch(subscriptions)
     }
 }

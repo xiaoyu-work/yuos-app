@@ -1,11 +1,9 @@
-"""Complete nested Settings workspace, default pages and human-only adapters."""
+"""Complete nested Settings workspace and default pages."""
 
 import json
 import os
 from pathlib import Path
 import tomllib
-import types
-import pytest
 from test_support import load_local_module
 
 PRODUCT = Path(__file__).resolve().parents[1]
@@ -90,27 +88,6 @@ def test_permission_manifest_preserves_request_only_tools_and_signed_ceiling():
     assert "OS approval gate or yu review" in request["summary"]["en"]
 
 
-def test_native_users_have_one_protected_transport_without_app_owned_authority():
-    page = (NATIVE / "yuos-settings/src/pages/system/users/mod.rs").read_text()
-    client = (NATIVE / "yuos-settings/src/user_settings.rs").read_text()
-    for operation in ("FullName", "Rename", "Icon", "AccountType", "Password", "Delete", "Create"):
-        assert f"Change::{operation}" in page, operation
-    for forbidden in ("zbus::", "accounts_zbus", "polkit", "check_authorization",
-                      "request_permission_on_denial", "hash_password", "secure_input",
-                      "std::process::Command", "tokio::process::Command"):
-        assert forbidden not in page, forbidden
-        assert forbidden not in client, forbidden
-    assert "yu_call_json_async_with_binary" in client
-    assert '"/usr/local/bin/yu"' in client and '"__users"' in client
-    assert '"--uid"' in client and '"--icon"' in client
-    assert '"--credential"' not in client
-    assert '["__system-settings", "--request-stdin"], &request.input' in client
-    assert "self.pending.complete(generation)" in page
-    assert "self.pending.revision()" in page
-    labels = (NATIVE / "i18n/en/yuos_settings.ftl").read_text()
-    assert "asks for administrator authentication separately" in labels and "at most 1 MiB" in labels
-
-
 def test_system_authority_is_never_installed_or_removed_by_the_product():
     installer = (NATIVE / "justfile").read_text()
     debian = (NATIVE / "debian/install").read_text()
@@ -118,90 +95,3 @@ def test_system_authority_is_never_installed_or_removed_by_the_product():
     for path in ("rules.d/yuos-settings.rules", "actions/com.yuos.Settings.Users.policy"):
         assert not (NATIVE / "resources/polkit-1" / path).exists()
         assert f"/usr/share/polkit-1/{path}" not in debian
-    forbidden = (
-        ".set_locale(", ".set_x11_keyboard(", ".set_x11keyboard(",
-        ".set_vconsole_keyboard(", ".set_vconsolekeyboard(",
-        ".set_hostname(", ".set_static_hostname(", "org.freedesktop.ModemManager1",
-        "com.yuos.Settings.Users.Admin",
-    )
-    for group in ("yuos-settings/src", "crates", "pages", "subscriptions"):
-        for source in (NATIVE / group).rglob("*.rs"):
-            text = source.read_text()
-            for operation in forbidden:
-                assert operation not in text, (source, operation)
-    keyboard = (NATIVE / "yuos-settings/src/pages/input/keyboard/mod.rs").read_text()
-    assert 'config.set("xkb_config", xkb)' in keyboard
-    regional = (NATIVE / "yuos-settings/src/regional_settings.rs").read_text()
-    assert "yu_call_json_async_with_binary" in regional
-    assert '"__regional-settings"' in regional
-
-
-@pytest.fixture
-def human(monkeypatch):
-    monkeypatch.delenv("YUOS_MCP_SERVER", raising=False)
-    monkeypatch.setenv("YUOS_SESSION", "fixture-session")
-    module = load_local_module(NATIVE / "human_bridge.py", "settings_human")
-    events = []
-    monkeypatch.setattr(module.policy, "require", lambda verb, **scope: events.append((verb, scope)))
-    monkeypatch.setattr(module.snapshot, "snapshot", lambda path, op, **context: events.append((op, path, context)))
-    monkeypatch.setattr(module.snapshot, "snapshot_pair", lambda src, dst, op, **context: events.append((op, src, dst, context)))
-    return module, events
-
-
-def test_human_mutations_preserve_exact_policy_and_snapshot_order(human, tmp_path):
-    module, events = human
-    source, destination = tmp_path / "source", tmp_path / "destination"
-    source.write_text("synthetic")
-    module.dispatch({"operation": "rename", "arguments": {"path": str(source), "destination": str(destination)}})
-    assert destination.read_text() == "synthetic" and not source.exists()
-    assert events == [
-        ("fs.delete", {"path": str(source)}), ("fs.write", {"path": str(destination)}),
-        ("rename", str(source), str(destination), {"session_id": "fixture-session"}),
-    ]
-    events.clear()
-    module.dispatch({"operation": "remove", "arguments": {"path": str(destination)}})
-    assert not destination.exists()
-    assert events == [("fs.delete", {"path": str(destination)}),
-                      ("rm", str(destination), {"session_id": "fixture-session"})]
-    module.dispatch({"operation": "mkdir", "arguments": {"path": str(destination)}})
-    assert destination.is_dir()
-
-
-def test_human_adapters_fail_closed_before_mutations(human, tmp_path, monkeypatch):
-    module, events = human
-    source = tmp_path / "source"
-    source.write_text("unchanged")
-    request = {"operation": "remove", "arguments": {"path": str(source)}}
-    monkeypatch.setenv("YUOS_MCP_SERVER", "1")
-    with pytest.raises(PermissionError):
-        module.dispatch(request)
-    assert events == [] and source.read_text() == "unchanged"
-    monkeypatch.delenv("YUOS_MCP_SERVER")
-    def denied(*args, **kwargs):
-        raise PermissionError("denied")
-    monkeypatch.setattr(module.policy, "require", denied)
-    with pytest.raises(PermissionError):
-        module.dispatch(request)
-    assert source.exists() and events == []
-    monkeypatch.setattr(module.policy, "require", lambda *args, **kwargs: None)
-    monkeypatch.setattr(module.snapshot, "snapshot", denied)
-    with pytest.raises(PermissionError):
-        module.dispatch(request)
-    assert source.exists()
-
-
-def test_human_queries_are_bounded_scrubbed_and_gated(human, monkeypatch):
-    module, events = human
-    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-not-a-secret")
-    result = module.run(["/usr/bin/python3", "-c", "import os; print('OPENAI_API_KEY' in os.environ)"], 5)
-    assert result == {"exit_code": 0, "stdout": "False\n", "stderr": ""}
-    assert events == [("proc.spawn", {"name": "/usr/bin/python3"})]
-    result = module.run(["/usr/bin/python3", "-c", "print('x'*1100000)"], 5)
-    assert len(result["stdout"]) == 1_000_000
-    with pytest.raises(TimeoutError):
-        module.run(["/usr/bin/python3", "-c", "import time; time.sleep(5)"], 1)
-    before = events.copy()
-    for argv in ([], ["x\0y"], [1]):
-        with pytest.raises(ValueError):
-            module.run(argv, 5)
-    assert events == before

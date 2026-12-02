@@ -8,7 +8,6 @@ use cosmic::iced::platform_specific::shell::wayland::commands::{
     activation,
     layer_surface::{Anchor, KeyboardInteractivity, destroy_layer_surface, get_layer_surface},
 };
-use cosmic::iced::core::text::Span;
 use cosmic::iced::widget::text::Wrapping;
 use cosmic::iced::widget::{column, rich_text, row, space};
 use cosmic::iced::window::Id as SurfaceId;
@@ -28,7 +27,6 @@ use tokio::sync::mpsc;
 
 static NOTIFICATIONS_APPLET: &str = "com.yuos.AppletNotifications";
 const POPUP_SUMMARY_CHARS: usize = 120;
-const POPUP_BODY_CHARS: usize = 300;
 
 /// Shortens popup copy to `max_chars` characters, marking the cut with `…`.
 fn preview(text: &str, max_chars: usize) -> Cow<'_, str> {
@@ -91,19 +89,6 @@ enum Message {
 }
 
 impl YuOsNotifications {
-    fn presented(&self, id: u32) -> Task<Message> {
-        if !crate::subscriptions::managed::enabled() {
-            return Task::none();
-        }
-        let sender = self.notifications_tx.clone();
-        Task::future(async move {
-            if let Some(sender) = sender {
-                let _ = sender.send(notifications::Input::Presented(id)).await;
-            }
-            cosmic::Action::App(Message::Ignore)
-        })
-    }
-
     fn expire(&mut self, i: u32) {
         let Some((c_pos, _)) = self.cards.iter().enumerate().find(|(_, n)| n.id == i) else {
             return;
@@ -427,12 +412,6 @@ impl YuOsNotifications {
     }
 
     fn request_activation(&mut self, i: u32, action: Option<ActionId>) -> Task<Message> {
-        if crate::subscriptions::managed::enabled() {
-            // The controlled default action acknowledges a record, not an App launch.
-            return self
-                .activate_notification(String::new(), i, action)
-                .unwrap_or_else(Task::none);
-        }
         activation::request_token(Some(String::from(Self::APP_ID)), Some(self.window_id)).map(
             move |token| cosmic::Action::App(Message::ActivationToken(token, i, action.clone())),
         )
@@ -566,25 +545,10 @@ impl cosmic::Application for YuOsNotifications {
             }
             Message::Notification(e) => match e {
                 notifications::Event::Notification(n) => {
-                    let id = n.id;
-                    let update = self.push_notification(n);
-                    return Task::batch([update, self.presented(id)]);
+                    return self.push_notification(n);
                 }
                 notifications::Event::Replace(n) => {
-                    let id = n.id;
-                    let update = self.replace_notification(n);
-                    return Task::batch([update, self.presented(id)]);
-                }
-                notifications::Event::ReplaceHandle {
-                    previous,
-                    notification,
-                } => {
-                    self.cards.retain(|card| card.id != previous);
-                    self.hidden.retain(|card| card.id != previous);
-                    let id = notification.id;
-                    let update = self.push_notification(notification);
-                    self.signal_closed(previous, CloseReason::CloseNotification);
-                    return Task::batch([update, self.presented(id)]);
+                    return self.replace_notification(n);
                 }
                 notifications::Event::CloseNotification(id) => {
                     if let Some(c) = self.close(id, CloseReason::CloseNotification) {
@@ -593,17 +557,6 @@ impl cosmic::Application for YuOsNotifications {
                 }
                 notifications::Event::Ready(tx) => {
                     self.notifications_tx = Some(tx);
-                }
-                notifications::Event::DismissNotification(id) => {
-                    return self
-                        .close(id, CloseReason::Dismissed)
-                        .unwrap_or_else(Task::none);
-                }
-                notifications::Event::Preferences(preferences) => {
-                    self.config.do_not_disturb = preferences.muted;
-                }
-                notifications::Event::Unavailable(error) => {
-                    tracing::warn!(%error, "native notification Host resource unavailable");
                 }
                 notifications::Event::AppletActivated { id, action } => {
                     tracing::trace!("requesting token for {id}");
@@ -677,7 +630,6 @@ impl cosmic::Application for YuOsNotifications {
                 .into();
         }
 
-        let managed = crate::subscriptions::managed::enabled();
         let (ids, notif_elems): (Vec<_>, Vec<_>) = self
             .cards
             .iter()
@@ -723,28 +675,21 @@ impl cosmic::Application for YuOsNotifications {
                 if !n.body.is_empty() {
                     content = content.push(
                         Element::from(
-                            rich_text(if managed {
-                                vec![Span::new(preview(&n.body, POPUP_BODY_CHARS).into_owned())]
-                            } else {
-                                html_to_spans(&n.body)
-                            })
+                            rich_text(html_to_spans(&n.body))
                             .wrapping(Wrapping::WordOrGlyph)
                             .size(13),
                         )
                         .map(|_: ()| Message::Ignore),
                     );
                 }
-                if !managed {
-                    // Managed presentations only authorize the default card action.
-                    for (action, label) in &n.actions {
-                        if !matches!(action, ActionId::Default) && !label.is_empty() {
-                            content = content.push(
-                                button::custom(text::body(label.as_str()).size(12))
-                                    .padding([3, 8])
-                                    .on_press(Message::ActivateAction(n.id, action.clone()))
-                                    .class(cosmic::theme::Button::Standard),
-                            );
-                        }
+                for (action, label) in &n.actions {
+                    if !matches!(action, ActionId::Default) && !label.is_empty() {
+                        content = content.push(
+                            button::custom(text::body(label.as_str()).size(12))
+                                .padding([3, 8])
+                                .on_press(Message::ActivateAction(n.id, action.clone()))
+                                .class(cosmic::theme::Button::Standard),
+                        );
                     }
                 }
 

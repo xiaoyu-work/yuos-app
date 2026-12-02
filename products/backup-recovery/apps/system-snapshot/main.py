@@ -1,108 +1,55 @@
-"""system-snapshot — full-system recovery points through yuosd."""
+"""system-snapshot — full-system recovery points through Snapper (snapperd D-Bus).
+
+Snapper authorizes list/create/delete through the root config's
+ALLOW_USERS/ALLOW_GROUPS. Rollback switches the default Btrfs subvolume,
+which needs root, so it runs through `pkexec snapper rollback`.
+"""
 
 import json
-import os
-import re
-import shutil
 import subprocess
-import sys
-
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 
 
-SNAPSHOT_ID_RE = re.compile(r"^snap_[0-9a-f]{32}$")
-TIMEOUT_SECS = int(os.environ.get("YUOS_SNAPSHOT_TIMEOUT", "1800"))
 DEFAULT_DESCRIPTION = "Yu OS recovery point"
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(
-    action: str,
-    value: str | None = None,
-    confirm: bool = False,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; System Snapshot broker unavailable"
-        )
-    argv = [yu_bin, "__snapshot", action]
-    if value is not None:
-        argv.append(value)
-    if confirm:
-        argv.append("--confirm")
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except (FileNotFoundError, PermissionError) as exc:
-        raise RuntimeError(f"System Snapshot broker execution failed: {exc}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            f"System Snapshot broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("System Snapshot broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("System Snapshot broker returned a non-object result")
-    error = payload.get("error")
-    if error is not None:
-        if not isinstance(error, str) or not error:
-            raise RuntimeError(
-                "System Snapshot broker returned an invalid error payload"
-            )
-        raise RuntimeError(error)
+def _run(argv: list[str]) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"System Snapshot broker exited {result.returncode}")
-    return payload
-
-
-def _validate_snapshot_id(snapshot_id: str) -> str:
-    if not isinstance(snapshot_id, str) or SNAPSHOT_ID_RE.fullmatch(snapshot_id) is None:
-        raise ValueError("snapshot id must match snap_<32 lowercase hex digits>")
-    return snapshot_id
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
 def status() -> dict:
     policy.require("sys.observe", name="system-snapshots")
-    return _broker("status")
+    return json.loads(_run(["snapper", "--jsonout", "list-configs"]))
 
 
 def list_snapshots() -> dict:
     policy.require("sys.observe", name="system-snapshots")
-    return _broker("list")
+    return json.loads(_run(["snapper", "--jsonout", "-c", "root", "list"]))
 
 
 def create_snapshot(description: str | None = None) -> dict:
-    if description is not None and not isinstance(description, str):
-        raise ValueError("description must be text")
     policy.require("sys.snapshot", wild=True)
-    return _broker("create", description if description is not None else DEFAULT_DESCRIPTION)
+    number = _run([
+        "snapper", "-c", "root", "create", "--type", "single",
+        "--cleanup-algorithm", "number", "--print-number",
+        "--description", description or DEFAULT_DESCRIPTION,
+    ]).strip()
+    return {"id": number, "description": description or DEFAULT_DESCRIPTION}
 
 
 def delete_snapshot(snapshot_id: str) -> dict:
-    snapshot_id = _validate_snapshot_id(snapshot_id)
     policy.require("sys.snapshot", wild=True)
-    return _broker("delete", snapshot_id)
+    _run(["snapper", "-c", "root", "delete", "--", snapshot_id])
+    return {"id": snapshot_id, "deleted": True}
 
 
 def rollback_snapshot(snapshot_id: str, confirm: bool) -> dict:
-    snapshot_id = _validate_snapshot_id(snapshot_id)
     if confirm is not True:
         raise ValueError("rollback requires confirm=true")
     policy.require("sys.snapshot", wild=True)
-    return _broker("rollback", snapshot_id, confirm=True)
+    output = _run(["pkexec", "snapper", "--no-dbus", "-c", "root", "rollback", "--", snapshot_id])
+    return {"id": snapshot_id, "rolled_back": True, "reboot_required": True, "output": output.strip()}

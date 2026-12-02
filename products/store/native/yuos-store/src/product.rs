@@ -1,59 +1,17 @@
-//! Controlled OS package queries and fixed desktop activation.
+//! Store's compiled-in package commands and desktop activation.
 
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 const BACKEND: &str = include_str!("../catalog_backend.py");
 const BRIDGE: &str = include_str!("../product_bridge.py");
 
+/// The Yu App catalog is Yu OS's own service; package queries run the
+/// compiled-in `pkg` backend, which reads APT directly as the user.
 pub fn query(operation: &str, arguments: Value) -> io::Result<Value> {
-    if matches!(operation, "search" | "installed" | "show" | "catalog" | "updates" | "store" | "refresh"
-        | "flatpak-refresh" | "flatpak-catalog" | "flatpak-installed" | "flatpak-updates")
-    {
-        let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "invalid package query");
-        let mut args = vec!["__package_query".to_string(), operation.to_string()];
-        if matches!(operation, "flatpak-catalog" | "flatpak-installed" | "flatpak-updates") {
-            let scope = arguments["scope"].as_str().filter(|scope| matches!(*scope, "user" | "system"))
-                .ok_or_else(invalid)?;
-            args.push(scope.to_string());
-        }
-        match operation {
-            "search" => {
-                let query = arguments["query"].as_str().ok_or_else(invalid)?;
-                let limit = arguments["limit"].as_u64().filter(|limit| (1..=100).contains(limit))
-                    .ok_or_else(invalid)?;
-                args.extend([query.to_string(), limit.to_string()]);
-            }
-            "show" => {
-                let name = arguments["name"].as_str().filter(|name| valid_package_name(name))
-                    .ok_or_else(invalid)?;
-                args.push(name.to_string());
-            }
-            "catalog" | "flatpak-catalog" => {
-                if let Some(cursor) = arguments.get("cursor").filter(|value| !value.is_null()) {
-                    let cursor = cursor.as_str().filter(|cursor| cursor.len() <= 128)
-                        .ok_or_else(invalid)?;
-                    args.push(cursor.to_string());
-                }
-            }
-            _ => {}
-        }
-        // All backend snapshots share one bounded OS route. Queue them here
-        // without making a slow source refresh block browsing.
-        static SNAPSHOT_QUERY: Mutex<()> = Mutex::new(());
-        let _guard = if matches!(operation, "store" | "refresh" | "flatpak-refresh") {
-            None
-        } else {
-            Some(
-                SNAPSHOT_QUERY
-                    .lock()
-                    .map_err(|_| io::Error::other("Store metadata reader is unavailable"))?,
-            )
-        };
-        return yuos_sdk::yu_call_json("package", "query", args)
+    if operation == "store" {
+        return yuos_sdk::yu_call_json("package", "query", ["__package_query", "store"])
             .map_err(|error| io::Error::other(error.to_string()));
     }
     let backend = serde_json::to_string(BACKEND)?;
@@ -93,51 +51,6 @@ pub fn query(operation: &str, arguments: Value) -> io::Result<Value> {
     Ok(value)
 }
 
-#[derive(Deserialize)]
-struct CatalogItem {
-    source: String,
-    xml: String,
-}
-
-#[derive(Deserialize)]
-struct CatalogPage {
-    revision: String,
-    configured: bool,
-    items: Vec<CatalogItem>,
-    count: usize,
-    total: usize,
-    next: Option<String>,
-}
-
-pub fn visit_catalog(
-    mut visit: impl FnMut(&str, &str) -> Result<(), Box<dyn std::error::Error>>,
-) -> Result<bool, Box<dyn std::error::Error>> {
-    let mut cursor: Option<String> = None;
-    let mut snapshot = None;
-    let mut received = 0;
-    loop {
-        let page: CatalogPage = serde_json::from_value(query("catalog", json!({"cursor": cursor}))?)?;
-        let identity = (page.revision, page.configured, page.total);
-        if page.count != page.items.len() || page.total > 100_000
-            || received + page.count > page.total
-            || snapshot.as_ref().is_some_and(|prior| *prior != identity)
-            || page.items.is_empty() && page.next.is_some()
-        {
-            return Err("The OS catalog page does not match its retained revision".into());
-        }
-        snapshot = Some(identity);
-        for item in page.items {
-            visit(&item.source, &item.xml)?;
-        }
-        received += page.count;
-        match page.next {
-            Some(next) => cursor = Some(next),
-            None if received == page.total => return Ok(page.configured),
-            None => return Err("The OS catalog snapshot is incomplete".into()),
-        }
-    }
-}
-
 pub(crate) fn yuos_app_package(name: &str) -> bool {
     name.starts_with("yuos-cap-")
         || name.starts_with("yuos-app-")
@@ -145,24 +58,16 @@ pub(crate) fn yuos_app_package(name: &str) -> bool {
             && name != "yuos-app-support"
 }
 
-pub fn open(name: Option<&str>) -> Result<(), yuos_sdk::BridgeError> {
-    let mut args = vec![
-        "__desktop".to_string(), "launch".into(), "--app-id".into(), "com.yuos.Store".into(),
-    ];
+/// Open the Store through its desktop entry, optionally at one package.
+pub fn open(name: Option<&str>) -> io::Result<()> {
+    let mut command = Command::new("gtk4-launch");
+    command.arg("com.yuos.Store");
     if let Some(name) = name {
-        if !valid_package_name(name) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid package name").into());
-        }
-        args.extend(["--uri".into(), format!("apt://{name}")]);
+        command.arg(format!("apt://{name}"));
     }
-    let value = yuos_sdk::yu_call_json("desktop", "launch", args)?;
-    if value["launched"] != true || value["app_id"] != "com.yuos.Store"
-        || value["launcher"] != "/usr/bin/yuos-store"
-    {
-        return Err(yuos_sdk::BridgeError::Decode {
-            app: "desktop".into(), verb: "launch".into(),
-            message: "provider did not confirm native Store launch".into(),
-        });
+    let output = command.output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).trim().to_string()));
     }
     Ok(())
 }

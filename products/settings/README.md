@@ -9,50 +9,50 @@ default nodes, routes and device profiles. Observation, speaker, microphone
 and media-route permissions stay separate, with existing input/output limits.
 
 `bluetooth-manager` exposes twelve tools for status, power, bounded discovery,
-pairing prompts and device lifecycle control. MAC/pairing-ID normalization and
-stdin-only pairing responses are preserved; BlueZ and owner-bound pairing
-sessions remain OS-owned.
+pairing and device lifecycle control through BlueZ on the system D-Bus.
+Pairing completes in `pair`; PIN/passkey prompts go to the session's BlueZ agent.
 
 `camera-manager` exposes two tools for discovery and bounded PNG/JPEG still
 capture. Capture requires separate camera and exact destination-write grants;
-the OS rechecks node identity and persists images without overwriting.
+it matches the PipeWire node id/serial and captures with `ffmpeg` without
+overwriting.
 
 `display-manager` exposes ten tools for output layout, mode/scale, mirroring,
-backlight and restore. Apply/restore require explicit confirmation; layout
-files require exact read grants. COSMIC control and backup state remain
-OS-owned.
+backlight and restore through Hyprland `hyprctl` and logind brightness.
+Apply/restore require explicit confirmation; layout files (`monitor = ...`
+lines) require exact read grants. Backups live in the App data directory.
 
 `desktop-manager` exposes four tools for listing, focusing, closing and
-restarting windows. Restart requires window control plus exact AppID launch
-authority and uses the OS window service, not another App's MCP interface.
+restarting windows through `hyprctl`. Restart requires window control plus
+exact AppID launch authority and relaunches with `gtk-launch`.
 
 `location-manager` exposes location and timezone-suggestion tools with five
 accuracy levels and a city-level default. The existing location grant remains
-required; the OS owns GeoClue access and offline timezone suggestions, without
-changing the system timezone.
+required; fixes come from GeoClue2 and timezone suggestions are computed
+offline from `zone1970.tab`, without changing the system timezone.
 
 `network-manager` exposes eleven tools for network observations, Wi-Fi, VPN
 and airplane mode. Each control domain retains its own grant. Optional Wi-Fi
-credentials remain exact secret references; the OS loads passwords and executes
-NetworkManager operations without moving existing profiles.
+credentials remain exact secret references loaded from the Yu OS secret
+store; the App runs `nmcli` directly and polkit authorizes changes.
 
 `power-manager` exposes status and six sleep/reboot/shutdown tools. The
 observation grant stays separate from critical `sys.power` authority; each
-power action requires explicit `confirm=true`. UPower/logind execution remains
-in the OS, and product tests never perform real power actions.
+power action requires explicit `confirm=true`. Status reads UPower and actions
+run `systemctl` (logind/polkit); product tests never perform real power actions.
 
 `printer-manager` exposes five tools for discovery, capabilities, queues,
 printing and cancellation. Printing keeps exact source-file read authority;
-cancellation keeps explicit confirmation and OS job-owner checks. CUPS and
-existing print queues remain OS-owned.
+cancellation keeps explicit confirmation. The App uses the CUPS client tools,
+and CUPS enforces job ownership.
 
 `user-manager` exposes twelve local identity tools. Observation is separate
 from identity management; password changes use exact secret references, not
-plaintext arguments. Account state, home directories and rollback remain
-OS-owned.
+plaintext arguments. Accounts go through AccountsService and groups through
+`pkexec` shadow-utils; there are no identity backups to restore.
 
-Wayland, AT-SPI and PipeWire/WirePlumber execution and user-session validation remain behind
-the Yu OS broker. All eleven assigned management App sources have moved,
+The management Apps run as the desktop user and call AT-SPI, PipeWire/WirePlumber,
+Hyprland and the other system services directly. All eleven assigned management App sources have moved,
 and the complete native `yuos-settings` UI/workspace now lives in
 `native/yuos-settings`, including every page/subscription crate, original
 default features, toolkit patches, translations, resources and packaging.
@@ -60,14 +60,14 @@ This product is not a super-privileged Settings process: its twelve identities
 retain independent authority and do not call other Apps.
 
 Native MCP exposes page listing, search, opening a page and four owner-scoped
-permission tools: list, show, request restoration and revoke. Opening uses
-the fixed OS Settings target under the existing `proc.spawn:yuos-settings`
-grant, never the management Apps' device/account permissions. The OS activates
-the fixed GUI through the owner's independent user service manager, without
-relaxing daemon/worker isolation. Applications UI and MCP share the SDK
-permission client; permission and fixed-launch calls explicitly use installed
-`/usr/local/bin/yu` even when
-PATH is sanitized and no override is set.
+permission tools: list, show, request restoration and revoke. Opening starts
+the installed `/usr/bin/yuos-settings` launcher on the requested page, never
+the management Apps' device/account permissions. Applications UI and MCP share
+the SDK permission client; permission calls explicitly use installed
+`/usr/local/bin/yu` even when PATH is sanitized and no override is set. The
+native window itself runs as the logged-in user and talks to NetworkManager,
+BlueZ, PipeWire, AccountsService, systemd services, UPower, PackageKit and
+Hyprland directly, authorized by polkit.
 
 Restoration stays pending until a human reviews it in the OS approval gate or
 with `yu review`. Neither Settings GUI nor MCP can approve requests or launch

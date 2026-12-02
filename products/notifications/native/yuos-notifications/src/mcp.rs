@@ -1,12 +1,36 @@
-//! Native notification intent uses the durable OS service, never a worker bus.
+//! MCP notifications check the Yu OS `ui.notify` App permission, then call
+//! `org.freedesktop.Notifications` on the session bus.
 
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use yuos_sdk::mcp::{App, AppError, CallContext, Tool, ToolResult};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use yuos_sdk::mcp::{App, AppError, CallContext, Tool, ToolResult};
+use zbus::zvariant;
+
+#[zbus::proxy(
+    interface = "org.freedesktop.Notifications",
+    default_service = "org.freedesktop.Notifications",
+    default_path = "/org/freedesktop/Notifications"
+)]
+trait Notifications {
+    #[allow(clippy::too_many_arguments)]
+    fn notify(
+        &self,
+        app_name: &str,
+        replaces_id: u32,
+        app_icon: &str,
+        summary: &str,
+        body: &str,
+        actions: &[&str],
+        hints: HashMap<&str, zvariant::Value<'_>>,
+        expire_timeout: i32,
+    ) -> zbus::Result<u32>;
+
+    fn close_notification(&self, id: u32) -> zbus::Result<()>;
+}
 
 fn default_sender() -> String {
     "Yu OS Agent".into()
@@ -19,7 +43,6 @@ fn default_expiry() -> i32 {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Post {
     summary: String,
     #[serde(default)]
@@ -32,82 +55,42 @@ struct Post {
     expire_ms: i32,
     #[serde(default)]
     transient: bool,
-    #[serde(default)]
-    dedupe_key: Option<String>,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Close {
     id: String,
 }
 
-fn text(value: &str, max: usize, multiline: bool) -> bool {
-    value.chars().count() <= max
-        && !value.trim().is_empty()
-        && !value
-            .chars()
-            .any(|ch| ch.is_control() && !(multiline && matches!(ch, '\n' | '\r' | '\t')))
-}
-
-fn request(name: &str, input: Value) -> Result<Value, String> {
+async fn request(name: &str, input: Value) -> Result<Value, String> {
+    tokio::task::spawn_blocking(|| {
+        yuos_sdk::policy::require("ui.notify", yuos_sdk::policy::Scope::Wild)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    // Notification ids are bound to the D-Bus connection that posted them.
+    static CONNECTION: tokio::sync::OnceCell<zbus::Connection> =
+        tokio::sync::OnceCell::const_new();
+    let connection = CONNECTION
+        .get_or_try_init(zbus::Connection::session)
+        .await
+        .map_err(|e| e.to_string())?;
+    let proxy = NotificationsProxy::new(connection).await.map_err(|e| e.to_string())?;
     if name == "notify.post" {
-        let mut post: Post =
-            serde_json::from_value(input).map_err(|_| "invalid notification arguments")?;
-        if post.app_name.is_empty() {
-            post.app_name = default_sender();
-        }
-        if !text(&post.summary, 240, false)
-            || (!post.body.is_empty() && !text(&post.body, 4000, true))
-            || !text(&post.app_name, 128, false)
-        {
-            return Err(
-                "summary (240), body (4000), or sender label (128) is invalid or too long".into(),
-            );
-        }
-        if post.expire_ms < -1 {
-            return Err("expire_ms must be -1, 0, or a positive signed 32-bit integer".into());
-        }
-        if post.icon.len() > 128
-            || !post
-                .icon
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-        {
-            return Err("icon must be an icon-theme name, not a path or URL".into());
-        }
-        if post.dedupe_key.as_ref().is_some_and(|key| {
-            key.is_empty()
-                || key.len() > 128
-                || !key.bytes().all(|b| {
-                    b.is_ascii_alphanumeric()
-                        || matches!(b, b'.' | b'_' | b'-' | b':' | b'/' | b'@' | b'+')
-                })
-        }) {
-            return Err("dedupe_key must be a bounded notification identifier".into());
-        }
-        let mut value = json!({
-            "action":"post", "summary":post.summary, "body":post.body, "app_name":post.app_name,
-            "icon":post.icon, "expire_ms":post.expire_ms, "transient":post.transient,
-        });
-        if let Some(key) = post.dedupe_key {
-            value["dedupe_key"] = json!(key);
-        }
-        Ok(value)
-    } else if name == "notify.close" {
-        let close: Close = serde_json::from_value(input).map_err(
-            |_| "id must be the durable string returned by notify.post, not a desktop integer",
-        )?;
-        if !close
-            .id
-            .strip_prefix("notif-")
-            .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
-        {
-            return Err("invalid durable notification id".into());
-        }
-        Ok(json!({"action":"close","id":close.id}))
+        let post: Post = serde_json::from_value(input).map_err(|e| e.to_string())?;
+        let app_name = if post.app_name.is_empty() { default_sender() } else { post.app_name };
+        let hints = HashMap::from([("transient", zvariant::Value::Bool(post.transient))]);
+        let id = proxy
+            .notify(&app_name, 0, &post.icon, &post.summary, &post.body, &[], hints, post.expire_ms)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(json!({"id": id.to_string()}))
     } else {
-        Err("unknown notification operation".into())
+        let close: Close = serde_json::from_value(input).map_err(|e| e.to_string())?;
+        let id = close.id.parse::<u32>().map_err(|e| format!("invalid notification id: {e}"))?;
+        proxy.close_notification(id).await.map_err(|e| e.to_string())?;
+        Ok(json!({"closed": true}))
     }
 }
 
@@ -123,35 +106,12 @@ impl Tool for NotificationTool {
         if let Err(error) = context.check_cancelled() {
             return ToolResult::error(error.to_string());
         }
-        let request = match request(self.0, input) {
-            Ok(value) => value.to_string(),
-            Err(error) => return ToolResult::error(error),
-        };
-        let deadline = match SystemTime::now().duration_since(UNIX_EPOCH) {
-            Ok(now) => (now.as_millis() as u64 + 5000)
-                .min(context.deadline_unix_ms().unwrap_or(u64::MAX))
-                .to_string(),
-            Err(_) => return ToolResult::error("invalid system clock"),
-        };
-        let call = yuos_sdk::yu_call_json_async_with_stdin_binary(
-            "/usr/local/bin/yu",
-            "notification",
-            self.0,
-            [
-                "__notifications",
-                "request",
-                "--request-stdin",
-                "--deadline",
-                &deadline,
-            ],
-            request.as_bytes(),
-        );
         tokio::select! {
             biased;
             _ = context.cancelled() => ToolResult::error("notification call cancelled"),
-            result = call => match result {
+            result = request(self.0, input) => match result {
                 Ok(value) => ToolResult::text(value.to_string()),
-                Err(error) => ToolResult::error(error.to_string()),
+                Err(error) => ToolResult::error(error),
             },
         }
     }
@@ -174,9 +134,4 @@ pub(crate) fn run() -> anyhow::Result<()> {
             app.serve_stdio().await
         })
         .map_err(|error| anyhow::anyhow!("MCP server exited: {error}"))
-}
-
-#[cfg(test)]
-mod tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/test/unit/mcp.rs"));
 }

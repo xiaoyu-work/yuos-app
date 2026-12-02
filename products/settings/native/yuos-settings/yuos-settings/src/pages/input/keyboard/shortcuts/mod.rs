@@ -337,8 +337,7 @@ impl Default for Search {
         let config = match cosmic_config::Config::new(shortcuts::ID, 1) {
             Ok(config) => Some(config),
             Err(error) => {
-                let error = yuos_settings_provider_client::refused(error);
-                tracing::error!(%error,"shortcut preferences are unavailable");
+                tracing::error!(%error, "shortcut preferences are unavailable");
                 None
             }
         };

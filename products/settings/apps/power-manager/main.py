@@ -1,80 +1,34 @@
-"""power-manager — UPower status and critical logind power actions."""
+"""power-manager — UPower status and logind power actions."""
 
-import json
-import os
-import shutil
 import subprocess
-import sys
 
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
-
-from yuos_sdk import policy  # noqa: E402
+from yuos_sdk import policy
 
 
-TIMEOUT_SECS = int(os.environ.get("YUOS_POWER_MANAGER_TIMEOUT", "120"))
-ACTIONS = frozenset(
-    {
-        "suspend",
-        "hibernate",
-        "hybrid-sleep",
-        "suspend-then-hibernate",
-        "reboot",
-        "poweroff",
-    }
-)
-
-
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(action: str, confirm: bool = False) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Power Manager broker unavailable"
-        )
-    argv = [yu_bin, "__power", action]
-    if confirm:
-        argv.append("--confirm")
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(
-            f"Power Manager broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Power Manager broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Power Manager broker returned a non-object result")
-    error = payload.get("error")
-    if result.returncode != 0 or error:
-        if not isinstance(error, str) or not error:
-            error = f"Power Manager broker exited {result.returncode}"
-        raise RuntimeError(error)
-    return payload
+def _run(*argv: str) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
 def status() -> dict:
     policy.require("sys.observe", name="power")
-    return _broker("status")
+    devices = []
+    for block in _run("upower", "--dump").split("\n\n"):
+        lines = block.strip().splitlines()
+        if not lines:
+            continue
+        device = {"object": lines[0].strip().rstrip(":")}
+        for line in lines[1:]:
+            key, separator, value = line.strip().partition(":")
+            if separator and value.strip():
+                device[key.strip().replace("-", "_").replace(" ", "_")] = value.strip()
+        devices.append(device)
+    return {"devices": devices}
 
 
 def request_power(action: str, confirm: bool) -> dict:
-    if action not in ACTIONS:
-        raise ValueError(f"unknown power action: {action}")
-    if confirm is not True:
-        raise ValueError(f"{action} requires confirm=true")
     policy.require("sys.power", wild=True)
-    return _broker(action, confirm=True)
+    _run("systemctl", action)
+    return {"action": action, "requested": True}

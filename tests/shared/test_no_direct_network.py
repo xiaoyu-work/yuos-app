@@ -153,6 +153,11 @@ EXCEPTIONS: dict[str, set[str]] = {
     "products/browser/apps/browser-attached/native_host.py": {
         "socket.socket",
     },
+    # native diagnostics: Network Doctor's TCP probe is the user-requested
+    # connection test itself, run directly as the user.
+    "products/diagnostics/apps/netdiag/main.py": {
+        "socket.create_connection",
+    },
 }
 
 

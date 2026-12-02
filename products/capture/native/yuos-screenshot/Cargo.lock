@@ -282,7 +282,6 @@ dependencies = [
  "i18n-embed",
  "i18n-embed-fl",
  "jiff",
- "libc",
  "rust-embed",
  "serde_json",
  "tempfile",

@@ -2,8 +2,8 @@
 //!
 //! Launched with `YUOS_MCP_SERVER=1`, the binary becomes a stdio MCP
 //! server instead of opening an editor window. The agent gets the
-//! same file-editing primitives the user has, going through the same
-//! controlled filesystem/desktop services and SDK AI gate — no App calls.
+//! same file-editing primitives the user has: Yu OS App permission
+//! checks, then the files themselves and the Editor's desktop entry.
 //!
 //! `apps/yuos-edit/app.json` is the sole authority for tool descriptions,
 //! arguments, defaults, and capability needs.
@@ -48,16 +48,19 @@ impl Tool for ReadTool {
             worker_context
                 .check_cancelled()
                 .map_err(|e| e.to_string())?;
-            yuos_sdk::filesystem::read(&path).map_err(|e| e.to_string())
+            let path = yuos_glue::authorize("fs.read", &path)?;
+            let content = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            Ok::<_, String>((path, content))
         })
         .await;
         if let Err(error) = context.check_cancelled() {
             return ToolResult::error(error.to_string());
         }
         match res {
-            Ok(Ok(r)) => {
-                ToolResult::text(json!({ "path": r.path, "content": r.content }).to_string())
-            }
+            Ok(Ok((path, content))) => ToolResult::text(
+                json!({ "path": path.to_string_lossy(), "content": content }).to_string(),
+            ),
             Ok(Err(e)) => ToolResult::error(format!("edit.read: {e}")),
             Err(e) => ToolResult::error(format!("edit.read join: {e}")),
         }
@@ -89,7 +92,8 @@ impl Tool for WriteTool {
         };
         let res = tokio::task::spawn_blocking(move || {
             context.check_cancelled().map_err(|e| e.to_string())?;
-            yuos_sdk::filesystem::write(&path, &content).map_err(|e| e.to_string())
+            let path = yuos_glue::authorize("fs.write", &path)?;
+            std::fs::write(&path, content).map_err(|e| format!("{}: {e}", path.display()))
         })
         .await;
         match res {
@@ -132,7 +136,17 @@ impl Tool for ReplaceRangeTool {
         }
         let res = tokio::task::spawn_blocking(move || {
             context.check_cancelled().map_err(|e| e.to_string())?;
-            yuos_sdk::filesystem::replace(&path, &find, &replace).map_err(|e| e.to_string())
+            yuos_glue::authorize("fs.read", &path)?;
+            let path = yuos_glue::authorize("fs.write", &path)?;
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let count = text.matches(find.as_str()).count();
+            if count != 1 {
+                return Err(format!("'find' must match exactly once, found {count} matches"));
+            }
+            std::fs::write(&path, text.replacen(find.as_str(), &replace, 1))
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            Ok(count)
         })
         .await;
         match res {
@@ -165,7 +179,16 @@ impl Tool for OpenTool {
         };
         let res = tokio::task::spawn_blocking(move || {
             context.check_cancelled().map_err(|e| e.to_string())?;
-            yuos_sdk::desktop::open_editor(path.as_deref()).map_err(|e| e.to_string())
+            yuos_sdk::policy::require(
+                "desktop.launch",
+                yuos_sdk::policy::Scope::name("com.yuos.Edit"),
+            )
+            .map_err(|e| e.to_string())?;
+            let path = match path {
+                Some(path) => Some(yuos_glue::authorize("fs.read", &path)?),
+                None => None,
+            };
+            yuos_glue::open_editor(path.as_deref()).map_err(|e| e.to_string())
         })
         .await;
         match res {
@@ -273,9 +296,4 @@ pub(crate) fn run() -> anyhow::Result<()> {
         app.serve_stdio().await
     })
     .map_err(|error| anyhow::anyhow!("yuos-edit MCP server exited: {error}"))
-}
-
-#[cfg(test)]
-mod tests {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/test/unit/mcp.rs"));
 }

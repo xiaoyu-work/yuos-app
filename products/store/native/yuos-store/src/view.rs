@@ -555,9 +555,6 @@ impl App {
                 ])
                 .padding([14, 0, 2, 0])
                 .into()];
-                if let Some(error) = &self.refresh_error {
-                    children.push(note(fl!("yuos-refresh-failed", error = error.as_str())));
-                }
                 children.push(self.yuos_apps_view(false));
                 page(children)
             }
@@ -1143,9 +1140,6 @@ impl App {
             Some(time) => fl!("yuos-last-checked", time = time),
             None => fl!("yuos-not-checked"),
         }));
-        if let Some(error) = &self.refresh_error {
-            children.push(note(fl!("yuos-refresh-failed", error = error.as_str())));
-        }
         children.push(self.yuos_apps_view(true));
 
         let update_all = self
@@ -1179,7 +1173,6 @@ impl App {
             && self.pending_backend_updates.is_empty()
             && !self.fetching_backends
             && !self.refreshing_sources
-            && self.refresh_error.is_none()
         {
             children.push(note(fl!("no-updates")));
         }

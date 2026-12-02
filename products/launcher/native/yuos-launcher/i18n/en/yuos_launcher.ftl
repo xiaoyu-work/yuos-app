@@ -17,7 +17,6 @@ state-no-suggestions = No suggestions yet
 state-no-recent = No recent items
 state-no-results = No results in this category
 state-no-matches = No results for “{ $query }”
-desktop-action-unsupported = This shortcut is not available here. Open the application from its main result.
 
 ask-yu-ai = Ask Yu AI: { $query }
 ask-yu-ai-hint = Forward to the AI agent

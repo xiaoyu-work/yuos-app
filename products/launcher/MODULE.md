@@ -6,9 +6,9 @@ Own the Python `launcher` App's five MCP tools and the complete native
 | Path | Responsibility |
 | --- | --- |
 | `apps/launcher/app.json` | Catalog read grants, exact AppID/file launch grants and process observation |
-| `apps/launcher/main.py` | XDG desktop catalog, localized search, typed launch requests and recent-file handling |
+| `apps/launcher/main.py` | XDG desktop catalog, localized search, `gio launch` of the desktop entry and recent-file handling |
 | `apps/launcher/server.py` | Direct SDK list/find/open/recent/is-running handlers |
-| `apps/launcher/test_main.py` | Desktop parsing, scopes, URI/path safety, broker errors, recent state and SDK dispatch |
+| `apps/launcher/test_main.py` | Desktop parsing, scopes, URI/path safety, recent state and SDK dispatch |
 | `apps/yuos-launcher/` | Signed native identity, permissions and authenticated adapter contracts |
 | `native/yuos-launcher/` | Complete GPL UI, compiled-in MCP adapter, upstream packaging/resources and Rust tests |
 | `native/yuos-launcher/src/argparse.rs`, `native/yuos-launcher/test/unit/argparse.rs` | Native subcommands, bounded Host GUI selector adaptation and parser regressions |
@@ -17,10 +17,10 @@ Own the Python `launcher` App's five MCP tools and the complete native
 
 Preserve installed identity, XDG precedence, localization and visibility.
 Open accepts bounded absolute non-file URIs and canonical existing local files;
-it sends only AppID/URIs to `yu __desktop launch`, never raw Exec commands.
-The OS checks App identity, exact launch/file authority, desktop session and
-user environment before launching. Opening a native desktop program is not
-calling another App's business/MCP interface.
+after the exact `desktop.launch`/`fs.read` policy checks it runs
+`gio launch <desktop file> [URI...]` as the desktop user, never raw Exec
+commands. Opening a native desktop program is not calling another App's
+business/MCP interface.
 
 Catalog reads retain declared filesystem scopes; is-running retains
 `proc.observe` Wild authority. Recent history retains its existing locked,
@@ -77,7 +77,7 @@ python3 tools/native_build.py launcher build
 python3 products/launcher/native/test_process.py
 ```
 
-Tests use temporary desktop entries/history and synthetic process/broker replies;
+Tests use temporary desktop entries/history and synthetic process replies;
 no GUI program is launched.
 The last command needs Linux bubblewrap and exercises the actual executable
 with installed-layout SDK imports, an authenticated fixture transport and fake

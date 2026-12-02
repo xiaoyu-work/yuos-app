@@ -2,31 +2,136 @@
 
 use std::path::PathBuf;
 
-pub async fn list() -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Error> {
-    let response = yuos_settings_provider_client::call_async("display", "status", vec![])
+/// Reads the outputs from Hyprland (`hyprctl -j monitors all`).
+pub async fn list() -> Result<cosmic_randr_shell::List, String> {
+    let output = tokio::process::Command::new("hyprctl")
+        .args(["-j", "monitors", "all"])
+        .output()
         .await
-        .map_err(|error| cosmic_randr_shell::Error::Spawn(std::io::Error::other(error)))?;
+        .map_err(|why| format!("hyprctl: {why}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    let monitors: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|_| {
+            String::from_utf8_lossy(&output.stdout).trim().to_string()
+        })?;
+    let mut randr = cosmic_randr_shell::List::default();
+    for monitor in monitors.as_array().into_iter().flatten() {
+        let number = |key: &str| monitor[key].as_f64().unwrap_or_default();
+        let size = (number("width") as u32, number("height") as u32);
+        let refresh_rate = (number("refreshRate") * 1000.0).round() as u32;
+        let mut modes = Vec::new();
+        let mut current = None;
+        for mode in monitor["availableModes"].as_array().into_iter().flatten() {
+            let Some((mode_size, rate)) = mode.as_str().and_then(parse_mode) else {
+                continue;
+            };
+            let key = randr.modes.insert(cosmic_randr_shell::Mode {
+                size: mode_size,
+                refresh_rate: rate,
+                preferred: modes.is_empty(),
+            });
+            if mode_size == size && rate.abs_diff(refresh_rate) < 500 {
+                current = Some(key);
+            }
+            modes.push(key);
+        }
+        if current.is_none() && size != (0, 0) {
+            let key = randr.modes.insert(cosmic_randr_shell::Mode {
+                size,
+                refresh_rate,
+                preferred: false,
+            });
+            modes.push(key);
+            current = Some(key);
+        }
+        let text = |key: &str| monitor[key].as_str().unwrap_or_default().to_string();
+        randr.outputs.insert(cosmic_randr_shell::Output {
+            name: text("name"),
+            enabled: monitor["disabled"] != true,
+            make: Some(text("make")),
+            model: text("model"),
+            serial_number: text("serial"),
+            mirroring: monitor["mirrorOf"]
+                .as_str()
+                .filter(|name| *name != "none")
+                .map(str::to_owned),
+            physical: (0, 0),
+            position: (number("x") as i32, number("y") as i32),
+            scale: monitor["scale"].as_f64().unwrap_or(1.0),
+            transform: Some(transform_from_hyprland(number("transform") as u8)),
+            modes,
+            current,
+            adaptive_sync: Some(if monitor["vrr"] == true {
+                cosmic_randr_shell::AdaptiveSyncState::Always
+            } else {
+                cosmic_randr_shell::AdaptiveSyncState::Disabled
+            }),
+            adaptive_sync_availability: None,
+            xwayland_primary: None,
+        });
+    }
+    Ok(randr)
+}
 
-    parse_display_list(&response)
+/// Parses a Hyprland mode such as `1920x1080@59.95Hz`.
+fn parse_mode(mode: &str) -> Option<((u32, u32), u32)> {
+    let (size, rate) = mode.trim_end_matches("Hz").split_once('@')?;
+    let (width, height) = size.split_once('x')?;
+    let rate: f64 = rate.parse().ok()?;
+    Some((
+        (width.parse().ok()?, height.parse().ok()?),
+        (rate * 1000.0).round() as u32,
+    ))
+}
+
+fn transform_from_hyprland(transform: u8) -> cosmic_randr_shell::Transform {
+    use cosmic_randr_shell::Transform;
+    match transform {
+        1 => Transform::Rotate90,
+        2 => Transform::Rotate180,
+        3 => Transform::Rotate270,
+        4 => Transform::Flipped,
+        5 => Transform::Flipped90,
+        6 => Transform::Flipped180,
+        7 => Transform::Flipped270,
+        _ => Transform::Normal,
+    }
+}
+
+pub fn transform_to_hyprland(transform: cosmic_randr_shell::Transform) -> u8 {
+    use cosmic_randr_shell::Transform;
+    match transform {
+        Transform::Normal => 0,
+        Transform::Rotate90 => 1,
+        Transform::Rotate180 => 2,
+        Transform::Rotate270 => 3,
+        Transform::Flipped => 4,
+        Transform::Flipped90 => 5,
+        Transform::Flipped180 => 6,
+        Transform::Flipped270 => 7,
+    }
+}
+
+/// Applies a Hyprland monitor rule (`hyprctl keyword monitor <rule>`).
+pub async fn apply_monitor_rule(rule: String) -> std::io::Result<()> {
+    let output = tokio::process::Command::new("hyprctl")
+        .args(["keyword", "monitor", &rule])
+        .output()
+        .await?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if output.status.success() && stdout.trim() == "ok" {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(std::io::Error::other(
+        format!("{} {}", stdout.trim(), stderr.trim()).trim().to_string(),
+    ))
 }
 
 pub fn owner_home() -> Option<PathBuf> {
-    if let Some(home) = std::env::var_os("YUOS_OWNER_HOME").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(home));
-    }
-    for var in ["YUOS_DATA_DIR", "HOME"] {
-        if let Some(val) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            let text = val.to_string_lossy();
-            if let Some((prefix, _)) = text.split_once("/.local/share/yuos/") {
-                if !prefix.is_empty() {
-                    return Some(PathBuf::from(prefix));
-                }
-            }
-        }
-    }
-    std::env::var_os("HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
+    dirs::home_dir()
 }
 
 pub fn ensure_builtin_wallpapers_dir() -> PathBuf {
@@ -220,137 +325,4 @@ pub async fn sync_bar_position(anchor_str: &str) {
             let _ = std::fs::write(&path, format!("{serialized}\n"));
         }
     }
-}
-
-fn ensure_standard_refresh_modes(randr: &mut cosmic_randr_shell::List) {
-    for output in randr.outputs.values_mut() {
-        let base_size = output
-            .current
-            .and_then(|id| randr.modes.get(id))
-            .map(|m| m.size)
-            .or_else(|| {
-                output
-                    .modes
-                    .first()
-                    .and_then(|&id| randr.modes.get(id))
-                    .map(|m| m.size)
-            });
-        let Some((w, h)) = base_size else {
-            continue;
-        };
-        for target_rate in [120_000u32, 60_000u32] {
-            let exists = output.modes.iter().any(|&id| {
-                randr.modes.get(id).is_some_and(|m| {
-                    m.size == (w, h)
-                        && (i64::from(m.refresh_rate) - i64::from(target_rate)).abs() < 500
-                })
-            });
-            if !exists {
-                let mode_id = randr.modes.insert(cosmic_randr_shell::Mode {
-                    size: (w, h),
-                    refresh_rate: target_rate,
-                    preferred: target_rate == 60_000,
-                });
-                output.modes.push(mode_id);
-            }
-        }
-    }
-}
-
-pub fn parse_display_list(
-    response: &serde_json::Value,
-) -> Result<cosmic_randr_shell::List, cosmic_randr_shell::Error> {
-    if let Some(kdl) = response["kdl"]
-        .as_str()
-        .map(str::trim)
-        .filter(|value| !value.is_empty() && value.len() <= 1024 * 1024)
-    {
-        let document = kdl
-            .parse::<kdl::KdlDocument>()
-            .map_err(cosmic_randr_shell::Error::Kdl)?;
-        let mut randr = cosmic_randr_shell::List::try_from(document).map_err(|error| {
-            cosmic_randr_shell::Error::Spawn(std::io::Error::other(format!(
-                "OS display metadata is invalid: {:?}",
-                error.errors
-            )))
-        })?;
-        ensure_standard_refresh_modes(&mut randr);
-        return Ok(randr);
-    }
-
-    if let Some(outputs) = response["outputs"].as_array() {
-        let mut randr = cosmic_randr_shell::List::default();
-        for (index, item) in outputs.iter().enumerate() {
-            let name = item["name"]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned)
-                .unwrap_or_else(|| format!("Display-{}", index + 1));
-            let width = item["width"]
-                .as_u64()
-                .or_else(|| item["width"].as_f64().map(|v| v.round() as u64))
-                .and_then(|v| u32::try_from(v).ok())
-                .filter(|&v| v > 0)
-                .unwrap_or(1920);
-            let height = item["height"]
-                .as_u64()
-                .or_else(|| item["height"].as_f64().map(|v| v.round() as u64))
-                .and_then(|v| u32::try_from(v).ok())
-                .filter(|&v| v > 0)
-                .unwrap_or(1080);
-            let raw_refresh = item["refresh"]
-                .as_f64()
-                .or_else(|| item["refresh_rate"].as_f64())
-                .filter(|v| v.is_finite() && *v > 0.0)
-                .unwrap_or(60.0);
-            let refresh_rate = if raw_refresh < 1000.0 {
-                (raw_refresh * 1000.0).round() as u32
-            } else {
-                raw_refresh.round() as u32
-            };
-            let x = item["x"]
-                .as_i64()
-                .or_else(|| item["x"].as_f64().map(|v| v.round() as i64))
-                .and_then(|v| i32::try_from(v).ok())
-                .unwrap_or(0);
-            let y = item["y"]
-                .as_i64()
-                .or_else(|| item["y"].as_f64().map(|v| v.round() as i64))
-                .and_then(|v| i32::try_from(v).ok())
-                .unwrap_or(0);
-            let scale = item["scale"]
-                .as_f64()
-                .filter(|v| v.is_finite() && *v > 0.0)
-                .unwrap_or(1.0);
-            let enabled = item["enabled"].as_bool().unwrap_or(true);
-            let mode = randr.modes.insert(cosmic_randr_shell::Mode {
-                size: (width, height),
-                refresh_rate,
-                preferred: true,
-            });
-            randr.outputs.insert(cosmic_randr_shell::Output {
-                name: name.clone(),
-                enabled,
-                make: None,
-                model: item["model"].as_str().unwrap_or(&name).to_owned(),
-                serial_number: item["serial_number"].as_str().unwrap_or("").to_owned(),
-                mirroring: None,
-                physical: (1, 1),
-                position: (x, y),
-                scale,
-                transform: Some(cosmic_randr_shell::Transform::Normal),
-                modes: vec![mode],
-                current: Some(mode),
-                adaptive_sync: None,
-                adaptive_sync_availability: None,
-                xwayland_primary: None,
-            });
-        }
-        ensure_standard_refresh_modes(&mut randr);
-        return Ok(randr);
-    }
-
-    Err(cosmic_randr_shell::Error::Spawn(std::io::Error::other(
-        "OS display metadata is unavailable or oversized",
-    )))
 }

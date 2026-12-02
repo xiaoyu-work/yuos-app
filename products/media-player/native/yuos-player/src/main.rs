@@ -13,8 +13,7 @@ use cosmic::widget::menu::action::MenuAction;
 use cosmic::widget::{self, nav_bar, segmented_button};
 use cosmic::{Application, ApplicationExt, Element, action, cosmic_theme, executor, font};
 use iced_video_player::gst::prelude::*;
-use iced_video_player::{VideoPlayer, gst, gst_pbutils};
-use crate::video::NativeVideo as Video;
+use iced_video_player::{Video, VideoPlayer, gst, gst_pbutils};
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
@@ -27,13 +26,10 @@ use crate::config::{CONFIG_VERSION, Config, ConfigState, RepeatState};
 use crate::key_bind::{KeyBind, key_binds};
 use crate::project::ProjectNode;
 
-mod access;
 mod argparse;
-mod audio;
 mod config;
 mod key_bind;
 mod localize;
-mod managed;
 mod mcp;
 mod menu;
 #[cfg(feature = "mpris-server")]
@@ -270,7 +266,6 @@ pub enum Message {
     DurationChanged(Duration),
     FileClose,
     FileLoad(url::Url),
-    FileAccessReady(url::Url, Result<(), String>),
     PlaybackError(gst::glib::Error),
     FileOpen,
     FileClearRecents,
@@ -304,7 +299,6 @@ pub enum Message {
     MissingPlugin(gst::Message),
     MprisChannel(MprisMeta, MprisState, mpsc::UnboundedSender<MprisEvent>),
     MprisCommand(PlaybackCommand),
-    ManagedPlayback(managed::Request),
     NewFrame,
     Reload,
     AbRepeat,
@@ -378,23 +372,6 @@ impl App {
     }
 
     fn load(&mut self) -> Task<Message> {
-        if !yuos_sdk::gui::is_gui_launch() {
-            return self.load_admitted();
-        }
-        if self.close() {
-            return Task::perform(async { action::app(Message::Reload) }, |message| message);
-        }
-        let Some(url) = self.flags.url_opt.clone() else { return Task::none(); };
-        self.loading = true;
-        Task::perform(async move {
-            let selected = url.clone();
-            let result = tokio::task::spawn_blocking(move || access::read(&selected)).await
-                .map_err(|error| error.to_string()).and_then(|result| result);
-            action::app(Message::FileAccessReady(url, result))
-        }, |message| message)
-    }
-
-    fn load_admitted(&mut self) -> Task<Message> {
         if self.close() {
             // Allow a redraw before trying to load again, to prevent deadlock
             return Task::perform(async { action::app(Message::Reload) }, |x| x);
@@ -1089,18 +1066,6 @@ impl Application for App {
                 self.ab_repeat = None;
                 return self.load();
             }
-            Message::FileAccessReady(url, result) => {
-                if self.flags.url_opt.as_ref() == Some(&url) {
-                    self.loading = false;
-                    match result {
-                        Ok(()) => return self.load_admitted(),
-                        Err(error) => {
-                            log::error!("media file was not authorized: {error}");
-                            self.load_failed = true;
-                        }
-                    }
-                }
-            }
             Message::PlaybackError(error) => {
                 log::warn!("playback failed: {error}");
                 self.close();
@@ -1663,25 +1628,6 @@ impl Application for App {
             Message::MprisCommand(command) => {
                 return self.update(command.into());
             }
-            Message::ManagedPlayback(request) => {
-                if let Some(reply) = request.take_reply() {
-                    if let Some(command) = request.command() {
-                        let task = self.update(command.into());
-                        let _ = reply.send(serde_json::json!({"kind":"applied"}));
-                        return task;
-                    }
-                    let state = self.playback_state();
-                    let meta = &self.mpris_meta;
-                    let _ = reply.send(serde_json::json!({
-                        "kind":"status",
-                        "status": if state.stopped { "Stopped" } else if state.paused { "Paused" } else { "Playing" },
-                        "title": (!meta.title.is_empty()).then_some(&meta.title),
-                        "album": (!meta.album.is_empty()).then_some(&meta.album),
-                        "url": meta.url_opt.as_ref().map(ToString::to_string),
-                        "artist": meta.artists, "length_micros": meta.duration_micros,
-                    }));
-                }
-            }
             Message::NewFrame => {
                 if let Some(video) = &mut self.video_opt
                     && !self.dragging
@@ -1814,17 +1760,8 @@ impl Application for App {
             );
         }
 
-        if yuos_sdk::gui::is_gui_launch()
-            && std::path::Path::new("/run/yuos-broker.sock").exists()
-        {
-            subscriptions.push(managed::subscription());
-        }
         #[cfg(feature = "mpris-server")]
-        if !yuos_sdk::gui::is_gui_launch()
-            || !std::path::Path::new("/run/yuos-broker.sock").exists()
-        {
-            subscriptions.push(mpris::subscription());
-        }
+        subscriptions.push(mpris::subscription());
 
         Subscription::batch(subscriptions)
     }

@@ -567,6 +567,7 @@ impl cosmic::Application for SettingsApp {
                             .map(|message| Message::PageMessage(message).into());
                     }
                 }
+                #[cfg(feature = "page-users")]
                 crate::pages::Message::MachineSettings(login, message) => {
                     let task = if login {
                         self.pages
@@ -1329,17 +1330,8 @@ impl SettingsApp {
             .height(Length::Fill)
             .apply(|w| id_container(w, self.id()));
 
-        let owner_failure: Option<Element<'_, Message>> =
-            crate::owner_config::page_failure(&page_info.id).map(|detail| {
-                self.page_container(cosmic::widget::text::body(crate::fl!(
-                    "owner-preferences-error",
-                    detail = detail.as_str()
-                )))
-            });
-
-        column::with_capacity(3)
+        column::with_capacity(2)
             .push(self.page_container(header))
-            .push_maybe(owner_failure)
             .push(view)
             .spacing(cosmic::theme::spacing().space_s)
             .height(Length::Fill)

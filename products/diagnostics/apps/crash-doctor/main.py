@@ -1,123 +1,79 @@
-"""crash-doctor — privileged coredump and crash correlation."""
+"""crash-doctor — coredump and crash correlation from systemd-coredump and the journal."""
 
 import json
-import os
-import re
-import shutil
 import subprocess
-import sys
-
-from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 
 
-MAX_SINCE_MINUTES = 7 * 24 * 60
-MAX_LIMIT = 100
-TIMEOUT_SECS = int(os.environ.get("YUOS_CRASH_DOCTOR_TIMEOUT", "300"))
-COREDUMP_ID_RE = re.compile(
-    r"^[0-9A-Fa-f]{32}:[1-9][0-9]{0,9}:[1-9][0-9]{0,19}$"
-)
+COREDUMP_MESSAGE_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
 
 
-def _yu_binary() -> str | None:
-    return os.environ.get("YUOS_BIN") or shutil.which("yu")
-
-
-def _broker(
-    action: str,
-    since_minutes: int | None = None,
-    limit: int | None = None,
-    coredump_id: str | None = None,
-) -> dict:
-    yu_bin = _yu_binary()
-    if not yu_bin:
-        raise FileNotFoundError(
-            "yu binary not found; Crash Doctor broker unavailable"
-        )
-    argv = [yu_bin, "__crash", action]
-    if since_minutes is not None:
-        argv.extend(["--since-minutes", str(since_minutes)])
-    if limit is not None:
-        argv.extend(["--limit", str(limit)])
-    if coredump_id is not None:
-        argv.extend(["--id", coredump_id])
-    try:
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECS,
-            stdin=subprocess.DEVNULL,
-            env=scrub_env(),
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Crash Doctor broker executable not found: {yu_bin}"
-        ) from exc
-    except PermissionError as exc:
-        raise PermissionError(
-            f"permission denied launching Crash Doctor broker: {yu_bin}"
-        ) from exc
-    except subprocess.TimeoutExpired as exc:
-        raise TimeoutError(
-            f"Crash Doctor broker exceeded {TIMEOUT_SECS}s"
-        ) from exc
-    payload_text = (result.stdout or "").strip() or (result.stderr or "").strip()
-    try:
-        payload = json.loads(payload_text) if payload_text else {}
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Crash Doctor broker returned invalid JSON") from exc
-    if not isinstance(payload, dict):
-        raise RuntimeError("Crash Doctor broker returned a non-object result")
-    if "error" in payload:
-        error = payload["error"]
-        if not isinstance(error, str) or not error:
-            raise RuntimeError("Crash Doctor broker returned an invalid error payload")
-        raise RuntimeError(error)
+def _run(argv: list[str]) -> str:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"Crash Doctor broker exited {result.returncode}")
-    return payload
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return result.stdout
 
 
-def _validate_query_bounds(
-    since_minutes: object,
-    limit: object,
-) -> tuple[int, int]:
-    if type(since_minutes) is not int or type(limit) is not int:
-        raise ValueError("since_minutes and limit must be integers")
-    if not 1 <= since_minutes <= MAX_SINCE_MINUTES:
-        raise ValueError(f"since_minutes must be 1..{MAX_SINCE_MINUTES}")
-    if not 1 <= limit <= MAX_LIMIT:
-        raise ValueError(f"limit must be 1..{MAX_LIMIT}")
-    return since_minutes, limit
+def _journal(since_minutes: int, limit: int, *matches: str) -> list[dict]:
+    output = _run([
+        "journalctl", "--no-pager", "--quiet", "--output=json", "--reverse",
+        "--since", f"-{since_minutes}min", "-n", str(limit), *matches,
+    ])
+    return [json.loads(line) for line in output.splitlines() if line]
 
 
-def _validate_coredump_id(coredump_id: object) -> str:
-    if (
-        not isinstance(coredump_id, str)
-        or COREDUMP_ID_RE.fullmatch(coredump_id) is None
-    ):
-        raise ValueError(
-            "id must be a <32-hex-boot-id>:<pid>:<timestamp-us> coredump id"
-        )
-    return coredump_id.lower()
+def _coredumps(since_minutes: int, limit: int) -> list[dict]:
+    return [
+        {
+            "id": f"{entry['_BOOT_ID']}:{entry['COREDUMP_PID']}:{entry['COREDUMP_TIMESTAMP']}",
+            "pid": int(entry["COREDUMP_PID"]),
+            "uid": entry.get("COREDUMP_UID"),
+            "signal": entry.get("COREDUMP_SIGNAL_NAME") or entry.get("COREDUMP_SIGNAL"),
+            "comm": entry.get("COREDUMP_COMM"),
+            "exe": entry.get("COREDUMP_EXE"),
+            "command_line": entry.get("COREDUMP_CMDLINE"),
+            "unit": entry.get("COREDUMP_UNIT"),
+            "user_unit": entry.get("COREDUMP_USER_UNIT"),
+            "timestamp_us": int(entry["COREDUMP_TIMESTAMP"]),
+        }
+        for entry in _journal(since_minutes, limit, f"MESSAGE_ID={COREDUMP_MESSAGE_ID}")
+    ]
 
 
 def recent(since_minutes: int = 60, limit: int = 20) -> dict:
-    since_minutes, limit = _validate_query_bounds(since_minutes, limit)
     policy.require("sys.crash", name="system")
-    return _broker("recent", since_minutes, limit)
+    coredumps = _coredumps(since_minutes, limit)
+    return {"window_minutes": since_minutes, "coredumps": coredumps, "count": len(coredumps)}
 
 
 def diagnose(since_minutes: int = 60, limit: int = 20) -> dict:
-    since_minutes, limit = _validate_query_bounds(since_minutes, limit)
     policy.require("sys.crash", name="system")
-    return _broker("diagnose", since_minutes, limit)
+    coredumps = _coredumps(since_minutes, limit)
+    events = [
+        {
+            "timestamp_us": int(entry["__REALTIME_TIMESTAMP"]),
+            "priority": entry.get("PRIORITY"),
+            "identifier": entry.get("SYSLOG_IDENTIFIER") or entry.get("_COMM"),
+            "unit": entry.get("_SYSTEMD_UNIT"),
+            "message": entry.get("MESSAGE"),
+        }
+        for entry in _journal(since_minutes, limit * 20, "--priority=0..3")
+    ]
+    return {
+        "window_minutes": since_minutes,
+        "summary": f"{len(coredumps)} coredump(s), {len(events)} error-level journal event(s)",
+        "coredumps": coredumps,
+        "events": events,
+    }
 
 
 def backtrace(coredump_id: str) -> dict:
-    coredump_id = _validate_coredump_id(coredump_id)
     policy.require("sys.crash", name="system")
-    return _broker("backtrace", coredump_id=coredump_id)
+    boot_id, pid, timestamp = coredump_id.split(":")
+    info = _run([
+        "coredumpctl", "info", "--no-pager",
+        f"_BOOT_ID={boot_id}", f"COREDUMP_PID={pid}", f"COREDUMP_TIMESTAMP={timestamp}",
+    ])
+    return {"id": coredump_id, "info": info}

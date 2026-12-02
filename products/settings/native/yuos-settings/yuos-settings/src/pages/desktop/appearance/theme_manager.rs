@@ -200,8 +200,7 @@ impl Manager {
         cosmic::task::future(async move {
             let result = (|| -> Result<cosmic::Theme, cosmic_config::Error> {
                 for (builder, config) in data.by_ref() {
-                    let mut config = config.ok_or(cosmic_config::Error::NoConfigDirectory)?;
-                    config.refresh()?;
+                    let config = config.ok_or(cosmic_config::Error::NoConfigDirectory)?;
                     let current_theme = config.entry::<Theme>()?;
 
                     let new_theme = builder.build();
@@ -230,9 +229,7 @@ impl Manager {
             })();
             match result {
                 Ok(theme) => app::Message::SetTheme(theme),
-                Err(error) => app::Message::Error(format!(
-                    "OS appearance changes are not all confirmed: {error}. Refresh before retrying; no rollback was attempted."
-                )),
+                Err(error) => app::Message::Error(error.to_string()),
             }
         })
     }

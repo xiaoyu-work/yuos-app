@@ -90,7 +90,7 @@ pub trait Backend: fmt::Debug + Send + Sync {
         &self,
         op: &Operation,
         f: Box<dyn FnMut(f32) + 'static>,
-    ) -> Result<crate::package::Tracked, Box<dyn Error>>;
+    ) -> Result<(), Box<dyn Error>>;
 }
 
 // BTreeMap for stable sort order
@@ -115,9 +115,18 @@ pub fn backends<'a>(
             tokio::task::spawn_blocking(move || {
                 let start = Instant::now();
                 log::info!("adding flatpak repository");
-                let backend: Arc<dyn Backend> = Arc::new(flatpak::Flatpak::new(user, &locale));
-                log::debug!("initialized {} backend in {:?}", backend_name, start.elapsed());
-                _ = tx.send(Some((backend_name, backend)));
+                _ = tx.send(match flatpak::Flatpak::new(user, &locale) {
+                    Ok(backend) => {
+                        let duration = start.elapsed();
+                        log::warn!("initialized {} backend in {:?}", backend_name, duration);
+                        let backend: Arc<dyn Backend> = Arc::new(backend);
+                        Some((backend_name, backend))
+                    }
+                    Err(err) => {
+                        log::warn!("failed to load {} backend: {}", backend_name, err);
+                        None
+                    }
+                });
             });
 
             backends.push(rx)

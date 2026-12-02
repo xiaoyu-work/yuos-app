@@ -9,7 +9,7 @@ use cosmic::{
     surface,
     widget::{self, settings, space::horizontal as horizontal_space},
 };
-use crate::owner_config::{Config, ConfigGet, ConfigSet};
+use cosmic_config::{Config, ConfigGet, ConfigSet};
 use yuos_settings_page::{self as page, Section, section};
 use yuos_settings_sound_subscription as subscription;
 use slotmap::SlotMap;
@@ -34,7 +34,7 @@ pub enum Message {
     SetSinkVolume(u32),
     /// Request to change the input volume.
     SetSourceVolume(u32),
-    /// Messages handled by the sound module in yuos-settings-subscriptions
+    /// Messages handled by the sound module in cosmic-settings-subscriptions
     Subscription(subscription::Message),
     /// Surface Action
     Surface(surface::Action),
@@ -345,19 +345,6 @@ fn output() -> Section<crate::pages::Message> {
         .title(fl!("sound-output"))
         .descriptions(descriptions)
         .view::<Page>(move |_binder, page, section| {
-            if let Some(why) = page
-                .model
-                .error
-                .as_ref()
-                .filter(|_| page.model.sinks().is_empty())
-            {
-                return widget::text::body(fl!(
-                    "sound-provider-unavailable",
-                    detail = why.as_str()
-                ))
-                .into();
-            }
-
             let slider = if page.amplification_sink {
                 widget::slider(0..=150, page.model.sink_volume, |change| {
                     Message::SetSinkVolume(change).into()

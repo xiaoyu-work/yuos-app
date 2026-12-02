@@ -46,22 +46,15 @@ To debug issues with asynchronous code, install [tokio-console](https://github.c
 ## Yu OS MCP service
 
 The App Host starts `/usr/bin/yuos-notifications` with `YUOS_MCP_SERVER=1`.
-This mode submits bounded intent through `/usr/local/bin/yu` to the
-capability-gated OS Notification Service; it never opens a session bus or starts
-a second daemon. The manifest owns the tool catalog.
+This mode calls `org.freedesktop.Notifications` (Notify / CloseNotification)
+on the user's session bus. The manifest owns the tool catalog.
 
-MCP 0.2 returns a durable `notif-` string. Closing is restricted to the same
-authenticated App and owner; legacy numeric desktop IDs are explicitly
-unsupported. `app_name` is only a display label. Icons must be theme names, not
-file paths/URLs. `expire_ms` (-1/default, 0/forever, positive signed 32-bit
-milliseconds) controls the popup, not durable activity retention. `transient`
-omits the desktop history copy but never bypasses core durability. Optional
-`dedupe_key` partitions replay within the same App/owner.
+`notify.post` returns the notification's numeric id as a string;
+`notify.close` takes that id. `app_name` is only a display label. `expire_ms`
+(-1/default, 0/forever, positive milliseconds) is the Notify timeout and
+`transient` sets the freedesktop `transient` hint.
 
-The existing OS Agent bridge alone consumes desktop delivery leases. It posts
-plain-text content to the native daemon and maps genuine UI acknowledgement,
-dismissal and durable close updates without another notification store. Native
-freedesktop interoperability remains; numeric IDs are now bound to their D-Bus
-sender, and the panel uses its private connection for user dismissal.
-Existing local desktop DND/configuration remains an additional presentation
-mute. No legacy `notify` JSON history or settings are imported or removed.
+The GUI, like upstream COSMIC Notifications, owns `org.freedesktop.Notifications`
+on the session bus; numeric IDs are bound to their D-Bus sender, and the panel
+uses its private connection for user dismissal. Existing local desktop
+DND/configuration remains an additional presentation mute. No legacy `notify` JSON history or settings are imported or removed.
