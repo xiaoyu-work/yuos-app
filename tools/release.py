@@ -166,11 +166,9 @@ def dependencies(entry, release_version):
 SUPPORT_POSTINST = b"""#!/bin/sh
 set -e
 if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -x /usr/local/bin/yuosd ]; then
-    if [ ! -s /usr/share/keyrings/yuos-archive-keyring.gpg ]; then
-        mkdir -p /usr/share/keyrings
-        python3 -c 'import base64, pathlib; p = pathlib.Path("/usr/share/keyrings/yuos-archive-keyring.gpg"); p.write_bytes(base64.b64decode("mDMEawIYghYJKwYBBAHaRw8BAQdANRsG2D4Ly8YOq4dYJqF68aMRmycv7CwZ0KS27AVQH9W0EVl1IE9TIEFQVCBBcmNoaXZliJYEExYKAD4WIQTLUzSTE3BcO8scL4S+svH0iaKYygUCawIYggIbAwUJA8JnAAULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRC+svH0iaKYyimgAQDnm1zEwE2RS1Kln767ETBPzLzNMc5I5YbDY7QKjFHyqAEA684GQHK6VottkMeSaFZpo7zzAY04n7soJt/uKAQOcgU=")); p.chmod(0o644)' || true
-    fi
-    if [ ! -e /etc/apt/sources.list.d/yuos.sources ] && [ ! -e /etc/apt/sources.list.d/yuos.list ]; then
+    mkdir -p /usr/share/keyrings
+    python3 -c 'import base64, pathlib; p = pathlib.Path("/usr/share/keyrings/yuos-archive-keyring.gpg"); p.write_bytes(base64.b64decode("mDMEawIYghYJKwYBBAHaRw8BAQdANRsG2D4Ly8YOq4dYJqF68aMRmycv7CwZ0KS27AVQH9W0EVl1IE9TIEFQVCBBcmNoaXZliJYEExYKAD4WIQTLUzSTE3BcO8scL4S+svH0iaKYygUCawIYggIbAwUJA8JnAAULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRC+svH0iaKYyimgAQDnm1zEwE2RS1Kln767ETBPzLzNMc5I5YbDY7QKjFHyqAEA684GQHK6VottkMeSaFZpo7zzAY04n7soJt/uKAQOcgU=")); p.chmod(0o644)' || true
+    if [ ! -e /etc/apt/sources.list.d/yuos.list ]; then
         mkdir -p /etc/apt/sources.list.d
         cat > /etc/apt/sources.list.d/yuos.sources <<'EOF'
 Types: deb
@@ -185,6 +183,46 @@ Allow-Downgrade-To-Insecure: no
 By-Hash: yes
 EOF
         chmod 0644 /etc/apt/sources.list.d/yuos.sources || true
+    fi
+    rm -f /etc/apt/apt.conf.d/50yuos-security-floor
+    if [ -f /var/lib/yuos/security/floor.json ]; then
+        python3 - <<'PY' || true
+import datetime, hashlib, json, os, pathlib
+f = pathlib.Path("/var/lib/yuos/security/floor.json")
+old = f.read_bytes()
+prev = hashlib.sha256(old).hexdigest()
+doc = json.loads(old)
+keys = sorted(set(doc.get("trusted_keys", [])) | {
+    "CB53349313705C3BCB1C2F84BEB2F1F489A298CA",
+    "BEB2F1F489A298CA",
+})
+if keys != doc.get("trusted_keys"):
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    doc.update(
+        generation=int(doc["generation"]) + 1,
+        previous_sha256=prev,
+        trusted_keys=keys,
+        updated_at=now,
+    )
+    raw = (json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    tmp = f.parent / "floor.json.new"
+    tmp.write_bytes(raw)
+    tmp.chmod(0o600)
+    os.replace(tmp, f)
+    hist_entry = {
+        "floor_sha256": hashlib.sha256(raw).hexdigest(),
+        "format": "yuos.security-floor-history/v1",
+        "generation": doc["generation"],
+        "previous_sha256": prev,
+        "reason": "trust official apt key",
+        "recorded_at": now,
+    }
+    hist_raw = (json.dumps(hist_entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    hist = f.parent / "history.jsonl"
+    with hist.open("ab") as hf:
+        hf.write(hist_raw)
+PY
+        /usr/lib/yuos/bin/yuos-security-floor project >/dev/null 2>&1 || true
     fi
 fi
 exit 0
