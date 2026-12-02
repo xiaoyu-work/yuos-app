@@ -1,42 +1,4 @@
-"""Hardened outbound HTTP helper used by every gateway app.
-
-Every external request from a gateway must funnel through
-:func:`safe_urlopen`. The wrapper enforces four invariants that the
-raw :mod:`urllib.request` API does not:
-
-1. **Scheme allowlist.** Only ``http://`` and ``https://`` are accepted.
-   The default :class:`urllib.request.OpenerDirector` will happily
-   issue ``file://``, ``ftp://``, ``data://``, etc; this helper does
-   not.
-
-2. **Pinned private-network reject.** The resolved hostname is checked
-   against RFC1918 / RFC4193 / link-local / loopback / multicast.
-   This blocks the classic SSRF target list — most importantly
-   AWS / GCP / Azure metadata services on ``169.254.169.254``,
-   ``fd00:ec2::254``, etc. Operators who actually need to hit
-   ``localhost`` (e.g. a sidecar ``signal-cli-rest-api`` container)
-   opt in by exporting ``YUOS_GATEWAY_ALLOW_PRIVATE=1``. DNS failures
-   fail closed, and the HTTP connection is made to the exact validated
-   socket address so a second lookup cannot rebind to an internal IP.
-
-3. **No redirects or environment proxies.** Requests use a direct
-   :mod:`http.client` connection rather than urllib's proxy-aware opener,
-   so ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``NO_PROXY`` cannot change the
-   network destination. A 30x response surfaces as
-   :class:`urllib.error.HTTPError` rather than triggering a second
-   request to a Location: header the attacker chose. Without this,
-   even a "good" URL like ``https://hooks.example.com`` is a
-   redirect-SSRF jumping-off point.
-
-4. **Policy gating.** Every call routes through
-   ``yuos_sdk.policy.require("net.dial", host=hostname)``. The kernel
-   is the source of truth on whether *this* session can talk to
-   *that* host; the helper raises :class:`PermissionDenied` otherwise.
-
-Errors raised by this module never echo header values or request
-bodies — credentials such as Bearer tokens commonly live in headers
-and we do not want them spilling into logs.
-"""
+"""Hardened outbound HTTP helper used by every gateway app."""
 
 from __future__ import annotations
 
@@ -54,17 +16,15 @@ import urllib.request
 from typing import Mapping, Optional, Tuple
 
 try:
-    from yuos_sdk import policy  # type: ignore[import-not-found]
-except Exception:  # pragma: no cover - exercised only when runtime is absent
+    from . import policy
+except Exception:  # pragma: no cover
     policy = None  # type: ignore[assignment]
 
 try:
-    from yuos_sdk import egress  # type: ignore[import-not-found]
-except Exception:  # pragma: no cover - exercised only when runtime is absent
+    from . import egress
+except Exception:  # pragma: no cover
 
     class _NoEgress:
-        """Stand-in used outside a Yu OS runtime: never brokered."""
-
         @staticmethod
         def available() -> bool:
             return False
@@ -76,52 +36,25 @@ except Exception:  # pragma: no cover - exercised only when runtime is absent
     egress = _NoEgress()  # type: ignore[assignment]
 
 
-# Public exceptions ---------------------------------------------------------
-
-
 class EgressError(Exception):
     """Base class for egress failures raised by :func:`safe_urlopen`."""
 
 
 class EgressBlocked(EgressError):
-    """Egress refused locally (scheme, private host, redirect, …).
-
-    Distinct from :class:`urllib.error.HTTPError` so callers can tell
-    a *local* policy rejection apart from an actual server response.
-    """
-
-
-# Internals -----------------------------------------------------------------
+    """Egress refused locally (scheme, private host, redirect, …)."""
 
 
 _PRIVATE_OK_ENV = "YUOS_GATEWAY_ALLOW_PRIVATE"
 _MAX_CONNECT_TARGETS = 8
 _HTTP_TOKEN = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
-
-# Sentinel standing in for "the egress broker owns this connection".
-# It carries no address on purpose: inside a sandbox the worker must not
-# learn, choose or reach one.
 _BROKERED_TARGET: tuple = ("brokered", 0, 0, ())
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Refuse to follow any redirect.
-
-    Without this, ``urllib`` happily chases ``Location:`` headers. A
-    server that accepts our request and responds with
-    ``Location: http://169.254.169.254/latest/meta-data/`` would then
-    leak that response back into the gateway. Returning ``None`` from
-    :meth:`redirect_request` raises :class:`urllib.error.HTTPError`
-    with the original 30x status, which is what the caller wants.
-    """
-
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
         return None
 
 
-# Kept for source compatibility with callers that imported these private
-# symbols before the transport became DNS-pinned. safe_urlopen does not use
-# this opener; disabling ProxyHandler still keeps such callers fail-safe.
 _OPENER = urllib.request.build_opener(
     urllib.request.ProxyHandler({}),
     _NoRedirectHandler(),
@@ -129,17 +62,11 @@ _OPENER = urllib.request.build_opener(
 
 
 def _allow_private() -> bool:
-    """True if the operator has explicitly opted in to private hosts."""
     val = os.environ.get(_PRIVATE_OK_ENV, "")
     return val.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _is_private_address(addr: str) -> bool:
-    """Return True if ``addr`` parses as any non-public IP address.
-
-    Hostnames that don't parse as IPs are *not* considered private here
-    — the caller resolves them in :func:`_resolved_ips` first.
-    """
     try:
         ip = ipaddress.ip_address(addr)
     except ValueError:
@@ -156,7 +83,6 @@ def _is_private_address(addr: str) -> bool:
 
 
 def _parse_target(url: str) -> Tuple[str, str, int, str]:
-    """Parse an absolute HTTP URL into scheme, host, port, and request path."""
     if not isinstance(url, str) or not url.strip():
         raise EgressBlocked("URL must be a non-empty string")
     try:
@@ -188,15 +114,6 @@ def _parse_target(url: str) -> Tuple[str, str, int, str]:
 
 
 def _resolve_targets(host: str, port: int) -> list[tuple[int, int, int, tuple]]:
-    """Resolve once, reject unsafe answers, and retain exact socket addresses.
-
-    Inside a worker sandbox there is nothing to resolve here and nothing
-    to dial: the process holds no route and, under the worker seccomp
-    filter, may open only ``AF_UNIX`` sockets. The brokered egress
-    endpoint resolves the name, screens every answer and connects on the
-    worker's behalf, so this returns a single brokered target instead of
-    an address list.
-    """
     if egress.available():
         return [_BROKERED_TARGET]
     try:
@@ -241,13 +158,6 @@ def _open_pinned_socket(
     host: str = "",
     port: int = 0,
 ) -> socket.socket:
-    """Connect to a previously validated target.
-
-    A brokered target carries no address: the egress broker owns
-    resolution and pinning, and refuses anything outside the operation's
-    exact ``net.dial`` grant. A refusal is raised, never downgraded to a
-    direct dial.
-    """
     if target is _BROKERED_TARGET:
         return egress.create_connection(host, port, timeout)
     family, socktype, proto, sockaddr = target
@@ -264,8 +174,6 @@ def _open_pinned_socket(
 
 
 class _PinnedHTTPConnection(http.client.HTTPConnection):
-    """HTTPConnection whose connect step never performs DNS."""
-
     def __init__(self, host: str, port: int, target, timeout: float):
         super().__init__(host, port=port, timeout=timeout)
         self._pinned_target = target
@@ -284,13 +192,11 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
 _TLS_CONTEXT = ssl.create_default_context()
 try:
     _TLS_CONTEXT.set_alpn_protocols(["http/1.1"])
-except NotImplementedError:  # pragma: no cover - platform TLS limitation
+except NotImplementedError:  # pragma: no cover
     pass
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPSConnection pinned to an IP while retaining hostname SNI."""
-
     def __init__(self, host: str, port: int, target, timeout: float):
         super().__init__(
             host,
@@ -315,8 +221,6 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
 
 class _ConnectFailure(Exception):
-    """A failure before any HTTP request bytes were sent."""
-
     def __init__(self, reason: BaseException):
         super().__init__(str(reason))
         self.reason = reason
@@ -334,7 +238,6 @@ def _request_once(
     timeout: float,
     url: str,
 ) -> Tuple[int, dict[str, str], bytes]:
-    """Send one direct request to one validated socket address."""
     connection_cls = (
         _PinnedHTTPSConnection if scheme == "https" else _PinnedHTTPConnection
     )
@@ -369,7 +272,6 @@ def _request_once(
 
 
 def _validate_headers(headers: Mapping[str, str]) -> dict[str, str]:
-    """Reject headers that could retarget a direct origin connection."""
     out: dict[str, str] = {}
     for key, value in headers.items():
         if not isinstance(key, str) or not isinstance(value, str):
@@ -384,7 +286,6 @@ def _validate_headers(headers: Mapping[str, str]) -> dict[str, str]:
 
 
 def _resolved_ips(host: str) -> list[str]:
-    """Compatibility helper that now fails closed on DNS errors."""
     targets = _resolve_targets(host, 443)
     out: list[str] = []
     for _family, _socktype, _proto, sockaddr in targets:
@@ -394,9 +295,6 @@ def _resolved_ips(host: str) -> list[str]:
     return out
 
 
-# Public API ----------------------------------------------------------------
-
-
 def safe_tls_connect(
     host: str,
     port: int = 443,
@@ -404,14 +302,6 @@ def safe_tls_connect(
     timeout: float = 30.0,
     verb_id: str,
 ) -> ssl.SSLSocket:
-    """Open a policy-authorised, DNS-pinned TLS connection.
-
-    This is the streaming counterpart to :func:`safe_urlopen`, intended
-    for protocols such as WebSocket that begin with an HTTP upgrade and
-    then keep the socket open. DNS is resolved exactly once, every answer
-    is checked against the private-address policy, and TLS still verifies
-    the original hostname through SNI.
-    """
     if not isinstance(host, str):
         raise EgressBlocked("host must be a string")
     host = host.strip().rstrip(".").lower()
@@ -468,32 +358,8 @@ def safe_urlopen(
     body: Optional[bytes] = None,
     timeout: float = 30.0,
     verb_id: str,
-    name: Optional[str] = None,  # noqa: ARG001 - reserved for future use
+    name: Optional[str] = None,  # noqa: ARG001
 ) -> Tuple[int, dict[str, str], bytes]:
-    """Issue an HTTP request the kernel has authorised.
-
-    Args:
-        method:  HTTP method (``GET``, ``POST``, …).
-        url:     Absolute http(s) URL.
-        headers: Optional request headers. Authorization tokens live
-                 here — they are forwarded as-is to the origin and not
-                 logged anywhere in this module.
-        body:    Optional request body bytes.
-        timeout: Socket timeout in seconds.
-        verb_id: Legacy call-site label retained for source compatibility.
-                 Authorization always uses the kernel's ``net.dial`` verb.
-
-    Returns:
-        ``(status_code, response_headers_dict, response_body_bytes)``.
-
-    Raises:
-        EgressBlocked: Local policy rejected the call (bad scheme,
-                       private host, redirect, no kernel available).
-        urllib.error.HTTPError: Server returned a non-2xx status,
-                       *including* 30x redirects (which are blocked).
-        urllib.error.URLError: Network-level failure.
-        yuos_sdk.policy.PermissionDenied: Kernel denied the verb.
-    """
     scheme, host, port, path = _parse_target(url)
     if not _allow_private() and _is_private_address(host):
         raise EgressBlocked(
@@ -502,8 +368,6 @@ def safe_urlopen(
         )
 
     if policy is None:
-        # Fail closed: no kernel runtime means no gateway can call
-        # out. Tests stub `policy` in by monkey-patching the module.
         raise EgressBlocked(
             "yuos_sdk.policy unavailable; refusing outbound request"
         )
@@ -554,12 +418,6 @@ def safe_urlopen(
 
 
 def parsed_host(url: str) -> Optional[str]:
-    """Return the hostname from ``url`` or ``None`` if it doesn't parse.
-
-    Useful when a caller needs the host for :func:`policy.require`
-    *before* it knows it wants to issue the request (e.g. to surface
-    a clean denial message rather than a generic egress error).
-    """
     try:
         parsed = urllib.parse.urlparse(url)
         if parsed.username is not None or parsed.password is not None:

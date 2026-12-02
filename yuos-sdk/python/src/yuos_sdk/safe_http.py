@@ -8,7 +8,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from yuos_sdk import egress, policy
+from . import egress, policy
 
 try:
     import idna
@@ -174,14 +174,7 @@ def parse_url(url):
 
 
 def resolve_public(parsed):
-    """Resolve and screen the addresses this request may reach.
-
-    Inside a worker sandbox there is nothing to resolve *here*: the
-    process has no route to a resolver and no permission to open an
-    ``AF_INET`` socket, and the egress broker resolves the name and
-    screens every answer itself before it connects. Returning ``None``
-    tells the transport below to ask the broker instead of dialling.
-    """
+    """Resolve and screen the addresses this request may reach."""
     if egress.available():
         return None
     host = _socket_host(parsed)
@@ -197,14 +190,6 @@ def resolve_public(parsed):
 
 
 def _connect(host, port, timeout, pinned_ip):
-    """Open the transport for one hop.
-
-    Brokered when the operation holds a brokered-egress endpoint, which
-    is the only transport a sandboxed worker has; otherwise the legacy
-    pinned-address dial, unchanged, for code running outside a sandbox.
-    There is no third path: a brokered refusal is raised, never retried
-    directly.
-    """
     if egress.available():
         return egress.create_connection(host, port, timeout)
     return socket.create_connection((pinned_ip, port), timeout)
@@ -230,9 +215,6 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             self.sock = sock
             self._tunnel()
             sock = self.sock
-        # Whatever carried the bytes, the certificate must still name the
-        # host this request asked for. The broker pins the transport; TLS
-        # pins the identity.
         self.sock = self._context.wrap_socket(
             sock,
             server_hostname=self.host,
@@ -272,8 +254,6 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
 
 
 def _open_pinned(request, timeout, addresses):
-    # `None` means the egress broker owns resolution and pinning; the
-    # placeholder address is never dialled in that case.
     pinned_ip = addresses[0][4][0] if addresses else ""
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({}),

@@ -32,12 +32,15 @@ pub fn new_video(
     //TODO: remove unwraps and enable playback of files with only audio.
     gst::init().unwrap();
 
-    let audio = if yuos_sdk::gui::is_gui_launch() && !settings.mute {
+    let audio = if yuos_sdk::gui::is_gui_launch()
+        && !settings.mute
+        && std::path::Path::new("/run/yuos-broker.sock").exists()
+    {
         match super::audio::Output::open() {
             Ok(output) => Some(output),
             Err(error) => {
-                log::error!("{error}");
-                return Err(Task::none());
+                log::warn!("{error}");
+                None
             }
         }
     } else { None };

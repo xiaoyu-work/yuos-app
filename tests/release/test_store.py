@@ -212,28 +212,22 @@ def bundle(tmp_path, public_signer, signing, app, deb):
     (roots[0] / "web").chmod(0o750)
     package = app_deb(deb, roots, version="1.0.0-2", control_files={"md5sums": b""},
                       symlinks={"usr/share/yuos-fixture/license-link": "./../../lib/yuos/apps/bundle-first/LICENSE"})
-    support = deb("yuos-app-support", "1.0.0-2",
-                  extra={"X-YuOS-Variant": "support", "X-YuOS-Source-Revision": "a" * 40},
-                  files={"usr/lib/yuos/python/fixture.py": b"shared library fixture\n"},
-                  symlinks={"usr/lib/yuos/python/fixture-link.py": "fixture.py"})
     metapackage = deb("yuos-apps-agent", "1.0.0-2",
                       extra={"X-YuOS-Variant": "agent", "X-YuOS-Source-Revision": "a" * 40})
     plan = {
         "version": "1.0.0-2", "source_date_epoch": 1700000000, "source_revision": "a" * 40,
-        "include_fixtures": False, "selections": ["fixture", "support", "sets"],
+        "include_fixtures": False, "selections": ["fixture", "sets"],
         "matrix": {"include": [{"architecture": "all"}]},
         "packages": [
             {"package": "yuos-app-fixture", "architecture": "all", "variant": "agent",
              "selection": "fixture", "apps": ["bundle-first", "bundle-second"]},
-            {"package": "yuos-app-support", "architecture": "all", "variant": "support",
-             "selection": "support", "apps": []},
             {"package": "yuos-apps-agent", "architecture": "all", "variant": "agent",
              "selection": "sets", "apps": []},
         ],
     }
     ci = tmp_path / "ci"
     ci.mkdir()
-    for path in (package, support, metapackage):
+    for path in (package, metapackage):
         shutil.copy2(path, ci / path.name)
     originals = [package_record(path) for path in sorted(ci.glob("*.deb"))]
     write_json(ci / "build-record-all.json", {
@@ -253,7 +247,6 @@ def test_final_signed_debs_drive_store_snapshots_apt_and_immutable_assets(tmp_pa
     before = {item["package"]: item for item in originals}
     final = {item["package"]: item for item in map(package_record, packages)}
     assert final["yuos-app-fixture"]["sha256"] != before["yuos-app-fixture"]["sha256"]
-    assert final["yuos-app-support"] == before["yuos-app-support"]
     assert final["yuos-apps-agent"] == before["yuos-apps-agent"]
     report = snapshots.read_metadata(tmp_path / "prepared/release-record.json")
     assert report["build_packages"] == sorted(originals, key=store.identity)
@@ -261,7 +254,7 @@ def test_final_signed_debs_drive_store_snapshots_apt_and_immutable_assets(tmp_pa
     release_publish.verify_artifacts(plan, tmp_path / "ci")
     assert {item["package"]: item["apps"] for item in index["packages"]} == {
         "yuos-app-fixture": ["bundle-first", "bundle-second"],
-        "yuos-app-support": [], "yuos-apps-agent": [],
+        "yuos-apps-agent": [],
     }
     extracted = tmp_path / "final"
     package = next(path for path in packages if path.name.startswith("yuos-app-fixture_"))
@@ -338,12 +331,12 @@ def test_store_package_limits_fit_the_os_delivery_parser(change):
         store.validate_packages([{**record, **change}])
 
 
-def test_store_retains_package_tuples_on_support_only_release_and_checks_apt_inventory(
+def test_store_retains_package_tuples_on_sets_only_release_and_checks_apt_inventory(
     tmp_path, bundle, signing, deb,
 ):
     _, _, packages, _, initial, _ = bundle
-    support = deb("yuos-app-support", "2.0.0")
-    retained = store.compose([], tmp_path / "retained", None, signing, packages=[support],
+    sets_pkg = deb("yuos-apps-agent", "2.0.0")
+    retained = store.compose([], tmp_path / "retained", None, signing, packages=[sets_pkg],
                              previous=tmp_path / "store")
     assert retained["apps"] == initial["apps"]
     for record in initial["packages"]:
@@ -351,19 +344,19 @@ def test_store_retains_package_tuples_on_support_only_release_and_checks_apt_inv
     assert len(retained["packages"]) == len(initial["packages"]) + 1
     with pytest.raises(ValueError, match="tuple collision"):
         store.compose([], tmp_path / "collision", None, signing,
-                      packages=[deb("yuos-app-support", "1.0.0-2", payload=b"different bytes")],
+                      packages=[deb("yuos-apps-agent", "1.0.0-2", payload=b"different bytes")],
                       previous=tmp_path / "store")
     with pytest.raises(ValueError, match="inventory differs"):
         release_apt.compose(packages, tmp_path / "incomplete", signing, initialize=True,
                             store=tmp_path / "retained")
     old = release_apt.compose(packages, tmp_path / "old-apt", signing, initialize=True,
                               store=tmp_path / "store")
-    updated = release_apt.compose([support], tmp_path / "new-apt", signing, previous=old,
+    updated = release_apt.compose([sets_pkg], tmp_path / "new-apt", signing, previous=old,
                                   store=tmp_path / "retained")
     assert store.verified_index(updated / "store", signing) == retained
     with pytest.raises(ValueError, match="downgrade"):
         store.compose([], tmp_path / "downgrade", None, signing,
-                      packages=[deb("yuos-app-support", "1.9.9")], previous=tmp_path / "retained")
+                      packages=[deb("yuos-apps-agent", "1.9.9")], previous=tmp_path / "retained")
 
 
 @pytest.mark.parametrize("mismatch", ["control", "ownership", "signature", "snapshot"])

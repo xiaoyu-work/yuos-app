@@ -21,7 +21,7 @@ _MAX_INPUT_CHARS = 100_000
 
 
 def _read_stdin_or_file(args):
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         rest, options = parse_canonical_argv(args, value_flags={"file", "instruction"})
     except ValueError as error:
@@ -131,7 +131,7 @@ def cmd_rewrite(args):
 
 
 def run(command, args):
-    from canonical_argv import normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_canonical_argv
     if command not in {"summarize", "explain", "rewrite"}:
         args = normalize_canonical_argv(args)
     commands = {

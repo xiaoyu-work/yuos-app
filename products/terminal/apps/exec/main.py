@@ -11,8 +11,8 @@ import uuid
 from datetime import datetime, timezone
 
 # Pull in the shared helpers (env scrub + atomic JSON write).
-from _shared.atomic import atomic_write_json  # noqa: E402
-from _shared.env_scrub import scrub_env  # noqa: E402
+from yuos_sdk.atomic import atomic_write_json  # noqa: E402
+from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 from yuos_sdk.app import data_dir  # noqa: E402
@@ -175,7 +175,7 @@ def cmd_run(args):
       ``capture_output=True`` because that buffers the full stream
       in memory); per-stream cap is HARD_OUTPUT_CAP (8 MiB).
     """
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         args, options = parse_canonical_argv(
             args, value_flags={"timeout"}, bool_flags={"shell"}
@@ -238,7 +238,7 @@ def cmd_script(args):
     name=<basename>``). Inline-code mode still requires a wild
     ``proc.spawn`` because the code itself has no identity.
     """
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         remaining, options = parse_canonical_argv(
             args, value_flags={"timeout", "lang", "file"}
@@ -313,7 +313,7 @@ def cmd_script(args):
 
 def cmd_which(args):
     """Check if a command exists on the system."""
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         args, _ = parse_canonical_argv(args)
     except ValueError as error:
@@ -362,7 +362,7 @@ def _with_registry_lock(fn):
 
 def cmd_start(args):
     """Run a command in the background."""
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         args, _ = parse_canonical_argv(args)
     except ValueError as error:
@@ -447,7 +447,7 @@ def cmd_stop(args):
     ``wild=True`` so a grant for stopping one PID doesn't authorise
     signalling arbitrary processes the kernel can see.
     """
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     try:
         args, _ = parse_canonical_argv(args)
     except ValueError as error:

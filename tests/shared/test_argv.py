@@ -1,4 +1,4 @@
-from canonical_argv import (
+from yuos_sdk.canonical_argv import (
     normalize_argparse_booleans,
     normalize_canonical_argv,
     parse_canonical_argv,

@@ -18,7 +18,7 @@ BACKUP_TOKEN = "0123456789ABCDEF0123456789ABCDEF"
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_firewall_manager_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

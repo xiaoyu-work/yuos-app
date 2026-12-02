@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
-from stage import IGNORE, stage, stage_shared  # noqa: E402
+from stage import IGNORE, stage  # noqa: E402
 
 
 def main():
@@ -19,7 +19,7 @@ def main():
     process = None
     try:
         installed = fixture / "installed"
-        stage("files", installed, ["yuos-files"])        python = stage_shared(installed)
+        stage("files", installed, ["yuos-files"])        python = installed / "usr/lib/yuos/python"
         shutil.copytree(ROOT / "yuos-sdk/python/src/yuos_sdk", python / "yuos_sdk", ignore=IGNORE)        namespace = "/run/files-fixture"
         (fixture / "owner/.recoll/xapiandb").mkdir(parents=True)
         (fixture / "work").mkdir()

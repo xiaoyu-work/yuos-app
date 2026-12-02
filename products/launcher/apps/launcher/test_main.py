@@ -28,7 +28,7 @@ TOOL_NAMES = [
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_launcher_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

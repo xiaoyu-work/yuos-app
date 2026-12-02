@@ -16,7 +16,7 @@ def install_development_runtime(root):
 
 
 def test_packaged_doc_and_kv_use_public_mcp_and_installed_support_without_os_sources(tmp_path):
-    plan = release.make_plan("files,capability:document-engine,capability:storage-sdk,support", "1.0.0")
+    plan = release.make_plan("files,capability:document-engine,capability:storage-sdk", "1.0.0")
     packages = tmp_path / "packages"
     release.build(plan, "all", packages)
     root = tmp_path / "installed"

@@ -18,7 +18,7 @@ import json
 import os
 import threading
 
-from _shared.atomic import atomic_write_bytes
+from yuos_sdk.atomic import atomic_write_bytes
 from yuos_sdk.app import data_dir
 from yuos_sdk.mcp import App
 

@@ -20,7 +20,7 @@ def service(monkeypatch, tmp_path):
     monkeypatch.setenv("YUOS_APP_MANIFEST", str(MANIFEST))
     backend = load_local_module(
         PRODUCT / "apps/launcher/main.py", "native_launcher_backend",
-        clear_modules=("_shared",),
+        clear_modules=(),
     )
     exec(compile((NATIVE / "mcp_server.py").read_text(), "<native-mcp>", "exec"),
          backend.__dict__)

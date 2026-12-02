@@ -56,7 +56,6 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
     stage.stage("calendar", destination, ["calendar"])
     stage.stage("files", destination, ["fs"])
     stage.stage("mail", destination, ["email"])
-    stage.stage_shared(destination)
     python = destination / "usr/lib/yuos/python"
     stage_platform_python(python)
     control = tmp_path / "wire-control.json"
@@ -287,7 +286,6 @@ def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_hel
     stage.stage("http", root, kind="capability")
     app = root / "usr/lib/yuos/apps/net"
     python = root / "usr/lib/yuos/python"
-    stage_platform_python(python)
     legacy = app.parent / "_shared"
     legacy.mkdir()
     (legacy / "__init__.py").write_text("raise RuntimeError('legacy helper must not load')\n")
@@ -302,9 +300,9 @@ def test_public_mcp_requires_common_runtime_and_never_imports_legacy_sibling_hel
         input="", cwd=app, env=environment, capture_output=True, text=True, timeout=20,
     )
     assert missing.returncode != 0
-    assert "No module named '_shared'" in missing.stderr
+    assert "No module named 'yuos_sdk'" in missing.stderr
     assert "legacy helper must not load" not in missing.stderr
-    stage.stage_shared(root)
+    stage_platform_python(python)
     with mcp_process(app, env=environment) as request:
         tools = request("tools/list", {})["tools"]
         assert {tool["name"] for tool in tools} == {"net.fetch", "net.download"}
@@ -335,7 +333,7 @@ def test_mcp_only_app_uses_explicit_tests_without_a_main_module(tmp_path, monkey
 @pytest.mark.parametrize("refactor", ["none", "private-module", "declared-entrypoint"])
 def test_staged_kv_uses_public_mcp_and_preserves_its_independent_namespace(tmp_path, refactor):
     stage.stage("storage-sdk", tmp_path, ["kv"], kind="capability")
-    python = stage.stage_shared(tmp_path)
+    python = tmp_path / "usr/lib/yuos/python"
     stage_platform_python(python)
     apps = tmp_path / "usr/lib/yuos/apps"
     app = apps / "kv"
@@ -626,7 +624,7 @@ def test_library_dependency_must_match_one_owned_export(capability_package, chan
 
 def test_document_runs_with_only_the_actual_staged_library_and_platform(tmp_path):
     stage.stage("document-engine", tmp_path, kind="capability")
-    python = stage.stage_shared(tmp_path)
+    python = tmp_path / "usr/lib/yuos/python"
     stage_platform_python(python)
     document = tmp_path / "synthetic.txt"
     document.write_text("installed shared document parser")

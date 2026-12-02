@@ -34,7 +34,7 @@ class TestCmdStartScratchNaming(unittest.TestCase):
         self.main = load_local_module(
             pathlib.Path(__file__).with_name("main.py"),
             "yuos_test_exec_main",
-            clear_modules=("_shared",),
+            clear_modules=(),
         )
 
     def tearDown(self) -> None:
@@ -160,7 +160,7 @@ class TestShellScope(unittest.TestCase):
         self.main = load_local_module(
             pathlib.Path(__file__).with_name("main.py"),
             "yuos_test_exec_main",
-            clear_modules=("_shared",),
+            clear_modules=(),
         )
 
     def tearDown(self) -> None:

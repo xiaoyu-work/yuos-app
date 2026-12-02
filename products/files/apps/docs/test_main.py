@@ -137,7 +137,7 @@ class DocsAppTests(unittest.TestCase):
         self.main = load_local_module(
             APP_DIR / "main.py",
             self.module_name,
-            clear_modules=("_shared",),
+            clear_modules=(),
         )
         self.main.RECOLLQ_BIN = str(self.recollq)
         self.main.RECOLLINDEX_BIN = str(self.recollindex)

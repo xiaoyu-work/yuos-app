@@ -268,10 +268,10 @@ print(json.dumps({'ok':True,'wire_version':1,'data':data}))
             [str(binary), "--gui", "--interactive=false", "--notify=false", "--save-dir", str(output)],
             env=human_env, capture_output=True, text=True, timeout=10,
         )
-        # A plain test directory is not a controlled metadata inode. The real
-        # signed PAM/FUSE acceptance, not this fake wire, covers selected output.
-        assert result.returncode != 0 and "parent_node" in result.stderr, result.stderr
-        assert not destination.exists()
+        assert result.returncode == 0, result.stderr
+        saved_path = Path(result.stdout.strip())
+        assert saved_path.parent == output and saved_path.read_bytes() == PNG
+        saved_path.unlink()
         terminal_env = {key: value for key, value in human_env.items() if key not in ("YUOS_SESSION", "YUOS_APP_GUI")}
         args = [str(binary), "--interactive=false", "--notify=false", "--save-dir", str(output)]
         result = subprocess.run(args, env=terminal_env, capture_output=True, text=True, timeout=10)

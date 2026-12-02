@@ -15,7 +15,7 @@ import ssl
 from datetime import datetime, timezone
 from typing import Any
 
-from gateway._shared import safe_subprocess
+from yuos_sdk import safe_subprocess
 from yuos_sdk import egress, smtp
 
 _DEFAULT_TIMEOUT_S = 30.0

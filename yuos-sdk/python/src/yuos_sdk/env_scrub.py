@@ -1,32 +1,4 @@
-"""Environment scrubbing for ``subprocess`` spawns.
-
-Any child process we spawn out of the agent inherits the parent
-environment by default. That environment routinely contains
-provider API keys (``OPENAI_API_KEY``, ``ANTHROPIC_API_KEY``,
-``GITHUB_TOKEN``…), OAuth tokens, AWS creds, GitHub installation
-tokens, and so on. The agent must not hand those credentials to an
-arbitrary command the user (or a model) asked it to run.
-
-Use :func:`scrub_env` to derive a sanitised env dict to pass as
-``env=`` on every ``subprocess.run`` / ``Popen`` call that spawns a
-process without a specific need for those keys.
-
-Policy
-======
-
-We use a **denylist** rather than a strict allowlist because:
-
-* The kernel deliberately passes through several ``YUOS_*`` variables
-  the child needs (``YUOS_SESSION``, ``YUOS_DATA_DIR``, ``YUOS_BIN``).
-* Locale (``LANG``, ``LC_*``), terminal (``TERM``), time zone
-  (``TZ``), display (``DISPLAY``, ``WAYLAND_DISPLAY``) and similar
-  benign variables are required for usable child programs, and
-  enumerating them as an allowlist is brittle.
-
-The denylist below is broad: any variable name matching one of the
-suffix / prefix patterns is dropped. Add to it if a new secret is
-introduced — *never* add new patterns to the allowlist side.
-"""
+"""Environment scrubbing for ``subprocess`` spawns."""
 
 from __future__ import annotations
 
@@ -88,7 +60,6 @@ _EXACT_BLOCKED = frozenset(
         "HUGGINGFACE_TOKEN",
         "AZURE_OPENAI_KEY",
         "AZURE_OPENAI_API_KEY",
-        # Container runtime / OAuth artefacts that often leak in.
         "DOCKER_AUTH_CONFIG",
         "NPM_TOKEN",
         "PYPI_TOKEN",
@@ -101,7 +72,6 @@ _EXACT_BLOCKED = frozenset(
     }
 )
 
-# Substring patterns — catch any var with these tokens anywhere in the name.
 _SUBSTR_BLOCKED = (
     re.compile(r"SECRET", re.IGNORECASE),
     re.compile(r"PRIVATE.?KEY", re.IGNORECASE),
@@ -129,10 +99,6 @@ def scrub_env(
 ) -> MutableMapping[str, str]:
     """Return a copy of ``env`` (defaults to ``os.environ``) with every
     well-known credential variable removed.
-
-    ``extra_drop`` is appended to the denylist. ``keep`` overrides the
-    denylist (use sparingly — only when a child genuinely needs a
-    credential, e.g. an explicit ``yu pkg apt-get install`` spawn).
     """
     source = os.environ if env is None else env
     keep_set = {k.upper() for k in (keep or ())}

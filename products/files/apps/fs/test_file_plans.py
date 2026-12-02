@@ -24,7 +24,7 @@ from test_support import (
 APP_DIR = Path(__file__).parent
 plans = load_local_module(APP_DIR / "file_plans.py", "yuos_test_fs_file_plans")
 main = load_local_module(APP_DIR / "main.py", "yuos_test_fs_main_for_plans")
-from _shared import atomic
+from yuos_sdk import atomic
 
 REAL_REPLACE_FILE = plans.file_changes.replace_file
 REAL_SNAPSHOT = plans.snapshot.snapshot

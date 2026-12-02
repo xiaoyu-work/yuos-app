@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from pathlib import Path
-from stage import ROOT, app_entries, load_package, python_libraries, shared_python_root
+from stage import ROOT, app_entries, load_package, python_libraries
 
 
 def source_tests(source, package):
@@ -44,7 +44,7 @@ def main():
         *(load_package(name) for name in options.product),
         *(load_package(name, "capability") for name in options.capability),
     ]
-    paths = [ROOT / "yuos-sdk/python/src", shared_python_root(ROOT)]
+    paths = [ROOT / "yuos-sdk/python/src"]
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     tests = []

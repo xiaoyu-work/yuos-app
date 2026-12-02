@@ -10,9 +10,9 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 _ROOT = _HERE.parents[3]
-for _p in (_ROOT / "yuos-sdk/python/src", _ROOT / "shared/python"):
-    if _p.is_dir() and str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+_sdk = _ROOT / "yuos-sdk/python/src"
+if _sdk.is_dir() and str(_sdk) not in sys.path:
+    sys.path.insert(0, str(_sdk))
 
 from yuos_sdk.mcp import App, ToolResult, _operation_argv, _tool_result  # noqa: E402
 import ai_helpers as mail  # noqa: E402

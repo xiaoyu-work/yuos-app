@@ -33,7 +33,7 @@ import sys
 import urllib.error
 
 
-from gateway._shared import gateway_args, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import gateway_args, gateway_memory, safe_egress, safe_subprocess
 
 
 PLATFORM = "ntfy"

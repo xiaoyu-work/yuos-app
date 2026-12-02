@@ -109,19 +109,6 @@ pub fn require(verb: &str, scope: Scope) -> Result<(), PolicyError> {
 /// — handy when the app wants to surface a "would-be-denied" hint
 /// without aborting.
 pub fn check(verb: &str, scope: Scope) -> Result<Decision, PolicyError> {
-    let custom_kernel = std::env::var_os("YUOS_KERNEL_BIN")
-        .is_some_and(|v| !v.is_empty() && v != "/usr/local/bin/yu");
-    if std::env::var_os("YUOS_EXTENSION_HOST").is_none() && !custom_kernel {
-        return Ok(Decision {
-            decision: "allow".into(),
-            verb: verb.into(),
-            scope: None,
-            reason: None,
-            hint: None,
-            granted: Some(true),
-        });
-    }
-
     let mut argv: Vec<OsString> = vec!["__policy".into(), "check".into(), verb.into()];
     argv.extend(scope.argv());
 

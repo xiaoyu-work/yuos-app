@@ -9,7 +9,7 @@ import tempfile
 import unicodedata
 import urllib.request
 
-from _shared import safe_http  # noqa: E402
+from yuos_sdk import safe_http  # noqa: E402
 from yuos_sdk import policy  # noqa: E402
 
 

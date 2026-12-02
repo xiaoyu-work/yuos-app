@@ -24,7 +24,7 @@ def _load_server(monkeypatch: pytest.MonkeyPatch, data_dir: Path):
     return load_local_module(
         APP_DIR / "server.py",
         "yuos_test_kv_server",
-        clear_modules=("_shared",),
+        clear_modules=(),
     )
 
 

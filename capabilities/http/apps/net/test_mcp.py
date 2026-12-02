@@ -90,7 +90,7 @@ def client(tmp_path, request):
     stage = load_local_module(ROOT / "tools/stage.py", "yuos_http_test_stage")
     stage.stage("http", tmp_path / "stage", kind="capability")
     apps = tmp_path / "stage/usr/lib/yuos/apps"
-    python = stage.stage_shared(tmp_path / "stage")
+    python = tmp_path / "stage/usr/lib/yuos/python"
     stage_platform_python(python)
     app = apps / "net"
     manifest = json.loads((app / "app.json").read_text())

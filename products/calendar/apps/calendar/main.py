@@ -19,8 +19,8 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from _shared.credentials import load_credential  # noqa: E402
-from _shared.safe_http import open_url  # noqa: E402
+from yuos_sdk.credentials import load_credential  # noqa: E402
+from yuos_sdk.safe_http import open_url  # noqa: E402
 from invite_ics import normalize_mailbox, parse_invitation
 from yuos_sdk import events  # noqa: E402
 from yuos_sdk.app import data_dir  # noqa: E402
@@ -996,7 +996,7 @@ COMMANDS = {
 
 def run(command, args):
     """Entry point called by yu."""
-    from canonical_argv import normalize_argparse_booleans, normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_argparse_booleans, normalize_canonical_argv
     args = (
         normalize_argparse_booleans(args, bool_flags={"confirm"})
         if command in {"invite", "respond"} else normalize_canonical_argv(args)

@@ -8,7 +8,7 @@ import sys
 import urllib.error
 import urllib.parse
 
-from gateway._shared import channels, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import channels, gateway_memory, safe_egress, safe_subprocess
 
 PLATFORM = "telegram"
 TG_API_BASE = "https://api.telegram.org"
@@ -65,7 +65,7 @@ def _send(args):
 def run(command, args):
     if command in {"start", "stop", "status", "reply"}:
         return channels.run(PLATFORM, command, args)
-    from canonical_argv import normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_canonical_argv
     if isinstance(args, list):
         args = normalize_canonical_argv(args)
     if command == "send":

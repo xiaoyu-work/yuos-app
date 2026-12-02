@@ -12,7 +12,7 @@ from test_support import authenticated_mcp_params, load_local_module
 main = load_local_module(
     pathlib.Path(__file__).with_name("main.py"),
     "yuos_test_clipboard_manager_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

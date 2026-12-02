@@ -7,7 +7,7 @@ from unittest import mock
 
 import pytest
 
-from _shared import atomic
+from yuos_sdk import atomic
 
 
 def test_strict_file_fsync_failure_preserves_original_and_removes_staging_file(tmp_path):
@@ -83,16 +83,14 @@ def test_existing_atomic_create_remains_no_replace(tmp_path):
     assert list(directory.iterdir()) == [target]
 
 
-def test_gateway_atomic_delegates_to_shared_atomic_with_private_default(tmp_path):
-    from gateway._shared import atomic as gateway_atomic
-
+def test_jsonl_and_compact_json_helpers(tmp_path):
     jsonl_target = tmp_path / "queue.jsonl"
-    gateway_atomic.atomic_write_jsonl(str(jsonl_target), [{"id": 1}, {"id": 2}])
+    atomic.atomic_write_jsonl(str(jsonl_target), [{"id": 1}, {"id": 2}], mode=0o600)
     assert [json.loads(line) for line in jsonl_target.read_text(encoding="utf-8").splitlines()] == [
         {"id": 1},
         {"id": 2},
     ]
     json_target = tmp_path / "state.json"
-    gateway_atomic.atomic_write_json(str(json_target), {"offset": 42})
+    atomic.atomic_write_json(str(json_target), {"offset": 42}, indent=None, mode=0o600)
     assert json.loads(json_target.read_text(encoding="utf-8")) == {"offset": 42}
 

@@ -68,23 +68,8 @@ def test_selected_python_products_do_not_schedule_unrelated_native_builds():
     assert [job["selection"] for job in full["matrix"]["include"] if job["architecture"] == "arm64"] == native
 
 
-def test_support_package_declares_the_idna_compatibility_bounds(tmp_path):
-    release.build(release.make_plan("support", "1.2.3"), "all", tmp_path / "packages")
-    package = tmp_path / "packages/yuos-app-support_1.2.3_all.deb"
-    control = fields(run(["dpkg-deb", "-f", package]).stdout.decode().strip())
-    dependencies = {value.strip() for value in control["Depends"].split(",")}
-    assert {"python3-idna (>= 3.3)", "python3-idna (<< 4)", "yuos-core"} <= dependencies
-    assert "Breaks" not in control and "Replaces" not in control
-    payload = tmp_path / "payload"
-    run(["dpkg-deb", "--extract", package, payload])
-    for relative in ("_shared/__init__.py", "gateway/__init__.py", "canonical_argv.py"):
-        assert (payload / "usr/lib/yuos/python" / relative).read_bytes() == (
-            ROOT / "shared/python" / relative
-        ).read_bytes()
-
-
 def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_path):
-    plan = release.make_plan("files,capability:document-engine,mail,support", "1.2.3")
+    plan = release.make_plan("files,capability:document-engine,mail", "1.2.3")
     outputs = [tmp_path / "first", tmp_path / "second"]
     for output in outputs:
         release.build(plan, "all", output)
@@ -107,20 +92,20 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert (files_stage / "usr/lib/yuos/python/yuos_files/document.py").is_file()
     assert (files_stage / "usr/lib/yuos/python/pptx/__init__.py").is_file()
     assert (files_stage / "usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE").is_file()
-    assert owned["usr/lib/yuos/python/_shared/atomic.py"].startswith("yuos-app-support_")
-    assert owned["usr/lib/yuos/python/canonical_argv.py"].startswith("yuos-app-support_")
     launcher = "usr/bin/yuos-mail"
     desktop_entry = "usr/share/applications/com.yuos.Mail.desktop"
     assert owned[launcher].startswith("yuos-app-mail_")
     assert owned[desktop_entry].startswith("yuos-app-mail_")
     mail = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail_1.2.3_all.deb"]).stdout.decode().strip())
     assert "thunderbird" not in mail["Depends"]
+    assert "yuos-app-support" not in mail["Depends"]
     assert mail["Replaces"] == "yuos-app-mail-desktop"
     assert mail["Breaks"] == "yuos-app-mail-desktop"
     assert mail["Provides"] == "yuos-app-mail-desktop"
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
-    assert {"yuos-core", "yuos-app-support", "yuos-app-files"} <= doc_dependencies
+    assert {"yuos-core", "yuos-app-files"} <= doc_dependencies
+    assert "yuos-app-support" not in doc_dependencies
     assert "yuos_sdk" not in repr(owned)
     assert not any("test_" in path or "Cargo.toml" in path for path in owned)
     assert "Breaks" not in doc and "Replaces" not in doc
@@ -129,7 +114,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
 
 
 def test_build_refuses_to_overwrite_a_version_and_publish_requires_every_architecture(tmp_path):
-    plan = release.make_plan("files,support", "1.2.3")
+    plan = release.make_plan("files,mail", "1.2.3")
     release.build(plan, "all", tmp_path / "packages")
     with pytest.raises(ValueError, match="every|exactly"):
         verify_artifacts(plan, tmp_path / "packages")
@@ -173,13 +158,7 @@ def test_native_libraries_are_never_published_as_runnable_apps(tmp_path, monkeyp
         release.native_payload(tmp_path, release.packages_for("capture")[0])
 
 
-def test_support_release_runs_shared_contracts_and_native_release_does_not_build_examples(monkeypatch):
-    calls = []
-    monkeypatch.setattr(release, "require_repository_sdk", lambda: None)
-    monkeypatch.setattr(release.subprocess, "run", lambda command, **kwargs: calls.append(command))
-    plan = {"selections": ["support"], "packages": []}
-    release.test_selected(plan, "all")
-    assert calls[0][-2:] == ["tools/test.py", "--shared"]
+def test_native_release_does_not_build_examples():
     source = (ROOT / "tools/native_build.py").read_text()
     assert 'options.command == "build" and not options.release' in source
     assert '"--release"' in source and '"--install-root"' in source

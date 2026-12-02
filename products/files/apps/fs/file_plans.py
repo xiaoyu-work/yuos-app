@@ -13,7 +13,7 @@ import stat
 import time
 import uuid
 
-from _shared.atomic import _fsync_dir, atomic_write_json
+from yuos_sdk.atomic import _fsync_dir, atomic_write_json
 from yuos_sdk.objects import format_reference
 from yuos_sdk import file_changes, policy, snapshot
 

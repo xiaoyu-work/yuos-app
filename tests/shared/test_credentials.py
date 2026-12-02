@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from _shared import credentials
+from yuos_sdk import credentials
 
 
 class CredentialLoaderTests(unittest.TestCase):

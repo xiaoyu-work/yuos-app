@@ -152,7 +152,7 @@ def test_immutable_release_tags_cannot_be_rebound_or_mutable(tmp_path):
         existing_release(Existing(immutable=False), "app-files-v1.0.0", "a" * 40)
     assert release_tag("files", "1.2.3") == "yuos-app-files-v1.2.3"
     assert release_tag("capability:http", "1.2.3") == "yuos-cap-http-v1.2.3"
-    assert release_tag("support", "1.2.3") == "yuos-support-v1.2.3"
+    assert release_tag("sets", "1.2.3") == "yuos-sets-v1.2.3"
     tag = release_tag("files", "1.2.3~rc1-2")
     assert tag == "yuos-app-files-v1.2.3-rc1-2"
     run(["git", "check-ref-format", f"refs/tags/{tag}"])
@@ -162,12 +162,12 @@ def test_independent_release_assets_sign_debs_and_explicit_development_archive(t
     package = deb("yuos-app-fixture")
     plan = {
         "version": "1.0.0", "source_revision": "a" * 40,
-        "source_date_epoch": 1700000000, "selections": ["support"],
-        "packages": [{"selection": "support", "package": "yuos-app-fixture"}],
+        "source_date_epoch": 1700000000, "selections": ["sets"],
+        "packages": [{"selection": "sets", "package": "yuos-app-fixture"}],
     }
-    record = build_archive(plan, "support", tmp_path / "input")
-    assets = release_publish.release_assets(plan, "support", [package], tmp_path / "assets", signing,
-                                           development={"support": record}, artifact_directory=tmp_path / "input")
+    record = build_archive(plan, "sets", tmp_path / "input")
+    assets = release_publish.release_assets(plan, "sets", [package], tmp_path / "assets", signing,
+                                           development={"sets": record}, artifact_directory=tmp_path / "input")
     assert {path.name for path in assets.iterdir()} == {
         package.name, record["filename"], "release.json", "SHA256SUMS", "SHA256SUMS.asc",
     }

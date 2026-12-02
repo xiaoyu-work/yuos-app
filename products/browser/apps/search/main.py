@@ -10,8 +10,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from _shared.credentials import load_credential  # noqa: E402
-from _shared.safe_http import open_url  # noqa: E402
+from yuos_sdk.credentials import load_credential  # noqa: E402
+from yuos_sdk.safe_http import open_url  # noqa: E402
 from yuos_sdk import memory, policy  # noqa: E402
 
 

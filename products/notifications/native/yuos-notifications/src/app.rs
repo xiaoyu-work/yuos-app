@@ -603,8 +603,7 @@ impl cosmic::Application for YuOsNotifications {
                     self.config.do_not_disturb = preferences.muted;
                 }
                 notifications::Event::Unavailable(error) => {
-                    tracing::error!(%error, "native notification Host resource unavailable");
-                    std::process::exit(1);
+                    tracing::warn!(%error, "native notification Host resource unavailable");
                 }
                 notifications::Event::AppletActivated { id, action } => {
                     tracing::trace!("requesting token for {id}");

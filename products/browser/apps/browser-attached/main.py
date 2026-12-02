@@ -8,8 +8,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from yuos_sdk import browser_bridge, memory, policy
 
-from _shared.atomic import atomic_create_bytes
-from _shared.paths import safe_realpath
+from yuos_sdk.atomic import atomic_create_bytes
+from yuos_sdk.paths import safe_realpath
 
 _MAX_TAB_ID = 2**31 - 1
 _MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024

@@ -74,7 +74,7 @@ class GitHub:
 
 def release_tag(selection, release_version):
     prefix = "cap-" + selection.removeprefix("capability:") if selection.startswith("capability:") else (
-        selection if selection in ("support", "sets") else "app-" + selection
+        selection if selection == "sets" else "app-" + selection
     )
     return f"yuos-{prefix}-v{release_version.replace('~', '-')}"
 
@@ -338,7 +338,10 @@ def check_hosting_limits(output):
 def compact_previous_snapshot(previous, retained, signing):
     if not previous or not retained:
         return
-    if sum(record["size"] for record in retained["packages"]) < 400_000_000:
+    has_retired_support = any(
+        record["package"] == "yuos-app-support" for record in retained["packages"]
+    )
+    if not has_retired_support and sum(record["size"] for record in retained["packages"]) < 400_000_000:
         return
     store_index = previous / "store/index.json"
     referenced_shas = set()
@@ -360,6 +363,7 @@ def compact_previous_snapshot(previous, retained, signing):
         record["sha256"]
         for record in latest_by_pkg.values()
         if not record["package"].endswith("-desktop")
+        and record["package"] != "yuos-app-support"
     }
     if len(keep_shas) == len(retained["packages"]):
         return

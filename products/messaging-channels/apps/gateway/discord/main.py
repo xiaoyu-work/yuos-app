@@ -15,7 +15,7 @@ import time
 import urllib.error
 from typing import Any
 
-from gateway._shared import atomic, channels, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import atomic, channels, gateway_memory, safe_egress, safe_subprocess
 
 try:
     from yuos_sdk import policy as _yu_policy
@@ -156,7 +156,7 @@ def _configure(args: Any) -> dict[str, Any]:
         return {"ok": False, "error": str(exc)}
     if not config["allowed_users"]:
         return {"ok": False, "error": "allowed_users is required; refusing an open inbound gateway"}
-    atomic.atomic_write_json(_config_path(), config)
+    atomic.atomic_write_json(_config_path(), config, indent=None, mode=0o600)
     return {
         "ok": True, "platform": PLATFORM, "configured": config,
         "owner_admission": False,
@@ -279,7 +279,7 @@ def _send(args):
 def run(command, args):
     if command in {"start", "stop", "status", "reply"}:
         return channels.run(PLATFORM, command, args)
-    from canonical_argv import normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_canonical_argv
     if isinstance(args, list):
         args = normalize_canonical_argv(args)
     if command == "configure":

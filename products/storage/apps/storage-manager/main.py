@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import Literal
 
-from _shared.env_scrub import scrub_env  # noqa: E402
+from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 

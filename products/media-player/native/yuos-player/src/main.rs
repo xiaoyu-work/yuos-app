@@ -1107,7 +1107,9 @@ impl Application for App {
                 self.load_failed = true;
             }
             Message::FileOpen => {
-                if yuos_sdk::gui::is_gui_launch() {
+                if yuos_sdk::gui::is_gui_launch()
+                    && std::path::Path::new("/run/yuos-broker.sock").exists()
+                {
                     return Task::perform(async move {
                         match access::choose(fl!("open-media")).await {
                             Ok(Some(url)) => action::app(Message::FileLoad(url)),
@@ -1826,11 +1828,15 @@ impl Application for App {
             );
         }
 
-        if yuos_sdk::gui::is_gui_launch() {
+        if yuos_sdk::gui::is_gui_launch()
+            && std::path::Path::new("/run/yuos-broker.sock").exists()
+        {
             subscriptions.push(managed::subscription());
         }
         #[cfg(feature = "mpris-server")]
-        if !yuos_sdk::gui::is_gui_launch() {
+        if !yuos_sdk::gui::is_gui_launch()
+            || !std::path::Path::new("/run/yuos-broker.sock").exists()
+        {
             subscriptions.push(mpris::subscription());
         }
 

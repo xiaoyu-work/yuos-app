@@ -1,10 +1,4 @@
-"""Small, policy-gated RFC 6455 client for gateway adapters.
-
-The gateway apps deliberately avoid third-party runtime dependencies. This
-module supplies the subset of WebSocket needed by Discord Gateway and Slack
-Socket Mode while preserving the egress guarantees in :mod:`safe_egress`:
-direct DNS-pinned TLS, no environment proxy, and a kernel ``net.dial`` check.
-"""
+"""Small, policy-gated RFC 6455 client for gateway adapters."""
 
 from __future__ import annotations
 

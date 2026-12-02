@@ -12,7 +12,7 @@ import sys
 import time
 
 # Keep credentials out of the OS package client process.
-from _shared.env_scrub import scrub_env  # noqa: E402
+from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 from yuos_sdk import kernel  # noqa: E402
@@ -181,7 +181,7 @@ def cmd_has(args):
 
 def _parse_search_args(args):
     """Pull out --limit and return (query, limit)."""
-    from canonical_argv import parse_canonical_argv
+    from yuos_sdk.canonical_argv import parse_canonical_argv
     query_parts, options = parse_canonical_argv(
         args,
         value_flags={"limit"},
@@ -275,7 +275,7 @@ def cmd_upgrade_all(args):
 def run(command, args):
     """Entry point called by the yu router."""
     if command != "search":
-        from canonical_argv import parse_canonical_argv
+        from yuos_sdk.canonical_argv import parse_canonical_argv
         try:
             args, _ = parse_canonical_argv(args)
         except ValueError as error:

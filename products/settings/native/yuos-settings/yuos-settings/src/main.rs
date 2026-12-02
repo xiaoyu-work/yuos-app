@@ -196,6 +196,10 @@ pub fn main() -> color_eyre::Result<()> {
         return mcp::run().map_err(|e| color_eyre::eyre::eyre!("{e}"));
     }
 
+    if std::env::var_os("YUOS_SESSION").is_none_or(|v| v.is_empty()) {
+        unsafe { std::env::set_var("YUOS_SESSION", "host-yuos-settings") };
+    }
+
     let is_gui =
         yuos_sdk::gui::is_gui_launch() || std::env::args_os().any(|a| a == "--gui");
     let args = Args::parse_from(yuos_app_gui_argv::normalize(

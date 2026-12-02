@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from _shared.safe_http import canonical_url, host_scope, open_url, parse_url  # noqa: E402
+from yuos_sdk.safe_http import canonical_url, host_scope, open_url, parse_url  # noqa: E402
 
 from yuos_sdk import ai  # noqa: E402
 from yuos_sdk import browser_bridge, memory, policy  # noqa: E402
@@ -616,7 +616,7 @@ def _cmd_submit(args):
 
 def run(command, args):
     """Entry point called by yu."""
-    from canonical_argv import normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_canonical_argv
     args = normalize_canonical_argv(args, bool_flags={"html", "full-page"})
     handlers = {
         "read": _cmd_read,

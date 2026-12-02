@@ -127,7 +127,7 @@ EXCEPTIONS: dict[str, set[str]] = {
     # transport: chooses the broker inside a sandbox and the pinned
     # direct dial outside one, and is what every App HTTP path goes
     # through.
-    "shared/python/_shared/safe_http.py": {
+    "yuos-sdk/python/src/yuos_sdk/safe_http.py": {
         "socket.create_connection",
         "socket.getaddrinfo",
         "http.client.HTTPConnection",
@@ -135,7 +135,7 @@ EXCEPTIONS: dict[str, set[str]] = {
         "urllib.request.build_opener",
     },
     # transport: the gateway's equivalent, same shape.
-    "shared/python/gateway/_shared/safe_egress.py": {
+    "yuos-sdk/python/src/yuos_sdk/safe_egress.py": {
         "socket.socket",
         "socket.getaddrinfo",
         "http.client.HTTPConnection",
@@ -157,7 +157,10 @@ EXCEPTIONS: dict[str, set[str]] = {
 
 
 def shipped_modules():
-    roots = [stage.shared_python_root()]
+    roots = [
+        REPO / "yuos-sdk/python/src/yuos_sdk/safe_http.py",
+        REPO / "yuos-sdk/python/src/yuos_sdk/safe_egress.py",
+    ]
     for kind in stage.SOURCE_ROOTS:
         for name in stage.sources(kind):
             source, package = stage.load_package(name, kind)
@@ -165,7 +168,8 @@ def shipped_modules():
             roots.extend(apps.values())
             roots.extend(stage.python_libraries(source, package, list(apps)).values())
     for root in dict.fromkeys(roots):
-        for path in sorted(root.rglob("*.py")):
+        paths = [root] if root.is_file() else sorted(root.rglob("*.py"))
+        for path in paths:
             name = path.name
             if name.startswith("test_") or name.endswith("_test.py"):
                 continue

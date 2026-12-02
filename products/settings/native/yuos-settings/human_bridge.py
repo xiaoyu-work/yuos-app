@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 from yuos_sdk import policy, snapshot
-from _shared.env_scrub import scrub_env
+from yuos_sdk.env_scrub import scrub_env
 
 
 def path_argument(args, name):

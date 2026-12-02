@@ -51,7 +51,6 @@ from yuos_sdk._transport import (
 _DEFAULT_TIMEOUT_S = 60
 
 _ALLOW_CACHE: dict[tuple[Any, ...], dict[str, Any]] = {}
-_REAL_SUBPROCESS_RUN: Any = subprocess.run
 _LAST_RUNNER: Any = subprocess.run
 
 
@@ -141,20 +140,11 @@ def check(
     notice without aborting.
     """
     global _LAST_RUNNER
-    runner = subprocess.run
-    custom_kernel = os.environ.get("YUOS_KERNEL_BIN", "")
-    is_test_kernel = bool(custom_kernel and custom_kernel != "/usr/local/bin/yu")
-    if (
-        not os.environ.get("YUOS_EXTENSION_HOST")
-        and runner is _REAL_SUBPROCESS_RUN
-        and not is_test_kernel
-    ):
-        return {"decision": "allow", "verb": verb, "granted": True}
-
     scope_args = tuple(
         _scope_flag(path=path, host=host, name=name, self_ref=self_ref, wild=wild)
     )
     yu_bin = _yu_binary()
+    runner = subprocess.run
     if runner is not _LAST_RUNNER:
         _ALLOW_CACHE.clear()
         _LAST_RUNNER = runner

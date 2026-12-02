@@ -27,8 +27,8 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from _shared.atomic import atomic_create_bytes, atomic_write_json, _fsync_dir  # noqa: E402
-from _shared.paths import safe_realpath  # noqa: E402
+from yuos_sdk.atomic import atomic_create_bytes, atomic_write_json, _fsync_dir  # noqa: E402
+from yuos_sdk.paths import safe_realpath  # noqa: E402
 import transport  # noqa: E402
 from yuos_sdk import ai, events, kernel, memory, policy  # noqa: E402
 from yuos_sdk.objects import format_reference  # noqa: E402
@@ -1495,7 +1495,7 @@ def _request_guard(command: str, args: list[str], handler) -> dict:
 
 
 def run(command: str, args: list[str]) -> dict:
-    from canonical_argv import normalize_argparse_booleans
+    from yuos_sdk.canonical_argv import normalize_argparse_booleans
 
     args = normalize_argparse_booleans(
         args, bool_flags={"unread", "confirm", "reset", "mark_read"}

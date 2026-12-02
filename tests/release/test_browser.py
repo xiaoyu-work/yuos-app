@@ -66,7 +66,8 @@ def test_browser_package_owns_complete_extension_and_the_single_canonical_host(t
     control = fields(run(["dpkg-deb", "-f", package]).stdout.decode().strip())
     assert control["X-YuOS-App-Ids"] == "search, web, browser-attached"
     browser_dependencies = {value.strip() for value in control["Depends"].split(",")}
-    assert {"yuos-core", "yuos-app-support", "helium-bin (>= 0.22.1.1-1)"} <= browser_dependencies
+    assert {"yuos-core", "helium-bin (>= 0.22.1.1-1)"} <= browser_dependencies
+    assert "yuos-app-support" not in browser_dependencies
     assert "chromium" not in control["Depends"]
     assert "Breaks" not in control and "Replaces" not in control
 
@@ -113,7 +114,7 @@ def test_real_browser_apt_upgrade_updates_extension_and_host_together_without_re
     release.build(release.make_plan("browser", "1.0.0"), "all", tmp_path / "first")
     platform = [
         deb("yuos-app-fixture-platform", extra={
-            "Provides": "yuos-core, yuos-app-support, helium-bin (= 0.22.1.1-1), python3 (= 3.13)",
+            "Provides": "yuos-core, helium-bin (= 0.22.1.1-1), python3 (= 3.13)",
         }),
         deb("yuos-app-unrelated"),
     ]

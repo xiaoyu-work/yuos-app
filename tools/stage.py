@@ -18,33 +18,10 @@ stage_ui = _ui_module.stage_ui
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOTS = {"product": "products", "capability": "capabilities"}
 PACKAGE_KINDS = {"product": "product", "capability": "shared-capability-client"}
-SHARED_LIBRARIES = ("_shared", "gateway", "canonical_argv.py")
 IGNORE = shutil.ignore_patterns(
     "__pycache__", ".pytest_cache", "test", "tests", "conftest.py",
     "test_*.py", "*_test.py", "*.pyc", "*.pyo",
 )
-
-
-def shared_python_root(repository: Path | None = None) -> Path:
-    """Resolve the App-owned common import root without any OS source fallback."""
-    repository = ROOT if repository is None else repository
-    root = repository / "shared/python"
-    packages = [root / "_shared", root / "gateway", root / "gateway/_shared"]
-    if (
-        root.is_symlink()
-        or not root.is_dir()
-        or not root.resolve().is_relative_to(repository.resolve())
-        or any(
-            path.is_symlink() or not path.is_dir()
-            or (path / "__init__.py").is_symlink()
-            or not (path / "__init__.py").is_file()
-            for path in packages
-        )
-        or (root / "canonical_argv.py").is_symlink()
-        or not (root / "canonical_argv.py").is_file()
-    ):
-        raise ValueError("Missing or invalid App shared Python libraries under shared/python")
-    return root
 
 
 def sources(kind: str = "product") -> list[str]:
@@ -112,8 +89,8 @@ def _library_export(source: Path, library: dict) -> Path:
     name, relative = library["name"], library["path"]
     if not isinstance(name, str) or not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         raise ValueError("Invalid Python library name")
-    if name in {Path(entry).stem for entry in SHARED_LIBRARIES}:
-        raise ValueError("Common Python library names are owned by shared/python")
+    if name == "yuos_sdk":
+        raise ValueError("yuos_sdk is owned by the OS SDK")
     if not isinstance(relative, str) or not re.fullmatch(r"python/[a-z_][a-z0-9_]*", relative):
         raise ValueError("Python library must be an explicit package under python/")
     path = source / relative
@@ -205,17 +182,6 @@ def stage_library(path: Path, destination: Path):
             shutil.copy2(path, target)
 
 
-def stage_shared(destination: Path) -> Path:
-    """Stage only App support, separately owned from product and OS packages."""
-    source = shared_python_root()
-    libraries = [source / name for name in SHARED_LIBRARIES]
-    for path in libraries:
-        _library_target(path, destination)
-    for path in libraries:
-        stage_library(path, destination)
-    return destination / "usr/lib/yuos/python"
-
-
 def stage(product: str, destination: Path, app_ids: list[str] | None = None,
           *, kind: str = "product") -> list[str]:
     source, package = load_package(product, kind)
@@ -243,17 +209,9 @@ def stage(product: str, destination: Path, app_ids: list[str] | None = None,
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("product", nargs="?")
-    parser.add_argument("--shared", action="store_true", help="Stage the App-owned common runtime")
+    parser.add_argument("product")
     parser.add_argument("--kind", choices=SOURCE_ROOTS, default="product")
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--apps", nargs="*", help="Stage only these installed identities")
     args = parser.parse_args()
-    if bool(args.product) == args.shared:
-        parser.error("select one source package or --shared")
-    if args.shared:
-        if args.apps is not None or args.kind != "product":
-            parser.error("--shared cannot select App identities or a source kind")
-        print(json.dumps(str(stage_shared(args.root))))
-    else:
-        print(json.dumps(stage(args.product, args.root, args.apps, kind=args.kind)))
+    print(json.dumps(stage(args.product, args.root, args.apps, kind=args.kind)))

@@ -13,7 +13,7 @@ from test_support import load_local_module, unit_policy_bridge
 calendar_main = load_local_module(
     pathlib.Path(__file__).with_name("main.py"),
     "yuos_test_calendar_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 run = calendar_main.run
 

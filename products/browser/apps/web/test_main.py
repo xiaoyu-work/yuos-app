@@ -13,7 +13,7 @@ APP_DIR = Path(__file__).parent
 web = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_web_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

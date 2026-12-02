@@ -21,6 +21,7 @@ use super::notifications::{Event, Input};
 
 pub fn enabled() -> bool {
     std::env::var("YUOS_APP_GUI").as_deref() == Ok("1")
+        || std::env::args_os().any(|a| a == "--gui")
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,10 +96,12 @@ pub fn subscription() -> Subscription<Event> {
         stream::channel(
             100,
             |mut output: futures::channel::mpsc::Sender<Event>| async move {
-                if let Err(error) = run(&mut output).await {
-                    let _ = output.send(Event::Unavailable(error.to_string())).await;
+                loop {
+                    if let Err(error) = run(&mut output).await {
+                        tracing::warn!(%error, "native notification exchange interrupted; retrying");
+                    }
+                    tokio::time::sleep(Duration::from_secs(1)).await;
                 }
-                futures::future::pending::<()>().await;
             },
         )
     })

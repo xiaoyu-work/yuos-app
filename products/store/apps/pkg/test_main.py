@@ -17,7 +17,7 @@ APP_DIR = pathlib.Path(__file__).parent
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_pkg_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 DEFAULT_SEARCH_LIMIT = main.DEFAULT_SEARCH_LIMIT
 MAX_SEARCH_LIMIT = main.MAX_SEARCH_LIMIT

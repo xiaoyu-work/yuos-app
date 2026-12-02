@@ -13,7 +13,7 @@ APP_DIR = pathlib.Path(__file__).parent
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_storage_manager_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

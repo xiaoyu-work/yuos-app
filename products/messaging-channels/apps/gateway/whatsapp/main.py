@@ -26,7 +26,7 @@ import sys
 import urllib.error
 
 
-from gateway._shared import channels, gateway_memory, safe_egress, safe_subprocess
+from yuos_sdk import channels, gateway_memory, safe_egress, safe_subprocess
 
 
 PLATFORM = "whatsapp"
@@ -152,7 +152,7 @@ def _send(recipient_phone: str, text: str) -> dict:
 def run(command: str, args):
     if command in {"status", "start", "stop", "reply"}:
         return channels.run(PLATFORM, command, args)
-    from canonical_argv import normalize_canonical_argv
+    from yuos_sdk.canonical_argv import normalize_canonical_argv
     if isinstance(args, list):
         args = normalize_canonical_argv(args)
     if command == "send":

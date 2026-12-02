@@ -15,8 +15,8 @@ import subprocess
 import sys
 import time
 
-from _shared.atomic import atomic_write_text  # noqa: E402
-from _shared.env_scrub import scrub_env  # noqa: E402
+from yuos_sdk.atomic import atomic_write_text  # noqa: E402
+from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 
 from yuos_sdk import policy  # noqa: E402
 

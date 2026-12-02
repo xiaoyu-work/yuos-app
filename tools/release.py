@@ -29,7 +29,7 @@ WORKERS = min(4, os.cpu_count() or 4)
 def selections(value):
     requested = value.split(",")
     if not value or any(item != item.strip() or not item for item in requested):
-        raise ValueError("Select comma-separated product names, capability:<name>, support or sets")
+        raise ValueError("Select comma-separated product names, capability:<name> or sets")
     products = stage.products()
     held = {
         product for product in products
@@ -40,7 +40,7 @@ def selections(value):
         raise ValueError(f"App build is not qualified for release: {', '.join(sorted(requested_held))}")
     available = [*(product for product in products if product not in held),
                  *(f"capability:{name}" for name in stage.sources("capability")),
-                 "support", "sets"]
+                 "sets"]
     if requested == ["all"]:
         return sorted(available)
     if len(set(requested)) != len(requested) or any(item not in available for item in requested):
@@ -73,9 +73,6 @@ REPLACED_DESKTOP_PRODUCTS = {
 
 def packages_for(selection):
     settings = config()
-    if selection == "support":
-        return [{"package": "yuos-app-support", "variant": "support", "architecture": "all",
-                 "selection": selection, "apps": []}]
     if selection == "sets":
         return [{"package": settings["headless_set"], "variant": "agent", "architecture": "all",
                  "selection": selection, "apps": []}]
@@ -142,14 +139,11 @@ def dependencies(entry, release_version):
     if selection == "sets":
         other = [
             item["package"]
-            for selected in selections("all") if selected not in ("support", "sets")
+            for selected in selections("all") if selected != "sets"
             for item in packages_for(selected)
         ]
-        return sorted(set(["yuos-app-support", *other]))
+        return sorted(set(other))
     result = [settings["runtime_dependency"], "python3 (>= 3.11)"]
-    if selection == "support":
-        return [*result, "python3-idna (>= 3.3)", "python3-idna (<< 4)"]
-    result.append("yuos-app-support")
     kind, name = source_selection(selection)
     source, package = stage.load_package(name, kind)
     selected = set(entry["apps"])
@@ -163,75 +157,9 @@ def dependencies(entry, release_version):
     return sorted(set(result))
 
 
-SUPPORT_POSTINST = b"""#!/bin/sh
-set -e
-if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -x /usr/local/bin/yuosd ]; then
-    mkdir -p /usr/share/keyrings
-    python3 -c 'import base64, pathlib; p = pathlib.Path("/usr/share/keyrings/yuos-archive-keyring.gpg"); p.write_bytes(base64.b64decode("mDMEawIYghYJKwYBBAHaRw8BAQdANRsG2D4Ly8YOq4dYJqF68aMRmycv7CwZ0KS27AVQH9W0EVl1IE9TIEFQVCBBcmNoaXZliJYEExYKAD4WIQTLUzSTE3BcO8scL4S+svH0iaKYygUCawIYggIbAwUJA8JnAAULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRC+svH0iaKYyimgAQDnm1zEwE2RS1Kln767ETBPzLzNMc5I5YbDY7QKjFHyqAEA684GQHK6VottkMeSaFZpo7zzAY04n7soJt/uKAQOcgU=")); p.chmod(0o644)' || true
-    if [ ! -e /etc/apt/sources.list.d/yuos.list ]; then
-        mkdir -p /etc/apt/sources.list.d
-        cat > /etc/apt/sources.list.d/yuos.sources <<'EOF'
-Types: deb
-URIs: https://xiaoyu-work.github.io/Yu-OS/apt
-Suites: trixie
-Components: main
-Signed-By: /usr/share/keyrings/yuos-archive-keyring.gpg
-Check-Valid-Until: yes
-Allow-Insecure: no
-Allow-Weak: no
-Allow-Downgrade-To-Insecure: no
-By-Hash: yes
-EOF
-        chmod 0644 /etc/apt/sources.list.d/yuos.sources || true
-    fi
-    rm -f /etc/apt/apt.conf.d/50yuos-security-floor
-    if [ -f /var/lib/yuos/security/floor.json ]; then
-        python3 - <<'PY' || true
-import datetime, hashlib, json, os, pathlib
-f = pathlib.Path("/var/lib/yuos/security/floor.json")
-old = f.read_bytes()
-prev = hashlib.sha256(old).hexdigest()
-doc = json.loads(old)
-keys = sorted(set(doc.get("trusted_keys", [])) | {
-    "CB53349313705C3BCB1C2F84BEB2F1F489A298CA",
-    "BEB2F1F489A298CA",
-})
-if keys != doc.get("trusted_keys"):
-    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    doc.update(
-        generation=int(doc["generation"]) + 1,
-        previous_sha256=prev,
-        trusted_keys=keys,
-        updated_at=now,
-    )
-    raw = (json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-    tmp = f.parent / "floor.json.new"
-    tmp.write_bytes(raw)
-    tmp.chmod(0o600)
-    os.replace(tmp, f)
-    hist_entry = {
-        "floor_sha256": hashlib.sha256(raw).hexdigest(),
-        "format": "yuos.security-floor-history/v1",
-        "generation": doc["generation"],
-        "previous_sha256": prev,
-        "reason": "trust official apt key",
-        "recorded_at": now,
-    }
-    hist_raw = (json.dumps(hist_entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-    hist = f.parent / "history.jsonl"
-    with hist.open("ab") as hf:
-        hf.write(hist_raw)
-PY
-        /usr/lib/yuos/bin/yuos-security-floor project >/dev/null 2>&1 || true
-    fi
-fi
-exit 0
-"""
-
-
 def write_control(root, entry, plan, extra_dependencies=()):
     selection = entry["selection"]
-    kind, name = source_selection(selection) if selection not in ("support", "sets") else (selection, selection)
+    kind, name = source_selection(selection) if selection != "sets" else (selection, selection)
     control = {
         "Package": entry["package"], "Version": plan["version"], "Section": "misc",
         "Priority": "optional", "Architecture": entry["architecture"],
@@ -253,10 +181,6 @@ def write_control(root, entry, plan, extra_dependencies=()):
         control["X-YuOS-App-Ids"] = ", ".join(entry["apps"])
     (root / "DEBIAN").mkdir()
     (root / "DEBIAN/control").write_bytes(control_bytes(control))
-    if entry["package"] == "yuos-app-support":
-        postinst = root / "DEBIAN/postinst"
-        postinst.write_bytes(SUPPORT_POSTINST)
-        postinst.chmod(0o755)
     write_json(root / "usr/share/yuos-app/packages" / f"{entry['package']}.json", {
         **entry, "version": plan["version"], "source_revision": plan["source_revision"],
         "runtime_abi": 1, "format": "yuos.installed-app-package/v1",
@@ -267,8 +191,8 @@ def licenses(root, entry):
     destination = root / "usr/share/doc" / entry["package"]
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "LICENSE", destination / "copyright")
-    if entry["selection"] in ("support", "sets"):
-        source = ROOT / "shared" if entry["selection"] == "support" else None
+    if entry["selection"] == "sets":
+        source = None
     else:
         kind, name = source_selection(entry["selection"])
         source, _ = stage.load_package(name, kind)
@@ -285,9 +209,6 @@ def licenses(root, entry):
 
 def stage_payload(root, entry):
     selection = entry["selection"]
-    if selection == "support":
-        stage.stage_shared(root)
-        return
     if selection == "sets":
         return
     kind, name = source_selection(selection)
@@ -297,8 +218,7 @@ def stage_payload(root, entry):
     python = root / "usr/lib/yuos/python"
     own = package.get("python_library", {})
     keep = own.get("name") if set(own.get("apps", [])).intersection(entry["apps"]) else None
-    allowed = {"_shared", "gateway", "canonical_argv.py",
-               *stage.python_libraries(source, package, installed)}
+    allowed = {*stage.python_libraries(source, package, installed)}
     if python.exists():
         for path in python.iterdir():
             if path.name == keep:
@@ -426,8 +346,7 @@ def normalize(root, epoch):
         elif stat.S_ISDIR(mode):
             path.chmod(0o755)
         elif stat.S_ISREG(mode):
-            is_exec = bool(mode & 0o111) or path.relative_to(root).as_posix() == "DEBIAN/postinst"
-            path.chmod(0o755 if is_exec else 0o644)
+            path.chmod(0o755 if mode & 0o111 else 0o644)
         else:
             raise ValueError("Package contains a device or special file")
         os.utime(path, (epoch, epoch), follow_symlinks=False)
@@ -498,7 +417,7 @@ def build(plan, architecture, output, selection=None):
 
 def test_selected(plan, architecture, selection=None):
     if architecture == "all":
-        selected = [item for item in plan["selections"] if item not in ("support", "sets")]
+        selected = [item for item in plan["selections"] if item != "sets"]
         products = [item for item in selected if not item.startswith("capability:")]
         capabilities = [item.removeprefix("capability:") for item in selected if item.startswith("capability:")]
         if selected:
@@ -507,9 +426,6 @@ def test_selected(plan, architecture, selection=None):
             if capabilities:
                 arguments.extend(["--capability", *capabilities])
             subprocess.run(arguments, check=True, cwd=ROOT)
-        elif "support" in plan["selections"]:
-            require_repository_sdk()
-            subprocess.run([sys.executable, "tools/test.py", "--shared"], check=True, cwd=ROOT)
     else:
         require_repository_sdk()
         for item in sorted({

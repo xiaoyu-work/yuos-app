@@ -73,7 +73,7 @@ def test_list_dispatch_forwards_manifest_options():
 
 def test_shared_imports_are_gateway_scoped():
     for name in ("gateway_args", "gateway_memory", "safe_egress", "safe_subprocess"):
-        assert getattr(main, name).__name__ == f"gateway._shared.{name}"
+        assert getattr(main, name).__name__ == f"yuos_sdk.{name}"
 
 
 @pytest.mark.parametrize("text", ["hello + world & more=\n", "--literal", "\u4f60\u597d"])

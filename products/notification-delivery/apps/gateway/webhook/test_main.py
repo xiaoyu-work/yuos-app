@@ -32,7 +32,7 @@ def _load_main():
 
 
 main = _load_main()
-from gateway._shared import safe_egress  # noqa: E402
+from yuos_sdk import safe_egress  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

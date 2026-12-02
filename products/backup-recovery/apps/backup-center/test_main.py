@@ -24,7 +24,7 @@ YU = "/usr/local/bin/yu"
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_backup_center_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

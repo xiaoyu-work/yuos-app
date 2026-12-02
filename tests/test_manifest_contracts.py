@@ -225,7 +225,7 @@ def _normalized_bool_flags(tree: ast.Module) -> set[str]:
     flags = set()
     channel_client = any(
         isinstance(node, ast.ImportFrom)
-        and node.module == "gateway._shared"
+        and node.module in {"gateway._shared", "yuos_sdk"}
         and any(alias.name == "channels" and alias.asname is None for alias in node.names)
         for node in tree.body
     )
@@ -238,7 +238,7 @@ def _normalized_bool_flags(tree: ast.Module) -> set[str]:
             and node.func.value.id == "channels"
             and node.func.attr == "run"
         ):
-            helper = APPS_ROOT / "shared/python/gateway/_shared/channels.py"
+            helper = APPS_ROOT / "yuos-sdk/python/src/yuos_sdk/channels.py"
             flags.update(_normalized_bool_flags(ast.parse(helper.read_text(encoding="utf-8"))))
         if not (
             isinstance(node, ast.Call)

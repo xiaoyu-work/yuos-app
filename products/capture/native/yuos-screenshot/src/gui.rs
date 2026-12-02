@@ -9,7 +9,17 @@ use super::{CaptureError, CaptureOutcome};
 
 pub(super) async fn capture(modal: bool) -> Result<CaptureOutcome, CaptureError> {
     let id = correlation()?;
-    let mut response = call("request", json!({"request_id": id, "modal": modal})).await?;
+    let mut response = match call("request", json!({"request_id": id, "modal": modal})).await {
+        Ok(response) => response,
+        Err(CaptureError::Portal(msg)) if msg.contains("private GUI endpoint") => {
+            let dir = dirs::picture_dir()
+                .or_else(yuos_sdk::gui::owner_home)
+                .unwrap_or_else(|| PathBuf::from("/tmp"));
+            let _ = std::fs::create_dir_all(&dir);
+            return crate::noninteractive(dir, modal, false).await;
+        }
+        Err(error) => return Err(error),
+    };
     loop {
         if let Some(outcome) = outcome(response, &id)? {
             return Ok(outcome);
@@ -56,7 +66,18 @@ fn save(directory: Option<PathBuf>, modal: bool) -> Result<CaptureOutcome, Captu
     if !metadata.is_dir() { return Err(CaptureError::Io("capture destination must be an existing directory".into())); }
     let name = jiff::Zoned::now().strftime("Screenshot_%Y-%m-%d_%H-%M-%S.png").to_string();
     let id = correlation()?;
-    let mut response = call_blocking("image", json!({"request_id":id,"modal":modal}))?;
+    let mut response = match call_blocking("image", json!({"request_id":id,"modal":modal})) {
+        Ok(response) => response,
+        Err(CaptureError::Portal(msg)) if msg.contains("private GUI endpoint") => {
+            let result = yuos_sdk::capture::screenshot(&directory.to_string_lossy(), modal)
+                .map_err(|e| CaptureError::Other(format!("OS capture service: {e}")))?;
+            return Ok(CaptureOutcome {
+                path: result.path.unwrap_or_default(),
+                cancelled: result.cancelled,
+            });
+        }
+        Err(error) => return Err(error),
+    };
     let length = loop {
         if response["version"] != 1 || response["request_id"] != id {
             return Err(CaptureError::Other("OS Capture image correlation failed".into()));

@@ -31,7 +31,7 @@ RETIRED_NATIVE_INTERFACES = {"cosmic-notifications-config", "cosmic-notification
 
 
 def source_closure(selection):
-    if selection in ("support", "sets"):
+    if selection == "sets":
         return []
     first = ("capability", selection.removeprefix("capability:")) if selection.startswith("capability:") else (
         "product", selection,
@@ -130,7 +130,6 @@ def prepare_sources(selection, destination):
     copy_source(ROOT / "tools/stage.py", destination / "tools/stage.py", boundary=ROOT)
     copy_source(ROOT / "tools/package_assets.py", destination / "tools/package_assets.py", boundary=ROOT)
     copy_source(ROOT / "tools/web_ui.py", destination / "tools/web_ui.py", boundary=ROOT)
-    copy_source(ROOT / "shared/python", destination / "shared/python", boundary=ROOT / "shared")
     copy_source(ROOT / "shared/web", destination / "shared/web", boundary=ROOT / "shared")
     for group in groups:
         source = ROOT / group["path"]
@@ -173,7 +172,6 @@ def stage_payload(destination, groups):
     payload = destination / "payload"
     stager = destination / "tools/stage.py"
     environment = {"PYTHONDONTWRITEBYTECODE": "1"}
-    run([sys.executable, stager, "--shared", "--root", payload], cwd=destination, env=environment)
     installed = []
     for group in groups:
         if group["role"] == "selected":
@@ -254,7 +252,7 @@ def build_archive(plan, selection, output):
             "runtime_abi": 1, "purpose": "development-and-integration-fixtures",
             "groups": groups, "apps": apps, "stager": "tools/stage.py",
             "asset_helper": "tools/package_assets.py",
-            "payload": "payload", "shared_python": "shared/python",
+            "payload": "payload",
             "native_interfaces": interfaces, "files": files,
         }
         write_json(root / "manifest.json", manifest)

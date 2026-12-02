@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 
-from _shared import safe_http
+from yuos_sdk import safe_http
 
 
 class _Response:

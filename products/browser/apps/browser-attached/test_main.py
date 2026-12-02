@@ -13,7 +13,7 @@ APP_DIR = pathlib.Path(__file__).resolve().parent
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_browser_attached_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

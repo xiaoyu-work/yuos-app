@@ -23,7 +23,7 @@ BACKUP_TOKEN = "ABCDEF0123456789ABCDEF0123456789"
 main = load_local_module(
     APP_DIR / "main.py",
     "yuos_test_user_manager_main",
-    clear_modules=("_shared",),
+    clear_modules=(),
 )
 
 

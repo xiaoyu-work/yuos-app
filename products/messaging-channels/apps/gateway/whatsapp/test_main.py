@@ -61,7 +61,7 @@ def invoke(request):
 
 def test_shared_imports_are_gateway_scoped():
     for name in ("gateway_memory", "safe_egress", "safe_subprocess"):
-        assert getattr(main, name).__name__ == f"gateway._shared.{name}"
+        assert getattr(main, name).__name__ == f"yuos_sdk.{name}"
 
 
 @pytest.mark.parametrize("recipient", ["12025550101", "+1 (202) 555-0101"])
