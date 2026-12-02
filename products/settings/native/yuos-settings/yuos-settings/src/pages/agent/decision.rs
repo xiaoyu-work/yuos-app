@@ -31,7 +31,6 @@ impl page::Page<crate::pages::Message> for Page {
     fn info(&self) -> page::Info {
         page::Info::new(Modality::Decision.page_id(), Modality::Decision.icon_name())
             .title(Modality::Decision.title())
-            .description(Modality::Decision.description())
     }
 
     fn content(

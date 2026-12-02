@@ -24,7 +24,7 @@ use std::process::Stdio;
 
 use cosmic::iced::{Alignment, Length};
 use crate::widget::text;
-use cosmic::widget::{self, button, column, container, dropdown, row, settings};
+use cosmic::widget::{self, button, column, dropdown, row, settings};
 use cosmic::{Apply, Element, Task};
 use yuos_settings_page::Section;
 use serde::Deserialize;
@@ -104,16 +104,6 @@ impl Modality {
         }
     }
 
-    pub fn description(self) -> String {
-        match self {
-            Modality::Llm => crate::fl!("agent-llm", "desc"),
-            Modality::Decision => crate::fl!("agent-decision", "desc"),
-            Modality::Tts => crate::fl!("agent-tts", "desc"),
-            Modality::Stt => crate::fl!("agent-stt", "desc"),
-            Modality::Imagegen => crate::fl!("agent-imagegen", "desc"),
-            Modality::Embed => crate::fl!("agent-embed", "desc"),
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -171,8 +161,6 @@ pub struct ExtraField {
     pub label: String,
     #[serde(default)]
     pub placeholder: String,
-    #[serde(default)]
-    pub help: String,
     #[serde(default)]
     pub required: bool,
     #[serde(default)]
@@ -1570,9 +1558,6 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
         .flex_control(provider_dropdown.apply(Element::from));
 
     let mut col = column::with_capacity(8).spacing(12).push(provider_row);
-    if state.modality == Modality::Decision {
-        col = col.push(text::body(crate::fl!("agent-decision-local-help")));
-    }
 
     if let Some(provider) = state.selected_provider() {
         // Model picker. If we have a curated list, render a dropdown; the
@@ -1615,7 +1600,6 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                 widget::text_input(placeholder, custom_value).on_input(Message::CustomModelInput);
             col = col.push(
                 settings::item::builder(crate::fl!("agent-model-custom"))
-                    .description(crate::fl!("agent-model-custom", "desc"))
                     .flex_control(custom_input.apply(Element::from)),
             );
         }
@@ -1623,13 +1607,7 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
         // Credential section.
         if provider.is_oauth_device() {
             col = col.push(oauth_credential_view(state));
-        } else if !provider.needs_credential {
-            col = col.push(
-                container(text::body(crate::fl!("agent-key-not-required")))
-                    .padding(8)
-                    .apply(Element::from),
-            );
-        } else {
+        } else if provider.needs_credential {
             let mode_idx = match state.key_mode {
                 KeyMode::Stored => Some(0usize),
                 KeyMode::EnvVar => Some(1usize),
@@ -1645,7 +1623,7 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
 
             match state.key_mode {
                 KeyMode::Stored => {
-                    let placeholder = crate::fl!("agent-key-placeholder");
+                    let placeholder = "";
                     let secure = widget::text_input::secure_input(
                         placeholder,
                         &state.api_key_input,
@@ -1655,17 +1633,8 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                     .on_input(Message::ApiKeyInput);
                     col = col.push(
                         settings::item::builder(crate::fl!("agent-key-input"))
-                            .description(crate::fl!("agent-key-input", "desc"))
                             .flex_control(secure.apply(Element::from)),
                     );
-                    if let Some(status) = &state.status {
-                        if let Some(name) = &status.api_key_credential {
-                            col = col.push(text::caption(format!(
-                                "{}: {name}",
-                                crate::fl!("agent-key-stored-as")
-                            )));
-                        }
-                    }
                 }
                 KeyMode::EnvVar => {
                     let env_input =
@@ -1673,7 +1642,6 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                             .on_input(Message::EnvVarInput);
                     col = col.push(
                         settings::item::builder(crate::fl!("agent-key-env"))
-                            .description(crate::fl!("agent-key-env", "desc"))
                             .flex_control(env_input.apply(Element::from)),
                     );
                 }
@@ -1715,11 +1683,7 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                     .on_input(on_input)
                     .apply(Element::from)
             };
-            let mut builder = settings::item::builder(label);
-            if !field.help.is_empty() {
-                builder = builder.description(field.help.clone());
-            }
-            col = col.push(builder.flex_control(input));
+            col = col.push(settings::item::builder(label).flex_control(input));
         }
     }
 
@@ -1737,16 +1701,7 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
     let mut inner = column::with_capacity(4).spacing(12);
 
     if state.is_signed_in_to_selected_provider() {
-        let credential = state
-            .status
-            .as_ref()
-            .and_then(|s| s.api_key_credential.as_deref())
-            .unwrap_or("");
-        let signed_in_label = if credential.is_empty() {
-            crate::fl!("agent-oauth-signed-in")
-        } else {
-            format!("{} ({credential})", crate::fl!("agent-oauth-signed-in"))
-        };
+        let signed_in_label = crate::fl!("agent-oauth-signed-in");
         let sign_out_btn = if state.busy {
             button::standard(crate::fl!("agent-oauth-sign-out"))
         } else {
@@ -1771,7 +1726,6 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
             .spacing(8)
             .push(text::body(instructions))
             .push(text::heading(device.user_code.clone()))
-            .push(text::caption(crate::fl!("agent-oauth-waiting")))
             .push(cancel_btn);
         inner = inner.push(
             settings::item::builder(crate::fl!("agent-oauth-user-code"))
@@ -1789,11 +1743,8 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
         );
     }
 
-    if let Some(err) = &state.oauth_error {
-        inner = inner.push(text::caption(format!(
-            "{}: {err}",
-            crate::fl!("agent-oauth-failed")
-        )));
+    if state.oauth_error.is_some() {
+        inner = inner.push(text::caption(crate::fl!("agent-oauth-failed")));
     }
 
     inner.into()
@@ -1826,65 +1777,18 @@ fn actions_view(state: &State) -> Element<'_, Message> {
     let mut col = column::with_capacity(4).spacing(12).push(buttons);
 
     if let Some(result) = &state.last_apply {
-        let line = match result {
-            Ok(r) => format!(
-                "{} {} / {} ({}: {})",
-                crate::fl!("agent-apply-ok"),
-                r.provider,
-                if r.model.is_empty() { "—" } else { &r.model },
-                crate::fl!("agent-key-source"),
-                r.key_source
-            ),
-            Err(e) => format!("{}: {e}", crate::fl!("agent-apply-failed")),
-        };
-        col = col.push(text::body(line));
+        col = col.push(text::body(match result {
+            Ok(_) => crate::fl!("agent-apply-ok"),
+            Err(_) => crate::fl!("agent-apply-failed"),
+        }));
     }
 
     if let Some(result) = &state.last_test {
-        let line = match result {
-            Ok(r) if r.ok => {
-                format!("✓ {} ({})", crate::fl!("agent-test-ok"), r.kind)
-            }
-            Ok(r) => {
-                let hint = r.hint.clone().unwrap_or_default();
-                let why = r
-                    .reason
-                    .as_ref()
-                    .map(|v| describe_reason(v))
-                    .unwrap_or_default();
-                let mut s = format!("✗ {}", crate::fl!("agent-test-failed"));
-                if !why.is_empty() {
-                    s.push_str(": ");
-                    s.push_str(&why);
-                }
-                if !hint.is_empty() {
-                    s.push_str("\n");
-                    s.push_str(&hint);
-                }
-                s
-            }
-            Err(e) => format!("{}: {e}", crate::fl!("agent-test-failed")),
-        };
-        col = col.push(text::body(line));
+        col = col.push(text::body(match result {
+            Ok(r) if r.ok => crate::fl!("agent-test-ok"),
+            _ => crate::fl!("agent-test-failed"),
+        }));
     }
 
     col.width(Length::Fill).into()
-}
-
-fn describe_reason(value: &serde_json::Value) -> String {
-    if let Some(s) = value.as_str() {
-        return s.to_string();
-    }
-    if let Some(obj) = value.as_object() {
-        let error = obj.get("error").and_then(|v| v.as_str()).unwrap_or("");
-        let details = obj.get("details").and_then(|v| v.as_str()).unwrap_or("");
-        match (error.is_empty(), details.is_empty()) {
-            (true, true) => value.to_string(),
-            (false, true) => error.to_string(),
-            (true, false) => details.to_string(),
-            (false, false) => format!("{error}: {details}"),
-        }
-    } else {
-        value.to_string()
-    }
 }

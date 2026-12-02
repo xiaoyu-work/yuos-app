@@ -29,7 +29,6 @@ impl page::Page<crate::pages::Message> for Page {
     fn info(&self) -> page::Info {
         page::Info::new("agent", "applications-system-symbolic")
             .title(crate::fl!("agent"))
-            .description(crate::fl!("agent", "desc"))
     }
 }
 

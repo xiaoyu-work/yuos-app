@@ -33,7 +33,6 @@ impl page::Page<crate::pages::Message> for Page {
     fn info(&self) -> page::Info {
         page::Info::new(Modality::Tts.page_id(), Modality::Tts.icon_name())
             .title(Modality::Tts.title())
-            .description(Modality::Tts.description())
     }
 
     fn content(

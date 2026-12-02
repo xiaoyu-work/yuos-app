@@ -1153,22 +1153,14 @@ save = Save
 ## Agent
 
 agent = Agent
-    .desc = Configure the language, decision, voice, image, and embedding models used by your Agent
 
 agent-llm = Language model
-    .desc = The conversational LLM that powers the chat assistant
 agent-decision = Decision model
-    .desc = A separate local model for choosing, classifying, and scoring
-agent-decision-local-help = Enter the alias of a running local System One model. Saving does not download the model or start its service. Test connection checks local inference.
 agent-decision-status-unavailable = Configured, local service unavailable
 agent-tts = Text to speech
-    .desc = Voice used when the assistant speaks back
 agent-stt = Speech to text
-    .desc = Transcribes the microphone for push-to-talk and dictation
 agent-imagegen = Image generation
-    .desc = Model used by the assistant when asked to draw or render images
 agent-embed = Embeddings
-    .desc = Vector model used for memory, search, and retrieval
 
 agent-status = Status
 agent-configuration = Configuration
@@ -1185,26 +1177,19 @@ agent-providers-empty = No providers are available in this build.
 agent-provider = Provider
 agent-model = Model
 agent-model-custom = Custom model name
-    .desc = Override the catalogue selection with any model the provider accepts
 
 agent-key-mode = API key
-agent-key-mode-stored = Store in the system credential store
-agent-key-mode-env = Read from an environment variable at runtime
+agent-key-mode-stored = Stored
+agent-key-mode-env = Environment variable
 agent-key-mode-none = No credential required
 agent-key-input = New API key
-    .desc = Leave blank to keep the previously stored credential
-agent-key-placeholder = Paste secret here
 agent-key-env = Environment variable name
-    .desc = The kernel will read the secret from this variable when the agent runs
-agent-key-stored-as = Stored as
-agent-key-not-required = This provider does not require an API key.
-agent-key-source = Key source
 
 agent-save = Save
 agent-test = Test connection
 agent-reset = Reset
 
-agent-apply-ok = Saved:
+agent-apply-ok = Saved
 agent-apply-failed = Save failed
 agent-test-ok = Test succeeded
 agent-test-failed = Test failed
@@ -1215,7 +1200,6 @@ agent-oauth-cancel = Cancel sign-in
 agent-oauth-signed-in = Signed in.
 agent-oauth-instructions = Open { $url } in a browser and enter the code below to grant access.
 agent-oauth-user-code = User code
-agent-oauth-waiting = Waiting for GitHub authorization…
 agent-oauth-failed = Sign in failed
 agent-oauth-expired = The code expired. Click "Sign in with GitHub" to try again.
 agent-oauth-denied = Authorization was denied on GitHub.

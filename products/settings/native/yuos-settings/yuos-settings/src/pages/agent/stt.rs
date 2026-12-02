@@ -33,7 +33,6 @@ impl page::Page<crate::pages::Message> for Page {
     fn info(&self) -> page::Info {
         page::Info::new(Modality::Stt.page_id(), Modality::Stt.icon_name())
             .title(Modality::Stt.title())
-            .description(Modality::Stt.description())
     }
 
     fn content(
