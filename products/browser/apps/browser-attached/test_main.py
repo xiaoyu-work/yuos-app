@@ -25,7 +25,7 @@ class ManifestContractTests(unittest.TestCase):
     def test_manifest_is_mcp_only(self) -> None:
         self.assertNotIn("operations", self.manifest)
         self.assertEqual(len(self.manifest["mcp"]["tools"]), 11)
-        self.assertEqual(self.manifest["permissions"], ["browser", "memory", "screen"])
+        self.assertEqual(self.manifest["permissions"], ["browser", "files", "memory"])
         server = (APP_DIR / "server.py").read_text(encoding="utf-8")
         self.assertIn("App.from_manifest()", server)
         self.assertNotIn("serve_manifest_operations", server)
