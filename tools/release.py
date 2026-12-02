@@ -163,6 +163,34 @@ def dependencies(entry, release_version):
     return sorted(set(result))
 
 
+SUPPORT_POSTINST = b"""#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -x /usr/local/bin/yuosd ]; then
+    if [ ! -s /usr/share/keyrings/yuos-archive-keyring.gpg ]; then
+        mkdir -p /usr/share/keyrings
+        python3 -c 'import base64, pathlib; p = pathlib.Path("/usr/share/keyrings/yuos-archive-keyring.gpg"); p.write_bytes(base64.b64decode("mDMEawIYghYJKwYBBAHaRw8BAQdANRsG2D4Ly8YOq4dYJqF68aMRmycv7CwZ0KS27AVQH9W0EVl1IE9TIEFQVCBBcmNoaXZliJYEExYKAD4WIQTLUzSTE3BcO8scL4S+svH0iaKYygUCawIYggIbAwUJA8JnAAULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRC+svH0iaKYyimgAQDnm1zEwE2RS1Kln767ETBPzLzNMc5I5YbDY7QKjFHyqAEA684GQHK6VottkMeSaFZpo7zzAY04n7soJt/uKAQOcgU=")); p.chmod(0o644)' || true
+    fi
+    if [ ! -e /etc/apt/sources.list.d/yuos.sources ] && [ ! -e /etc/apt/sources.list.d/yuos.list ]; then
+        mkdir -p /etc/apt/sources.list.d
+        cat > /etc/apt/sources.list.d/yuos.sources <<'EOF'
+Types: deb
+URIs: https://xiaoyu-work.github.io/Yu-OS/apt
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/yuos-archive-keyring.gpg
+Check-Valid-Until: yes
+Allow-Insecure: no
+Allow-Weak: no
+Allow-Downgrade-To-Insecure: no
+By-Hash: yes
+EOF
+        chmod 0644 /etc/apt/sources.list.d/yuos.sources || true
+    fi
+fi
+exit 0
+"""
+
+
 def write_control(root, entry, plan, extra_dependencies=()):
     selection = entry["selection"]
     kind, name = source_selection(selection) if selection not in ("support", "sets") else (selection, selection)
@@ -187,6 +215,10 @@ def write_control(root, entry, plan, extra_dependencies=()):
         control["X-YuOS-App-Ids"] = ", ".join(entry["apps"])
     (root / "DEBIAN").mkdir()
     (root / "DEBIAN/control").write_bytes(control_bytes(control))
+    if entry["package"] == "yuos-app-support":
+        postinst = root / "DEBIAN/postinst"
+        postinst.write_bytes(SUPPORT_POSTINST)
+        postinst.chmod(0o755)
     write_json(root / "usr/share/yuos-app/packages" / f"{entry['package']}.json", {
         **entry, "version": plan["version"], "source_revision": plan["source_revision"],
         "runtime_abi": 1, "format": "yuos.installed-app-package/v1",
@@ -356,7 +388,8 @@ def normalize(root, epoch):
         elif stat.S_ISDIR(mode):
             path.chmod(0o755)
         elif stat.S_ISREG(mode):
-            path.chmod(0o755 if mode & 0o111 else 0o644)
+            is_exec = bool(mode & 0o111) or path.relative_to(root).as_posix() == "DEBIAN/postinst"
+            path.chmod(0o755 if is_exec else 0o644)
         else:
             raise ValueError("Package contains a device or special file")
         os.utime(path, (epoch, epoch), follow_symlinks=False)

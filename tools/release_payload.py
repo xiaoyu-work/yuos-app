@@ -51,13 +51,21 @@ def payload_path(path):
 
 
 def validate_install_tree(root, *, allow_control=True):
+    is_support = allow_control and (
+        (root / "usr/share/yuos-app/packages/yuos-app-support.json").is_file()
+        or (
+            (root / "DEBIAN/control").is_file()
+            and "Package: yuos-app-support\n" in (root / "DEBIAN/control").read_text(errors="ignore")
+        )
+    )
+    allowed_control = CONTROL_FILES | ({"postinst"} if is_support else set())
     for path in root.rglob("*"):
         relative = PurePosixPath(path.relative_to(root).as_posix())
         mode = path.lstat().st_mode
         if relative.parts[0] == "DEBIAN":
             if not allow_control or (
                 relative != PurePosixPath("DEBIAN")
-                and (len(relative.parts) != 2 or relative.name not in CONTROL_FILES or not stat.S_ISREG(mode))
+                and (len(relative.parts) != 2 or relative.name not in allowed_control or not stat.S_ISREG(mode))
             ):
                 raise ValueError(f"App installer cannot supply Debian hooks or control metadata: {relative}")
         else:
@@ -94,6 +102,8 @@ def deb_archive(path, flag, environment, scratch):
 
 
 def validate_deb(path, *, environment, scratch):
+    is_support = os.path.basename(str(path)).startswith("yuos-app-support_")
+    allowed_control = CONTROL_FILES | ({"postinst"} if is_support else set())
     for flag, control in (("--ctrl-tarfile", True), ("--fsys-tarfile", False)):
         nodes, links = {}, {}
         total = 0
@@ -115,7 +125,7 @@ def validate_deb(path, *, environment, scratch):
                     raise ValueError(f"App package cannot supply capabilities or access ACLs: {name}")
                 if control:
                     if name != PurePosixPath(".") and (
-                        len(name.parts) != 1 or name.name not in CONTROL_FILES or not member.isfile()
+                        len(name.parts) != 1 or name.name not in allowed_control or not member.isfile()
                     ):
                         raise ValueError(f"App package cannot supply maintainer/root hooks: {name}")
                 else:
