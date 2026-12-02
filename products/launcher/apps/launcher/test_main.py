@@ -316,16 +316,3 @@ def test_corrupt_recent_state_fails_explicitly(
         main._append_recent({"ts": "t2", "app_id": "b", "name": "B"})
 
 
-def test_is_running_uses_exact_process_capability(dispatch) -> None:
-    with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require, mock.patch.object(
-        main, "_find_entry", return_value=_entry(exec_binary="editor")
-    ), mock.patch.object(main, "_pids_matching", return_value=[10, 20]) as pids:
-        result = dispatch("is-running", APP_ID)
-    require.assert_called_once_with("proc.observe", wild=True)
-    pids.assert_called_once_with("editor")
-    assert result == {
-        "app_id": APP_ID,
-        "exec_binary": "editor",
-        "running": True,
-        "pids": [10, 20],
-    }

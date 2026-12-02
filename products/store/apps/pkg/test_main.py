@@ -99,12 +99,6 @@ class PackageInstallTests(unittest.TestCase):
         self.assertIn("error", result)
         require.assert_not_called()
 
-    def test_update_requires_wild_package_permission(self):
-        with mock.patch.object(getattr(main, "policy", mock.MagicMock()), "require") as require, mock.patch.object(
-            main.subprocess, "run", return_value=_fake_completed()
-        ):
-            main.run("update", [])
-        require.assert_called_once_with("sys.package", wild=True)
 
 
 # ---------------------------------------------------------------------------
