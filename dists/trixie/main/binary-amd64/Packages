@@ -20,27 +20,27 @@ Size: 19816
 SHA256: bc5c98fd42cb21b1e4bc7cc5ec331dee0ff1000d80821d3c417a34897137825c
 SHA512: 5d248f006ad32c3dbe1786a68533c0725999c4eff5683295c10dcb9788b80bb09934d1d2f11981321fba36874cd6155bf7ae0b8c8f93202c47f27c3239ad545c
 
-Package: yuos-app-browser
-Version: 0.1.0.dev2026112902
+Package: yuos-app-backup-recovery
+Version: 0.1.0.dev2026120205
 Architecture: all
-Depends: helium-bin (>= 0.22.1.1-1), python3 (>= 3.11), yuos-app-support, yuos-core
-Description: Yu OS Applications - browser (agent)
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - backup-recovery (agent)
  Independently updated application payload; authority remains in Yu OS.
  Installed App identities, grants and user data remain separate.
 Homepage: https://github.com/xiaoyu-work/yuos-app
 Maintainer: Yu OS Applications <noreply@github.com>
 Priority: optional
 Section: misc
-X-YuOS-App-Ids: search, web, browser-attached
-X-YuOS-Product: browser
+X-YuOS-App-Ids: backup-center, system-snapshot
+X-YuOS-Product: backup-recovery
 X-YuOS-Runtime-ABI: 1
 X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: 4665fc24e6dde151e9d033c212975d70f347ba8e
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
 X-YuOS-Variant: agent
-Filename: pool/main/yuos-app-browser/yuos-app-browser_0.1.0.dev2026112902_all.deb
-Size: 54192
-SHA256: 7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f
-SHA512: 547f474c2d84d48a9267d1b4db8ae4d2cbd6c51e274fdc33f90697193459d40fc6cb06b481b70ad8eaf6718f189c392ccb7d5ed17ca17f6343360ee8f3b57813
+Filename: pool/main/yuos-app-backup-recovery/yuos-app-backup-recovery_0.1.0.dev2026120205_all.deb
+Size: 20336
+SHA256: 1eb70063aef9f3189a600889ddb7c21262ff84d2fe647fe8f4252b25440f176c
+SHA512: d28936360c2c5d28fafd583d988d66bca9bf2faea9abf4cdd0b2b564df03105e4a9321172b5db6331c77db7c2875c4589135229f8568b89b4fc757644910973f
 
 Package: yuos-app-browser
 Version: 0.1.0.dev2026120204
@@ -64,6 +64,28 @@ Size: 48960
 SHA256: 2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44
 SHA512: 62b3e28a05eafef875427f9cca57d83f93956c534c444087accb984d8468fb5307bfaf117ab2f8d05be57c4832b46cd8bbcc9a722fb2eeee8d3757a489eaf904
 
+Package: yuos-app-browser
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: helium-bin (>= 0.22.1.1-1), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - browser (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: search, web, browser-attached
+X-YuOS-Product: browser
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-browser/yuos-app-browser_0.1.0.dev2026120205_all.deb
+Size: 48920
+SHA256: 097e397fcd938044816878968e34dbf23a877f7cff3e94ae0517304865d8d525
+SHA512: 569781a6e26eafd2f3005fe0dafbba5580eff8be3910778384affb5210401dc27d59b2a6d8114f146a09ac7b9df93f70ae1691defc24900c0f353c068b25f635
+
 Package: yuos-app-calendar
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -85,6 +107,31 @@ Filename: pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026112902_all.
 Size: 34840
 SHA256: 50d3320f13c71d8b919eccd7806cab436b0f2c0f71444efea843432247115b10
 SHA512: 7de99a889a1bba423798856a5e0d13d2201d14282031ff29c666d5a3c65f7a9e188b8c5cd10713b04021c996adb333c85e1d4bf49d142ee8b256a991c862f717
+
+Package: yuos-app-calendar
+Version: 0.1.0.dev2026120205
+Architecture: all
+Breaks: yuos-app-calendar-desktop
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - calendar (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-calendar-desktop
+Replaces: yuos-app-calendar-desktop
+Section: misc
+X-YuOS-App-Ids: calendar
+X-YuOS-Product: calendar
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120205_all.deb
+Size: 35144
+SHA256: 2d0a0489ab77f1ddfbeec0ecffdc3cf9a19b1ea026d5dc2b31b776366cefaab2
+SHA512: 19b3cd6bdc6baa139862152761d05d743201b0a8c48a84b4633e61ce4fc4dbdf2a64773e9b830f5f085242fc0d135cf41816776756b6db15e4654d3c0b35698b
 
 Package: yuos-app-calendar-desktop
 Version: 0.1.0.dev2026112902
@@ -133,6 +180,31 @@ Size: 1066072
 SHA256: 73eaad4b0e52cd504285162e9144ec0b1249135863fe2dd6959c9e75d9dac7a9
 SHA512: e650e34de5c7be6f2699673b726be4ba265ce194d21acf6477dd0c590cf5ad0fdfdea4d69ca19dcb525414d9e2808bd03d0830bc1139d7e2fd660067fc2313db
 
+Package: yuos-app-capture
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-capture-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), xdg-desktop-portal, yuos-core
+Description: Yu OS Applications - capture (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-capture-desktop
+Replaces: yuos-app-capture-desktop
+Section: misc
+X-YuOS-App-Ids: yuos-screenshot
+X-YuOS-Product: capture
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-capture/yuos-app-capture_0.1.0.dev2026120205_amd64.deb
+Size: 1066100
+SHA256: b12ebc6de656f8cde8c506e2acaf21034873bab26bbb5a923535745b19677248
+SHA512: 9bdb118c35d6f93dc23e9e2c5c0e8691061c1587c045b6dbf1694c356a6bdf9f2b6cd913c603d918a740e6c8eb69ed79f5ef502910988ef4b032b734af7aea14
+
 Package: yuos-app-clipboard
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -154,6 +226,31 @@ Filename: pool/main/yuos-app-clipboard/yuos-app-clipboard_0.1.0.dev2026112902_al
 Size: 17988
 SHA256: bc2cbb34fe247f68d8c96100a92b54e414418748b15233001b40640f141b4231
 SHA512: a057c466c6c198411b98a5706b717762f7b1fbee67a261437699e1e9a5fce37bbb5a47a44598bb2ffb4ee881cee6d956a22184e626c0ba437175b43dbe8b71c9
+
+Package: yuos-app-clipboard
+Version: 0.1.0.dev2026120205
+Architecture: all
+Breaks: yuos-app-clipboard-desktop
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - clipboard (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-clipboard-desktop
+Replaces: yuos-app-clipboard-desktop
+Section: misc
+X-YuOS-App-Ids: clipboard-manager
+X-YuOS-Product: clipboard
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-clipboard/yuos-app-clipboard_0.1.0.dev2026120205_all.deb
+Size: 22804
+SHA256: 0be577c85a9ae4ae1ebfea651e7f4c50ddca6ab2ce7847ba68da12abb480e670
+SHA512: 10b53a2052ae054aca24348f35faf7530bb1e6612cc953f59f4f03dc64e371e3ac867585439bcc434fd7a0624cfc30dd148d29be7c38d923bf116c72e807a981
 
 Package: yuos-app-clipboard-desktop
 Version: 0.1.0.dev2026112902
@@ -199,6 +296,28 @@ Size: 17360
 SHA256: 4ce59cc955a70b93b8c7d627abf4c9eb4b8d22784705141d501f6d50dcd4b0e4
 SHA512: 3708861c17606cd7c30cdf107400db64bb13ddcc4575bf02c2900f0ee9b1e81973933ef7aa4972d2d27a32bccf0ee9780b36dfae7d482760165d332695a6e882
 
+Package: yuos-app-containers
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - containers (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: container-manager
+X-YuOS-Product: containers
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-containers/yuos-app-containers_0.1.0.dev2026120205_all.deb
+Size: 17752
+SHA256: 29090d90fd36a20b0e10db589b263f2c3697828bc6892247c322fd4ab021b433
+SHA512: e26241642ae22e997f31b139961e1e29d345099b71fedf3a505647600025ad97052a9780b2ed76633453af85f2108d251a5e54ab77585edc04e7d4f01fd03077
+
 Package: yuos-app-diagnostics
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -220,6 +339,28 @@ Filename: pool/main/yuos-app-diagnostics/yuos-app-diagnostics_0.1.0.dev202611290
 Size: 20132
 SHA256: 6d9a6dc28f3c00c97f92055d95620eac4c6fcde6ce54d719c510d855c3d4e77d
 SHA512: 98b914a1cdbf09b1f9c98504da423efd4580adce851b1a397e3a63f580fd908d41c4310a09b9e8610d1944662b14fb62301e0702e758cb2dffcca9302665bbd2
+
+Package: yuos-app-diagnostics
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - diagnostics (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: hardware-center, crash-doctor, netdiag
+X-YuOS-Product: diagnostics
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-diagnostics/yuos-app-diagnostics_0.1.0.dev2026120205_all.deb
+Size: 20544
+SHA256: 1fd0eab3ba95011377ff9a558ff73f0d52f85ba2e6293f3f697d393dd6e90156
+SHA512: c8aa45883ff3460aa9516acf0e4f1e60209e296792a3aa186d606c0be974664c5c90ebf0211edeca095f4fda20bfa07af0373a30d8d28304f118296a923106df
 
 Package: yuos-app-editor
 Version: 0.1.0.dev2026120201
@@ -246,6 +387,31 @@ Size: 11817064
 SHA256: 9428fcdb1d6e98412ebf5184f8c3bacd6736336d649e265ca2482a7ac7685152
 SHA512: 9c998ae1f2468dc95911edcccf61459905fc0157df490b05a7b8aafa04ef6438b081a1966198517eb5d7040e2595945314981bd54c2af812c998b8d960735ab8
 
+Package: yuos-app-editor
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-editor-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - editor (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-editor-desktop
+Replaces: yuos-app-editor-desktop
+Section: misc
+X-YuOS-App-Ids: yuos-edit
+X-YuOS-Product: editor
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-editor/yuos-app-editor_0.1.0.dev2026120205_amd64.deb
+Size: 11814244
+SHA256: a63e2848acf2ef87c4a0b0aa93cbd292bbfd5682129ac9a01f1022960b996377
+SHA512: 68347cf12bf7deeabaae4591e72b51936fbeb110d16f6b3462b85f9402a5ca8c36165a1b871bc6c2973f0962730c283a2c0791ce6aae9d4caf852e313b6c334d
+
 Package: yuos-app-events-audit
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -267,6 +433,28 @@ Filename: pool/main/yuos-app-events-audit/yuos-app-events-audit_0.1.0.dev2026112
 Size: 18532
 SHA256: 3d91c7b2ba80425c8e9051a321cfb4dc0b846f52d24fc61221dc01fa8f7a1382
 SHA512: 11e99263b85868edbd178403841ee5661b6f5efc9d6476eb4b6b99ae5992979e0b37b04a737b659614fa0b48a0603d4a3c9ce865879c4f040488465b8a893552
+
+Package: yuos-app-events-audit
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - events-audit (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: event-center, log
+X-YuOS-Product: events-audit
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-events-audit/yuos-app-events-audit_0.1.0.dev2026120205_all.deb
+Size: 19272
+SHA256: 34d97d28eafe6df8044de007de0021a0ee47f5b703bb246376a3b582ba83ebd0
+SHA512: f847788fdf36c44ca012c86348ea0fd377e0474fe7388404a19860e1ca3dac979ab761a768216aa97d14e138d415cf0ff4f25d80775d16a65e1e3979d617dd91
 
 Package: yuos-app-files
 Version: 0.1.0.dev2026120101
@@ -315,6 +503,31 @@ Size: 15066500
 SHA256: f1803ab7324a0c1e6db3ae6f658f591402dc0c909be09ac83642ede424e92487
 SHA512: 0fae7bd3ac69bf0ac266c1d25c14aa0da140986186a685923735a1b98d73f0f6807de50c4d064e55a6b8745c538192921aa6ab23666e9954d7aa01889de6d816
 
+Package: yuos-app-files
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-files-desktop
+Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core
+Description: Yu OS Applications - files (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-files-desktop
+Replaces: yuos-app-files-desktop
+Section: misc
+X-YuOS-App-Ids: fs, docs, yuos-files
+X-YuOS-Product: files
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120205_amd64.deb
+Size: 15065436
+SHA256: c5b7d5ebe5bd06e7b9deca35fb4a45279427c1a4f966024b00c0d6720b8404c7
+SHA512: ff7fdcaf43965076dabc7c182010e03e0483e67d8393326e1fe5e15bf6b940f1b57f19e86b415ed4474c5294b6aa424188cd668d91de3418c5d8aaf362cb66d7
+
 Package: yuos-app-home-integration
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -337,6 +550,28 @@ Size: 17300
 SHA256: 07c0dd8ff048794f01dbef97c408f04f5aa33771f71085fe49c44d6209bda3f7
 SHA512: 6cf6a36461010627127d221b6c2132f86cf1153e58a4f2743310d7a6a77bff9fe920628193078577dc1f970836012cc1486772af91fba07e6937bde9fff77ea9
 
+Package: yuos-app-home-integration
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - home-integration (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: gateway-homeassistant
+X-YuOS-Product: home-integration
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-home-integration/yuos-app-home-integration_0.1.0.dev2026120205_all.deb
+Size: 17552
+SHA256: 8dafee4a7f4b054e95aded8c8addd2e63d2d52f42ff816c0a2d6291b698d0853
+SHA512: a483a294d42b286f266f69c40568112c050438c2706ac9cc585574b621d0956fb2910feda6f786340a8a48f280149e7342b893c30995756fe0ab9d7b14cb6391
+
 Package: yuos-app-launcher
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -358,6 +593,31 @@ Filename: pool/main/yuos-app-launcher/yuos-app-launcher_0.1.0.dev2026112902_all.
 Size: 21056
 SHA256: b03168d1a2d3390b4624fea9f583947fef2a540a91b54fc5792d4457d6d27b20
 SHA512: 10819140eb3d10c1794a17a4f8f42097f84c77b9d3958853d8aef5a86059e38972a8f0f7922c2e7f5c20ccd2bd92c96f027ea4d9577ecd39ab13023d3643d2b9
+
+Package: yuos-app-launcher
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-launcher-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - launcher (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-launcher-desktop
+Replaces: yuos-app-launcher-desktop
+Section: misc
+X-YuOS-App-Ids: launcher, yuos-launcher
+X-YuOS-Product: launcher
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-launcher/yuos-app-launcher_0.1.0.dev2026120205_amd64.deb
+Size: 6846724
+SHA256: e651f87be615c1803ccc788d3bce0b6045d91b7e18d0aef2ccd62840e1609a38
+SHA512: f1fd33bbba6d0f89ed67378d9341b0a61a98b7d84d56a700d5918e0f7a99bdc644f52f5f50158e6508daba580382e0bb17ec74d612b6e47a9967f2dd25d4be43
 
 Package: yuos-app-launcher-desktop
 Version: 0.1.0.dev2026112902
@@ -403,6 +663,31 @@ Size: 46776
 SHA256: 8cf768e9c2663837f5cada894159463d332166622bffc3a96550c146514ce84f
 SHA512: afcd88f6a54398852997f4fd4a3af691a73ed72a6c1c6f637ffadb817d4fe8acd52e2ee3622dd97e6477522ae03c19d97f55c9ea70cb519a94c6467d161885c0
 
+Package: yuos-app-mail
+Version: 0.1.0.dev2026120205
+Architecture: all
+Breaks: yuos-app-mail-desktop
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - mail (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-mail-desktop
+Replaces: yuos-app-mail-desktop
+Section: misc
+X-YuOS-App-Ids: email
+X-YuOS-Product: mail
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-mail/yuos-app-mail_0.1.0.dev2026120205_all.deb
+Size: 48272
+SHA256: ac0804dd6a161b07496a9839339e3f2d71c346d121a5ad1dcc7873d5a7283365
+SHA512: b5f3e0d8b45a208604a7703fab26a923ad4a1902c64d0555b659aef4968486a0c3dc948029589b06069a7556ea462a660753efe0930748f58e0d9a037e0e8189
+
 Package: yuos-app-maintenance
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -424,6 +709,28 @@ Filename: pool/main/yuos-app-maintenance/yuos-app-maintenance_0.1.0.dev202611290
 Size: 17628
 SHA256: 07a8f14fb4562df5a97ca58cd39709d0d2e1ea6621979e2441801dd5d64f1178
 SHA512: a1590000afdf236882d5c8d94ff8f71af261ee201e3839319b233de12b12308fa241717c748d90cb8f03d1c034665f7354111b3334582421511ecdd40944196d
+
+Package: yuos-app-maintenance
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - maintenance (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: config-editor, systemd
+X-YuOS-Product: maintenance
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-maintenance/yuos-app-maintenance_0.1.0.dev2026120205_all.deb
+Size: 18424
+SHA256: ad7c3647a8521c15b34c8f9bcbde8aeeb57f3a6187105aa6438a27d7353b6dc3
+SHA512: 1336bb7d3e8c945c63585ca08038a21958d06e008df49072522b941a89e030b1a2fc515a8d4abea9cf8455c82bd9fe4014e3edea902c0048c6a50513da5fc2d2
 
 Package: yuos-app-media-player
 Version: 0.1.0.dev2026120201
@@ -450,6 +757,31 @@ Size: 9547732
 SHA256: 368bce830df5ffc4309ce3020c9ca5b15f24424cd1d850a5399cab4aab2ba1c2
 SHA512: d541a602cfe37d5bea36909e89fa8dd1cddb12ab8ed7a3c8d06442ce683ba2d74b541cc4135d34cb55feac6b6e8532e6abd217e7c7678fe3ebc206ed6c131986
 
+Package: yuos-app-media-player
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-media-player-desktop
+Depends: gstreamer1.0-libav, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.32.0), libgstreamer-plugins-base1.0-0 (>= 1.10.0), libgstreamer1.0-0 (>= 1.6.0), libvulkan1, libxkbcommon0 (>= 0.5.0), mesa-vulkan-drivers, pipewire-bin, python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - media-player (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-media-player-desktop
+Replaces: yuos-app-media-player-desktop
+Section: misc
+X-YuOS-App-Ids: yuos-player
+X-YuOS-Product: media-player
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-media-player/yuos-app-media-player_0.1.0.dev2026120205_amd64.deb
+Size: 9534808
+SHA256: d58ed0c52b61553f048ef75e7bdbc7200bb285f9296f5996ed044bf12027e597
+SHA512: 2cfb926b9f71a14976cfdb61849547e853ade073b2be796d70aa3f78cc4f273243fadcc6e836f6c39a47e5fb228962c85b4116427a273b2e64adbff6ee18faec
+
 Package: yuos-app-messaging-channels
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -472,6 +804,28 @@ Size: 24560
 SHA256: 1e8113e87ef4765a684161784b6cf7d2808f49ce015ccbba26cf8a9fdfc02570
 SHA512: dbff563c0e60cfb0031890ca8079728d74887705afb25146a36e78177f836c288c4807935b744b67869d6300dc12c80c83ee4831c6adcf4b6e799726cdd99b22
 
+Package: yuos-app-messaging-channels
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - messaging-channels (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: gateway-discord, gateway-slack, gateway-telegram, gateway-whatsapp
+X-YuOS-Product: messaging-channels
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-messaging-channels/yuos-app-messaging-channels_0.1.0.dev2026120205_all.deb
+Size: 24920
+SHA256: 005945c48ba5ad615bdd161032381b187b5a2b9d329f30c47c5774631cf9ee52
+SHA512: 4d45e173f4c7356d0e4befe482ccc287b6e81e1eb53acfc78e4325dc8e4074d3fcaf82ed7711e4db8e26e190295c731e918856c1deeda01b600a51e7c704d212
+
 Package: yuos-app-notification-delivery
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -493,6 +847,28 @@ Filename: pool/main/yuos-app-notification-delivery/yuos-app-notification-deliver
 Size: 24520
 SHA256: 52e08165ed975b08d021f9e9b913c5335ad7cfcf51397a09d68974f712057db5
 SHA512: 40fc4acd6770a0767fab7ab2ea2ef891c0a5d442e3ab148bf20bd8b7242a670daa0d58419a72c34dac90c1fa15314ccdafcbfb4491ccd05b942afd52223a2b2f
+
+Package: yuos-app-notification-delivery
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - notification-delivery (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: gateway-ntfy, gateway-pushover, gateway-webhook
+X-YuOS-Product: notification-delivery
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-notification-delivery/yuos-app-notification-delivery_0.1.0.dev2026120205_all.deb
+Size: 24880
+SHA256: 4e832ddd374a2f4346e9382dadb90672aad69bf3fde8f1efa20c84acdcfcafde
+SHA512: 30fa36331cbfe378dc15ec72a7e5a126c6b47d54c24f608af9fd7c78ab6bac5598557804ba434e30423c76926b008e3bb9aac7c272e091510f694ae3fd45e8aa
 
 Package: yuos-app-notifications
 Version: 0.1.0.dev2026112902
@@ -541,6 +917,31 @@ Size: 5799868
 SHA256: 078707f9adf3300bc9365cce4e7f5eed239d923e3f183c9c5155bffa43abe837
 SHA512: 6e6ba151f46d8fe81dba1f4c1a94f4931ef82d207161524dd454cafc37345c3721eaa9c5c765530c68b56491b546d88fc0794227776721b816f4578e8cf9b34e
 
+Package: yuos-app-notifications
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-notifications-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - notifications (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-notifications-desktop
+Replaces: yuos-app-notifications-desktop
+Section: misc
+X-YuOS-App-Ids: yuos-notifications, notify
+X-YuOS-Product: notifications
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-notifications/yuos-app-notifications_0.1.0.dev2026120205_amd64.deb
+Size: 5803392
+SHA256: 4defe7ce8a468ccb803eb27c4c6da9002c2cc3d92cd92e823bed3a2451ad88d0
+SHA512: 5dc3d5ae8dffda98223d7f662df4bd747d9eb4e5afc9398ad7f0eb7c65d33715ca9be70081502694b530fcd637d6bcf5a44f18e9b05d8fb7317636838006a61a
+
 Package: yuos-app-security
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -562,6 +963,28 @@ Filename: pool/main/yuos-app-security/yuos-app-security_0.1.0.dev2026112902_all.
 Size: 20840
 SHA256: 2a7b955933574dd7038b731f614741f6f2077d53ab3ddfaf31a10da9b9ad7c20
 SHA512: 36c8144ea4e2e082a7d5978e0bbc03e64a4db1b09daf1e20e615f139fb69762e7a0bbff83d9c1b9127565ccd1ed39fa7fd55fa44c0aee18cbae08ac6c532660a
+
+Package: yuos-app-security
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - security (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: security-center, firewall-manager, usb-guard
+X-YuOS-Product: security
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-security/yuos-app-security_0.1.0.dev2026120205_all.deb
+Size: 21500
+SHA256: 7645b5088418e035fdb612edb41e51ff814943b94a4c5a01f3c35030b8b74f58
+SHA512: 7030f75588002e82e06e0200963e9eae477ecb6345e4309d80fe09566910693e8eea0ed253a7e9d3e5acc97addad2fbd3e2a3d5f4567dec6261c9f12332a5801
 
 Package: yuos-app-settings
 Version: 0.1.0.dev2026120105
@@ -610,6 +1033,31 @@ Size: 12512864
 SHA256: 5143149eed3778f3418c44cfacd148fa926646ceefb8eb168dfc6ad8f677a9d9
 SHA512: f3ae6f8b128123ba43d6bacd9764f067587d24502ee88b42cef43859e1b47e65de2f7e39c829d97e79f1f12fd9c52c57f1b6b7ebf06f11611cc671f7ef057d6a
 
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-settings-desktop
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-core
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-settings-desktop
+Replaces: yuos-app-settings-desktop
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120205_amd64.deb
+Size: 12694660
+SHA256: 4831ba00da53f2ad3649a8e59c3b986cf01d4f63f16b863a4d88b4918f815fd0
+SHA512: 7b680095631cd55b4e71225fd356cd46f27c7b65c89a3ae37f5acbf084c993b227ef67cb451d67c9aa6d9784229fef193fcee53ad3aa4b09f0b7ea666cc83976
+
 Package: yuos-app-storage
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -631,6 +1079,28 @@ Filename: pool/main/yuos-app-storage/yuos-app-storage_0.1.0.dev2026112902_all.de
 Size: 15816
 SHA256: d8146f296875ee88c8c653364182e2f99c91aa5d96adb1a77f8cea71cc5fc367
 SHA512: e147531f18464dff1e4aacceb19ae9f0d3fb83d28f0af533e1e2b2e2bab5a1cd3e94c4f7dbacae257329ad4592c43bf9091bffae223eb62c401880edc4c36d2f
+
+Package: yuos-app-storage
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - storage (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: storage-manager
+X-YuOS-Product: storage
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-storage/yuos-app-storage_0.1.0.dev2026120205_all.deb
+Size: 16288
+SHA256: ea6564c01df2d7c854f890bfb931b352dfd539927551f159e7ec61afb34e50eb
+SHA512: 345025ec2bb1d683ae01d2603ae942dc5d21d73b8df23b99acd9493d1ea3df2eea5d0917d96c118acf10a292017068393da8a4d8db4a64b69a7eb5ba385c528b
 
 Package: yuos-app-store
 Version: 0.1.0.dev2026112902
@@ -679,47 +1149,30 @@ Size: 11346064
 SHA256: 23676a5cc982f790ecf729f471fe227824051bc80b3872a85e482138462869bc
 SHA512: 8ddb6217d9742cb9af7b1ca42db66e858dcf54d9eab8d5875bdf2aecb93ce14593c5709d66c7b9c932eeddd07ddad8c9f1b164c476094ac6ab9aeada91bd39f3
 
-Package: yuos-app-support
-Version: 0.1.0.dev2026120202
-Architecture: all
-Depends: python3 (>= 3.11), python3-idna (<< 4), python3-idna (>= 3.3), yuos-core
-Description: Yu OS Applications - support (support)
+Package: yuos-app-store
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-store-desktop
+Depends: appstream, flatpak, gir1.2-flatpak-1.0, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), packagekit, python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - store (unified)
  Independently updated application payload; authority remains in Yu OS.
  Installed App identities, grants and user data remain separate.
 Homepage: https://github.com/xiaoyu-work/yuos-app
 Maintainer: Yu OS Applications <noreply@github.com>
 Priority: optional
+Provides: yuos-app-store-desktop
+Replaces: yuos-app-store-desktop
 Section: misc
-X-YuOS-Product: support
+X-YuOS-App-Ids: pkg, yuos-store
+X-YuOS-Product: store
 X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: support
-X-YuOS-Source-Revision: b5b6115747d68985e55519594f2f8ff37412ab08
-X-YuOS-Variant: support
-Filename: pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120202_all.deb
-Size: 48084
-SHA256: 745797c8ba28c91038260ee3db003000a41f7d2f69789003d47e831634736ca4
-SHA512: f2b74d634d5c0d698ef566d4924a4473dbd31c6915f0b8b836ac7e285bbdd51ca89a940c5aa45c39d0a46be92002af6b207c9555c9839116b0389a85562d5104
-
-Package: yuos-app-support
-Version: 0.1.0.dev2026120203
-Architecture: all
-Depends: python3 (>= 3.11), python3-idna (<< 4), python3-idna (>= 3.3), yuos-core
-Description: Yu OS Applications - support (support)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-Product: support
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: support
-X-YuOS-Source-Revision: f2d0c87c19f59e51c21f129050af8c72dc3de5f9
-X-YuOS-Variant: support
-Filename: pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120203_all.deb
-Size: 48688
-SHA256: a673b29e7035bf3c4ffbd035157f69f1b5e66ca3d22e8830ba1402584229a79e
-SHA512: 9bffb087725c48e5c886fdaaec455ea904dc05b74cb14ed1bdc61625d9c03e1cce947e5476f7fd14332da1d403e8d2629cd4f0ecb5ba6025e70206bbdd28e3da
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-store/yuos-app-store_0.1.0.dev2026120205_amd64.deb
+Size: 11350664
+SHA256: 4cf5f3836d3e9e40f9e81054cdfe1cc74691d82c63c19b1ed42e354a3249dd0e
+SHA512: 55f423969ce87ef6d80ad02347220048d3153f8b7f9be7affccaeb3510ddac5481b43dc6270d1a597a1f9558d806689d511568bddf801fc64d047af2e164b8c7
 
 Package: yuos-app-terminal
 Version: 0.1.0.dev2026120105
@@ -768,6 +1221,31 @@ Size: 10775228
 SHA256: df792d7243c41fc957d0b7465beb7d35b790fffc35270dfe78d184d1b61c1568
 SHA512: c8ffdd216c930632a2d3eb12df46e9d5753acec9275a3ceb36ee5f7055f562933c44ceab2bac9b54dec41a3df30105a1aa8969a6949ef9d2e33266d854a2b734
 
+Package: yuos-app-terminal
+Version: 0.1.0.dev2026120205
+Architecture: amd64
+Breaks: yuos-app-terminal-desktop
+Depends: bash, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - terminal (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Provides: yuos-app-terminal-desktop
+Replaces: yuos-app-terminal-desktop
+Section: misc
+X-YuOS-App-Ids: exec, yuos-term
+X-YuOS-Product: terminal
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120205_amd64.deb
+Size: 10786348
+SHA256: e8a0f276849f8d6f878cf7cc6bf6c18d514fd3c0439c256c17a227a753aa519e
+SHA512: 8a10884a9acc37f3cbda37be2ed5426597a15eba9b19529a935b260b4a8f7f10917b1ec55417c11db0b148a2580ffbf9e0acb3cf72a61f4a49dcc442d991506e
+
 Package: yuos-apps-agent
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -788,6 +1266,27 @@ Filename: pool/main/yuos-apps-agent/yuos-apps-agent_0.1.0.dev2026112902_all.deb
 Size: 5228
 SHA256: ee398b4d54f840c3023d512b846106ad8505b8f7168204a41f48f14b488ff8b7
 SHA512: b1b9416d5eac25014c707702b33db2e4347bf8f5105d07410ccd47d0d64afa7124bef3dd4177799474e2c74a7687cba19533f99a2a98b26a3655006b6af2ae16
+
+Package: yuos-apps-agent
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: yuos-app-backup-recovery, yuos-app-browser, yuos-app-calendar, yuos-app-capture, yuos-app-clipboard, yuos-app-containers, yuos-app-diagnostics, yuos-app-editor, yuos-app-events-audit, yuos-app-files, yuos-app-home-integration, yuos-app-launcher, yuos-app-mail, yuos-app-maintenance, yuos-app-media-player, yuos-app-messaging-channels, yuos-app-notification-delivery, yuos-app-notifications, yuos-app-security, yuos-app-settings, yuos-app-storage, yuos-app-store, yuos-app-terminal, yuos-cap-ai-helpers, yuos-cap-document-engine, yuos-cap-http, yuos-cap-storage-sdk
+Description: Yu OS Applications - sets (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-Product: sets
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: sets
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-apps-agent/yuos-apps-agent_0.1.0.dev2026120205_all.deb
+Size: 5244
+SHA256: b06da3d1ed52d7e8a4b25298d4e49d1027c525284b22c751c486d6765b30c9b0
+SHA512: 0b1624306d623f816c732cd31f0989f584eaadccaf88caad9fea433b08e905df95e4934af0ea560a4255c1d9cd494d1fdb3fdfad26ae88ca581e6a91cc629be2
 
 Package: yuos-cap-ai-helpers
 Version: 0.1.0.dev2026112902
@@ -811,6 +1310,28 @@ Size: 13560
 SHA256: 82933914268c66b3a4e69af69b09fcb9eac6de814dcde833c8753e6700398599
 SHA512: 193e48f7bc73bbcbbb99e680c8a60aba3b20d992974eea256edbc23b0102654ce73cfa20ee7e8b31d4747ac08d12e5ed4f4fe4fe88948b2b68a8dd56be6ec62b
 
+Package: yuos-cap-ai-helpers
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - ai-helpers (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: summarize
+X-YuOS-Product: ai-helpers
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: capability
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-cap-ai-helpers/yuos-cap-ai-helpers_0.1.0.dev2026120205_all.deb
+Size: 13732
+SHA256: 1013bbc19235e168361b7702b9efa250feeb34a0614e3bafbc4748bcd310deca
+SHA512: 061ecdc173c69e145b39cd19225493abb2a6725981dbb36c2c866d3490c1cdbe012a950867956e3b4327fbe576c69ea2ac70ecf4d3fd64f20af364f38eb50680
+
 Package: yuos-cap-document-engine
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -832,6 +1353,28 @@ Filename: pool/main/yuos-cap-document-engine/yuos-cap-document-engine_0.1.0.dev2
 Size: 16132
 SHA256: 760adf6e37bde52be4336be5698833900254960bf5dbdf142860e3a1a8bf0e4a
 SHA512: 02801bdfd0fd6843406734424f9156983e17951b12bc6eadfb6a958627c87596d9caca84e67f742d9cb755841f91aeb61b85b05172f826e399f55bf9191255e3
+
+Package: yuos-cap-document-engine
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-app-files, yuos-core
+Description: Yu OS Applications - document-engine (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: doc
+X-YuOS-Product: document-engine
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: capability
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-cap-document-engine/yuos-cap-document-engine_0.1.0.dev2026120205_all.deb
+Size: 16480
+SHA256: f72931a89136ec2376048257a6ba52db73f18866d77a625027bd33438daa329d
+SHA512: d1aa87da3a7bc8361043f08dffbfa9950e7ce95b26ebd1908450d7cf1df3d8429653e9a866f6025dcb4368b28cce8f3fd2f77d52fa4012d37504d71e83ca7019
 
 Package: yuos-cap-http
 Version: 0.1.0.dev2026112902
@@ -855,6 +1398,28 @@ Size: 15720
 SHA256: 9d9fc218a2e57c40997d77e4170067c6531de65b345963ec0f2ea9a33f4bafea
 SHA512: 9d81fa72be8f2483906f15afcec5cbdb2201e53c9db81a92eaa73c5d228cb164676747a91a4b0166b41659bb1c2b5f1abd7f45ee2ef9f38801b706f66fb7581a
 
+Package: yuos-cap-http
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: ca-certificates, curl, python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - http (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: net
+X-YuOS-Product: http
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: capability
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-cap-http/yuos-cap-http_0.1.0.dev2026120205_all.deb
+Size: 15936
+SHA256: 89e0f17f324639a953f393965f00b9170eff27703c146aacd54ec6e835b528d1
+SHA512: a1fad46f437cc4fc2ffc2a2481013ebe74f460479900b69d4e544fa3bfac411ca9db961dc439a535d6153f0035a759da828ef11f83894b437ae988f4fbdb4f1d
+
 Package: yuos-cap-storage-sdk
 Version: 0.1.0.dev2026112902
 Architecture: all
@@ -876,4 +1441,26 @@ Filename: pool/main/yuos-cap-storage-sdk/yuos-cap-storage-sdk_0.1.0.dev202611290
 Size: 18836
 SHA256: 67165129d831b7858203f445e350dc43f6d0a55ccd05a41172e0f744f773eeac
 SHA512: c2b4d75d477f44069d928f179e13c09e1bc036f78e196840373a29f5dd1ddd1e94f4b3a320a8150d0d359c4f73dd00f15d7924b804d35c07bfff85fa48ab7a95
+
+Package: yuos-cap-storage-sdk
+Version: 0.1.0.dev2026120205
+Architecture: all
+Depends: python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - storage-sdk (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: db, kv
+X-YuOS-Product: storage-sdk
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: capability
+X-YuOS-Source-Revision: 869baef5b4040803f31aa177aa81e7ff02d9c908
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-cap-storage-sdk/yuos-cap-storage-sdk_0.1.0.dev2026120205_all.deb
+Size: 19104
+SHA256: 731b4c679b10d3f1a8e2952e32248be31fd212b54c24db1a3f0045b24570f98f
+SHA512: e6ffb30a4a03f79750bc8f054a74eb0da775f59c8cac25d34767f37064a69625b317a08bda20c9ad66d7b3456ce78ff154f09daf36811b323fa5ac14725aee40
 
