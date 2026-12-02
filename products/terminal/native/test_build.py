@@ -57,7 +57,7 @@ def test_ui_and_mcp_do_not_invoke_apps_or_merge_process_state():
     source = (NATIVE / "src/product.rs").read_text()
     assert '["-I", "-c"' in source
     assert "YUOS_SESSION" not in source
-    assert "yuos_sdk::filesystem::write" in source
+    assert "std::fs::write" in source
 
 
 @pytest.mark.parametrize(("operation", "result", "expected"), [

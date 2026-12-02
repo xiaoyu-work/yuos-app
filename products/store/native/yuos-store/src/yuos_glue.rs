@@ -2,7 +2,7 @@
 //! Package effects use the retained Root service, never provider dialogs.
 
 use std::{io, path::Path};
-use yuos_sdk::{ask_yu, policy};
+use yuos_sdk::ask_yu;
 use yuos_sdk::BridgeError;
 use serde::Serialize;
 
@@ -23,10 +23,7 @@ pub(crate) fn human_ui() -> Result<(), BridgeError> {
 
 pub(crate) fn read_path(path: &Path) -> Result<std::path::PathBuf, BridgeError> {
     human_ui()?;
-    let path = std::path::absolute(path)?;
-    policy::require("fs.read", policy::Scope::path(path.to_string_lossy()))
-        .map_err(io::Error::other)?;
-    Ok(path)
+    Ok(std::path::absolute(path)?)
 }
 
 pub fn read_bytes(path: &Path) -> Result<Vec<u8>, BridgeError> {

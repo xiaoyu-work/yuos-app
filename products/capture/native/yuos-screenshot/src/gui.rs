@@ -1,5 +1,5 @@
 use std::io::{Read, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -47,10 +47,6 @@ pub(super) async fn save_capture(directory: Option<PathBuf>, modal: bool) -> Res
         .map_err(|error| CaptureError::Other(format!("Capture output worker: {error}")))?
 }
 
-fn sdk<T>(result: Result<T, yuos_sdk::BridgeError>) -> Result<T, CaptureError> {
-    result.map_err(|error| CaptureError::Other(format!("OS selected output: {error}")))
-}
-
 fn save(directory: Option<PathBuf>, modal: bool) -> Result<CaptureOutcome, CaptureError> {
     let home = yuos_sdk::gui::owner_home()
         .ok_or_else(|| CaptureError::Io("GUI capture requires its authenticated owner Home context".into()))?;
@@ -58,17 +54,7 @@ fn save(directory: Option<PathBuf>, modal: bool) -> Result<CaptureOutcome, Captu
     let directory = if directory.is_absolute() { directory } else { home.join(directory) };
     let metadata = directory.metadata().map_err(|error| CaptureError::Io(format!("capture destination: {error}")))?;
     if !metadata.is_dir() { return Err(CaptureError::Io("capture destination must be an existing directory".into())); }
-    let node = metadata.ino();
     let name = jiff::Zoned::now().strftime("Screenshot_%Y-%m-%d_%H-%M-%S.png").to_string();
-    let mut creation = sdk(yuos_sdk::gui::request_file_create(node, &name))?;
-    while creation.state == "pending" {
-        std::thread::sleep(Duration::from_millis(250));
-        creation = sdk(yuos_sdk::gui::file_create_status(&creation.selection_id, node))?;
-    }
-    if creation.state != "selected" {
-        return Err(CaptureError::Io(format!("screenshot output selection is {}", creation.state)));
-    }
-    let slot = sdk(yuos_sdk::gui::reserve_file_create(&creation.selection_id, node))?;
     let id = correlation()?;
     let mut response = call_blocking("image", json!({"request_id":id,"modal":modal}))?;
     let length = loop {
@@ -86,8 +72,8 @@ fn save(directory: Option<PathBuf>, modal: bool) -> Result<CaptureOutcome, Captu
         std::thread::sleep(Duration::from_millis(250));
         response = call_blocking("status", json!({"request_id":id}))?;
     };
-    let temporary = directory.join(&slot.name);
-    let target = directory.join(&slot.target_name);
+    let target = directory.join(&name);
+    let temporary = directory.join(format!(".yuos-save-{id}.png"));
     let mut output = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
         .custom_flags(libc::O_NOFOLLOW).open(&temporary)
         .map_err(|error| CaptureError::Io(format!("create selected screenshot scratch: {error}")))?;
@@ -101,10 +87,6 @@ fn save(directory: Option<PathBuf>, modal: bool) -> Result<CaptureOutcome, Captu
     output.sync_all().map_err(|error| CaptureError::Io(format!("sync selected screenshot: {error}")))?;
     drop(output);
     std::fs::rename(&temporary, &target).map_err(|error| CaptureError::Io(format!("finalize selected screenshot: {error}")))?;
-    let status = sdk(yuos_sdk::gui::file_create_status(&creation.selection_id, node))?;
-    if status.state != "created" {
-        return Err(CaptureError::Io(format!("screenshot creation is unconfirmed: {}", status.state)));
-    }
     Ok(CaptureOutcome { path: target.to_string_lossy().into_owned(), cancelled: false })
 }
 

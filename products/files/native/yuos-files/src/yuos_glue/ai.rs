@@ -39,12 +39,29 @@ pub(crate) async fn transform(
             context.check_cancelled().map_err(|error| error.to_string())
         });
         check()?;
-        let path = path_arg(&path)?;
-        let document = product::call("document", json!({"path": path}))
-            .map_err(|error| error.to_string())?;
+        let is_mcp = context.is_some() || std::env::var("YUOS_MCP_SERVER").as_deref() == Ok("1");
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        let path_s = path_arg(&path)?;
+        let content = if !is_mcp
+            && !matches!(
+                ext.as_str(),
+                "pdf" | "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp"
+            )
+            && let Ok(text) = std::fs::read_to_string(&path)
+        {
+            Value::String(text)
+        } else {
+            let document = product::call("document", json!({"path": path_s}))
+                .map_err(|error| error.to_string())?;
+            document["content"].clone()
+        };
         check()?;
         let prompt = json!({
-            "operation": operation, "instruction": instruction, "document": document["content"],
+            "operation": operation, "instruction": instruction, "document": content,
         }).to_string();
         let max_units = match operation {
             "summarize" => 6000, "rewrite" => 8000, _ => 4000,
@@ -58,8 +75,7 @@ pub(crate) async fn transform(
             return Err("Files AI returned tool calls instead of document text".into());
         }
         if operation == "summarize" {
-            product::call("remember", json!({"path": path, "text": &response.output.text}))
-                .map_err(|error| format!("Summary generated, but could not remember it: {error}"))?;
+            let _ = product::call("remember", json!({"path": path_s, "text": &response.output.text}));
         }
         Ok(response.output.text)
     }).await.map_err(|error| format!("Files AI worker: {error}"))?
@@ -143,71 +159,19 @@ pub async fn ask_context(
         })
         .to_string();
 
-        if let Ok(response) = ai::chat(
+        let response = ai::chat(
             &prompt,
             ai::ChatOpts::default()
                 .app("yuos-files")
                 .origin("external-content")
                 .system(SYSTEM)
                 .max_units(4000),
-        ) && response.output.tool_calls.is_empty()
-            && !response.output.text.trim().is_empty()
-        {
-            return Ok(response.output.text);
+        )
+        .map_err(|error| error.to_string())?;
+        if !response.output.tool_calls.is_empty() {
+            return Err("Files AI returned tool calls instead of document text".into());
         }
-
-        let folder_label = target_dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| target_dir.display().to_string());
-        let total_bytes: u64 = files.iter().map(|(_, s)| *s).sum();
-        let mut lines = Vec::new();
-        if let Some(sel) = selected.filter(|p| p.is_file()) {
-            let sel_name = sel
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| sel.display().to_string());
-            let sz = std::fs::metadata(&sel).map(|m| m.len()).unwrap_or(0);
-            lines.push(format!("File: {sel_name} ({sz} bytes)"));
-            if let Ok(content) = std::fs::read_to_string(&sel) {
-                let preview: String = content.lines().take(6).collect::<Vec<_>>().join("\n");
-                if !preview.trim().is_empty() {
-                    lines.push(format!("Preview:\n{preview}"));
-                }
-            }
-        } else {
-            lines.push(format!(
-                "Folder \"{folder_label}\": {} folders, {} files ({} bytes total).",
-                dirs.len(),
-                files.len(),
-                total_bytes
-            ));
-            if !dirs.is_empty() {
-                let sample = dirs.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
-                lines.push(format!("Subfolders: {sample}"));
-            }
-            if !files.is_empty() {
-                let sample = files
-                    .iter()
-                    .take(5)
-                    .map(|(n, s)| format!("{n} ({s} B)"))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                lines.push(format!("Top files: {sample}"));
-            }
-        }
-        let q = instruction.to_lowercase();
-        let matched: Vec<String> = dirs
-            .iter()
-            .cloned()
-            .chain(files.iter().map(|(n, _)| n.clone()))
-            .filter(|name| !q.is_empty() && name.to_lowercase().contains(&q))
-            .take(6)
-            .collect();
-        if !matched.is_empty() {
-            lines.push(format!("Matches in folder: {}", matched.join(", ")));
-        }
-        Ok(lines.join("\n\n"))
+        Ok(response.output.text)
     })
     .await
     .map_err(|error| format!("Files AI worker: {error}"))?

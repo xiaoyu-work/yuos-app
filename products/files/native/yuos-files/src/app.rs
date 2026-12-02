@@ -546,12 +546,7 @@ impl Message {
     fn uses_hidden_home_items(&self) -> bool {
         matches!(
             self,
-            Self::AiSummarize(_)
-                | Self::AiExplain(_)
-                | Self::AiRewrite(_)
-                | Self::AiFindSimilar(_)
-                | Self::AiAssistFindSimilar
-                | Self::Compress(_)
+            Self::Compress(_)
                 | Self::Copy(_)
                 | Self::CopyPath(_)
                 | Self::CopyTo(_)
@@ -4825,7 +4820,8 @@ impl Application for App {
                 let folder = self
                     .tab_model
                     .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned());
+                    .and_then(|t| t.location.path_opt().cloned())
+                    .or_else(dirs::home_dir);
                 let Some(target) = selected.clone().or_else(|| folder.clone()) else {
                     return Task::none();
                 };
@@ -4982,7 +4978,8 @@ impl Application for App {
                 let folder = self
                     .tab_model
                     .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned());
+                    .and_then(|t| t.location.path_opt().cloned())
+                    .or_else(dirs::home_dir);
                 let Some(target) = selected.clone().or_else(|| folder.clone()) else {
                     return Task::none();
                 };
@@ -5036,7 +5033,8 @@ impl Application for App {
                 let folder = self
                     .tab_model
                     .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned());
+                    .and_then(|t| t.location.path_opt().cloned())
+                    .or_else(dirs::home_dir);
                 let target = selected
                     .clone()
                     .or_else(|| folder.clone())
@@ -5060,7 +5058,8 @@ impl Application for App {
                 let folder = self
                     .tab_model
                     .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned());
+                    .and_then(|t| t.location.path_opt().cloned())
+                    .or_else(dirs::home_dir);
                 let Some(path) = selected.or(folder.clone()) else {
                     return Task::none();
                 };

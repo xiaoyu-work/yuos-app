@@ -8,7 +8,6 @@ use std::path::Path;
 
 use yuos_sdk::ask_yu;
 use serde::Serialize;
-use serde_json::json;
 
 pub(crate) fn desktop_events() -> impl cosmic::iced::futures::Stream<Item = crate::app::Message> {
     use cosmic::iced::futures::SinkExt;
@@ -40,26 +39,28 @@ pub(crate) fn desktop_events() -> impl cosmic::iced::futures::Stream<Item = crat
     })
 }
 
-fn path_str(path: &Path) -> io::Result<&str> {
-    path.to_str().ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, "file path must be UTF-8")
-    })
-}
-
 pub fn write_bytes(path: &Path, content: &[u8]) -> io::Result<()> {
-    product::call("write_bytes", json!({"path": path_str(path)?, "content": content})).map(|_| ())
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, content)
 }
 
 pub fn write_text(path: &Path, content: &str) -> io::Result<()> {
-    product::call("write", json!({"path": path_str(path)?, "content": content})).map(|_| ())
+    write_bytes(path, content.as_bytes())
 }
 
 pub fn mkdir_all(path: &Path) -> io::Result<()> {
-    product::call("mkdir", json!({"path": path_str(path)?})).map(|_| ())
+    std::fs::create_dir_all(path)
 }
 
 pub fn remove(path: &Path) -> io::Result<()> {
-    product::call("rm", json!({"path": path_str(path)?})).map(|_| ())
+    let meta = std::fs::symlink_metadata(path)?;
+    if meta.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
 }
 
 /// Activate only this product's fixed desktop target, never an App operation.

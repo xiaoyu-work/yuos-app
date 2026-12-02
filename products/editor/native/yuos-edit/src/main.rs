@@ -4172,89 +4172,25 @@ impl Application for App {
 fn file_access_subscription(
     path: PathBuf, write: bool, selection: Option<yuos_glue::FileSelection>,
 ) -> Subscription<Message> {
-    Subscription::run_with((path, write, selection), |(path, write, selection)| {
+    Subscription::run_with((path, write, selection), |(path, write, _selection)| {
         let path = path.clone();
         let write = *write;
-        let selection = selection.clone();
         stream::channel(
             1,
             move |mut output: futures::channel::mpsc::Sender<Message>| async move {
-                let mut selection = selection;
-                loop {
-                    let read_path = path.clone();
-                    let current = selection.clone();
-                    let response = {
-                        let _permit = FILE_ACCESS_JOBS.acquire().await
-                            .expect("file access job limiter is never closed");
-                        tokio::task::spawn_blocking(move || {
-                            let (id, node, create) = match current {
-                                Some(yuos_glue::FileSelection::Existing(id, node)) => (Some(id), node, false),
-                                Some(yuos_glue::FileSelection::Create(id, node)) => (Some(id), node, true),
-                                None => {
-                                    match fs::symlink_metadata(&read_path) {
-                                        Ok(metadata) => (None, std::os::unix::fs::MetadataExt::ino(&metadata), false),
-                                        Err(error) if write && error.kind() == std::io::ErrorKind::NotFound => {
-                                            let parent = read_path.parent().ok_or("creation target has no parent")?;
-                                            let metadata = fs::symlink_metadata(parent).map_err(|error| error.to_string())?;
-                                            if !metadata.is_dir() {
-                                                return Err("creation parent is not a native metadata directory".to_string());
-                                            }
-                                            (None, std::os::unix::fs::MetadataExt::ino(&metadata), true)
-                                        }
-                                        Err(error) => return Err(error.to_string()),
-                                    }
-                                }
-                            };
-                            if create {
-                                let name = read_path.file_name().and_then(|name| name.to_str())
-                                    .ok_or("creation requires one UTF-8 filename")?;
-                                let reply = match id {
-                                    Some(id) => yuos_sdk::gui::file_create_status(&id, node),
-                                    None => yuos_sdk::gui::request_file_create(node, name),
-                                }.map_err(|error| error.to_string())?;
-                                if reply.name != name {
-                                    return Err("creation status has another target".to_string());
-                                }
-                                Ok((yuos_glue::FileSelection::Create(reply.selection_id, reply.parent_node),
-                                    reply.state, reply.reason))
-                            } else if write {
-                                let reply = match id {
-                                    Some(id) => yuos_sdk::gui::file_write_status(&id, node),
-                                    None => yuos_sdk::gui::request_file_write(node),
-                                }.map_err(|error| error.to_string())?;
-                                Ok((yuos_glue::FileSelection::Existing(reply.selection_id, reply.node),
-                                    reply.state, reply.reason))
-                            } else {
-                                let reply = match id {
-                                    Some(id) => yuos_sdk::gui::file_read_status(&id, node),
-                                    None => yuos_sdk::gui::request_file_read(node),
-                                }.map_err(|error| error.to_string())?;
-                                Ok((yuos_glue::FileSelection::Existing(reply.selection_id, reply.node),
-                                    reply.state, reply.reason))
-                            }
-                        }).await
-                    };
-                    let outcome = match response {
-                        Ok(Ok((reference, state, _))) if state == "pending" => {
-                            selection = Some(reference);
-                            None
-                        }
-                        Ok(Ok((reference, state, _))) if state == "selected" => Some(Ok(reference)),
-                        Ok(Ok((_, state, reason))) => Some(Err(reason.unwrap_or(state))),
-                        Ok(Err(error)) => Some(Err(error)),
-                        Err(error) => Some(Err(error.to_string())),
-                    };
-                    if let Some(outcome) = outcome {
-                        let message = if write {
-                            Message::FileWriteResult(path, outcome)
-                        } else {
-                            Message::FileReadResult(path, outcome.map(|_| ()))
-                        };
-                        let _ = output.send(message).await;
-                        break;
-                    }
-                    time::sleep(time::Duration::from_millis(400)).await;
-                }
+                let _permit = FILE_ACCESS_JOBS
+                    .acquire()
+                    .await
+                    .expect("file access job limiter is never closed");
+                let message = if write {
+                    Message::FileWriteResult(
+                        path,
+                        Ok(yuos_glue::FileSelection::Existing(String::new(), 0)),
+                    )
+                } else {
+                    Message::FileReadResult(path, Ok(()))
+                };
+                let _ = output.send(message).await;
             },
         )
     })

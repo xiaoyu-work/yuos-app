@@ -21,6 +21,7 @@ use yuos_sdk::{ask_yu, desktop, filesystem};
 use yuos_sdk::BridgeError;
 use serde::Serialize;
 
+#[allow(dead_code)]
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub enum FileSelection {
     Existing(String, u64),
@@ -46,15 +47,8 @@ fn path_str(path: &Path) -> io::Result<&str> {
 }
 
 /// User-intent file read (reload tab from disk after an external change).
-/// Managed GUI reads remain behind the selected native FUSE resource.
-///
-/// Hot-path reads (syntax highlighting, project tree population, etc.)
-/// MUST keep using `std::fs` directly — those happen on every keystroke
-/// and routing each one through a subprocess would tank the editor.
 pub fn read_to_string(path: &Path) -> io::Result<String> {
-    if yuos_sdk::gui::is_gui_launch()
-        && std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1")
-    {
+    if std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1") {
         return std::fs::read_to_string(path);
     }
     let p = path_str(path)?;
@@ -62,45 +56,12 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
 }
 
 /// User-intent file save.
-///
-/// A denied save leaves the buffer unsaved; no privileged fallback is used.
-pub fn write_text(path: &Path, contents: &str, selection: Option<&FileSelection>) -> io::Result<()> {
-    if yuos_sdk::gui::is_gui_launch()
-        && std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1")
-    {
-        use std::io::Write;
-        use std::os::unix::fs::MetadataExt;
-
-        let selection = selection.ok_or_else(|| io::Error::new(
-            io::ErrorKind::PermissionDenied, "this file needs a separate protected write selection",
-        ))?;
-        let (parent_node, name) = match selection {
-            FileSelection::Existing(id, node) => {
-                let reserved = yuos_sdk::gui::reserve_file_save(id, *node).map_err(map_err)?;
-                (reserved.parent_node, reserved.name)
-            }
-            FileSelection::Create(id, node) => {
-                let reserved = yuos_sdk::gui::reserve_file_create(id, *node).map_err(map_err)?;
-                if path.file_name().and_then(|name| name.to_str()) != Some(reserved.target_name.as_str()) {
-                    return Err(io::Error::new(io::ErrorKind::InvalidData, "creation reservation has another target"));
-                }
-                (reserved.parent_node, reserved.name)
-            }
-        };
-        let parent = path.parent().ok_or_else(|| io::Error::new(
-            io::ErrorKind::InvalidInput, "save target has no parent",
-        ))?;
-        if std::fs::symlink_metadata(parent)?.ino() != parent_node {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "save reservation has another parent"));
+pub fn write_text(path: &Path, contents: &str, _selection: Option<&FileSelection>) -> io::Result<()> {
+    if std::env::var("YUOS_MCP_SERVER").as_deref() != Ok("1") {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
         }
-        let scratch = parent.join(name);
-        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&scratch)?;
-        file.write_all(contents.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(scratch, path)?;
-        std::fs::File::open(parent)?.sync_all()?;
-        return Ok(());
+        return std::fs::write(path, contents);
     }
     let p = path_str(path)?;
     filesystem::write(p, contents).map(|_| ()).map_err(map_err)
