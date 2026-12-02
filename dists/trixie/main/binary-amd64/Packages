@@ -42,6 +42,28 @@ Size: 54192
 SHA256: 7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f
 SHA512: 547f474c2d84d48a9267d1b4db8ae4d2cbd6c51e274fdc33f90697193459d40fc6cb06b481b70ad8eaf6718f189c392ccb7d5ed17ca17f6343360ee8f3b57813
 
+Package: yuos-app-browser
+Version: 0.1.0.dev2026120204
+Architecture: all
+Depends: helium-bin (>= 0.22.1.1-1), python3 (>= 3.11), yuos-app-support, yuos-core
+Description: Yu OS Applications - browser (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: search, web, browser-attached
+X-YuOS-Product: browser
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: f2d0c87c19f59e51c21f129050af8c72dc3de5f9
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-browser/yuos-app-browser_0.1.0.dev2026120204_all.deb
+Size: 48960
+SHA256: 2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44
+SHA512: 62b3e28a05eafef875427f9cca57d83f93956c534c444087accb984d8468fb5307bfaf117ab2f8d05be57c4832b46cd8bbcc9a722fb2eeee8d3757a489eaf904
+
 Package: yuos-app-calendar
 Version: 0.1.0.dev2026112902
 Architecture: all

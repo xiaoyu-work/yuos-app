@@ -278,14 +278,14 @@
       "app_version": "0.1.0",
       "architecture": "all",
       "artifact": {
-        "file": "yuos-app-snapshot-68385d92104014b40f8ef499a25a3c2d333dc971b2c8ff640bfed5b05d88ae13.tar.gz",
+        "file": "yuos-app-snapshot-84057583c0b4e01356fb3f589a81e8c345ed768ca87769dd3fca1bbdd9e4acbf.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "68385d92104014b40f8ef499a25a3c2d333dc971b2c8ff640bfed5b05d88ae13",
-        "size": 17465
+        "sha256": "84057583c0b4e01356fb3f589a81e8c345ed768ca87769dd3fca1bbdd9e4acbf",
+        "size": 19297
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f"
+        "package_sha256": "2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44"
       },
       "display": {
         "description": "Operate the user's signed-in Helium tabs through the authorized Native Messaging bridge",
@@ -299,13 +299,13 @@
         "size": 14736
       },
       "provenance": {
-        "content_digest": "sha256:a85b5dba3224e0fd8b23f8606d16faab3d81b1346246eaa42a35f9c251aadaf8",
+        "content_digest": "sha256:b8772cef7f933f4556168332c21bbdff6eec56fa31ee2eb289bfb5e99217659b",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "4023b9c21a9b17fc7e3ad4ce9a42a92b39080c5be6190db4f7b08c5eb01fea15"
+        "sha256": "ab22ee548fe91bc98f7ef5a438a3d340014b2422a3beb4d7e7709c88ec4b19b3"
       },
-      "release_tag": "yuos-app-browser-v0.1.0.dev2026112902",
-      "release_version": "0.1.0.dev2026112902",
+      "release_tag": "yuos-app-browser-v0.1.0.dev2026120204",
+      "release_version": "0.1.0.dev2026120204",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2345,14 +2345,14 @@
       "app_version": "0.1.0",
       "architecture": "all",
       "artifact": {
-        "file": "yuos-app-snapshot-7bc0e1a28de730d824410b5dfa966d93893b7b6df322fff2828dd646b1c3edb5.tar.gz",
+        "file": "yuos-app-snapshot-7acbd4dbae619810a50998ac0af67fe98d6c1dba34ec7a5e0d02035be1eb26e4.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "7bc0e1a28de730d824410b5dfa966d93893b7b6df322fff2828dd646b1c3edb5",
-        "size": 15865
+        "sha256": "7acbd4dbae619810a50998ac0af67fe98d6c1dba34ec7a5e0d02035be1eb26e4",
+        "size": 16263
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f"
+        "package_sha256": "2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44"
       },
       "display": {
         "description": "Web and image search through an explicitly selected Google or Brave provider",
@@ -2366,13 +2366,13 @@
         "size": 7375
       },
       "provenance": {
-        "content_digest": "sha256:1ac039f2f2a4a0ec96da46048a1ca34265216642b31b3aecc42c3f219c10a9ef",
+        "content_digest": "sha256:4077b3cf6a6b5062accb3bd51148e7334ca71c6bd6c1e5a72b47bb7fd774f7e6",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "a747975fe72ab33674f2fa91a08c3cf3ae1a2b764f0d187bcc5ab0c7ef80234b"
+        "sha256": "e3397e25745922e32cd01a627435403e11f8b7b8a8e0e0460cf8fb43d5e113b8"
       },
-      "release_tag": "yuos-app-browser-v0.1.0.dev2026112902",
-      "release_version": "0.1.0.dev2026112902",
+      "release_tag": "yuos-app-browser-v0.1.0.dev2026120204",
+      "release_version": "0.1.0.dev2026120204",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2696,14 +2696,14 @@
       "app_version": "0.2.0",
       "architecture": "all",
       "artifact": {
-        "file": "yuos-app-snapshot-91fe0fc6306dc5a87f30baeca11b9f3e2f9d21fd73ed139751d0d3fbb691e45a.tar.gz",
+        "file": "yuos-app-snapshot-15a986ea62cb2bb040aef752492d0518acf6137469deea3f85a0487a5cf3ba49.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "91fe0fc6306dc5a87f30baeca11b9f3e2f9d21fd73ed139751d0d3fbb691e45a",
-        "size": 20770
+        "sha256": "15a986ea62cb2bb040aef752492d0518acf6137469deea3f85a0487a5cf3ba49",
+        "size": 21146
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f"
+        "package_sha256": "2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44"
       },
       "display": {
         "description": "Isolated Helium page rendering through the Yu OS broker",
@@ -2717,13 +2717,13 @@
         "size": 18614
       },
       "provenance": {
-        "content_digest": "sha256:ea14654b17d90ba83435d85f219550e0d8db0dabc8e95623900f6ab246b6589a",
+        "content_digest": "sha256:e1d694d775f7a06e78f170c5975b0cdcf6718a79338e510b0e453e9115419ae0",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "dd4fcb44a1d159ca71e4432f7a66f90df8f7775847a9f6b32988b0b278cfc025"
+        "sha256": "2283a4d9124c28f8e5a80bc41bf4f8c1a8ce021fd9111adc9d4ee650631420a8"
       },
-      "release_tag": "yuos-app-browser-v0.1.0.dev2026112902",
-      "release_version": "0.1.0.dev2026112902",
+      "release_tag": "yuos-app-browser-v0.1.0.dev2026120204",
+      "release_version": "0.1.0.dev2026120204",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3433,9 +3433,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-16T03:19:58Z",
-  "generation": "1796181598",
-  "issued_at": "2026-12-02T03:19:58Z",
+  "expires_at": "2026-12-16T06:49:08Z",
+  "generation": "1796194148",
+  "issued_at": "2026-12-02T06:49:08Z",
   "packages": [
     {
       "apps": [
@@ -3459,6 +3459,18 @@
       "sha256": "7fd67c8b1ea436a5723b556ee22c7183e1c638055e47c2f11b06e08b392d2c4f",
       "size": 54192,
       "version": "0.1.0.dev2026112902"
+    },
+    {
+      "apps": [
+        "browser-attached",
+        "search",
+        "web"
+      ],
+      "architecture": "all",
+      "package": "yuos-app-browser",
+      "sha256": "2722541971b790ff8d094849508f45552338b35a587b28cafb580f892f779b44",
+      "size": 48960,
+      "version": "0.1.0.dev2026120204"
     },
     {
       "apps": [
