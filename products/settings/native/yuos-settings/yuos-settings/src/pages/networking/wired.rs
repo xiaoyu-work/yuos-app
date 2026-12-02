@@ -3,7 +3,6 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use anyhow::Context;
 use cosmic::{
     Apply, Element, Task,
     iced::core::text::Wrapping,
@@ -166,7 +165,6 @@ impl page::Page<crate::pages::Message> for Page {
             return cosmic::task::future(async move {
                 zbus::Connection::system()
                     .await
-                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(why.to_string()),
                         Message::NetworkManagerConnect,

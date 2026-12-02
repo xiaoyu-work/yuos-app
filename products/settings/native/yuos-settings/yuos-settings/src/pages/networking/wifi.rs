@@ -6,7 +6,6 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-use anyhow::Context;
 use cosmic::{
     Apply, Element, Task,
     app::ContextDrawer,
@@ -309,7 +308,6 @@ impl page::Page<crate::pages::Message> for Page {
             return Task::batch(vec![cosmic::Task::future(async move {
                 zbus::Connection::system()
                     .await
-                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(why.to_string()),
                         Message::NetworkManagerConnect,
@@ -1334,7 +1332,6 @@ fn connection_settings(conn: zbus::Connection) -> Task<crate::app::Message> {
     cosmic::task::future(async move {
         settings
             .await
-            .context("failed to get connection settings")
             .map_or_else(
                 |why| Message::Error(why.to_string()),
                 Message::ConnectionSettings,

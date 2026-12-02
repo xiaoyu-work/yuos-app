@@ -7,7 +7,6 @@ pub mod wired;
 
 use std::{ffi::OsStr, sync::Arc};
 
-use anyhow::Context;
 use cosmic::{Apply, Element, Task};
 use cosmic_dbus_networkmanager::{
     interface::enums::{DeviceState, DeviceType},
@@ -239,7 +238,6 @@ impl page::Page<crate::pages::Message> for Page {
             return cosmic::Task::future(async move {
                 zbus::Connection::system()
                     .await
-                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(why.to_string()),
                         Message::NetworkManagerConnect,

@@ -6,7 +6,6 @@ pub mod nmcli;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
-use anyhow::Context;
 use cosmic::dialog::file_chooser::FileFilter;
 use cosmic::task;
 use cosmic::{
@@ -372,7 +371,6 @@ impl page::Page<crate::pages::Message> for Page {
             return cosmic::Task::batch([cosmic::task::future(async move {
                 zbus::Connection::system()
                     .await
-                    .context("failed to create system dbus connection")
                     .map_or_else(
                         |why| Message::Error(ErrorKind::DbusConnection, why.to_string()),
                         Message::NetworkManagerConnect,
