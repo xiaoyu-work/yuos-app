@@ -166,6 +166,11 @@
       "sha512": "2329109003305f48f0a7fb1227bc661d9bf6b47694328be785a2c847a8fe7fe8391073c3bb6197ea76fcf2491b0c8829acd285cdf1226f5d195a6df1f83bc143",
       "size": 14396
     },
+    "main/binary-amd64/by-hash/SHA256/9211994d9d12329289dc8533b10b3fb2d8c7bd3c8a81f1d378564621509b1244": {
+      "sha256": "9211994d9d12329289dc8533b10b3fb2d8c7bd3c8a81f1d378564621509b1244",
+      "sha512": "a152819fe2a2076edde7fd33269dceb6fab4bbb88827220daa2967d6c281760b1b477f345f85d2ff0f47c8735d4d24f336c477765badc77004cfafd0cdef15f2",
+      "size": 133267
+    },
     "main/binary-amd64/by-hash/SHA256/94177e01babfdb7efaa3d0e03e4dc500bb0b2794b797cd55209c40203627291a": {
       "sha256": "94177e01babfdb7efaa3d0e03e4dc500bb0b2794b797cd55209c40203627291a",
       "sha512": "8a803aa057abe07e104009af62303cf80532e3eb5c875935fd389a1ebe06a61ed17e4158bf77b38c7587a4492813df443d50b93b73d2990e8807bca2925d060e",
@@ -190,6 +195,11 @@
       "sha256": "a8e6e5ef7582dbb7943fd32980b7e02e033907b23b5a66af55c75095eb24664e",
       "sha512": "eeaa29d19a18d6c0f5504c485d297a10335f7d95d8867cde6d512e40956c6519752093625e9d176e9e05e529867a38d0c0b3b7ebe9d4c755882f79316e1ad854",
       "size": 7204
+    },
+    "main/binary-amd64/by-hash/SHA256/ae2e4f6a0024edfcb7fa8d6d0d6a493c2a5eb4487edc053f0c073b3a8ad90e20": {
+      "sha256": "ae2e4f6a0024edfcb7fa8d6d0d6a493c2a5eb4487edc053f0c073b3a8ad90e20",
+      "sha512": "c0f351bd5bbdd63153409325409e4bb7205fb7a7f3b2acb0b63b7afd86c6213beab9d053a1485a5c6dce8feafd67abec4ffc01763ba330fa898c6ce91c7d4851",
+      "size": 21175
     },
     "main/binary-amd64/by-hash/SHA256/b086188be1477da6580d57c4f83dfc585446577d14ea80da63740e0882981558": {
       "sha256": "b086188be1477da6580d57c4f83dfc585446577d14ea80da63740e0882981558",
@@ -260,6 +270,11 @@
       "sha256": "e06dbef44a1a5ce5467bbb59c079cb22bfa438cae5b211715c4ed3368fec873c",
       "sha512": "f03ee1242c1bc4d6d1b4cb98c179a85f73b710e9e72dbee4b352ef75848766551974fed265e7da390f4ab1c8a136b1088af0883d432fb9c8dd03acf0b878c463",
       "size": 15357
+    },
+    "main/binary-amd64/by-hash/SHA256/e2b7843ec92a64a1c7236394aeec1f93a88c2d9d42c4e494bd36bf4e42f70b36": {
+      "sha256": "e2b7843ec92a64a1c7236394aeec1f93a88c2d9d42c4e494bd36bf4e42f70b36",
+      "sha512": "43de8b95bab27d8a23f6c1f754a4c0adea228fef9a4e4f3ef44586012d3a93a5b193bf249bd21542248c6474d6a3e360cd7c20561d40785fdbd8af31484a23a7",
+      "size": 18060
     },
     "main/binary-amd64/by-hash/SHA256/e7e8eedbc39208ec2168ffc87d77f64fce3d3bcd28a2a872b2814f2b67392e32": {
       "sha256": "e7e8eedbc39208ec2168ffc87d77f64fce3d3bcd28a2a872b2814f2b67392e32",
@@ -360,6 +375,11 @@
       "sha256": "0f1d235ff7f6cdd97e2eee19c3657a83ef5c8d55be833b1c6b9acabecd85c676",
       "sha512": "3fe9e7570d7284c44f75cb021ae00aa60f6acd8f813b45ad6dc265cdeaf37d669b3603bf9a1ae9666b49ba44306fc00c02d35b225277ed785057395558ebb7e4",
       "size": 18842
+    },
+    "main/binary-amd64/by-hash/SHA512/43de8b95bab27d8a23f6c1f754a4c0adea228fef9a4e4f3ef44586012d3a93a5b193bf249bd21542248c6474d6a3e360cd7c20561d40785fdbd8af31484a23a7": {
+      "sha256": "e2b7843ec92a64a1c7236394aeec1f93a88c2d9d42c4e494bd36bf4e42f70b36",
+      "sha512": "43de8b95bab27d8a23f6c1f754a4c0adea228fef9a4e4f3ef44586012d3a93a5b193bf249bd21542248c6474d6a3e360cd7c20561d40785fdbd8af31484a23a7",
+      "size": 18060
     },
     "main/binary-amd64/by-hash/SHA512/495383390e4de27fff96484d8f00b772a27ffd7c610e11f230a4c324b576da711e3cba2ddda4a62b5e53c4091602d0c9d86fe764abb62cafbc2d36728c9f4870": {
       "sha256": "5d34e7f7c4d5dc25b6b1961115c8eaaed9cf5de4172ef6a946a71708fdd9f7e0",
@@ -466,6 +486,11 @@
       "sha512": "9d22b82a4f39fc10ea57b0465c9fd4a37e26d111c9feb35c07fecdedbdf505b9d14ab34f223abfcca7ec4c9d226f44e36da4251884fdba87e6d15a8b03a45c0a",
       "size": 84118
     },
+    "main/binary-amd64/by-hash/SHA512/a152819fe2a2076edde7fd33269dceb6fab4bbb88827220daa2967d6c281760b1b477f345f85d2ff0f47c8735d4d24f336c477765badc77004cfafd0cdef15f2": {
+      "sha256": "9211994d9d12329289dc8533b10b3fb2d8c7bd3c8a81f1d378564621509b1244",
+      "sha512": "a152819fe2a2076edde7fd33269dceb6fab4bbb88827220daa2967d6c281760b1b477f345f85d2ff0f47c8735d4d24f336c477765badc77004cfafd0cdef15f2",
+      "size": 133267
+    },
     "main/binary-amd64/by-hash/SHA512/a232ad13e8e98534def634a78109f0ff75bf51854d4308181f4f4d284e601e5d37d4653ff0e6f14c88aec0a500cba7e4102835ca0facd99da505da139926c0ce": {
       "sha256": "a3041a6c634bb036d9ef8c0e81b5d82e36cdc8b00edb3733b59d5a77481b6656",
       "sha512": "a232ad13e8e98534def634a78109f0ff75bf51854d4308181f4f4d284e601e5d37d4653ff0e6f14c88aec0a500cba7e4102835ca0facd99da505da139926c0ce",
@@ -500,6 +525,11 @@
       "sha256": "08ec411020d49ff639ec0867b949d6c0f9dd87120fc2d51de59cd816b7f22d93",
       "sha512": "ba52b4379879d781eed3f8a252e5b2548dfd29675b0ce9a772ee7058fdd90276defeeb1c65152969fc1de3f8cd67fde9ff85fa0e466fa9b74d34844b7d5ffb38",
       "size": 15120
+    },
+    "main/binary-amd64/by-hash/SHA512/c0f351bd5bbdd63153409325409e4bb7205fb7a7f3b2acb0b63b7afd86c6213beab9d053a1485a5c6dce8feafd67abec4ffc01763ba330fa898c6ce91c7d4851": {
+      "sha256": "ae2e4f6a0024edfcb7fa8d6d0d6a493c2a5eb4487edc053f0c073b3a8ad90e20",
+      "sha512": "c0f351bd5bbdd63153409325409e4bb7205fb7a7f3b2acb0b63b7afd86c6213beab9d053a1485a5c6dce8feafd67abec4ffc01763ba330fa898c6ce91c7d4851",
+      "size": 21175
     },
     "main/binary-amd64/by-hash/SHA512/c1ca8851764d0ec82390cc2cf14c2463aed54c07781cb64a38d28713e08c5069b60adff32cd1f3f18fa4aabaf1b1561958bf90434cf7fd4c3885b8b940eec94d": {
       "sha256": "2098d4011ffc586f056d00d3f76f83186e8526f39db22082ac2b487cd81adcb9",
@@ -656,6 +686,11 @@
       "sha512": "78054f60c9dbc5527c995dcd68d7dcdaa917b1058ca2fe0ec8688d1ae6891cf14b480816d62426d38dcc14a2482371ace027033dbd1f4a758debeedcc1bc0920",
       "size": 92694
     },
+    "main/binary-arm64/by-hash/SHA256/5abbc1334dfadc3e297d3e3cdb55abb9f3ce2c148d649e54d50e590ea3dda3dc": {
+      "sha256": "5abbc1334dfadc3e297d3e3cdb55abb9f3ce2c148d649e54d50e590ea3dda3dc",
+      "sha512": "3dd7e20b58cbc12d8c3faf6384960efc58be13ce9f3a8d3e04021917fe1cef25d2165e62175a92e95ac630813bc27bd309b22d53fb2c1f8df867b07f6549c5c9",
+      "size": 18076
+    },
     "main/binary-arm64/by-hash/SHA256/5ad5d634a1b1d2fbb6d23ae06c76c673244f2f151947fe7e83b947660b4f31d1": {
       "sha256": "5ad5d634a1b1d2fbb6d23ae06c76c673244f2f151947fe7e83b947660b4f31d1",
       "sha512": "bb1b5d165f79940b54753b4175bbf78d199cd0fcbc16e1b44104cb82ab8ab7dc93172075b794b810375c00150ab2be75c261d522e340330a837c528a9606f953",
@@ -725,6 +760,11 @@
       "sha256": "93548751e8963109a643613a0bd3b2ff3c67b45972881490ad534def4323d14f",
       "sha512": "dbabac16be11e3af80a970baaa60f7852b461222ede882abe9be6c86d7dc4604616e7b357d5d92f256a8d3394e0f7bf46915ad6818cbcb49b53bbc659e1591df",
       "size": 86006
+    },
+    "main/binary-arm64/by-hash/SHA256/999b265df11e2f3709c01721705a78b8267ecbdd520c4fbd4ff1479fe61d0f00": {
+      "sha256": "999b265df11e2f3709c01721705a78b8267ecbdd520c4fbd4ff1479fe61d0f00",
+      "sha512": "c3bbc7ecf743921c16a175f28645769beb336e920c375395dc2943b2ebdf9f417bd5a0393710463bb0a05ec6338656c4335f3040bfdc0bb607be46785e93948a",
+      "size": 21195
     },
     "main/binary-arm64/by-hash/SHA256/9a03cf410b2d70319d3c788257d3606666693fa7d1b0ed014bcee91cbc799f69": {
       "sha256": "9a03cf410b2d70319d3c788257d3606666693fa7d1b0ed014bcee91cbc799f69",
@@ -836,6 +876,11 @@
       "sha512": "d7a7e925150d42cec4a02a9d9f83e0676d7eb7438d17f7de9992cfc6795f7f8a5021fe307ce625e65b9554b12372b9da3fe0160238086e09420bb88d387a76ea",
       "size": 16408
     },
+    "main/binary-arm64/by-hash/SHA256/f030d9ae534c449cbb7daf755b66964f38dfa49f1cb4edec085c655313de27f7": {
+      "sha256": "f030d9ae534c449cbb7daf755b66964f38dfa49f1cb4edec085c655313de27f7",
+      "sha512": "ac73fc9cf923891b3372522bfd66285dc8005cb64e40c1b1d269d6317b27b7d2f0aa918737756447c1dc7c26f3a169433fc9d31f939a5f32913cf6e6a143cd88",
+      "size": 133259
+    },
     "main/binary-arm64/by-hash/SHA256/f3a4a22c1bdbae61d2e83ce04e23920db7379ed153f173008f495fc83e0a3f1c": {
       "sha256": "f3a4a22c1bdbae61d2e83ce04e23920db7379ed153f173008f495fc83e0a3f1c",
       "sha512": "f0bf59c8319a53c52ea739e3be06c25f41b89fda112f79efb2a4eab482fc203396253ae2e4cda24a57bb505ff2361a0cfdfeddbfe5f3b77f0993d7c9053b11f2",
@@ -915,6 +960,11 @@
       "sha256": "a390098786b8bf01e6773488aa40eb4610263c0b3d53769271451cfcb9bc95c8",
       "sha512": "39ccd5e8cdc8489a2a475f5863cf7d519cbd78c2708f983c2ca3e7593df747b2c6498886117907019d4281da3d7bc56ef4351da69f67a120feb17c63bef7f855",
       "size": 13840
+    },
+    "main/binary-arm64/by-hash/SHA512/3dd7e20b58cbc12d8c3faf6384960efc58be13ce9f3a8d3e04021917fe1cef25d2165e62175a92e95ac630813bc27bd309b22d53fb2c1f8df867b07f6549c5c9": {
+      "sha256": "5abbc1334dfadc3e297d3e3cdb55abb9f3ce2c148d649e54d50e590ea3dda3dc",
+      "sha512": "3dd7e20b58cbc12d8c3faf6384960efc58be13ce9f3a8d3e04021917fe1cef25d2165e62175a92e95ac630813bc27bd309b22d53fb2c1f8df867b07f6549c5c9",
+      "size": 18076
     },
     "main/binary-arm64/by-hash/SHA512/45f89a8b7a2bc1015e7e782fe4e026f72feb188bcb117fd4ef6c0993886d1632048cf7460293830e018ad989ae540fb9f3dcbde9f2950b6ab655a66b7da40688": {
       "sha256": "1840b5ad30fc777e7d057eef1a06c66ccd02cf974f0c3be481fa06cef1675f90",
@@ -1056,6 +1106,11 @@
       "sha512": "abf176e89622c4bff3ca0c78d4ede6082231b9bef55eb1c39c28847c56cc4fb554609d9eb4d51bd9e0e2dc395d135d810349c017c4e4aa89e295a39ff8f5e631",
       "size": 119122
     },
+    "main/binary-arm64/by-hash/SHA512/ac73fc9cf923891b3372522bfd66285dc8005cb64e40c1b1d269d6317b27b7d2f0aa918737756447c1dc7c26f3a169433fc9d31f939a5f32913cf6e6a143cd88": {
+      "sha256": "f030d9ae534c449cbb7daf755b66964f38dfa49f1cb4edec085c655313de27f7",
+      "sha512": "ac73fc9cf923891b3372522bfd66285dc8005cb64e40c1b1d269d6317b27b7d2f0aa918737756447c1dc7c26f3a169433fc9d31f939a5f32913cf6e6a143cd88",
+      "size": 133259
+    },
     "main/binary-arm64/by-hash/SHA512/b46c865e6500842fa87782184a90b4392857027983fb6e52ba8cfe0d6d1813393a4bc8f6077f40498cab6227b133120ad26f8cdc88d606abaa59a54e877471e4": {
       "sha256": "9b5d5597c215df810fb890af24cd380f02692214d3b85e9fe4875bd1470ed023",
       "sha512": "b46c865e6500842fa87782184a90b4392857027983fb6e52ba8cfe0d6d1813393a4bc8f6077f40498cab6227b133120ad26f8cdc88d606abaa59a54e877471e4",
@@ -1075,6 +1130,11 @@
       "sha256": "5ad5d634a1b1d2fbb6d23ae06c76c673244f2f151947fe7e83b947660b4f31d1",
       "sha512": "bb1b5d165f79940b54753b4175bbf78d199cd0fcbc16e1b44104cb82ab8ab7dc93172075b794b810375c00150ab2be75c261d522e340330a837c528a9606f953",
       "size": 42778
+    },
+    "main/binary-arm64/by-hash/SHA512/c3bbc7ecf743921c16a175f28645769beb336e920c375395dc2943b2ebdf9f417bd5a0393710463bb0a05ec6338656c4335f3040bfdc0bb607be46785e93948a": {
+      "sha256": "999b265df11e2f3709c01721705a78b8267ecbdd520c4fbd4ff1479fe61d0f00",
+      "sha512": "c3bbc7ecf743921c16a175f28645769beb336e920c375395dc2943b2ebdf9f417bd5a0393710463bb0a05ec6338656c4335f3040bfdc0bb607be46785e93948a",
+      "size": 21195
     },
     "main/binary-arm64/by-hash/SHA512/c8166070aac6b17045f4008be197fac5ef1771d2e59e96df9e833965848300c5f51ef2876c0e683f62b500b602ee65be85e0007eaeb93ce72362e74b7ae95e9e": {
       "sha256": "fd08d3666b17b57fde1870d5133afec630685a70740278b14fdb0daf756bed31",
@@ -1402,6 +1462,64 @@
       "sha512": "f0b357b31e46de58fb424f784b947b5305b142653a8b0a9f9aee1e19530e61f56d47d51026dc2de71239c42c45a7cb5bb8f739f3dd2250251ffe6fc3bd3e405d",
       "size": 5428684,
       "version": "0.1.0.dev2026112902"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
+        "Breaks": "yuos-app-capture-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), xdg-desktop-portal, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - capture (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-capture",
+        "Priority": "optional",
+        "Provides": "yuos-app-capture-desktop",
+        "Replaces": "yuos-app-capture-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-screenshot",
+        "X-YuOS-Product": "capture",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-capture/yuos-app-capture_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-capture",
+      "sha256": "73eaad4b0e52cd504285162e9144ec0b1249135863fe2dd6959c9e75d9dac7a9",
+      "sha512": "e650e34de5c7be6f2699673b726be4ba265ce194d21acf6477dd0c590cf5ad0fdfdea4d69ca19dcb525414d9e2808bd03d0830bc1139d7e2fd660067fc2313db",
+      "size": 1066072,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-capture-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), xdg-desktop-portal, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - capture (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-capture",
+        "Priority": "optional",
+        "Provides": "yuos-app-capture-desktop",
+        "Replaces": "yuos-app-capture-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-screenshot",
+        "X-YuOS-Product": "capture",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-capture/yuos-app-capture_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-capture",
+      "sha256": "808ab8b315db5bfe7906b1948f4a9583bb00131ec7d4846033dbd3e0cf4e4894",
+      "sha512": "583a95cfd92d50a5b175600dee682b3f5134cd557e4e43aae215af5157a67322146114cb3a7678a7c4a4bc31c5a7b87fbea80fdcc503564b2d1d8c93b0d530b5",
+      "size": 920000,
+      "version": "0.1.0.dev2026120201"
     },
     {
       "architecture": "amd64",
@@ -1771,6 +1889,64 @@
       "architecture": "amd64",
       "control": {
         "Architecture": "amd64",
+        "Breaks": "yuos-app-editor-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - editor (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-editor",
+        "Priority": "optional",
+        "Provides": "yuos-app-editor-desktop",
+        "Replaces": "yuos-app-editor-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-edit",
+        "X-YuOS-Product": "editor",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-editor/yuos-app-editor_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-editor",
+      "sha256": "9428fcdb1d6e98412ebf5184f8c3bacd6736336d649e265ca2482a7ac7685152",
+      "sha512": "9c998ae1f2468dc95911edcccf61459905fc0157df490b05a7b8aafa04ef6438b081a1966198517eb5d7040e2595945314981bd54c2af812c998b8d960735ab8",
+      "size": 11817064,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-editor-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - editor (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-editor",
+        "Priority": "optional",
+        "Provides": "yuos-app-editor-desktop",
+        "Replaces": "yuos-app-editor-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-edit",
+        "X-YuOS-Product": "editor",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-editor/yuos-app-editor_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-editor",
+      "sha256": "4a0aa2a4efaf7ca26cd75971f908f0752fa6dc368c4a18f5afaaa259175851dc",
+      "sha512": "47dc0953bb01599199d63f9b2a6d0307dc5778ce7d0ca24a64779afae4e026b31169bf6572e01f4579b155f89aa7a7a1fb6251e94cd173276148ca6e0911b66d",
+      "size": 10583116,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
         "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-runtime-v1 (>= 0.1.0), yuos-app-support-v1",
         "Description": "Yu OS Applications - editor (desktop)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
         "Homepage": "https://github.com/xiaoyu-work/yuos-app",
@@ -2054,6 +2230,64 @@
       "sha512": "0c658ccac030ec533fd85fa4b00e0ff60581457b023b260787f856104094ad6de72931656d2591095903524def01b9de5113827cecf298a8065722ababc7c5f2",
       "size": 407916,
       "version": "0.1.0.dev2026120101"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
+        "Breaks": "yuos-app-files-desktop",
+        "Depends": "coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - files (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-files",
+        "Priority": "optional",
+        "Provides": "yuos-app-files-desktop",
+        "Replaces": "yuos-app-files-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "fs, docs, yuos-files",
+        "X-YuOS-Product": "files",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-files",
+      "sha256": "f1803ab7324a0c1e6db3ae6f658f591402dc0c909be09ac83642ede424e92487",
+      "sha512": "0fae7bd3ac69bf0ac266c1d25c14aa0da140986186a685923735a1b98d73f0f6807de50c4d064e55a6b8745c538192921aa6ab23666e9954d7aa01889de6d816",
+      "size": 15066500,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-files-desktop",
+        "Depends": "coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - files (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-files",
+        "Priority": "optional",
+        "Provides": "yuos-app-files-desktop",
+        "Replaces": "yuos-app-files-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "fs, docs, yuos-files",
+        "X-YuOS-Product": "files",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-files",
+      "sha256": "ca7ac72e9934cf7b811f87bb984ab24e88e81eb666d6d9b1a1165c21a0c4cf02",
+      "sha512": "dddb5a031dcdca545694eb9bd8f015f06031b0546e6fe05204276cfc9ac6454e5b48cd2aef903d92751e82305651104b6c673ac177fa3fb4c647f801f9bf6956",
+      "size": 13555040,
+      "version": "0.1.0.dev2026120201"
     },
     {
       "architecture": "amd64",
@@ -2805,6 +3039,64 @@
       "sha512": "a1590000afdf236882d5c8d94ff8f71af261ee201e3839319b233de12b12308fa241717c748d90cb8f03d1c034665f7354111b3334582421511ecdd40944196d",
       "size": 17628,
       "version": "0.1.0.dev2026112902"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
+        "Breaks": "yuos-app-media-player-desktop",
+        "Depends": "gstreamer1.0-libav, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.32.0), libgstreamer-plugins-base1.0-0 (>= 1.10.0), libgstreamer1.0-0 (>= 1.6.0), libvulkan1, libxkbcommon0 (>= 0.5.0), mesa-vulkan-drivers, pipewire-bin, python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - media-player (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-media-player",
+        "Priority": "optional",
+        "Provides": "yuos-app-media-player-desktop",
+        "Replaces": "yuos-app-media-player-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-player",
+        "X-YuOS-Product": "media-player",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-media-player/yuos-app-media-player_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-media-player",
+      "sha256": "368bce830df5ffc4309ce3020c9ca5b15f24424cd1d850a5399cab4aab2ba1c2",
+      "sha512": "d541a602cfe37d5bea36909e89fa8dd1cddb12ab8ed7a3c8d06442ce683ba2d74b541cc4135d34cb55feac6b6e8532e6abd217e7c7678fe3ebc206ed6c131986",
+      "size": 9547732,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-media-player-desktop",
+        "Depends": "gstreamer1.0-libav, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.32.0), libgstreamer-plugins-base1.0-0 (>= 1.10.0), libgstreamer1.0-0 (>= 1.6.0), libvulkan1, libxkbcommon0 (>= 0.5.0), mesa-vulkan-drivers, pipewire-bin, python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - media-player (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-media-player",
+        "Priority": "optional",
+        "Provides": "yuos-app-media-player-desktop",
+        "Replaces": "yuos-app-media-player-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "yuos-player",
+        "X-YuOS-Product": "media-player",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-media-player/yuos-app-media-player_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-media-player",
+      "sha256": "ecefecc37e7a02f1e4ca98072a650d4749e6af88c085c3c1a371384716989783",
+      "sha512": "6dae89070955ab75f8798774a718ec618b1a9138c17115bf059cf6a6ad731429b2053bd833b042da1cd6d59d112a4ed8fbdd4be86a0004cc0509c7a9018a31b8",
+      "size": 8526520,
+      "version": "0.1.0.dev2026120201"
     },
     {
       "architecture": "amd64",
@@ -3924,6 +4216,64 @@
       "architecture": "amd64",
       "control": {
         "Architecture": "amd64",
+        "Breaks": "yuos-app-settings-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - settings (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-settings",
+        "Priority": "optional",
+        "Provides": "yuos-app-settings-desktop",
+        "Replaces": "yuos-app-settings-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings",
+        "X-YuOS-Product": "settings",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-settings",
+      "sha256": "5143149eed3778f3418c44cfacd148fa926646ceefb8eb168dfc6ad8f677a9d9",
+      "sha512": "f3ae6f8b128123ba43d6bacd9764f067587d24502ee88b42cef43859e1b47e65de2f7e39c829d97e79f1f12fd9c52c57f1b6b7ebf06f11611cc671f7ef057d6a",
+      "size": 12512864,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-settings-desktop",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - settings (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-settings",
+        "Priority": "optional",
+        "Provides": "yuos-app-settings-desktop",
+        "Replaces": "yuos-app-settings-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings",
+        "X-YuOS-Product": "settings",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-settings",
+      "sha256": "dd15dc52257fa5d62fa1fac52293413d3588226343e854b6e23fed9de25b3779",
+      "sha512": "1a3fb1747e136fcb1697046cd38c28c1c438db8b18cd4618a379892849aa75bc80d10809395c867b21b3599bfb83f02da581c81a6f00f32930d7384c99a1b3ba",
+      "size": 11245216,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
         "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-app-permissions-v1, yuos-app-runtime-v1 (>= 0.1.0), yuos-app-settings (= 0.1.0.dev2026112801), yuos-app-support-v1",
         "Description": "Yu OS Applications - settings (desktop)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
         "Homepage": "https://github.com/xiaoyu-work/yuos-app",
@@ -4496,6 +4846,64 @@
       "architecture": "amd64",
       "control": {
         "Architecture": "amd64",
+        "Breaks": "yuos-app-store-desktop",
+        "Depends": "appstream, flatpak, gir1.2-flatpak-1.0, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), packagekit, python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - store (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-store",
+        "Priority": "optional",
+        "Provides": "yuos-app-store-desktop",
+        "Replaces": "yuos-app-store-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "pkg, yuos-store",
+        "X-YuOS-Product": "store",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-store/yuos-app-store_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-store",
+      "sha256": "23676a5cc982f790ecf729f471fe227824051bc80b3872a85e482138462869bc",
+      "sha512": "8ddb6217d9742cb9af7b1ca42db66e858dcf54d9eab8d5875bdf2aecb93ce14593c5709d66c7b9c932eeddd07ddad8c9f1b164c476094ac6ab9aeada91bd39f3",
+      "size": 11346064,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-store-desktop",
+        "Depends": "appstream, flatpak, gir1.2-flatpak-1.0, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), packagekit, python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - store (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-store",
+        "Priority": "optional",
+        "Provides": "yuos-app-store-desktop",
+        "Replaces": "yuos-app-store-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "pkg, yuos-store",
+        "X-YuOS-Product": "store",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-store/yuos-app-store_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-store",
+      "sha256": "f4980ff2250a9b5ba774cce49a34db1bcb1c44d8f44f4b6c298e79f31c964c8f",
+      "sha512": "73512ecd763a7b60024decedbde449a0aa91037cdd2b2c76afd1f8866ddb2522d15d795c9a2dece2a877c1fc472fa30cbf83ed9a48b4683f496c4d0915059190",
+      "size": 10095388,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
         "Depends": "appstream, flatpak, gir1.2-flatpak-1.0, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), packagekit, python3 (>= 3.11), yuos-app-runtime-v1 (>= 0.1.0), yuos-app-store (= 0.1.0.dev2026112801), yuos-app-support-v1, yuos-software-store-v1 (= 1)",
         "Description": "Yu OS Applications - store (desktop)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
         "Homepage": "https://github.com/xiaoyu-work/yuos-app",
@@ -4751,6 +5159,31 @@
       "architecture": "all",
       "control": {
         "Architecture": "all",
+        "Depends": "python3 (>= 3.11), python3-idna (<< 4), python3-idna (>= 3.3), yuos-core",
+        "Description": "Yu OS Applications - support (support)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-support",
+        "Priority": "optional",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-Product": "support",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "support",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "support"
+      },
+      "filename": "pool/main/yuos-app-support/yuos-app-support_0.1.0.dev2026120201_all.deb",
+      "package": "yuos-app-support",
+      "sha256": "f25a367724c57eb01a7084cb43d910140b0089071253abd8fcf0e0f4457861f4",
+      "sha512": "0df76cbff1b5efe54474556da9dffa0fb5eb3275d2355ddd04b2d8ba25200e77261ae5f7d918f2b95f7eaf4a62649f06428431daebafee7be278b40f40532cc8",
+      "size": 47432,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "all",
+      "control": {
+        "Architecture": "all",
         "Depends": "bash, python3 (>= 3.11), yuos-app-runtime-v1 (>= 0.1.0), yuos-app-support-v1",
         "Description": "Yu OS Applications - terminal (agent)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
         "Homepage": "https://github.com/xiaoyu-work/yuos-app",
@@ -4882,6 +5315,64 @@
       "sha512": "1f8dde1d3854aec025d214b36596bb17206b4e12efc083116e4299a026d4e254224cc7368fd092655292821ed7f97aafdf00557f40ac850f0a5f775b52c11132",
       "size": 9514280,
       "version": "0.1.0.dev2026120106"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
+        "Breaks": "yuos-app-terminal-desktop",
+        "Depends": "bash, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - terminal (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-terminal",
+        "Priority": "optional",
+        "Provides": "yuos-app-terminal-desktop",
+        "Replaces": "yuos-app-terminal-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "exec, yuos-term",
+        "X-YuOS-Product": "terminal",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120201_amd64.deb",
+      "package": "yuos-app-terminal",
+      "sha256": "df792d7243c41fc957d0b7465beb7d35b790fffc35270dfe78d184d1b61c1568",
+      "sha512": "c8ffdd216c930632a2d3eb12df46e9d5753acec9275a3ceb36ee5f7055f562933c44ceab2bac9b54dec41a3df30105a1aa8969a6949ef9d2e33266d854a2b734",
+      "size": 10775228,
+      "version": "0.1.0.dev2026120201"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Breaks": "yuos-app-terminal-desktop",
+        "Depends": "bash, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-app-support, yuos-core",
+        "Description": "Yu OS Applications - terminal (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-terminal",
+        "Priority": "optional",
+        "Provides": "yuos-app-terminal-desktop",
+        "Replaces": "yuos-app-terminal-desktop",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120201",
+        "X-YuOS-App-Ids": "exec, yuos-term",
+        "X-YuOS-Product": "terminal",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "825b525e470e6763166bf59481642c8ac5b91a87",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120201_arm64.deb",
+      "package": "yuos-app-terminal",
+      "sha256": "f890e798674203e54601a7d361000cd8f2e7c30db8180f21483f80e4e534c2c6",
+      "sha512": "774a3fecd4c6fff526f6c18cfa948d18a109d05e0638848d0116e5dac28d272472be23adce48313f9855170c408b20640f3f6fb2f590db96917425cfd7007124",
+      "size": 9540840,
+      "version": "0.1.0.dev2026120201"
     },
     {
       "architecture": "amd64",
