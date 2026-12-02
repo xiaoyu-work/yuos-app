@@ -1107,20 +1107,6 @@ impl Application for App {
                 self.load_failed = true;
             }
             Message::FileOpen => {
-                if yuos_sdk::gui::is_gui_launch()
-                    && std::path::Path::new("/run/yuos-broker.sock").exists()
-                {
-                    return Task::perform(async move {
-                        match access::choose(fl!("open-media")).await {
-                            Ok(Some(url)) => action::app(Message::FileLoad(url)),
-                            Ok(None) => action::none(),
-                            Err(error) => {
-                                log::error!("OS file picker: {error}");
-                                action::none()
-                            }
-                        }
-                    }, |message|message);
-                }
                 //TODO: embed yuos-files dialog (after libcosmic rebase works)
                 #[cfg(feature = "xdg-portal")]
                 return Task::perform(

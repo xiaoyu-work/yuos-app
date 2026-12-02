@@ -114,11 +114,8 @@ pub async fn ask_context(
     selected: Option<PathBuf>,
     instruction: String,
 ) -> Result<String, String> {
-    if let Some(ref sel) = selected
-        && sel.is_file()
-        && let Ok(text) = transform(sel.clone(), "explain", Some(instruction.clone()), None).await
-    {
-        return Ok(text);
+    if let Some(sel) = selected.filter(|p| p.is_file()) {
+        return transform(sel, "explain", Some(instruction), None).await;
     }
 
     tokio::task::spawn_blocking(move || {
