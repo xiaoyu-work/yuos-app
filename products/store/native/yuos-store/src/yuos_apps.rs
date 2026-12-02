@@ -79,6 +79,32 @@ impl App {
                             }))
                             .into();
                     }
+                    if !updates && query.is_empty() {
+                        column = column.push(
+                            widget::container(
+                                widget::row::with_children(vec![
+                                    widget::text::body(fl!("yuos-apps"))
+                                        .size(42)
+                                        .font(cosmic::font::semibold())
+                                        .width(Length::Fill)
+                                        .into(),
+                                    widget::icon::from_name("com.yuos.Store").size(140).into(),
+                                ])
+                                .spacing(24)
+                                .align_y(cosmic::iced::Alignment::Center),
+                            )
+                            .width(Length::Fill)
+                            .padding(36)
+                            .height(Length::Fixed(250.0))
+                            .class(crate::glass::banner_class()),
+                        );
+                        column = column.push(widget::space::vertical().height(24));
+                    }
+                    let width = self.size.get().map_or(900, |size| size.width as usize)
+                        .saturating_sub(80);
+                    let metrics = crate::search::GridMetrics::new(width, 350, 28);
+                    let mut grid = widget::grid().column_spacing(metrics.column_spacing);
+                    let mut col = 0;
                     for app in rows {
                         if updates && !shown.insert(&app.package) {
                             continue;
@@ -112,9 +138,20 @@ impl App {
                             self.package_request_status(BackendName::Packagekit, &app_id, &info);
                         let busy = matches!(request_status, Some((_, true)));
                         let mut row = widget::row::with_capacity(3)
-                            .spacing(12)
-                            .padding([10, 0])
+                            .spacing(14)
+                            .padding([18, 0])
                             .align_y(cosmic::iced::Alignment::Center);
+                        row = row.push(
+                            widget::container(
+                                widget::text::body(
+                                    app.name.chars().next().unwrap_or(' ').to_uppercase().to_string(),
+                                )
+                                .size(28),
+                            )
+                            .center_x(56)
+                            .center_y(56)
+                            .class(cosmic::theme::Container::custom(crate::glass::ask_tile)),
+                        );
                         row = row.push(
                             widget::column::with_capacity(3)
                                 .spacing(2)
@@ -154,8 +191,20 @@ impl App {
                                 )),
                             ));
                         }
-                        column = column.push(row).push(crate::glass::hairline());
+                        if col >= metrics.cols {
+                            grid = grid.insert_row();
+                            col = 0;
+                        }
+                        grid = grid.push(
+                            widget::column::with_children(vec![
+                                row.into(),
+                                crate::glass::hairline(),
+                            ])
+                            .width(Length::Fixed(metrics.item_width as f32)),
+                        );
+                        col += 1;
                     }
+                    column = column.push(grid);
                 }
                 Err(error) => {
                     column = column.push(widget::text::body(fl!(

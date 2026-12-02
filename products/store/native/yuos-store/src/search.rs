@@ -227,7 +227,7 @@ pub fn apply_icons_to_results(
 
 impl SearchResult {
     pub fn grid_metrics(_spacing: &cosmic_theme::Spacing, width: usize) -> GridMetrics {
-        GridMetrics::new(width, 260, 28)
+        GridMetrics::new(width, 350, 28)
     }
 
     pub fn grid_view<'a, F, A>(
@@ -273,7 +273,7 @@ impl SearchResult {
             &self.info.name,
             &self.info.summary,
             self.icon_opt.as_ref(),
-            42,
+            56,
             action.into_iter().collect(),
             width,
         )

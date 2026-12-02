@@ -27,8 +27,7 @@ use crate::{
     Message, SelectedSource, SourceKind,
 };
 
-/// Flat Finder-style app row: icon, name, secondary summary, trailing
-/// actions and a bottom hairline.
+/// Store row with icon, summary and trailing actions.
 pub fn app_row<'a>(
     name: &'a str,
     summary: &'a str,
@@ -65,7 +64,7 @@ pub fn app_row<'a>(
         .align_y(Alignment::Center);
     widget::column::with_children(vec![
         widget::container(row)
-            .height(Length::Fixed(61.0))
+            .height(Length::Fixed(92.0))
             .align_y(Alignment::Center)
             .width(Length::Fill)
             .into(),
@@ -85,7 +84,7 @@ pub fn package_card_view<'a>(
 ) -> Element<'a, Message> {
     let mut actions = top_controls.unwrap_or_default();
     actions.extend(controls);
-    app_row(&info.name, &info.summary, icon_opt, 42, actions, width)
+    app_row(&info.name, &info.summary, icon_opt, 56, actions, width)
 }
 
 
@@ -96,7 +95,7 @@ pub fn section_heading<'a>(
 ) -> Element<'a, Message> {
     widget::column::with_children(vec![
         widget::row::with_capacity(2 + trailing.len())
-            .push(widget::text::body(title).size(15).font(cosmic::font::semibold()))
+            .push(widget::text::body(title).size(22).font(cosmic::font::semibold()))
             .push(widget::space::horizontal().width(Length::Fill))
             .extend(trailing)
             .spacing(10)
@@ -140,7 +139,7 @@ pub fn back_button<'a>(label: String, on_press: Message) -> Element<'a, Message>
 
 impl Package {
     pub fn grid_metrics(_spacing: &cosmic_theme::Spacing, width: usize) -> GridMetrics {
-        GridMetrics::new(width, 260, 28)
+        GridMetrics::new(width, 350, 28)
     }
 
     pub fn card_view<'a>(
@@ -512,7 +511,7 @@ impl App {
     pub fn view_responsive(&self, size: Size) -> Element<'_, Message> {
         self.size.set(Some(size));
         let spacing = theme::active().cosmic().spacing;
-        let grid_width = (size.width - 56.0).floor().max(0.0) as usize;
+        let grid_width = (size.width - 80.0).floor().max(0.0) as usize;
         if let Some(selected) = &self.selected_opt {
             return page(self.detail_view(selected, grid_width));
         }
@@ -686,27 +685,25 @@ impl App {
         spacing: cosmic_theme::Spacing,
         grid_width: usize,
     ) -> Vec<Element<'_, Message>> {
-        let mut children = Vec::new();
-        let mut banners = Vec::with_capacity(2);
-        for (explore_page, purple) in [
-            (ExplorePage::EditorsChoice, false),
-            (ExplorePage::MadeForYuOs, true),
-        ] {
-            if let Some(result) = self
-                .explore_results
-                .get(&explore_page)
-                .and_then(|results| results.first())
-            {
-                banners.push(self.featured_banner(explore_page, result, purple));
-            }
-        }
-        if !banners.is_empty() {
-            let banners: Element<_> = if grid_width >= 640 {
-                widget::row::with_children(banners).spacing(20).into()
-            } else {
-                widget::column::with_children(banners).spacing(14).into()
-            };
-            children.push(widget::container(banners).padding([12, 0, 0, 0]).into());
+        let mut children = vec![
+            widget::text::body(NavPage::Explore.title())
+                .size(34)
+                .font(cosmic::font::semibold())
+                .apply(widget::container)
+                .padding([16, 0, 8, 0])
+                .into(),
+        ];
+        let explore_page = ExplorePage::EditorsChoice;
+        if let Some(result) = self
+            .explore_results
+            .get(&explore_page)
+            .and_then(|results| results.first())
+        {
+            children.push(
+                widget::container(self.featured_banner(explore_page, result))
+                    .padding([12, 0, 0, 0])
+                    .into(),
+            );
         }
 
         for explore_page in ExplorePage::all() {
@@ -743,29 +740,26 @@ impl App {
         &'a self,
         explore_page: ExplorePage,
         result: &'a SearchResult,
-        purple: bool,
     ) -> Element<'a, Message> {
+        let compact = self.size.get().is_some_and(|size| size.width < 640.0);
+        let icon_size = if compact { 72 } else { 140 };
         let icon: Element<_> = match &result.icon_opt {
-            Some(icon) => widget::icon::icon(icon.clone()).size(72).into(),
-            None => widget::space::horizontal().width(Length::Fixed(72.0)).into(),
+            Some(icon) => widget::icon::icon(icon.clone()).size(icon_size).into(),
+            None => widget::icon::from_name("package-x-generic").size(icon_size).into(),
         };
         let eyebrow = widget::text::body(explore_page.title().to_uppercase())
-            .size(11)
+            .size(12)
             .font(cosmic::font::semibold())
-            .class(if purple {
-                crate::glass::purple_text()
-            } else {
-                crate::glass::accent_text()
-            });
+            .class(crate::glass::accent_text());
         let mut info = widget::column::with_capacity(5)
             .push(eyebrow)
             .push(
                 widget::text::body(&result.info.name)
-                    .size(15)
+                    .size(if compact { 28 } else { 42 })
                     .font(cosmic::font::semibold()),
             )
             .push(widget::text::body(&result.info.summary).class(crate::glass::secondary_text()))
-            .spacing(5)
+            .spacing(10)
             .width(Length::Fill);
         if let Some(action) = self.result_action(result) {
             info = info
@@ -774,15 +768,15 @@ impl App {
         }
         widget::mouse_area(
             widget::container(
-                widget::row::with_children(vec![icon, info.into()])
-                    .spacing(18)
+                widget::row::with_children(vec![info.into(), icon])
+                    .spacing(28)
                     .align_y(Alignment::Center),
             )
-            .padding([22, 24])
-            .height(Length::Fixed(164.0))
+            .padding([28, 28])
+            .height(Length::Fixed(286.0))
             .align_y(Alignment::Center)
             .width(Length::Fill)
-            .class(crate::glass::banner_class(purple)),
+            .class(crate::glass::banner_class()),
         )
         .on_press(Message::SelectExploreResult(explore_page, 0))
         .into()
@@ -801,8 +795,8 @@ impl App {
         );
 
         let icon: Element<_> = match &selected.icon_opt {
-            Some(icon) => widget::icon::icon(icon.clone()).size(72).into(),
-            None => widget::space::horizontal().width(Length::Fixed(72.0)).into(),
+            Some(icon) => widget::icon::icon(icon.clone()).size(120).into(),
+            None => widget::icon::from_name("package-x-generic").size(120).into(),
         };
         let developer = if selected.info.developer_name.is_empty() {
             fl!("app-developers", app = selected.info.name.as_str())
@@ -815,12 +809,11 @@ impl App {
         });
         let buttons =
             self.selected_buttons(selected.backend_name, &selected.id, &selected.info, false);
-        children.push(
-            widget::row::with_children(vec![
+        let mut header = widget::row::with_children(vec![
                 icon,
                 widget::column::with_children(vec![
                     widget::text::body(&selected.info.name)
-                        .size(15)
+                        .size(34)
                         .font(cosmic::font::semibold())
                         .into(),
                     widget::text::body(&selected.info.summary)
@@ -832,19 +825,25 @@ impl App {
                         .on_press_maybe(homepage.map(Message::LaunchUrl))
                         .into(),
                 ])
-                .spacing(3)
+                .spacing(8)
                 .width(Length::Fill)
                 .into(),
-                widget::row::with_children(buttons)
-                    .spacing(8)
-                    .align_y(Alignment::Center)
-                    .into(),
             ])
-            .spacing(18)
-            .align_y(Alignment::Center)
-            .padding([18, 0, 16, 0])
-            .into(),
-        );
+            .spacing(24)
+            .align_y(Alignment::Center);
+        let actions = widget::row::with_children(buttons)
+            .spacing(8)
+            .align_y(Alignment::Center);
+        let header: Element<_> = if grid_width >= 640 {
+            header = header.push(actions);
+            header.padding([24, 0, 32, 0]).into()
+        } else {
+            widget::column::with_children(vec![header.into(), actions.into()])
+                .spacing(18)
+                .padding([24, 0, 32, 0])
+                .into()
+        };
+        children.push(header);
 
         // Info strip
         let selected_source = selected.sources.iter().position(|source| {
@@ -921,7 +920,7 @@ impl App {
                     )
                     .into()
             };
-            let image_height = Length::Fixed(280.0);
+            let image_height = Length::Fixed(340.0);
             let image: Element<_> = match selected.screenshot_images.get(&selected.screenshot_shown)
             {
                 Some(image) => widget::container(widget::image(image.clone()))
@@ -1259,7 +1258,7 @@ impl App {
 
 fn page<'a>(children: Vec<Element<'a, Message>>) -> Element<'a, Message> {
     widget::column::with_children(children)
-        .padding([4, 28, 28, 28])
+        .padding([12, 40, 40, 40])
         .width(Length::Fill)
         .into()
 }

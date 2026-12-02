@@ -175,6 +175,15 @@ installed-data migration, full-image integration and remaining interactive,
 resource and hardware acceptance remain separate gates. It does not approve
 publication, an SDK freeze or adoption of a new App pin.
 
+The native and product-owned Web Store share neutral light/dark surfaces,
+blue capsule actions, a persistent navigation sidebar, editorial panels and
+icon-led app rows. Native AppStream details retain the real screenshot carousel
+and source/version/license strip. The Web package reader has no screenshot or
+rating data, so it does not invent either; its View action opens metadata, not an
+installation request. Package review, permission and retained transaction state
+remain unchanged. Web capability availability still comes from the authenticated
+entry's tools, not the layout or native Store's authority.
+
 The native payload binds GUI and MCP to the real `bin/yuos-store`, preserving
 resources and licenses. Its compatibility command enters the existing common
 Host rather than invoking the relocated ELF directly. The App-owned

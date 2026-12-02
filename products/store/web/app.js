@@ -42,6 +42,9 @@ YuOsApp.ready.then((app) => {
   function clearSelection() {
     generation++;
     selected = null;
+    $("#catalog").hidden = false;
+    $("#detail").hidden = true;
+    $("#back").hidden = true;
     $("#package-name").textContent = "Select a package";
     $("#summary").textContent = "";
     $("#description").textContent = "";
@@ -56,11 +59,19 @@ YuOsApp.ready.then((app) => {
     $("#count").textContent = `${visible.length} / ${entries.length} loaded`;
     const version = generation;
     ui.replace($("#packages"), visible.map((entry) => {
-      const button = ui.node("button", `${entry.name}${entry.summary ? `\n${entry.summary}` : ""}`, {
-        type: "button", class: "prose", "data-package": entry.name,
+      const row = ui.node("div", null, { class: "app-row" });
+      const button = ui.node("button", null, {
+        type: "button", class: "app-link", "data-package": entry.name,
       });
+      const icon = ui.node("span", entry.name.charAt(0).toUpperCase(), { class: "app-icon", "aria-hidden": "true" });
+      const meta = ui.node("span", null, { class: "app-meta" });
+      meta.append(ui.node("strong", entry.name), ui.node("small", entry.summary || entry.version || ""));
+      button.append(icon, meta);
       button.onclick = () => { if (!busy && version === generation) select(entry.name); };
-      return button;
+      const details = ui.node("button", "View", { type: "button", class: "details-button", "aria-label": `View ${entry.name}` });
+      details.onclick = button.onclick;
+      row.append(button, details);
+      return row;
     }));
     if (!visible.length) ui.replace($("#packages"), [ui.node("p",
       entries.length ? "No loaded results match this filter." : "No packages returned. Search the catalog or load inventory.", { class: "empty" })]);
@@ -70,6 +81,14 @@ YuOsApp.ready.then((app) => {
     clearSelection();
     entries = [];
     inventory = loadInventory;
+    $("#hero").hidden = inventory;
+    $("#page-title").textContent = inventory ? "Installed" : "Discover";
+    for (const id of ["discover", "installed"]) {
+      const active = (id === "installed") === inventory;
+      $(`#${id}`).classList.toggle("active", active);
+      if (active) $(`#${id}`).setAttribute("aria-current", "page");
+      else $(`#${id}`).removeAttribute("aria-current");
+    }
     $("#filter").value = "";
     $("#list-title").textContent = inventory ? "Installed / package inventory" : "Catalog matches";
     $("#inventory-help").textContent = inventory ?
@@ -92,6 +111,11 @@ YuOsApp.ready.then((app) => {
   function select(name) {
     if (busy) return;
     selected = { name };
+    $("#catalog").hidden = true;
+    $("#detail").hidden = false;
+    $("#back").hidden = false;
+    $("#detail-icon").textContent = name.charAt(0).toUpperCase();
+    window.scrollTo(0, 0);
     const installed = inventory ? entries.find((entry) => entry.name === name) : null;
     $("#package-state").textContent = installed ?
       `Installed in loaded inventory | Installed version: ${installed.version || "Not reported"}` :
@@ -134,6 +158,7 @@ YuOsApp.ready.then((app) => {
     ["upgrade-all", "Upgrade the entire system", "Requests upgrades across the whole system, including packages not selected on this page."],
   ];
   function renderTransaction(value, command, name) {
+    $("#activity").hidden = false;
     const items = [ui.node("h3", `${transactions.find((item) => item[0] === command)[1]} - ${name || "system-wide"}`, { class: "prose" })];
     if (value.status === "accepted" || value.accepted === true || value.preflight === "retained") {
       items.push(ui.node("p", "Pending OS transaction. Accepted is not installed, upgraded or removed.", { class: "notice" }));
@@ -216,6 +241,7 @@ YuOsApp.ready.then((app) => {
       $("#packages").replaceChildren(ui.node("p", "Refresh catalog or inventory before selecting another transaction target.", { class: "empty" }));
       $("#count").textContent = "";
       $("#result").replaceChildren(ui.node("p", "Transaction requested once. Until confirmed, its outcome is unknown.", { class: "notice" }));
+      $("#activity").hidden = false;
       $("#outcome").textContent = "System transaction pending. A timeout does not mean that no changes occurred.";
       void perform(() => call(command, args), (value) => renderTransaction(value, command, systemWide ? "" : name), () => {
         $("#result").replaceChildren(ui.node("p", "Transaction failed or has an unknown outcome. See the error above and inspect authoritative state before requesting it again.", { class: "danger" }));
@@ -231,6 +257,31 @@ YuOsApp.ready.then((app) => {
 
   $("#search").onsubmit = (event) => { event.preventDefault(); if ($("#search").reportValidity()) browse(false); };
   $("#installed").onclick = () => browse(true);
+  $("#discover").onclick = () => {
+    if (busy) return;
+    clearSelection();
+    if (inventory) {
+      inventory = false;
+      entries = [];
+      $("#filter").value = "";
+      $("#list-title").textContent = "Explore apps";
+      $("#inventory-help").textContent = "";
+      $("#outcome").textContent = "";
+    }
+    renderEntries();
+    $("#hero").hidden = false;
+    $("#page-title").textContent = "Discover";
+    $("#discover").classList.add("active");
+    $("#discover").setAttribute("aria-current", "page");
+    $("#installed").classList.remove("active");
+    $("#installed").removeAttribute("aria-current");
+  };
+  $("#back").onclick = () => {
+    if (busy) return;
+    clearSelection();
+    renderEntries();
+  };
+  $("#hero-search").onclick = () => $("#query").focus();
   $("#filter").oninput = () => { if (!busy) renderEntries(); };
   $("#availability").hidden = !has("has");
   $("#availability").onclick = () => {
@@ -254,6 +305,7 @@ YuOsApp.ready.then((app) => {
     const name = selected.name;
     ui.command(app, "open", { name }, (value) => {
       checked(value);
+      $("#activity").hidden = false;
       ui.replace($("#result"), [ui.node("p", value.opened === true ? `Native Store activation reported for ${name}. No installation requested.` :
         "Native activation was not confirmed.")]);
     }, { title: "Open the selected package in the native Store", submitLabel: "Open native Store",

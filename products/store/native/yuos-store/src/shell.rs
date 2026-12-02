@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Finder-style window chrome: sidebar, toolbar and the "⋯" menu.
+//! Store window chrome: navigation, toolbar and the "⋯" menu.
 
 use cosmic::{
     Apply, Element,
@@ -41,7 +41,7 @@ impl App {
             }
             widget::button::custom(row)
                 .width(Length::Fill)
-                .padding([5, 8])
+                .padding([9, 10])
                 .class(glass::sidebar_item(on))
                 .on_press(Message::NavSelect(page))
                 .into()
@@ -64,6 +64,18 @@ impl App {
             search = search.on_clear(Message::SearchClear);
         }
         let mut column = widget::column::with_capacity(20)
+            .push(
+                widget::row::with_children(vec![
+                    widget::icon::from_name("com.yuos.Store").size(30).into(),
+                    widget::text::body(fl!("app-name"))
+                        .size(18)
+                        .font(cosmic::font::semibold())
+                        .into(),
+                ])
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .padding([8, 4, 24, 4]),
+            )
             .push(search.apply(widget::container).padding([0, 0, 8, 0]))
             .push(item(NavPage::YuOsApps))
             .push(item(NavPage::Explore))
@@ -85,10 +97,10 @@ impl App {
             .push(label(fl!("library")))
             .push(item(NavPage::Installed))
             .push(item(NavPage::Updates))
-            .spacing(1);
+            .spacing(3);
 
         let mut sidebar = widget::column::with_capacity(2).push(
-            widget::scrollable(column.padding([12, 10, 12, 10])).height(Length::Fill),
+            widget::scrollable(column.padding([12, 16, 20, 16])).height(Length::Fill),
         );
         if let Some(summary) = self.operations_summary() {
             sidebar = sidebar
@@ -96,7 +108,7 @@ impl App {
                 .push(widget::container(summary).padding([10, 14, 12, 14]));
         }
         widget::container(sidebar)
-            .width(Length::Fixed(232.0))
+            .width(Length::Fixed(224.0))
             .height(Length::Fill)
             .class(theme::Container::custom(glass::sidebar))
             .into()

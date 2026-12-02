@@ -1,26 +1,37 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Yu OS Store</title><link rel="stylesheet" href="shared/ui.css"></head><body>
-<header><div><h1>Yu OS Store</h1><p data-app-label>Package catalog, inventory and separately authorized transactions</p></div></header>
-<main class="stack"><p id="scope" class="muted small"></p>
-<form id="search" class="card"><label>Search the local apt catalog<input id="query" placeholder="Package name or apt search expression" required></label>
-<div class="toolbar"><button type="submit" class="primary">Search catalog</button><button id="installed" type="button">Installed / package inventory</button>
-<label>Result limit<input id="limit" type="number" value="25" min="1" max="100" step="1" required></label></div>
-<p class="muted small">Search uses the system's existing apt index; it does not refresh indexes, download software or use a different App.</p></form>
-<p id="notice" class="notice" role="status" aria-live="polite"></p><p id="outcome" class="notice" aria-live="polite"></p>
-<div class="split"><section class="card stack"><div class="row"><h2 id="list-title">Catalog</h2><span id="count" class="pill"></span></div>
-<label>Filter loaded results<input id="filter" placeholder="Filter by package name or summary"></label>
-<p id="inventory-help" class="muted small"></p><div id="packages" class="list"></div></section>
-<section class="card stack"><h2 id="package-name" class="prose">Select a package</h2><p id="summary" class="prose"></p>
-<p id="package-state" class="notice" aria-live="polite">Installation state not checked.</p>
-<p id="description" class="prose"></p><dl id="metadata" class="detail-grid"></dl>
-<div class="toolbar"><button id="availability" type="button" hidden>Check availability</button>
-<button id="desktop" type="button" hidden>Open in native Store</button></div><p id="availability-state" class="prose"></p>
-<h3>Package transactions</h3><p id="transaction-help" class="muted small"></p><div id="actions" class="toolbar"></div></section></div>
-<section class="card stack"><h2>Latest transaction or activation</h2><div id="result" class="stack"><p class="empty">No transaction requested.</p></div>
-<p class="muted small">Partial failure, pending and unknown results are not success. Do not retry an uncertain system mutation; inspect authoritative package state first.</p></section>
-<details id="system-actions" class="card" hidden><summary>System-wide package maintenance</summary>
-<p class="small muted">These operations affect package indexes or the entire system, not just the selected package. Each requires explicit review and its own authority.</p>
-<div id="maintenance" class="toolbar"></div></details>
-<details class="card"><summary>Latest backend response</summary><div id="raw"></div></details>
-</main><script src="shared/client.js"></script><script src="shared/ui.js"></script><script src="app.js"></script></body></html>
+<title>Yu OS Store</title><link rel="stylesheet" href="store.css"></head><body>
+<aside class="sidebar">
+<div class="brand"><span class="store-mark" aria-hidden="true">A</span><strong>App Store</strong></div>
+<form id="search"><label class="search-label"><span class="sr-only">Search package catalog</span><input id="query" type="search" placeholder="Search" required></label>
+<button type="submit" class="sr-only">Search catalog</button></form>
+<nav aria-label="Store"><button id="discover" class="nav-item active" type="button" aria-current="page"><span aria-hidden="true">✦</span>Discover</button>
+<button id="installed" class="nav-item" type="button"><span aria-hidden="true">▦</span>Installed</button></nav>
+<div class="sidebar-bottom"><span class="account-icon" aria-hidden="true">Y</span><span><strong>Yu OS</strong><small data-app-label>App Store</small></span></div>
+</aside>
+<main>
+<header class="topbar"><span id="page-title">Discover</span><button id="back" type="button" hidden>‹ Back</button></header>
+<div class="page">
+<p id="notice" class="notice" role="status" aria-live="polite"></p>
+<section id="catalog">
+<div id="hero" class="hero"><div><h1>Find your<br>next app.</h1><p>Make room for something great.</p><button id="hero-search" type="button" class="primary">Search apps</button></div><div class="hero-art" aria-hidden="true"><span>A</span><i>✦</i><b>↗</b></div></div>
+<div class="section-heading"><h2 id="list-title">Explore apps</h2><span id="count"></span></div>
+<div class="catalog-tools"><label><span class="sr-only">Filter loaded results</span><input id="filter" type="search" placeholder="Filter results"></label>
+<label class="limit-label">Limit<input id="limit" type="number" value="25" min="1" max="100" step="1" required form="search"></label></div>
+<p id="inventory-help" class="muted small"></p><div id="packages" class="app-grid"></div>
+</section>
+<section id="detail" hidden>
+<div class="detail-header"><span id="detail-icon" class="app-icon large" aria-hidden="true"></span><div class="detail-title"><h1 id="package-name">Select a package</h1><p id="summary"></p>
+<div class="toolbar"><button id="availability" type="button" hidden>Check availability</button><button id="desktop" type="button" class="primary" hidden>Open in native Store</button></div></div></div>
+<p id="package-state" class="notice" aria-live="polite">Installation state not checked.</p><p id="availability-state" class="prose"></p>
+<dl id="metadata" class="metadata"></dl>
+<h2>About</h2><p id="description" class="description"></p>
+<details id="package-actions"><summary>Package transactions</summary><p id="transaction-help" class="muted small"></p><div id="actions" class="toolbar"></div></details>
+</section>
+<p id="outcome" class="notice" aria-live="polite"></p>
+<section id="activity" class="activity" hidden><h2>Activity</h2><div id="result" class="stack"></div>
+<p class="muted small">Pending and unknown results are not success. Inspect authoritative package state before retrying an uncertain transaction.</p></section>
+<details id="system-actions" hidden><summary>System-wide package maintenance</summary>
+<p class="small muted">These operations affect package indexes or the entire system. Each requires explicit review and its own authority.</p><div id="maintenance" class="toolbar"></div></details>
+<details class="technical"><summary>Store information</summary><p id="scope" class="muted small"></p><details><summary>Latest backend response</summary><div id="raw"></div></details></details>
+</div></main><script src="shared/client.js"></script><script src="shared/ui.js"></script><script src="app.js"></script></body></html>

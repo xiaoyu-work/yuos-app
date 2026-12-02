@@ -1,8 +1,7 @@
 // Copyright 2023 System76 <info@system76.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Finder-style surfaces for the Store: a light translucent sidebar, plain
-//! content background, hairline separators, blue selection and pill actions.
+//! Store surfaces: neutral chrome, editorial panels and blue pill actions.
 
 use cosmic::iced::{Background, Border, Color, Gradient, Radians, gradient::Linear};
 use cosmic::widget::{button, container};
@@ -17,7 +16,7 @@ fn dark(theme: &Theme) -> bool {
 
 fn fg(theme: &Theme) -> Color {
     if dark(theme) {
-        Color::from_rgb8(0xee, 0xf2, 0xf7)
+        Color::from_rgb8(0xf5, 0xf5, 0xf7)
     } else {
         Color::from_rgb8(0x1d, 0x1d, 0x1f)
     }
@@ -25,7 +24,7 @@ fn fg(theme: &Theme) -> Color {
 
 pub fn secondary(theme: &Theme) -> Color {
     if dark(theme) {
-        Color::from_rgb8(0x9a, 0xa5, 0xb5)
+        Color::from_rgb8(0xa1, 0xa1, 0xa6)
     } else {
         Color::from_rgb8(0x6e, 0x6e, 0x73)
     }
@@ -68,7 +67,7 @@ fn surface(bg: Color, fg: Color) -> container::Style {
 pub fn content(theme: &Theme) -> container::Style {
     surface(
         if dark(theme) {
-            Color::from_rgb8(0x12, 0x16, 0x1f)
+            Color::from_rgb8(0x1c, 0x1c, 0x1e)
         } else {
             Color::WHITE
         },
@@ -79,9 +78,9 @@ pub fn content(theme: &Theme) -> container::Style {
 pub fn sidebar(theme: &Theme) -> container::Style {
     surface(
         if dark(theme) {
-            Color::from_rgb8(0x18, 0x1d, 0x26)
+            Color::from_rgb8(0x25, 0x25, 0x27)
         } else {
-            Color::from_rgb8(0xe4, 0xed, 0xf6)
+            Color::from_rgb8(0xf3, 0xf3, 0xf5)
         },
         fg(theme),
     )
@@ -133,33 +132,25 @@ pub fn accent_text() -> theme::Text {
     })
 }
 
-pub fn purple_text() -> theme::Text {
-    theme::Text::Custom(|_| cosmic::iced::widget::text::Style {
-        color: Some(Color::from_rgb8(0x7d, 0x5b, 0xdc)),
-    })
-}
-
-pub fn banner_class(purple: bool) -> theme::Container<'static> {
+pub fn banner_class() -> theme::Container<'static> {
     theme::Container::custom(move |theme| {
-        let tint = match (dark(theme), purple) {
-            (false, false) => Color::from_rgb8(0xee, 0xf5, 0xff),
-            (false, true) => Color::from_rgb8(0xf3, 0xf0, 0xff),
-            (true, false) => Color::from_rgb8(0x1a, 0x26, 0x3a),
-            (true, true) => Color::from_rgb8(0x24, 0x1f, 0x3a),
+        let tint = if dark(theme) {
+            Color::from_rgb8(0x27, 0x2c, 0x39)
+        } else {
+            Color::from_rgb8(0xee, 0xf2, 0xfa)
         };
         let end = if dark(theme) {
-            Color::from_rgb8(0x12, 0x16, 0x1f)
+            Color::from_rgb8(0x25, 0x36, 0x53)
         } else {
-            Color::WHITE
+            Color::from_rgb8(0xdc, 0xe7, 0xfa)
         };
         let mut style = surface(tint, fg(theme));
         style.background = Some(Background::Gradient(Gradient::Linear(
             Linear::new(Radians(2.1)).add_stop(0.0, tint).add_stop(1.0, end),
         )));
         style.border = Border {
-            color: hair(theme),
-            width: 1.0,
-            radius: 12.0.into(),
+            radius: 16.0.into(),
+            ..Default::default()
         };
         style
     })
@@ -169,7 +160,7 @@ pub fn screenshot_class() -> theme::Container<'static> {
     theme::Container::custom(|theme| {
         let mut style = surface(
             if dark(theme) {
-                Color::from_rgb8(0x1a, 0x1f, 0x29)
+                Color::from_rgb8(0x2c, 0x2c, 0x2e)
             } else {
                 Color::from_rgb8(0xfb, 0xfb, 0xfd)
             },
@@ -230,9 +221,13 @@ fn sidebar_item_style(theme: &Theme, active: bool, hovered: bool) -> button::Sty
     let mut style = button::Style::new();
     style.border_radius = 6.0.into();
     if active {
-        style.background = Some(Background::Color(ACCENT));
-        style.text_color = Some(Color::WHITE);
-        style.icon_color = Some(Color::WHITE);
+        style.background = Some(Background::Color(if dark(theme) {
+            Color::from_rgb8(0x3a, 0x3a, 0x3d)
+        } else {
+            Color::from_rgb8(0xe4, 0xe4, 0xe9)
+        }));
+        style.text_color = Some(fg(theme));
+        style.icon_color = Some(ACCENT);
     } else {
         if hovered {
             style.background = Some(Background::Color(wash(theme, 0.045)));
@@ -332,7 +327,7 @@ pub fn pill(kind: Pill) -> theme::Button {
 
 fn pill_style(theme: &Theme, kind: Pill, hovered: bool) -> button::Style {
     let mut style = button::Style::new();
-    style.border_radius = 12.0.into();
+    style.border_radius = 18.0.into();
     let lift = if hovered { 0.05 } else { 0.0 };
     let (bg, color) = match kind {
         Pill::Accent => (Color { a: 0.10 + lift, ..ACCENT }, ACCENT),
@@ -360,7 +355,7 @@ pub fn pill_button<'a, M: Clone + 'a>(
 ) -> cosmic::Element<'a, M> {
     let text = cosmic::widget::text::body(label.into()).font(cosmic::font::semibold());
     cosmic::widget::button::custom(text)
-        .padding([3, 14])
+        .padding([6, 18])
         .class(pill(kind))
         .on_press_maybe(on_press)
         .into()
