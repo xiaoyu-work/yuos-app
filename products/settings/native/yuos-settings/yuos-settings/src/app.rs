@@ -357,11 +357,20 @@ impl cosmic::Application for SettingsApp {
         let mut widgets = Vec::new();
 
         widgets.push(
-            icon::from_name("face-smile-symbolic")
-                .apply(button::icon)
-                .padding(8)
-                .on_press(Message::AskYu)
-                .into(),
+            cosmic::widget::image(cosmic::widget::image::Handle::from_bytes(
+                if cosmic::theme::is_dark() {
+                    include_bytes!("../res/yuos-symbol-dark.png").as_slice()
+                } else {
+                    include_bytes!("../res/yuos-symbol.png").as_slice()
+                },
+            ))
+            .width(Length::Fixed(16.0))
+            .height(Length::Fixed(16.0))
+            .apply(button::custom)
+            .class(cosmic::theme::Button::Icon)
+            .padding(8)
+            .on_press(Message::AskYu)
+            .into(),
         );
 
         if self.core.nav_bar_active() {
