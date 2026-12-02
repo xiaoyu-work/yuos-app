@@ -780,6 +780,7 @@ impl State {
             Message::OauthStartDone(result) => {
                 match result {
                     Ok(device) => {
+                        let _ = Command::new("xdg-open").arg(&device.verification_uri).spawn();
                         let interval = device.interval.max(MIN_OAUTH_POLL_SECS);
                         let provider_name = self
                             .selected_provider()
@@ -1718,13 +1719,8 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
     } else if let Some(device) = &state.oauth_device {
         let cancel_btn =
             button::destructive(crate::fl!("agent-oauth-cancel")).on_press(Message::OauthCancel);
-        let instructions = crate::fl!(
-            "agent-oauth-instructions",
-            url = device.verification_uri.as_str()
-        );
-        let body = column::with_capacity(4)
+        let body = column::with_capacity(2)
             .spacing(8)
-            .push(text::body(instructions))
             .push(text::heading(device.user_code.clone()))
             .push(cancel_btn);
         inner = inner.push(

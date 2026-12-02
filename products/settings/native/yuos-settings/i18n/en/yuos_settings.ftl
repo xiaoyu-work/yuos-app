@@ -1198,7 +1198,6 @@ agent-oauth-sign-in = Sign in with GitHub
 agent-oauth-sign-out = Sign out
 agent-oauth-cancel = Cancel sign-in
 agent-oauth-signed-in = Signed in.
-agent-oauth-instructions = Open { $url } in a browser and enter the code below to grant access.
 agent-oauth-user-code = User code
 agent-oauth-failed = Sign in failed
 agent-oauth-expired = The code expired. Click "Sign in with GitHub" to try again.
