@@ -55,5 +55,5 @@ def test_native_build_keeps_the_original_portal_graph_and_only_rewrites_runtime(
     assert "yuos_sdk::fs::" not in production
     assert "yuos_sdk::exec::" not in production
     package = json.loads((PRODUCT / "package.json").read_text())
-    assert package["native_process_test"] == "native/test_process.py"
-    assert package["native_examples"] == ["capture-portal-fixture"]
+    assert "native_process_test" not in package
+    assert "native_examples" not in package

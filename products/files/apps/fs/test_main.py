@@ -323,7 +323,7 @@ def test_mcp_manifest_contract_and_defaults(server, tmp_path, monkeypatch):
             "plan_write", "plan_show", "plan_apply", "plan_prune",
         )
     }
-    assert MANIFEST["mcp"]["access"] == {"system_agent": True}
+    assert "access" not in MANIFEST["mcp"]
     assert "operations" not in MANIFEST
     assert not hasattr(main, "run")
     assert all("binding" in arg for tool in tools for arg in tool["args"])

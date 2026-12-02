@@ -59,7 +59,7 @@ def test_product_navigation_and_native_ci_use_the_exact_player_identity():
     assert package["apps"] == ["apps/yuos-player"]
     assert package["native"] == {"yuos-player": "native/yuos-player"}
     assert package["native_kind"] == "binary"
-    assert package["native_process_test"] == "native/test_process.py"
+    assert "native_process_test" not in package
     assert package["native_assets"] == {"yuos-player": {"app.json": "apps/yuos-player/app.json"}}
     assert "products/media-player" in (ROOT / "README.md").read_text()
     assert "`products/media-player/`" in (ROOT / "ARCHITECTURE.md").read_text()
@@ -67,5 +67,4 @@ def test_product_navigation_and_native_ci_use_the_exact_player_identity():
     assert "1c7756e7ce076ff80e8f94a6c506c10212a25f60" in (PRODUCT / "PROVENANCE.md").read_text()
     workflow = (ROOT / ".github/workflows/test.yml").read_text()
     assert "if: matrix.product == 'media-player'" in workflow
-    assert "python3 tools/native_build.py media-player build" in workflow
-    assert "python3 products/media-player/native/test_process.py" in workflow
+    assert "python3 tools/native_build.py ${{ matrix.product }} build" in workflow
