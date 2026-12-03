@@ -1,29 +1,23 @@
-// Example dark accent palette
+// Yu OS dark accent palette
 [
-// Blue
-(red: 0.3882353, green: 0.81568627, blue: 0.87450981, alpha: 1.0),
+// Yu Blue (#005CFE)
+(red: 0.0, green: 0.36078432, blue: 0.99607843, alpha: 1.0),
 
-// Indigo
-(red: 0.63137255, green: 0.75294118, blue: 0.92156863, alpha: 1.0),
+// Indigo (#6E6CE8)
+(red: 0.43137255, green: 0.42352942, blue: 0.9098039, alpha: 1.0),
 
-// Purple
-(red: 0.90588235, green: 0.61176471, blue: 0.99607843, alpha: 1.0),
+// Violet (#A78BFA)
+(red: 0.654902, green: 0.54509807, blue: 0.98039216, alpha: 1.0),
 
-// Pink
-(red: 1.0, green: 0.61176471, blue: 0.69411765, alpha: 1.0),
+// Emerald (#34D399)
+(red: 0.20392157, green: 0.827451, blue: 0.6, alpha: 1.0),
 
-// Red
-(red: 0.99215686, green: 0.63137255, blue: 0.62745098, alpha: 1.0),
+// Amber (#FBBF24)
+(red: 0.9843137, green: 0.7490196, blue: 0.14117648, alpha: 1.0),
 
-// Orange
-(red: 1.0, green: 0.67843137, blue: 0.0, alpha: 1.0),
+// Rose (#FB7185)
+(red: 0.9843137, green: 0.44313726, blue: 0.52156866, alpha: 1.0),
 
-// Yellow
-(red: 0.96862745, green: 0.87843137, blue: 0.38431373, alpha: 1.0),
-
-// Green
-(red: 0.57254902, green: 0.81176471, blue: 0.61176471, alpha: 1.0),
-
-// Warm Grey
-(red: 0.79215686, green: 0.72941176, blue: 0.70588235, alpha: 1.0)
+// Graphite (#A1A1AA)
+(red: 0.6313726, green: 0.6313726, blue: 0.6666667, alpha: 1.0)
 ]

@@ -1,14 +1,213 @@
 use crate::widget::text;
 use cosmic::cosmic_theme::palette::Srgba;
-use cosmic::iced::ContentFit;
+use cosmic::iced::Color;
 use cosmic::iced::core::{Alignment, Length};
-use cosmic::widget::icon::{from_name, icon};
-use cosmic::widget::{self, button, container, list, settings};
+use cosmic::widget::icon::from_name;
+use cosmic::widget::{self, button, column, container, list, row, settings, space};
 use cosmic::{Apply, Element};
 use std::collections::HashMap;
 use yuos_settings_page::Section;
 
 use super::{ContextView, Message, Page};
+
+#[derive(Clone, Copy)]
+enum ModeKind {
+    Light,
+    Dark,
+    Auto,
+}
+
+fn mini_window_preview<'a>(kind: ModeKind) -> Element<'a, Message> {
+    let (stage_bg, win_bg, side_bg, border, line_color) = match kind {
+        ModeKind::Light => (
+            Color::from_rgb8(0xE2, 0xEA, 0xF7),
+            Color::WHITE,
+            Color::from_rgb8(0xF1, 0xF2, 0xF4),
+            Color::from_rgba(0.0, 0.0, 0.0, 0.08),
+            Color::from_rgba(0.50, 0.52, 0.56, 0.25),
+        ),
+        ModeKind::Dark => (
+            Color::from_rgb8(0x13, 0x1A, 0x2B),
+            Color::from_rgb8(0x1A, 0x1A, 0x1E),
+            Color::from_rgb8(0x14, 0x14, 0x17),
+            Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            Color::from_rgba(0.65, 0.67, 0.74, 0.22),
+        ),
+        ModeKind::Auto => (
+            Color::from_rgb8(0xE2, 0xEA, 0xF7),
+            Color::from_rgb8(0x1A, 0x1A, 0x1E),
+            Color::from_rgb8(0xF1, 0xF2, 0xF4),
+            Color::from_rgba(0.5, 0.5, 0.55, 0.20),
+            Color::from_rgba(0.65, 0.67, 0.74, 0.26),
+        ),
+    };
+
+    let pill = container(space().width(Length::Fill).height(Length::Fixed(5.0)))
+        .class(crate::theme::accent_bar(3.0));
+    let sidebar = container(
+        column::with_capacity(1)
+            .push(pill)
+            .padding([7, 5, 0, 5]),
+    )
+    .width(Length::FillPortion(3))
+    .height(Length::Fill)
+    .class(crate::theme::solid_box(side_bg, 0.0));
+
+    let lines = container(
+        column::with_capacity(2)
+            .push(
+                container(space().width(Length::Fill).height(Length::Fixed(4.0)))
+                    .class(crate::theme::solid_box(line_color, 2.0)),
+            )
+            .push(
+                container(space().width(Length::FillPortion(6)).height(Length::Fixed(4.0)))
+                    .class(crate::theme::solid_box(line_color, 2.0)),
+            )
+            .spacing(5)
+            .padding(8),
+    )
+    .width(Length::FillPortion(7))
+    .height(Length::Fill)
+    .class(crate::theme::solid_box(win_bg, 0.0));
+
+    let mini_win = container(row::with_capacity(2).push(sidebar).push(lines))
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .clip(true)
+        .class(crate::theme::bordered_box(win_bg, border, 5.0));
+
+    if matches!(kind, ModeKind::Auto) {
+        let left_half = container(space().width(Length::Fill).height(Length::Fill))
+            .width(Length::FillPortion(1))
+            .height(Length::Fill)
+            .class(crate::theme::solid_box(Color::from_rgb8(0xE2, 0xEA, 0xF7), 0.0));
+        let right_half = container(space().width(Length::Fill).height(Length::Fill))
+            .width(Length::FillPortion(1))
+            .height(Length::Fill)
+            .class(crate::theme::solid_box(Color::from_rgb8(0x14, 0x1A, 0x28), 0.0));
+        let split_bg = row::with_capacity(2).push(left_half).push(right_half);
+        let overlay = container(mini_win)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding([12, 14, 14, 14]);
+        cosmic::iced::widget::stack![split_bg, overlay]
+            .width(Length::Fill)
+            .height(Length::Fixed(86.0))
+            .into()
+    } else {
+        container(mini_win)
+            .width(Length::Fill)
+            .height(Length::Fixed(86.0))
+            .padding([12, 14, 14, 14])
+            .class(crate::theme::solid_box(stage_bg, 7.0))
+            .into()
+    }
+}
+
+fn mode_cards_row<'a>(page: &'a Page) -> Element<'a, Message> {
+    let mode = page.theme_manager.mode();
+    let is_auto = mode.auto_switch;
+    let is_light = !is_auto && !mode.is_dark;
+    let is_dark = !is_auto && mode.is_dark;
+
+    let card = |kind: ModeKind, label: String, selected: bool, msg: Message| -> Element<'a, Message> {
+        let preview = button::custom(mini_window_preview(kind))
+            .padding(2)
+            .width(Length::Fill)
+            .class(crate::theme::mode_card_button(selected))
+            .on_press(msg);
+        let title = if selected {
+            text::caption_heading(label)
+        } else {
+            text::caption(label).class(crate::theme::secondary_text())
+        };
+        column::with_capacity(2)
+            .push(preview)
+            .push(title)
+            .spacing(7)
+            .align_x(Alignment::Center)
+            .width(Length::FillPortion(1))
+            .into()
+    };
+
+    row::with_capacity(3)
+        .push(card(
+            ModeKind::Light,
+            fl!("light"),
+            is_light,
+            Message::ThemePreset { auto: false, dark: false },
+        ))
+        .push(card(
+            ModeKind::Dark,
+            fl!("dark"),
+            is_dark,
+            Message::ThemePreset { auto: false, dark: true },
+        ))
+        .push(card(
+            ModeKind::Auto,
+            fl!("auto"),
+            is_auto,
+            Message::ThemePreset { auto: true, dark: mode.is_dark },
+        ))
+        .spacing(12)
+        .width(Length::Fill)
+        .padding([6, 0])
+        .into()
+}
+
+fn accent_swatches_row<'a>(page: &'a Page) -> Element<'a, Message> {
+    let accent = page.theme_manager.accent_palette().as_ref().unwrap();
+    let cur_accent = page.theme_manager.builder().accent.map_or_else(
+        || page.theme_manager.builder().palette.as_ref().accent_blue,
+        Srgba::from,
+    );
+    let mut swatches = Vec::with_capacity(accent.len() + 1);
+
+    for &color in accent {
+        swatches.push(color_button(
+            Some(Message::PaletteAccent(color.into())),
+            color.into(),
+            cur_accent == color,
+            20,
+            20,
+        ));
+    }
+
+    swatches.push(
+        if let Some(c) = page.drawer.custom_accent.get_applied_color() {
+            container(color_button(
+                Some(Message::DrawerOpen(ContextView::CustomAccent)),
+                c,
+                cosmic::iced::Color::from(cur_accent) == c,
+                20,
+                20,
+            ))
+        } else {
+            container(
+                page.drawer
+                    .custom_accent
+                    .picker_button(|_| Message::DrawerOpen(ContextView::CustomAccent), Some(16))
+                    .width(Length::Fixed(20.0))
+                    .height(Length::Fixed(20.0)),
+            )
+        }
+        .into(),
+    );
+
+    settings::item(
+        fl!("accent-color"),
+        widget::flex_row(swatches).spacing(9),
+    )
+    .into()
+}
+
+pub(crate) fn quick_section<'a>(page: &'a Page) -> Element<'a, Message> {
+    crate::widget::yuos_section_with_capacity(2)
+        .title(fl!("appearance"))
+        .add(mode_cards_row(page))
+        .add(accent_swatches_row(page))
+        .into()
+}
 
 #[allow(clippy::too_many_lines)]
 pub fn section() -> Section<crate::pages::Message> {
@@ -192,121 +391,19 @@ fn auto_switch<'a>(
 }
 
 fn accent_color_palette<'a>(
-    page: &Page,
-    section: &'a Section<crate::pages::Message>,
-    labels: &HashMap<String, usize>,
+    page: &'a Page,
+    _section: &'a Section<crate::pages::Message>,
+    _labels: &HashMap<String, usize>,
 ) -> impl Into<Element<'a, Message>> {
-    let descriptions = &section.descriptions;
-    let accent = page.theme_manager.accent_palette().as_ref().unwrap();
-    let cur_accent = page.theme_manager.builder().accent.map_or_else(
-        || page.theme_manager.builder().palette.as_ref().accent_blue,
-        Srgba::from,
-    );
-    let mut accent_palette_row = Vec::with_capacity(accent.len());
-
-    for &color in accent {
-        accent_palette_row.push(color_button(
-            Some(Message::PaletteAccent(color.into())),
-            color.into(),
-            cur_accent == color,
-            16,
-            16,
-        ));
-    }
-
-    accent_palette_row.push(
-        if let Some(c) = page.drawer.custom_accent.get_applied_color() {
-            container(color_button(
-                Some(Message::DrawerOpen(ContextView::CustomAccent)),
-                c,
-                cosmic::iced::Color::from(cur_accent) == c,
-                16,
-                16,
-            ))
-        } else {
-            container(
-                page.drawer
-                    .custom_accent
-                    .picker_button(|_| Message::DrawerOpen(ContextView::CustomAccent), Some(16))
-                    .width(Length::Fixed(20.0))
-                    .height(Length::Fixed(20.0)),
-            )
-        }
-        .into(),
-    );
-
-    settings::item(
-        &descriptions[labels["accent_color"]],
-        widget::flex_row(accent_palette_row).spacing(9),
-    )
+    accent_swatches_row(page)
 }
 
 fn theme_mode<'a>(
-    page: &Page,
-    section: &'a Section<crate::pages::Message>,
-    labels: &HashMap<String, usize>,
+    page: &'a Page,
+    _section: &'a Section<crate::pages::Message>,
+    _labels: &HashMap<String, usize>,
 ) -> impl Into<Element<'a, Message>> {
-    let descriptions = &section.descriptions;
-    let dark_mode_illustration = widget::icon::from_svg_bytes(
-        include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../resources/icons/scalable/status/illustration-appearance-mode-dark.svg"
-        ))
-        .as_slice(),
-    );
-    let light_mode_illustration = widget::icon::from_svg_bytes(
-        include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../resources/icons/scalable/status/illustration-appearance-mode-light.svg"
-        ))
-        .as_slice(),
-    );
-
-    settings::item(
-        fl!("appearance"),
-        cosmic::iced::widget::row![
-            cosmic::iced::widget::column![
-                button::custom_image_button(
-                    icon(dark_mode_illustration)
-                        .content_fit(ContentFit::Contain)
-                        .width(Length::Fill)
-                        .height(Length::Fixed(44.0)),
-                    None
-                )
-                .class(button::ButtonClass::Image)
-                .selected(page.theme_manager.mode().is_dark)
-                .on_press(super::Message::DarkMode(true))
-                .padding(1)
-                .apply(widget::container)
-                .max_width(68),
-                text::caption(&descriptions[labels["dark"]])
-            ]
-            .spacing(8)
-            .width(Length::Fixed(68.0))
-            .align_x(Alignment::Center),
-            cosmic::iced::widget::column![
-                button::custom_image_button(
-                    icon(light_mode_illustration)
-                        .content_fit(ContentFit::Contain)
-                        .width(Length::Fill)
-                        .height(Length::Fixed(44.0)),
-                    None
-                )
-                .class(button::ButtonClass::Image)
-                .selected(!page.theme_manager.mode().is_dark)
-                .on_press(super::Message::DarkMode(false))
-                .padding(1)
-                .apply(widget::container)
-                .max_width(68),
-                text::caption(&descriptions[labels["light"]])
-            ]
-            .spacing(8)
-            .width(Length::Fixed(68.0))
-            .align_x(Alignment::Center)
-        ]
-        .spacing(18)
-        .align_y(Alignment::Center),
-    )
+    mode_cards_row(page)
 }
 
 pub fn color_button<'a, Message: 'a + Clone>(

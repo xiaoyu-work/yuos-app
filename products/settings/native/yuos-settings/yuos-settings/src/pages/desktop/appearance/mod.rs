@@ -121,6 +121,7 @@ impl std::fmt::Debug for OpenResponse {
 pub enum Message {
     Autoswitch(bool),
     DarkMode(bool),
+    ThemePreset { auto: bool, dark: bool },
     Density(Density),
     ThemeModeUpdate(ThemeMode),
 
@@ -221,6 +222,21 @@ impl From<CornerRadii> for Roundness {
 }
 
 impl Page {
+    pub(crate) fn mode_summary(&self) -> String {
+        let mode = self.theme_manager.mode();
+        if mode.auto_switch {
+            fl!("auto")
+        } else if mode.is_dark {
+            fl!("dark")
+        } else {
+            fl!("light")
+        }
+    }
+
+    pub(crate) fn quick_appearance_card(&self) -> Element<'_, crate::pages::Message> {
+        mode_and_colors::quick_section(self).map(crate::pages::Message::Appearance)
+    }
+
     #[allow(clippy::too_many_lines)]
     pub fn update(&mut self, message: Message) -> Task<app::Message> {
         let mut tasks = Vec::new();
@@ -228,6 +244,17 @@ impl Page {
 
         match message {
             Message::Autoswitch(enabled) => self.theme_manager.auto_switch(enabled),
+
+            Message::ThemePreset { auto, dark } => {
+                self.theme_manager.auto_switch(auto);
+                if !auto {
+                    if let Err(err) = self.theme_manager.dark_mode(dark) {
+                        tracing::error!(?err, "Error setting dark mode");
+                    }
+                    self.drawer.reset(&self.theme_manager);
+                    theme_staged = Some(theme_manager::ThemeStaged::Current);
+                }
+            }
 
             Message::DarkMode(enabled) => {
                 if let Err(err) = self.theme_manager.dark_mode(enabled) {

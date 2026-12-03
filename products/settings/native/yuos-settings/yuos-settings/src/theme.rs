@@ -2,160 +2,273 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use cosmic::{
-    cosmic_theme::palette::WithAlpha,
-    iced::{Background, Border, Color, Shadow},
+    Theme,
+    iced::{Background, Border, Color, Shadow, Vector},
     theme,
 };
 
-// One window color for header, sidebar, page and sections; follows the
-// user's window background, dark mode and high contrast.
-fn page_fill(cosmic: &cosmic::cosmic_theme::Theme) -> Color {
-    cosmic.background.base.into()
+pub const BRAND_BLUE: Color = Color::from_rgb8(0x00, 0x5C, 0xFE);
+const DARK_ACCENT_TEXT: Color = Color::from_rgb8(0x6C, 0xA2, 0xFF);
+const DANGER: Color = Color::from_rgb8(0xE5, 0x48, 0x4D);
+
+fn is_dark(theme: &Theme) -> bool {
+    theme.cosmic().is_dark
+}
+
+fn is_hc(theme: &Theme) -> bool {
+    theme.cosmic().is_high_contrast
+}
+
+fn accent_color(theme: &Theme) -> Color {
+    let base: Color = theme.cosmic().accent.base.into();
+    // Avoid muddy upstream default teal; prefer Yu OS brand blue when uncustomized.
+    if (base.r - 0.0).abs() < 0.05
+        && (base.g - 0.32).abs() < 0.06
+        && (base.b - 0.35).abs() < 0.06
+    {
+        BRAND_BLUE
+    } else {
+        base
+    }
+}
+
+fn accent_text_fg(theme: &Theme) -> Color {
+    let accent = accent_color(theme);
+    if is_dark(theme)
+        && (accent.r - BRAND_BLUE.r).abs() < 0.02
+        && (accent.g - BRAND_BLUE.g).abs() < 0.02
+        && (accent.b - BRAND_BLUE.b).abs() < 0.02
+    {
+        DARK_ACCENT_TEXT
+    } else {
+        accent
+    }
+}
+
+fn accent_soft(theme: &Theme) -> Color {
+    let c = accent_color(theme);
+    Color {
+        a: if is_dark(theme) { 0.22 } else { 0.10 },
+        ..c
+    }
+}
+
+fn canvas_bg(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().background.base.into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0x11, 0x11, 0x13)
+    } else {
+        Color::from_rgb8(0xF7, 0xF7, 0xF8)
+    }
+}
+
+fn sidebar_bg(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().background.base.into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0x16, 0x16, 0x19)
+    } else {
+        Color::from_rgb8(0xF1, 0xF2, 0xF4)
+    }
+}
+
+fn card_bg(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().background.base.into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0x1A, 0x1A, 0x1E)
+    } else {
+        Color::WHITE
+    }
+}
+
+fn card_hover_bg(theme: &Theme) -> Color {
+    if is_dark(theme) {
+        Color::from_rgb8(0x20, 0x20, 0x25)
+    } else {
+        Color::from_rgb8(0xFA, 0xFA, 0xFB)
+    }
+}
+
+fn fg_primary(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().on_bg_color().into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0xF4, 0xF4, 0xF6)
+    } else {
+        Color::from_rgb8(0x11, 0x11, 0x13)
+    }
+}
+
+fn fg_secondary(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().on_bg_color().into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0x9A, 0x9A, 0xA6)
+    } else {
+        Color::from_rgb8(0x60, 0x64, 0x6C)
+    }
+}
+
+fn fg_tertiary(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        theme.cosmic().on_bg_color().into()
+    } else if is_dark(theme) {
+        Color::from_rgb8(0x6C, 0x6C, 0x78)
+    } else {
+        Color::from_rgb8(0x8B, 0x8D, 0x98)
+    }
+}
+
+fn border_subtle(theme: &Theme) -> Color {
+    if is_hc(theme) {
+        Color { a: 0.55, ..fg_primary(theme) }
+    } else if is_dark(theme) {
+        Color::from_rgba(1.0, 1.0, 1.0, 0.08)
+    } else {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.07)
+    }
+}
+
+fn border_strong(theme: &Theme) -> Color {
+    if is_dark(theme) {
+        Color::from_rgba(1.0, 1.0, 1.0, 0.14)
+    } else {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.11)
+    }
+}
+
+fn hover_wash(theme: &Theme) -> Color {
+    if is_dark(theme) {
+        Color::from_rgba(1.0, 1.0, 1.0, 0.055)
+    } else {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.04)
+    }
 }
 
 #[must_use]
-pub fn icon_tile() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-
-        cosmic::widget::container::Style {
-            icon_color: Some(cosmic.accent.on.into()),
-            text_color: Some(cosmic.accent.on.into()),
-            background: Some(Background::Color(cosmic.accent.base.into())),
-            border: Border {
-                color: Color::TRANSPARENT,
-                radius: 7.0.into(),
-                width: 0.0,
-            },
-            shadow: Shadow::default(),
-            snap: false,
-        }
+pub fn page() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        text_color: Some(fg_primary(theme)),
+        icon_color: Some(fg_primary(theme)),
+        background: Some(Background::Color(canvas_bg(theme))),
+        snap: true,
+        ..Default::default()
     })
 }
 
 #[must_use]
-pub fn sidebar_icon(id: &str, selected: bool) -> cosmic::theme::Svg {
-    let color = match id {
-        "desktop" => Color::from_rgb8(94, 92, 230),
-        "sound" => Color::from_rgb8(255, 55, 95),
-        "power" => Color::from_rgb8(48, 185, 77),
-        "input-devices" | "system" => Color::from_rgb8(120, 120, 128),
-        "agent" => Color::from_rgb8(138, 108, 247),
-        "time" => Color::from_rgb8(255, 159, 10),
-        _ => Color::from_rgb8(10, 132, 255),
-    };
-    theme::Svg::custom(move |theme| {
-        let cosmic = theme.cosmic();
-        let color = if selected {
-            cosmic.accent.on.into()
-        } else if cosmic.is_high_contrast {
-            cosmic.on_bg_color().into()
+pub fn sidebar() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        text_color: Some(fg_primary(theme)),
+        icon_color: Some(fg_primary(theme)),
+        background: Some(Background::Color(sidebar_bg(theme))),
+        snap: true,
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn section_card() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        icon_color: Some(fg_primary(theme)),
+        text_color: Some(fg_primary(theme)),
+        background: Some(Background::Color(card_bg(theme))),
+        border: Border {
+            color: border_subtle(theme),
+            radius: 11.0.into(),
+            width: 1.0,
+        },
+        shadow: if is_dark(theme) {
+            Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.24),
+                offset: Vector::new(0.0, 1.0),
+                blur_radius: 2.0,
+            }
         } else {
-            color
-        };
-        cosmic::iced::widget::svg::Style { color: Some(color) }
+            Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.03),
+                offset: Vector::new(0.0, 1.0),
+                blur_radius: 2.0,
+            }
+        },
+        snap: true,
     })
 }
 
 #[must_use]
-pub fn section_card() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-
-        cosmic::widget::container::Style {
-            icon_color: None,
-            text_color: None,
-            background: Some(Background::Color(page_fill(cosmic))),
-            border: Border {
-                color: Color::from(cosmic.on_bg_color().with_alpha(if cosmic.is_high_contrast {
-                    0.5
-                } else {
-                    0.10
-                })),
-                // List buttons use this same radius for their hover backgrounds.
-                radius: cosmic.corner_radii.radius_s.into(),
-                width: 0.5,
-            },
-            shadow: Shadow::default(),
-            snap: false,
-        }
-    })
+pub fn rule() -> theme::Rule {
+    theme::Rule::Custom(Box::new(|theme| cosmic::iced::widget::rule::Style {
+        color: border_subtle(theme),
+        radius: 0.0.into(),
+        fill_mode: cosmic::iced::widget::rule::FillMode::Full,
+        snap: true,
+    }))
 }
 
 #[must_use]
-pub fn segment_track() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::container::Style {
-            background: Some(Background::Color(if cosmic.is_high_contrast {
-                cosmic.bg_component_color().into()
-            } else if cosmic.is_dark {
-                Color::from_rgb8(44, 44, 46)
-            } else {
-                Color::from_rgb8(242, 242, 247)
-            })),
-            border: Border {
-                radius: cosmic.corner_radii.radius_s.into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        }
-    })
-}
-
-#[must_use]
-pub fn page() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::container::Style {
-            text_color: Some(cosmic.on_bg_color().into()),
-            icon_color: Some(cosmic.on_bg_color().into()),
-            background: Some(Background::Color(page_fill(cosmic))),
-            ..Default::default()
-        }
-    })
-}
-
-#[must_use]
-pub fn sidebar() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::container::Style {
-            text_color: Some(cosmic.on_bg_color().into()),
-            icon_color: Some(cosmic.on_bg_color().into()),
-            background: Some(Background::Color(page_fill(cosmic))),
-            border: Border {
-                color: cosmic.on_bg_color().with_alpha(0.10).into(),
-                width: 0.5,
-                radius: 8.0.into(),
-            },
-            ..Default::default()
-        }
-    })
-}
-
-#[must_use]
-pub fn navigation_button(selected: bool) -> cosmic::theme::Button {
-    let style = move |focused: bool, theme: &cosmic::Theme, hovered: bool| {
-        let cosmic = theme.cosmic();
-        let foreground = if selected {
-            cosmic.accent.on
+pub fn sidebar_icon(selected: bool) -> theme::Svg {
+    theme::Svg::custom(move |theme| cosmic::iced::widget::svg::Style {
+        color: Some(if selected {
+            accent_text_fg(theme)
         } else {
-            cosmic.on_bg_color()
+            fg_secondary(theme)
+        }),
+    })
+}
+
+#[must_use]
+pub fn row_icon() -> theme::Svg {
+    theme::Svg::custom(|theme| cosmic::iced::widget::svg::Style {
+        color: Some(fg_secondary(theme)),
+    })
+}
+
+#[must_use]
+pub fn tertiary_icon() -> theme::Svg {
+    theme::Svg::custom(|theme| cosmic::iced::widget::svg::Style {
+        color: Some(fg_tertiary(theme)),
+    })
+}
+
+#[must_use]
+pub fn secondary_text() -> theme::Text {
+    theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+        color: Some(fg_secondary(theme)),
+    })
+}
+
+#[must_use]
+pub fn tertiary_text() -> theme::Text {
+    theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+        color: Some(fg_tertiary(theme)),
+    })
+}
+
+#[must_use]
+pub fn navigation_button(selected: bool, sub: bool) -> theme::Button {
+    let style = move |focused: bool, theme: &Theme, hovered: bool| {
+        let fg = if selected {
+            accent_text_fg(theme)
+        } else if sub && !hovered {
+            fg_secondary(theme)
+        } else {
+            fg_primary(theme)
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(if selected {
-                cosmic.accent.base.into()
+                accent_soft(theme)
             } else if hovered {
-                cosmic.on_bg_color().with_alpha(0.05).into()
+                hover_wash(theme)
             } else {
                 Color::TRANSPARENT
             })),
-            border_radius: 6.0.into(),
-            outline_color: cosmic.accent.base.into(),
+            border_radius: 8.0.into(),
+            outline_color: accent_color(theme),
             outline_width: if focused { 1.5 } else { 0.0 },
-            text_color: Some(foreground.into()),
-            icon_color: Some(foreground.into()),
+            text_color: Some(fg),
+            icon_color: Some(fg),
             ..Default::default()
         }
     };
@@ -168,14 +281,239 @@ pub fn navigation_button(selected: bool) -> cosmic::theme::Button {
 }
 
 #[must_use]
-pub fn color_swatch(color: Color, selected: bool) -> cosmic::theme::Button {
-    let style = move |focused: bool, theme: &cosmic::Theme| cosmic::widget::button::Style {
+pub fn tool_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool| {
+        let fg = if hovered {
+            fg_primary(theme)
+        } else {
+            fg_secondary(theme)
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(if hovered {
+                hover_wash(theme)
+            } else {
+                Color::TRANSPARENT
+            })),
+            border_radius: 7.0.into(),
+            outline_color: accent_color(theme),
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(fg),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn close_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool| {
+        let fg = if hovered {
+            Color::WHITE
+        } else {
+            fg_secondary(theme)
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(if hovered {
+                DANGER
+            } else {
+                Color::TRANSPARENT
+            })),
+            border_radius: 7.0.into(),
+            outline_color: accent_color(theme),
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(fg),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn theme_pill() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool| {
+        let fg = if hovered {
+            fg_primary(theme)
+        } else {
+            fg_secondary(theme)
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(if hovered {
+                card_hover_bg(theme)
+            } else {
+                card_bg(theme)
+            })),
+            border_radius: 7.0.into(),
+            border_width: 1.0,
+            border_color: if hovered {
+                border_strong(theme)
+            } else {
+                border_subtle(theme)
+            },
+            outline_color: accent_color(theme),
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(fg),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn profile_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool| cosmic::widget::button::Style {
+        background: Some(Background::Color(if hovered {
+            hover_wash(theme)
+        } else {
+            Color::TRANSPARENT
+        })),
+        border_radius: 0.0.into(),
+        outline_color: accent_color(theme),
+        outline_width: if focused { 1.5 } else { 0.0 },
+        text_color: Some(fg_primary(theme)),
+        icon_color: Some(fg_primary(theme)),
+        ..Default::default()
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn avatar_badge() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        text_color: Some(Color::WHITE),
+        background: Some(Background::Color(accent_color(theme))),
+        border: Border {
+            radius: 999.0.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn device_mark_box() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(sidebar_bg(theme))),
+        border: Border {
+            color: border_subtle(theme),
+            width: 1.0,
+            radius: 12.0.into(),
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn mode_card_button(selected: bool) -> theme::Button {
+    let style = move |focused: bool, theme: &Theme, hovered: bool| cosmic::widget::button::Style {
+        background: Some(Background::Color(Color::TRANSPARENT)),
+        border_radius: 9.0.into(),
+        border_width: if selected { 2.0 } else { 1.0 },
+        border_color: if selected {
+            accent_color(theme)
+        } else if hovered {
+            border_strong(theme)
+        } else {
+            border_subtle(theme)
+        },
+        outline_color: accent_color(theme),
+        outline_width: if focused { 1.5 } else { 0.0 },
+        ..Default::default()
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn solid_box(color: Color, radius: f32) -> theme::Container<'static> {
+    theme::Container::custom(move |_| cosmic::widget::container::Style {
+        background: Some(Background::Color(color)),
+        border: Border {
+            radius: radius.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn bordered_box(bg: Color, border: Color, radius: f32) -> theme::Container<'static> {
+    theme::Container::custom(move |_| cosmic::widget::container::Style {
+        background: Some(Background::Color(bg)),
+        border: Border {
+            color: border,
+            width: 1.0,
+            radius: radius.into(),
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn accent_bar(radius: f32) -> theme::Container<'static> {
+    theme::Container::custom(move |theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(accent_color(theme))),
+        border: Border {
+            radius: radius.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn segment_track() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(if is_hc(theme) {
+            theme.cosmic().bg_component_color().into()
+        } else if is_dark(theme) {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.07)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.055)
+        })),
+        border: Border {
+            radius: 8.0.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn color_swatch(color: Color, selected: bool) -> theme::Button {
+    let style = move |focused: bool, _theme: &Theme| cosmic::widget::button::Style {
         background: Some(Background::Color(color)),
         border_radius: 999.0.into(),
-        border_width: 0.5,
-        border_color: Color::from_rgba(0.0, 0.0, 0.0, 0.15),
-        outline_width: if selected || focused { 1.5 } else { 0.0 },
-        outline_color: theme.cosmic().accent.base.into(),
+        border_width: 1.0,
+        border_color: Color::from_rgba(0.0, 0.0, 0.0, 0.14),
+        outline_width: if selected || focused { 2.0 } else { 0.0 },
+        outline_color: color,
         ..Default::default()
     };
     theme::Button::Custom {
@@ -187,27 +525,28 @@ pub fn color_swatch(color: Color, selected: bool) -> cosmic::theme::Button {
 }
 
 #[must_use]
-pub fn segment_button(selected: bool) -> cosmic::theme::Button {
-    let style = move |focused: bool, theme: &cosmic::Theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::button::Style {
-            background: Some(Background::Color(if selected {
-                if cosmic.is_dark {
-                    Color::from_rgb8(58, 58, 60)
-                } else {
-                    Color::WHITE
-                }
+pub fn segment_button(selected: bool) -> theme::Button {
+    let style = move |focused: bool, theme: &Theme| cosmic::widget::button::Style {
+        background: Some(Background::Color(if selected {
+            if is_dark(theme) {
+                Color::from_rgb8(0x2B, 0x2B, 0x31)
             } else {
-                Color::TRANSPARENT
-            })),
-            border_radius: 5.0.into(),
-            border_width: if selected { 0.5 } else { 0.0 },
-            border_color: cosmic.on_bg_color().with_alpha(0.10).into(),
-            text_color: Some(cosmic.on_bg_color().into()),
-            outline_width: if focused { 1.5 } else { 0.0 },
-            outline_color: cosmic.accent.base.into(),
-            ..Default::default()
-        }
+                Color::WHITE
+            }
+        } else {
+            Color::TRANSPARENT
+        })),
+        border_radius: 6.0.into(),
+        border_width: if selected { 0.5 } else { 0.0 },
+        border_color: border_subtle(theme),
+        text_color: Some(if selected {
+            fg_primary(theme)
+        } else {
+            fg_secondary(theme)
+        }),
+        outline_width: if focused { 1.5 } else { 0.0 },
+        outline_color: accent_color(theme),
+        ..Default::default()
     };
     theme::Button::Custom {
         active: Box::new(style),
@@ -218,39 +557,38 @@ pub fn segment_button(selected: bool) -> cosmic::theme::Button {
 }
 
 #[must_use]
-pub fn display_container_frame() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::container::Style {
-            icon_color: None,
-            text_color: None,
-            background: Some(cosmic::iced::Background::Color(cosmic::iced::Color::WHITE)),
-            border: Border {
-                color: cosmic::iced::Color::WHITE,
-                radius: cosmic.corner_radii.radius_xs.into(),
-                width: 3.0,
-            },
-            shadow: Default::default(),
-            snap: true,
-        }
+pub fn display_container_frame() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        icon_color: None,
+        text_color: None,
+        background: Some(Background::Color(card_bg(theme))),
+        border: Border {
+            color: accent_color(theme),
+            radius: 8.0.into(),
+            width: 2.0,
+        },
+        shadow: Default::default(),
+        snap: true,
     })
 }
 
 #[must_use]
-pub fn display_container_screen() -> cosmic::theme::Container<'static> {
-    theme::Container::custom(|theme| {
-        let cosmic = theme.cosmic();
-        cosmic::widget::container::Style {
-            icon_color: None,
-            text_color: None,
-            background: Some(cosmic::iced::Background::Color(cosmic::iced::Color::BLACK)),
-            border: Border {
-                color: cosmic::iced::Color::BLACK,
-                radius: cosmic.corner_radii.radius_0.into(),
-                width: 0.0,
-            },
-            shadow: Default::default(),
-            snap: true,
-        }
+pub fn display_container_screen() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        icon_color: None,
+        text_color: None,
+        background: Some(Background::Color(if is_dark(theme) {
+            Color::from_rgb8(0x0B, 0x0B, 0x0D)
+        } else {
+            Color::from_rgb8(0x16, 0x18, 0x1D)
+        })),
+        border: Border {
+            color: Color::TRANSPARENT,
+            radius: 6.0.into(),
+            width: 0.0,
+        },
+        shadow: Default::default(),
+        snap: true,
     })
 }
+

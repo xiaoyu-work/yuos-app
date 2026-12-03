@@ -4,7 +4,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use cosmic::cosmic_theme::Spacing;
 use cosmic::iced::core::text::Wrapping;
 use cosmic::iced::{Alignment, Length};
 use cosmic::widget::color_picker::ColorPickerUpdate;
@@ -64,8 +63,8 @@ pub fn yuos_section_with_capacity<'a, Message: Clone + 'static>(
 ) -> SettingsSection<'a, Message> {
     SettingsSection(settings::section::with_column(
         list::list_column::with_capacity(capacity)
-            .list_item_padding([4, 14])
-            .divider_padding(14)
+            .list_item_padding([8, 16])
+            .divider_padding(16)
             .style(crate::theme::section_card()),
     ))
 }
@@ -75,8 +74,12 @@ pub struct SettingsSection<'a, Message>(settings::Section<'a, Message>);
 impl<'a, Message: Clone + 'static> SettingsSection<'a, Message> {
     pub fn title(self, title: impl Into<Cow<'a, str>> + 'a) -> Self {
         Self(
-            self.0
-                .header(container(text::heading(title)).padding([0, 4])),
+            self.0.header(
+                container(
+                    text::caption_heading(title).class(crate::theme::secondary_text()),
+                )
+                .padding([0, 4]),
+            ),
         )
     }
 
@@ -108,8 +111,8 @@ impl<'a, Message: Clone + 'static> From<SettingsSection<'a, Message>> for Elemen
 #[must_use]
 pub fn yuos_list_column<'a, Message: Clone + 'static>() -> widget::ListColumn<'a, Message> {
     list_column()
-        .list_item_padding([4, 14])
-        .divider_padding(14)
+        .list_item_padding([8, 16])
+        .divider_padding(16)
         .style(crate::theme::section_card())
 }
 
@@ -189,50 +192,46 @@ pub fn display_container<'a, Message: 'a>(widget: Element<'a, Message>) -> Eleme
 #[must_use]
 pub fn page_list_item<'a, Message: 'static + Clone>(
     title: impl Into<Cow<'a, str>> + 'a,
-    description: impl Into<Cow<'a, str>> + 'a,
+    _description: impl Into<Cow<'a, str>> + 'a,
     info: impl Into<Cow<'a, str>> + 'a,
-    icon: &'a str,
+    icon_name: &'a str,
     message: Message,
 ) -> list::list_column::ListButton<'a, Message> {
-    let Spacing {
-        space_xxs,
-        space_xs,
-        space_s,
-        ..
-    } = cosmic::theme::spacing();
-
-    let description = description.into();
     let info = info.into();
 
-    let icon_tile = container(icon::from_name(icon).size(16))
-        .padding(6)
-        .class(crate::theme::icon_tile());
-
-    let mut text_column = column::with_capacity(2).push(text::body(title));
-
-    if !description.is_empty() {
-        text_column = text_column.push(text::caption(description));
-    }
-
-    let text_column = text_column.spacing(space_xxs).width(Length::Fill);
+    let glyph = container(
+        icon::from_name(icon_name)
+            .size(17)
+            .symbolic(true)
+            .icon()
+            .class(crate::theme::row_icon()),
+    )
+    .width(Length::Fixed(20.0))
+    .align_x(Alignment::Center);
 
     let mut trailing = row::with_capacity(2)
         .align_y(Alignment::Center)
-        .spacing(space_xs);
+        .spacing(8);
 
     if !info.is_empty() {
-        trailing = trailing.push(text::body(info));
+        trailing = trailing.push(text::body(info).class(crate::theme::secondary_text()));
     }
 
-    trailing = trailing.push(icon::from_name("go-next-symbolic").size(16).icon());
+    trailing = trailing.push(
+        icon::from_name("go-next-symbolic")
+            .size(15)
+            .symbolic(true)
+            .icon()
+            .class(crate::theme::tertiary_icon()),
+    );
 
     list::list_column::button(
         row::with_capacity(3)
-            .push(icon_tile)
-            .push(text_column)
+            .push(glyph)
+            .push(text::body(title).width(Length::Fill))
             .push(trailing)
             .align_y(Alignment::Center)
-            .spacing(space_s),
+            .spacing(12),
     )
     .on_press(message)
 }
@@ -268,7 +267,12 @@ pub fn go_next_item<Msg: 'static>(
             .width(Length::Fill)
             .wrapping(Wrapping::Word)
             .into(),
-        icon::from_name("go-next-symbolic").size(16).icon().into(),
+        icon::from_name("go-next-symbolic")
+            .size(15)
+            .symbolic(true)
+            .icon()
+            .class(crate::theme::tertiary_icon())
+            .into(),
     ])
     .apply(list::button)
     .on_press_maybe(msg_opt.into())
@@ -286,7 +290,13 @@ pub fn go_next_with_item<'a, Msg: 'static>(
             .into(),
         row::with_capacity(2)
             .push(item)
-            .push(icon::from_name("go-next-symbolic").size(16).icon())
+            .push(
+                icon::from_name("go-next-symbolic")
+                    .size(15)
+                    .symbolic(true)
+                    .icon()
+                    .class(crate::theme::tertiary_icon()),
+            )
             .align_y(Alignment::Center)
             .spacing(theme::spacing().space_s)
             .into(),

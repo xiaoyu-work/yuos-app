@@ -24,22 +24,22 @@ use crate::pages::power;
 use crate::pages::sound;
 use crate::pages::{self, system, time};
 use crate::subscription::desktop_files;
-use crate::widget::{page_title, search_header, text};
+use crate::widget::{search_header, text};
 #[cfg(feature = "wayland")]
 use cosmic::cctk::{sctk::output::OutputInfo, wayland_client::protocol::wl_output::WlOutput};
 use cosmic::{
     Element,
     app::{Core, Task, context_drawer::ContextDrawer},
     iced::{
-        self, Length, Subscription,
+        self, Alignment, Length, Subscription,
         event::{self, PlatformSpecific},
         keyboard, window,
     },
     prelude::*,
     surface,
     widget::{
-        button, column, container, icon, id_container, nav_bar, row, scrollable, segmented_button,
-        settings, text_input,
+        button, column, container, icon, id_container, mouse_area, nav_bar, row, scrollable,
+        segmented_button, settings, space, text_input,
     },
 };
 #[cfg(feature = "cosmic-comp-config")]
@@ -74,6 +74,10 @@ pub struct SettingsApp {
     search_input: String,
     search_selections: Vec<(page::Entity, section::Entity)>,
     context_title: Option<String>,
+    user_name: String,
+    user_initials: String,
+    device_label: String,
+    kernel_label: String,
 }
 
 impl SettingsApp {
@@ -85,51 +89,117 @@ impl SettingsApp {
         let active = &self.pages.info[self.active_page];
         let child_visible = active.parent == Some(active_root)
             && (self.pages.info[active_root].id == "desktop" || active.id == "wifi");
-        let mut entries = column::with_capacity(24).spacing(2);
+
+        let ask_yu = button::custom(
+            container(yuos_symbol(17.0))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .center_x(Length::Fill)
+                .center_y(Length::Fill),
+        )
+        .width(Length::Fixed(30.0))
+        .height(Length::Fixed(30.0))
+        .padding(0)
+        .class(crate::theme::tool_button())
+        .on_press(Message::AskYu);
+
+        let search = text_input::search_input(fl!("type-to-search"), &self.search_input)
+            .id(self.search_id.clone())
+            .size(12.5)
+            .on_input(Message::SearchChanged)
+            .on_clear(Message::SearchClear)
+            .on_submit(|_| Message::SearchSubmit);
+
+        let top = container(
+            row::with_capacity(2)
+                .push(ask_yu)
+                .push(search)
+                .spacing(8)
+                .align_y(Alignment::Center),
+        )
+        .height(Length::Fixed(52.0))
+        .padding([0, 12])
+        .align_y(Alignment::Center);
+
+        let mut entries = column::with_capacity(28).spacing(2);
         for (id, info) in self.pages.info.iter().filter(|(_, info)| info.parent.is_none()) {
-            if matches!(info.id.as_ref(), "accessibility" | "input-devices" | "time") {
+            if matches!(info.id.as_ref(), "desktop" | "input-devices" | "time") {
                 entries = entries.push(
-                    container(cosmic::widget::divider::horizontal::default()).padding([6, 4]),
+                    container(
+                        cosmic::iced::widget::rule::horizontal(1).class(crate::theme::rule()),
+                    )
+                    .padding([8, 8]),
                 );
             }
             entries = entries.push(self.sidebar_entry(
                 id,
                 false,
-                id == active_root && !child_visible,
+                id == active_root && !child_visible && !self.search_active,
             ));
             if let Some(children) = self.pages.sub_pages(id) {
-                for &child in children {
-                    if info.id == "desktop" || self.pages.info[child].id == "wifi" {
-                        entries = entries.push(self.sidebar_entry(
-                            child,
-                            true,
-                            child == self.active_page,
-                        ));
+                let show_children = (info.id == "desktop" && active_root == id)
+                    || children
+                        .iter()
+                        .any(|&child| self.pages.info[child].id == "wifi" && child == self.active_page);
+                if show_children {
+                    for &child in children {
+                        if info.id == "desktop" || self.pages.info[child].id == "wifi" {
+                            entries = entries.push(self.sidebar_entry(
+                                child,
+                                true,
+                                child == self.active_page && !self.search_active,
+                            ));
+                        }
                     }
                 }
             }
         }
-        let search = text_input::search_input(fl!("type-to-search"), &self.search_input)
-            .id(self.search_id.clone())
-            .size(12)
-            .on_input(Message::SearchChanged)
-            .on_clear(Message::SearchClear)
-            .on_submit(|_| Message::SearchSubmit);
-        container(
-            column::with_capacity(2)
-                .push(search)
-                .push(
-                    scrollable(entries)
-                        .height(Length::Fill)
-                        .spacing(4.0)
-                        .scrollbar_width(4.0)
-                        .scroller_width(4.0)
-                        .scrollbar_padding(0.0),
-                )
-                .spacing(8),
+
+        let nav_scroll = scrollable(container(entries).padding([4, 6, 14, 12]))
+            .height(Length::Fill)
+            .spacing(4.0)
+            .scrollbar_width(4.0)
+            .scroller_width(4.0)
+            .scrollbar_padding(0.0);
+
+        let avatar = container(
+            text::caption_heading(self.user_initials.as_str()).size(11.5),
         )
-        .padding(10)
-        .width(248)
+        .width(Length::Fixed(28.0))
+        .height(Length::Fixed(28.0))
+        .center_x(Length::Fill)
+        .center_y(Length::Fill)
+        .class(crate::theme::avatar_badge());
+
+        let profile_meta = column::with_capacity(2)
+            .push(text::heading(self.user_name.as_str()).size(12.5))
+            .push(
+                text::caption(self.device_label.as_str())
+                    .size(11.0)
+                    .class(crate::theme::tertiary_text()),
+            )
+            .spacing(1);
+
+        let footer = button::custom(
+            row::with_capacity(2)
+                .push(avatar)
+                .push(profile_meta)
+                .spacing(10)
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding([10, 12])
+        .class(crate::theme::profile_button())
+        .on_press(Message::OpenSystem);
+
+        container(
+            column::with_capacity(4)
+                .push(top)
+                .push(nav_scroll)
+                .push(cosmic::iced::widget::rule::horizontal(1).class(crate::theme::rule()))
+                .push(footer),
+        )
+        .width(Length::Fixed(248.0))
         .height(Length::Fill)
         .class(crate::theme::sidebar())
         .into()
@@ -138,34 +208,167 @@ impl SettingsApp {
     fn sidebar_entry(&self, id: page::Entity, child: bool, selected: bool) -> Element<'_, Message> {
         let info = &self.pages.info[id];
         let label = if child {
-            text::body(info.title.as_str()).size(12.5)
+            if selected {
+                text::heading(info.title.as_str()).size(12.5)
+            } else {
+                text::body(info.title.as_str()).size(12.5)
+            }
+        } else if selected {
+            text::heading(info.title.as_str()).size(13.0)
         } else {
-            text::body(info.title.as_str())
+            text::body(info.title.as_str()).size(13.0)
         };
         let mut content = row::with_capacity(2)
-            .align_y(iced::Alignment::Center)
-            .spacing(8);
+            .align_y(Alignment::Center)
+            .spacing(9);
         if !child {
-            let glyph: Element<'_, Message> = match sidebar_icon_svg(info.id.as_ref()) {
-                Some(svg) => icon::from_svg_bytes(svg)
-                    .symbolic(true)
-                    .icon()
-                    .size(17)
-                    .class(crate::theme::sidebar_icon(info.id.as_ref(), selected))
-                    .into(),
-                None => icon::from_name(info.icon_name.as_ref()).size(17).into(),
+            let glyph: Element<'_, Message> = if info.id.as_ref() == "agent" {
+                yuos_symbol(15.0)
+            } else {
+                match sidebar_icon_svg(info.id.as_ref()) {
+                    Some(svg) => icon::from_svg_bytes(svg)
+                        .symbolic(true)
+                        .icon()
+                        .size(16)
+                        .class(crate::theme::sidebar_icon(selected))
+                        .into(),
+                    None => icon::from_name(info.icon_name.as_ref())
+                        .symbolic(true)
+                        .icon()
+                        .size(16)
+                        .class(crate::theme::sidebar_icon(selected))
+                        .into(),
+                }
             };
-            content = content.push(container(glyph).padding([2, 2]));
+            content = content.push(
+                container(glyph)
+                    .width(Length::Fixed(18.0))
+                    .center_x(Length::Fixed(18.0)),
+            );
         }
         content = content.push(label);
         button::custom(content)
-            .padding(if child { [0, 6, 0, 34] } else { [0, 6, 0, 6] })
-            .height(if child { 24 } else { 28 })
+            .padding(if child { [0, 9, 0, 34] } else { [0, 9, 0, 9] })
+            .height(if child { 28 } else { 32 })
             .width(Length::Fill)
             .selected(selected)
-            .class(crate::theme::navigation_button(selected))
+            .class(crate::theme::navigation_button(selected, child))
             .on_press(Message::SidebarPage(id))
             .into()
+    }
+
+    fn topbar(&self) -> Element<'_, Message> {
+        let page_info = &self.pages.info[self.active_page];
+        let page = &self.pages.page[self.active_page];
+
+        let left: Element<'_, Message> = if self.search_active && !self.search_input.is_empty() {
+            text::title3("Search").size(15.5).into()
+        } else if let Some(parent) = page_info.parent {
+            let parent_title = self.pages.info[parent].title.as_str();
+            let current_title = page.title().unwrap_or(page_info.title.as_str());
+            let back = button::custom(
+                icon::from_name("go-previous-symbolic")
+                    .symbolic(true)
+                    .size(15)
+                    .icon(),
+            )
+            .width(Length::Fixed(28.0))
+            .height(Length::Fixed(28.0))
+            .padding(6)
+            .class(crate::theme::tool_button())
+            .on_press(Message::Page(parent));
+            let crumb = button::custom(text::body(parent_title).size(13.5))
+                .padding([4, 6])
+                .class(crate::theme::tool_button())
+                .on_press(Message::Page(parent));
+            row::with_capacity(4)
+                .push(back)
+                .push(crumb)
+                .push(text::body("/").size(13.0).class(crate::theme::tertiary_text()))
+                .push(text::title3(current_title).size(15.5))
+                .spacing(4)
+                .align_y(Alignment::Center)
+                .into()
+        } else {
+            text::title3(page_info.title.as_str()).size(15.5).into()
+        };
+
+        let drag_space = mouse_area(
+            container(space().width(Length::Fill).height(Length::Fill))
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .on_drag(Message::WindowDrag)
+        .on_double_click(Message::WindowToggleMaximize);
+
+        let is_dark = cosmic::theme::is_dark();
+        let theme_toggle = button::custom(
+            row::with_capacity(2)
+                .push(
+                    icon::from_name(if is_dark {
+                        "weather-clear-symbolic"
+                    } else {
+                        "weather-clear-night-symbolic"
+                    })
+                    .symbolic(true)
+                    .size(13)
+                    .icon(),
+                )
+                .push(text::caption_heading(if is_dark {
+                    fl!("light")
+                } else {
+                    fl!("dark")
+                }))
+                .spacing(6)
+                .align_y(Alignment::Center),
+        )
+        .height(Length::Fixed(28.0))
+        .padding([0, 10])
+        .class(crate::theme::theme_pill())
+        .on_press(Message::ToggleDarkMode);
+
+        let win_btn = |name: &'static str, msg: Message, close: bool| {
+            button::custom(
+                icon::from_name(name)
+                    .symbolic(true)
+                    .size(14)
+                    .icon(),
+            )
+            .padding([6, 7])
+            .class(if close {
+                crate::theme::close_button()
+            } else {
+                crate::theme::tool_button()
+            })
+            .on_press(msg)
+        };
+
+        let controls = row::with_capacity(5)
+            .push(theme_toggle)
+            .push(
+                container(cosmic::iced::widget::rule::vertical(1).class(crate::theme::rule()))
+                    .height(Length::Fixed(18.0))
+                    .padding([0, 4]),
+            )
+            .push(win_btn("window-minimize-symbolic", Message::WindowMinimize, false))
+            .push(win_btn("window-maximize-symbolic", Message::WindowToggleMaximize, false))
+            .push(win_btn("window-close-symbolic", Message::WindowClose, true))
+            .spacing(4)
+            .align_y(Alignment::Center);
+
+        container(
+            row::with_capacity(3)
+                .push(left)
+                .push(drag_space)
+                .push(controls)
+                .spacing(12)
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fixed(52.0))
+        .padding([0, 12, 0, 32])
+        .align_y(Alignment::Center)
+        .into()
     }
 
     fn subtask_to_page(&self, cmd: &PageCommands) -> Option<Entity> {
@@ -278,6 +481,12 @@ pub enum Message {
     SetTheme(cosmic::theme::Theme),
     SetWindowTitle,
     Surface(surface::Action),
+    ToggleDarkMode,
+    OpenSystem,
+    WindowDrag,
+    WindowMinimize,
+    WindowToggleMaximize,
+    WindowClose,
 }
 
 impl cosmic::Application for SettingsApp {
@@ -295,8 +504,13 @@ impl cosmic::Application for SettingsApp {
         &mut self.core
     }
 
-    fn init(core: Core, flags: Self::Flags) -> (Self, Task<Self::Message>) {
+    fn init(mut core: Core, flags: Self::Flags) -> (Self, Task<Self::Message>) {
+        core.window.show_headerbar = false;
+        core.window.content_container = false;
+        core.window.show_window_menu = false;
+
         let config = Config::new();
+        let (user_name, user_initials, device_label, kernel_label) = detect_host_profile();
 
         let mut app = SettingsApp {
             active_page: page::Entity::default(),
@@ -312,14 +526,16 @@ impl cosmic::Application for SettingsApp {
             search_input: String::new(),
             search_selections: Vec::default(),
             context_title: None,
+            user_name,
+            user_initials,
+            device_label,
+            kernel_label,
         };
 
         #[cfg(feature = "page-networking")]
         app.insert_page::<networking::Page>();
         #[cfg(feature = "page-bluetooth")]
         app.insert_page::<bluetooth::Page>();
-        #[cfg(feature = "page-accessibility")]
-        app.insert_page::<accessibility::Page>();
         let desktop_id = app.insert_page::<desktop::Page>().id();
         #[cfg(feature = "page-display")]
         app.insert_page::<display::Page>();
@@ -333,6 +549,8 @@ impl cosmic::Application for SettingsApp {
         #[cfg(feature = "page-agent")]
         app.insert_page::<agent::Page>();
         app.insert_page::<time::Page>();
+        #[cfg(feature = "page-accessibility")]
+        app.insert_page::<accessibility::Page>();
         app.insert_page::<system::Page>();
 
         let active_id = match flags.sub_command {
@@ -353,46 +571,11 @@ impl cosmic::Application for SettingsApp {
     }
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {
-        Some(&self.nav_model)
+        None
     }
 
     fn nav_bar(&self) -> Option<Element<'_, cosmic::Action<Message>>> {
-        self.core.nav_bar_active().then(|| self.sidebar().map(cosmic::Action::App))
-    }
-
-    fn header_start(&self) -> Vec<Element<'_, Self::Message>> {
-        let mut widgets = Vec::new();
-
-        widgets.push(
-            yuos_symbol(16.0)
-                .apply(button::custom)
-                .class(cosmic::theme::Button::Icon)
-                .padding(8)
-                .on_press(Message::AskYu)
-                .into(),
-        );
-
-        if self.core.nav_bar_active() {
-            return widgets;
-        }
-
-        widgets.push(if self.search_active {
-            text_input::search_input("", &self.search_input)
-                .width(Length::Fixed(240.0))
-                .id(self.search_id.clone())
-                .on_clear(Message::SearchClear)
-                .on_input(Message::SearchChanged)
-                .on_submit(|_| Message::SearchSubmit)
-                .into()
-        } else {
-            icon::from_name("system-search-symbolic")
-                .apply(button::icon)
-                .padding(8)
-                .on_press(Message::SearchActivate)
-                .into()
-        });
-
-        widgets
+        None
     }
 
     fn on_app_exit(&mut self) -> Option<Self::Message> {
@@ -1060,6 +1243,42 @@ impl cosmic::Application for SettingsApp {
             Message::SetTheme(t) => {
                 return cosmic::command::set_theme(t);
             }
+            Message::ToggleDarkMode => {
+                let target_dark = !cosmic::theme::is_dark();
+                if let Some(page) = self.pages.page_mut::<appearance::Page>() {
+                    return page
+                        .update(appearance::Message::ThemePreset {
+                            auto: false,
+                            dark: target_dark,
+                        })
+                        .map(Into::into);
+                }
+            }
+            Message::OpenSystem => {
+                if let Some(id) = self.pages.page_id::<system::Page>() {
+                    return self.activate_page(id);
+                }
+            }
+            Message::WindowDrag => {
+                if let Some(id) = self.core.main_window_id() {
+                    return window::drag(id);
+                }
+            }
+            Message::WindowMinimize => {
+                if let Some(id) = self.core.main_window_id() {
+                    return window::minimize(id, true);
+                }
+            }
+            Message::WindowToggleMaximize => {
+                if let Some(id) = self.core.main_window_id() {
+                    return window::toggle_maximize(id);
+                }
+            }
+            Message::WindowClose => {
+                if let Some(id) = self.core.main_window_id() {
+                    return window::close(id);
+                }
+            }
             Message::OpenContextDrawer(page) => {
                 self.core.window.show_context = true;
                 self.active_context_page = Some(page);
@@ -1094,20 +1313,33 @@ impl cosmic::Application for SettingsApp {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let view = if self.search_active && !self.search_input.is_empty() {
+        let body = if self.search_active && !self.search_input.is_empty() {
             self.search_view()
         } else if let Some(content) = self.pages.content(self.active_page) {
             self.page_view(content)
         } else if let Some(sub_pages) = self.pages.sub_pages(self.active_page) {
             self.sub_page_view(sub_pages)
         } else {
-            return self.page_container(cosmic::widget::space());
+            self.page_container(cosmic::widget::space())
         };
 
-        container(view)
+        let main_pane = container(
+            column::with_capacity(2)
+                .push(self.topbar())
+                .push(body)
+                .height(Length::Fill)
+                .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .class(crate::theme::page());
+
+        row::with_capacity(3)
+            .push(self.sidebar())
+            .push(cosmic::iced::widget::rule::vertical(1).class(crate::theme::rule()))
+            .push(main_pane)
             .width(Length::Fill)
             .height(Length::Fill)
-            .class(crate::theme::page())
             .into()
     }
 
@@ -1272,30 +1504,13 @@ impl SettingsApp {
     fn page_view(&self, content: &[section::Entity]) -> cosmic::Element<'_, Message> {
         let page = &self.pages.page[self.active_page];
         let page_info = &self.pages.info[self.active_page];
-        let mut sections_column = Vec::with_capacity(content.len());
+        let mut sections_column = Vec::with_capacity(content.len() + 2);
 
-        let header = if let Some(custom_header) = page.header() {
-            custom_header.map(Message::from)
-        } else if let Some(parent) = page_info.parent {
-            let page_header = crate::widget::sub_page_header(
-                page.title().unwrap_or(page_info.title.as_str()),
-                self.pages.info[parent].title.as_str(),
-                Message::Page(parent),
-            );
-
-            let mut page_header_content: cosmic::iced::widget::Row<'_, Message, Theme> =
-                row::with_capacity(2)
-                    .align_y(iced::Alignment::End)
-                    .push(page_header);
-
-            if let Some(element) = page.header_view() {
-                page_header_content = page_header_content.push(element.map(Message::from));
-            }
-
-            page_header_content.into()
-        } else {
-            text::title3(&page_info.title).into()
-        };
+        if let Some(custom_header) = page.header() {
+            sections_column.push(custom_header.map(Message::from));
+        } else if let Some(element) = page.header_view() {
+            sections_column.push(element.map(Message::from));
+        }
 
         for id in content.iter().copied() {
             let section = &self.pages.sections[id];
@@ -1317,7 +1532,13 @@ impl SettingsApp {
             if let Some(sub_pages) = self.pages.sub_pages(self.active_page) {
                 sections_column.push(
                     column::with_capacity(2)
-                        .push(container(text::heading(fl!("application-settings"))).padding([0, 4]))
+                        .push(
+                            container(
+                                text::caption_heading(fl!("application-settings"))
+                                    .class(crate::theme::secondary_text()),
+                            )
+                            .padding([0, 4]),
+                        )
                         .push(self.sub_page_list(sub_pages))
                         .spacing(8)
                         .into(),
@@ -1325,19 +1546,14 @@ impl SettingsApp {
             }
         }
 
-        let view = self
-            .page_container(
-                settings::view_column(sections_column).spacing(22),
-            )
+        self.page_container(settings::view_column(sections_column).spacing(20))
             .apply(scrollable)
             .height(Length::Fill)
-            .apply(|w| id_container(w, self.id()));
-
-        column::with_capacity(2)
-            .push(self.page_header_container(header))
-            .push(view)
-            .spacing(cosmic::theme::spacing().space_xs)
-            .height(Length::Fill)
+            .spacing(4.0)
+            .scrollbar_width(4.0)
+            .scroller_width(4.0)
+            .scrollbar_padding(0.0)
+            .apply(|w| id_container(w, self.id()))
             .into()
     }
 
@@ -1501,15 +1717,28 @@ impl SettingsApp {
     }
 
     fn sub_page_list(&self, sub_pages: &[page::Entity]) -> Element<'_, Message> {
+        let appearance_summary = self
+            .pages
+            .page::<appearance::Page>()
+            .map(appearance::Page::mode_summary);
+
         sub_pages
             .iter()
             .copied()
             .fold(crate::widget::yuos_list_column(), |list, entity| {
                 let sub_page = &self.pages.info[entity];
+                let trailing: Cow<'_, str> = match sub_page.id.as_ref() {
+                    "appearance" => appearance_summary
+                        .as_ref()
+                        .map(|s| Cow::Owned(s.clone()))
+                        .unwrap_or(Cow::Borrowed("")),
+                    "users" => Cow::Borrowed(self.user_name.as_str()),
+                    _ => Cow::Borrowed(""),
+                };
                 list.add(crate::widget::page_list_item(
                     sub_page.title.as_str(),
                     sub_page.description.as_str(),
-                    "",
+                    trailing,
                     &sub_page.icon_name,
                     Message::Page(entity),
                 ))
@@ -1517,31 +1746,81 @@ impl SettingsApp {
             .into()
     }
 
-    /// Displays the sub-pages view of a page.
-    fn sub_page_view(&self, sub_pages: &[page::Entity]) -> cosmic::Element<'_, Message> {
-        let page_list = scrollable(self.page_container(self.sub_page_list(sub_pages)))
-            .height(Length::Fill);
+    fn system_hero_card(&self) -> Element<'_, Message> {
+        let mark = container(yuos_symbol(26.0))
+            .width(Length::Fixed(48.0))
+            .height(Length::Fixed(48.0))
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .class(crate::theme::device_mark_box());
 
-        column::with_capacity(2)
-            .push(self.page_header_container(page_title(&self.pages.info[self.active_page])))
-            .push(page_list)
-            .spacing(cosmic::theme::spacing().space_xs)
-            .height(Length::Fill)
-            .into()
+        let subtitle = if self.kernel_label.is_empty() {
+            self.device_label.clone()
+        } else {
+            format!("{} · {}", self.device_label, self.kernel_label)
+        };
+
+        let meta = column::with_capacity(2)
+            .push(text::title3("Yu OS").size(16.0))
+            .push(
+                text::body(subtitle)
+                    .size(12.5)
+                    .class(crate::theme::secondary_text()),
+            )
+            .spacing(2);
+
+        container(
+            row::with_capacity(2)
+                .push(mark)
+                .push(meta)
+                .spacing(16)
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding([18, 18])
+        .class(crate::theme::section_card())
+        .into()
     }
 
-    fn page_header_container<'a, Message: 'static>(
-        &self,
-        content: impl Into<cosmic::Element<'a, Message>>,
-    ) -> cosmic::Element<'a, Message> {
-        let padding: u16 = if self.core.is_condensed() { 14 } else { 28 };
+    /// Displays the sub-pages view of a page.
+    fn sub_page_view(&self, sub_pages: &[page::Entity]) -> cosmic::Element<'_, Message> {
+        let active_id = self.pages.info[self.active_page].id.as_ref();
+        let mut blocks: Vec<Element<'_, Message>> = Vec::with_capacity(3);
 
-        container(content.into())
-            .max_width(640)
-            .width(Length::Fill)
-            .apply(container)
-            .center_x(Length::Fill)
-            .padding([12, padding, 4, padding])
+        if active_id == "desktop" {
+            if let Some(appearance_page) = self.pages.page::<appearance::Page>() {
+                blocks.push(
+                    appearance_page
+                        .quick_appearance_card()
+                        .map(Message::PageMessage),
+                );
+            }
+            blocks.push(
+                column::with_capacity(2)
+                    .push(
+                        container(
+                            text::caption_heading(fl!("desktop"))
+                                .class(crate::theme::secondary_text()),
+                        )
+                        .padding([0, 4]),
+                    )
+                    .push(self.sub_page_list(sub_pages))
+                    .spacing(8)
+                    .into(),
+            );
+        } else if active_id == "system" {
+            blocks.push(self.system_hero_card());
+            blocks.push(self.sub_page_list(sub_pages));
+        } else {
+            blocks.push(self.sub_page_list(sub_pages));
+        }
+
+        scrollable(self.page_container(column::with_children(blocks).spacing(20)))
+            .height(Length::Fill)
+            .spacing(4.0)
+            .scrollbar_width(4.0)
+            .scroller_width(4.0)
+            .scrollbar_padding(0.0)
             .into()
     }
 
@@ -1549,20 +1828,57 @@ impl SettingsApp {
         &self,
         content: impl Into<cosmic::Element<'a, Message>>,
     ) -> cosmic::Element<'a, Message> {
-        let theme = cosmic::theme::active();
-
-        let padding = if self.core.is_condensed() { 14 } else { 28 };
-        // prevents content from touching window edge on bottom of scroll
-        let bottom_spacer = theme.cosmic().space_m();
+        let padding: u16 = if self.core.is_condensed() { 16 } else { 36 };
 
         container(content.into())
-            .max_width(640)
+            .max_width(680)
             .width(Length::Fill)
             .apply(container)
             .center_x(Length::Fill)
-            .padding([0, padding, bottom_spacer, padding])
+            .padding([8, padding, 48, padding])
             .into()
     }
+}
+
+fn detect_host_profile() -> (String, String, String, String) {
+    let raw_user = std::env::var("USER").unwrap_or_else(|_| "User".to_string());
+    let mut chars = raw_user.chars();
+    let user_name = match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => "User".to_string(),
+    };
+    let user_initials: String = user_name
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
+    let user_initials = if user_initials.is_empty() {
+        "YU".to_string()
+    } else {
+        user_initials
+    };
+
+    let device_label = std::fs::read_to_string("/sys/class/dmi/id/product_name")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("to be filled by o.e.m."))
+        .or_else(|| {
+            std::fs::read_to_string("/etc/hostname")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or_else(|| "Yu OS".to_string());
+
+    let kernel_label = std::fs::read_to_string("/proc/sys/kernel/osrelease")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(|v| format!("Kernel {v}"))
+        .unwrap_or_default();
+
+    (user_name, user_initials, device_label, kernel_label)
 }
 
 fn yuos_symbol<'a>(size: f32) -> Element<'a, Message> {
