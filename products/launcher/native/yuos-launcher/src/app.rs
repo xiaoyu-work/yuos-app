@@ -57,6 +57,7 @@ static SCROLLABLE: LazyLock<Id> = LazyLock::new(|| Id::new("scrollable"));
 pub(crate) static MENU_ID: LazyLock<SurfaceId> = LazyLock::new(SurfaceId::unique);
 const SCROLL_MIN: usize = 8;
 const PALETTE_WIDTH: f32 = 840.0;
+const PALETTE_HEIGHT: f32 = 540.0;
 const PALETTE_NARROW_BREAKPOINT: f32 = 760.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -438,6 +439,25 @@ impl YuOsLauncher {
         self.surface_state = SurfaceState::Visible;
         self.needs_clear = true;
 
+        let (size, size_limits) = if self.alt_tab {
+            (
+                None,
+                Limits::NONE
+                    .min_width(1.0)
+                    .min_height(1.0)
+                    .max_width(PALETTE_WIDTH),
+            )
+        } else {
+            (
+                Some((Some(PALETTE_WIDTH as u32), Some(PALETTE_HEIGHT as u32))),
+                Limits::NONE
+                    .min_width(PALETTE_WIDTH)
+                    .max_width(PALETTE_WIDTH)
+                    .min_height(PALETTE_HEIGHT)
+                    .max_height(PALETTE_HEIGHT),
+            )
+        };
+
         Task::batch(vec![
             get_layer_surface(SctkLayerSurfaceSettings {
                 id: self.window_id,
@@ -446,11 +466,8 @@ impl YuOsLauncher {
                 // center of the output, like the Spotlight palette.
                 anchor: Anchor::empty(),
                 namespace: "launcher".into(),
-                size: None,
-                size_limits: Limits::NONE
-                    .min_width(1.0)
-                    .min_height(1.0)
-                    .max_width(PALETTE_WIDTH),
+                size,
+                size_limits,
                 exclusive_zone: 0,
                 margin: IcedMargin::default(),
                 ..Default::default()
@@ -632,19 +649,23 @@ impl YuOsLauncher {
                 color: Some(t.cosmic().on_bg_color().into()),
             }));
 
-        // Cap height + scroll long answers so the card doesn't push
-        // the rest of the launcher offscreen.
-        let body_area = container(scrollable(body_text).height(Length::Shrink))
-            .max_height(220.0)
-            .width(Length::Fill);
+        let body_area = container(
+            scrollable(body_text)
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill);
 
         let card = column![header, body_area]
             .spacing(6)
             .width(Length::Fill)
+            .height(Length::Fill)
             .max_width(PALETTE_WIDTH);
 
         let clickable = cosmic::widget::button::custom(card)
             .width(Length::Fill)
+            .height(Length::Fill)
             .on_press(Message::AskAi)
             .padding([8, 24])
             .class(Button::Text);
@@ -967,7 +988,10 @@ impl YuOsLauncher {
         let chips = row(ResultFilter::ALL.map(|filter| self.filter_chip(filter)))
             .spacing(8)
             .align_y(Alignment::Center);
-        let mut content = column![search, chips].width(Length::Fill).spacing(12);
+        let mut content = column![search, chips]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .spacing(12);
 
         if let Some(card) = self.ai_inline_card() {
             content = content.push(card);
@@ -1046,17 +1070,11 @@ impl YuOsLauncher {
                 container(
                     scrollable(results)
                         .id(SCROLLABLE.clone())
-                        .height(Length::Shrink),
+                        .width(Length::Fill)
+                        .height(Length::Fill),
                 )
-                // Scale with the space actually available instead of a fixed
-                // 430 px, which cut off mid-row on a 1080p screen while
-                // leaving the palette's lower half empty. `margin` is the
-                // bottom edge of whatever panel overlaps us, so subtracting it
-                // measures the room the compositor's exclusive zone leaves.
-                // The clamp keeps it usable on a very short output and stops
-                // it running past the palette on a tall one; the rest of the
-                // palette (input, chips, padding) needs ~150 px.
-                .max_height((((self.height - self.margin).max(240.0)) * 0.55).clamp(320.0, 640.0)),
+                .width(Length::Fill)
+                .height(Length::Fill),
             );
         }
 
@@ -1081,15 +1099,17 @@ impl YuOsLauncher {
 
         let palette = container(id_container(content, MAIN_ID.clone()))
             .width(Length::Fill)
+            .height(Length::Fill)
             .max_width(PALETTE_WIDTH)
             .padding(16)
             .class(Container::custom(palette_appearance));
         let window = Column::new()
             .push(palette)
             .width(Length::Fill)
+            .height(Length::Fill)
             .max_width(PALETTE_WIDTH);
 
-        let window = if self.menu.is_some() {
+        if self.menu.is_some() {
             Element::from(
                 mouse_area(window)
                     .on_release(Message::CloseContextMenu)
@@ -1097,9 +1117,7 @@ impl YuOsLauncher {
             )
         } else {
             window.into()
-        };
-
-        autosize::autosize(window, AUTOSIZE_ID.clone()).into()
+        }
     }
 }
 
@@ -1166,7 +1184,7 @@ impl cosmic::Application for YuOsLauncher {
                 .collect::<Vec<_>>(),
             margin: 0.,
             overlap: HashMap::new(),
-            height: 100.,
+            height: PALETTE_HEIGHT,
             needs_clear: false,
             hand_over: String::default(),
             dummy_id,
@@ -1247,8 +1265,6 @@ impl cosmic::Application for YuOsLauncher {
                         self.ai_inline = AiInlineState::Idle;
                         self.ai_token = self.ai_token.wrapping_add(1);
                     }
-                    self.launcher_items.clear();
-                    self.launcher_item_icon_handles.clear();
                     self.focused = 0;
                     self.is_loading = true;
                     self.request_search(value);
@@ -1256,16 +1272,12 @@ impl cosmic::Application for YuOsLauncher {
             }
             Message::FilterSelected(filter) => {
                 self.selected_filter = filter;
-                self.launcher_items.clear();
-                self.launcher_item_icon_handles.clear();
                 self.focused = 0;
                 self.is_loading = true;
                 self.request_search(self.input_value.clone());
             }
             Message::Backspace => {
                 self.input_value.pop();
-                self.launcher_items.clear();
-                self.launcher_item_icon_handles.clear();
                 self.focused = 0;
                 self.is_loading = true;
                 self.request_search(self.input_value.clone());
