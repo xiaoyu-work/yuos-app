@@ -27,8 +27,16 @@ where
     let mut daemonize = true;
     let mut locations = Vec::new();
     let mut uris = Vec::new();
-    for arg in yuos_app_gui_argv::normalize(argv, gui_launch, OsStr::new("--gui"))
+    for arg in argv
         .into_iter()
+        .enumerate()
+        .filter_map(|(index, argument)| {
+            if gui_launch && index == 1 && argument == OsStr::new("--gui") {
+                None
+            } else {
+                Some(argument)
+            }
+        })
         .skip(1)
     {
         let location = if arg == "--no-daemon" {

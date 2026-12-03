@@ -68,11 +68,13 @@ def prepare(product: str, toolkit: Path | None, destination: Path):
                     f'"{prefix}{library}/',
                     '"' + (sdk_parent / library).as_posix() + "/",
                 )
-            shared_prefix = "../" * (4 + depth)
-            content = content.replace(
-                f'"{shared_prefix}shared/rust/gui-argv"',
-                '"' + (ROOT / "shared/rust/gui-argv").as_posix() + '"',
-            )
+            sibling_backend = source / "native/launcher-backend"
+            if sibling_backend.is_dir():
+                backend_prefix = "../" * (1 + depth)
+                content = content.replace(
+                    f'"{backend_prefix}launcher-backend',
+                    '"' + sibling_backend.resolve().as_posix(),
+                )
             manifest.write_text(content)
     else:
         shutil.copy2(source / "native/Cargo.lock", destination / "Cargo.lock")

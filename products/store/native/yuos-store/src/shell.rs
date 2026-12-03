@@ -186,11 +186,21 @@ impl App {
                 .on_press(message)
                 .into()
         };
-        let window_button = |name: &'static str, message: Message, close: bool| {
-            widget::button::custom(widget::icon::from_name(name).size(14))
-                .padding([5, 6])
-                .class(if close { glass::close_tool() } else { glass::tool() })
-                .on_press(message)
+        const WINDOW_MINIMIZE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-minimize-symbolic.svg");
+        const WINDOW_MAXIMIZE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-maximize-symbolic.svg");
+        const WINDOW_RESTORE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-restore-symbolic.svg");
+        const WINDOW_CLOSE_SVG: &[u8] = include_bytes!("../res/icons/window-close-symbolic.svg");
+
+        let window_button = |bytes: &'static [u8], message: Message, close: bool| {
+            widget::button::custom(
+                widget::icon::icon(widget::icon::from_svg_bytes(bytes).symbolic(true)).size(16),
+            )
+            .padding(8)
+            .class(if close { glass::close_tool() } else { glass::tool() })
+            .on_press(message)
         };
 
         let mut row = widget::row::with_capacity(10)
@@ -243,17 +253,21 @@ impl App {
                 .padding([0, 4]),
             )
             .push(window_button(
-                "window-minimize-symbolic",
+                WINDOW_MINIMIZE_SVG,
                 Message::WindowMinimize,
                 false,
             ))
             .push(window_button(
-                "window-maximize-symbolic",
+                if self.core.window.is_maximized {
+                    WINDOW_RESTORE_SVG
+                } else {
+                    WINDOW_MAXIMIZE_SVG
+                },
                 Message::WindowToggleMaximize,
                 false,
             ))
             .push(window_button(
-                "window-close-symbolic",
+                WINDOW_CLOSE_SVG,
                 Message::WindowClose,
                 true,
             ));

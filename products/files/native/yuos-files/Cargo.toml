@@ -9,7 +9,6 @@ rust-version = "1.93"
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"
-yuos-app-gui-argv = { path = "../../../../shared/rust/gui-argv" }
 yuos-sdk = { path = "../../../yuos-sdk/rust" }
 jiff = "0.2"
 jiff-icu = "0.2"

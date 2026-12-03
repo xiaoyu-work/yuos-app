@@ -987,10 +987,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "yuos-app-gui-argv"
-version = "0.1.0"
-
-[[package]]
 name = "yuos-sdk"
 version = "0.1.0-dev.2026120211"
 dependencies = [
@@ -1395,7 +1391,6 @@ version = "1.0.13"
 dependencies = [
  "anyhow",
  "async-trait",
- "yuos-app-gui-argv",
  "yuos-sdk",
  "cosmic-files",
  "cosmic-syntax-theme",

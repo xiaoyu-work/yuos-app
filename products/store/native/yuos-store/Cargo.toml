@@ -5,7 +5,6 @@ edition = "2024"
 rust-version = "1.90"
 
 [dependencies]
-yuos-app-gui-argv = { path = "../../../../shared/rust/gui-argv" }
 # OS authority and typed services; no App dispatch.
 yuos-sdk = { path = "../../../yuos-sdk/rust" }
 anyhow = "1"

@@ -110,8 +110,7 @@ already been published or that every physical device has been exercised.
 | `tools/native_payload.py` | Original-installer output to package-local ELF/resource/license preparation, explicit signer entries and common-Host compatibility launchers; no resource activation or authority |
 | `products/home-integration/` | Home Assistant REST adapter source; external server, accounts, devices and automation state are not imported; OS credentials and egress authority remain separate |
 | `products/messaging-channels/` | Selected Discord, Telegram, Slack and WhatsApp outbound/presentation clients; versioned SDK delegates authenticated owner/sender admission, lifecycle and replay to the OS and ordinary Activity triggers |
-| `yuos-sdk/`, `shared/rust/toolkit/` | Checked-in SDK bindings and shared native toolkit, not an OS source checkout |
-| `shared/rust/gui-argv/` | App-owned compile-time selector adaptation for native parsers; no provider, permission, transport or runtime package |
+| `yuos-sdk/`, `shared/rust/toolkit/` | Checked-in SDK bindings and vendored native toolkit, not an OS source checkout |
 | `tools/test.py` | Product/capability-scoped tests using the repository SDK and declared library exports |
 | `tools/release.py`, `tools/release_apt.py`, `tools/release_publish.py` | Independent product/capability Debian versions, real native payloads, immutable Release assets and separately signed retained App APT metadata |
 | `yuos` | Native authority launcher, package signing, installation, core services and system integration |

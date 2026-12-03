@@ -19,10 +19,9 @@ fn native_cli_preserves_original_interactive_modal_and_notification_defaults() {
 }
 
 fn launch_args(argv: &[&str], gui: bool) -> Result<Args, clap::Error> {
-    Args::try_parse_from(yuos_app_gui_argv::normalize(
+    Args::try_parse_from(normalize_gui_argv(
         argv.iter().map(std::ffi::OsString::from),
         gui,
-        std::ffi::OsStr::new("--gui"),
     ))
 }
 
@@ -86,7 +85,7 @@ fn native_gui_argv_preserves_non_utf8_save_paths() {
     use std::os::unix::ffi::OsStringExt;
 
     let path = OsString::from_vec(b"shots-\xff".to_vec());
-    let args = Args::try_parse_from(yuos_app_gui_argv::normalize(
+    let args = Args::try_parse_from(normalize_gui_argv(
         [
             OsString::from("yuos-screenshot"),
             OsString::from("--gui"),
@@ -94,7 +93,6 @@ fn native_gui_argv_preserves_non_utf8_save_paths() {
             path.clone(),
         ],
         true,
-        std::ffi::OsStr::new("--gui"),
     ))
     .unwrap();
     assert_eq!(args.save_dir, Some(PathBuf::from(path)));

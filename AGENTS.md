@@ -25,8 +25,8 @@ source group's `MODULE.md` before changing its boundary.
   explicit; this contract does not itself complete runtime integration.
 - Build against the checked-in `yuos-sdk/rust`, `yuos-sdk/python/src` and
   `shared/rust/toolkit`; never import from a sibling OS checkout.
-  The compile-time native argv adapter belongs to `shared/rust/gui-argv`; it
-  selects parsing behavior only and is not an SDK or runtime authority interface.
+  Each native App strips its own leading `--gui` selector in GUI mode without
+  a shared crate.
   Native preparation resolves only declared shared libraries and product-owned
   inputs; run `python3 tools/native_build.py <product> test` and
   `python3 tools/native_build.py <product> build` for native validation.

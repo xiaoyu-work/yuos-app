@@ -982,10 +982,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3e64b0cc0439b12df2fa678eae89a1c56a529fd067a9115f7827f1fffd22b32"
 
 [[package]]
-name = "yuos-app-gui-argv"
-version = "0.1.0"
-
-[[package]]
 name = "yuos-sdk"
 version = "0.1.0-dev.2026120211"
 dependencies = [
@@ -1481,7 +1477,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "clap_lex",
- "yuos-app-gui-argv",
  "yuos-sdk",
  "cosmic-files",
  "cosmic-text",

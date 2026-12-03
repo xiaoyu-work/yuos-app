@@ -9,8 +9,15 @@ pub(super) fn parse<I>(argv: I, gui_launch: bool) -> Vec<PathBuf>
 where
     I: IntoIterator<Item = OsString>,
 {
-    yuos_app_gui_argv::normalize(argv, gui_launch, OsStr::new("--gui"))
-        .into_iter()
+    argv.into_iter()
+        .enumerate()
+        .filter_map(|(index, argument)| {
+            if gui_launch && index == 1 && argument == OsStr::new("--gui") {
+                None
+            } else {
+                Some(argument)
+            }
+        })
         .skip(1)
         .map(PathBuf::from)
         .collect()

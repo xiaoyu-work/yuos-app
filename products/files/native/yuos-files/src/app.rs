@@ -3253,19 +3253,32 @@ impl App {
         .height(Length::Fixed(18.0))
         .padding([0, 4]);
 
-        let min_btn = widget::button::icon(icon::from_name("window-minimize-symbolic"))
+        const WINDOW_MINIMIZE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-minimize-symbolic.svg");
+        const WINDOW_MAXIMIZE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-maximize-symbolic.svg");
+        const WINDOW_RESTORE_SVG: &[u8] =
+            include_bytes!("../res/icons/window-restore-symbolic.svg");
+        const WINDOW_CLOSE_SVG: &[u8] = include_bytes!("../res/icons/window-close-symbolic.svg");
+
+        let min_btn = widget::button::icon(icon::from_svg_bytes(WINDOW_MINIMIZE_SVG).symbolic(true))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)
             .on_press(Message::WindowMinimize);
 
-        let max_btn = widget::button::icon(icon::from_name("window-maximize-symbolic"))
+        let max_svg = if self.core.window.is_maximized {
+            WINDOW_RESTORE_SVG
+        } else {
+            WINDOW_MAXIMIZE_SVG
+        };
+        let max_btn = widget::button::icon(icon::from_svg_bytes(max_svg).symbolic(true))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)
             .on_press(Message::WindowToggleMaximize);
 
-        let close_btn = widget::button::icon(icon::from_name("window-close-symbolic"))
+        let close_btn = widget::button::icon(icon::from_svg_bytes(WINDOW_CLOSE_SVG).symbolic(true))
             .padding(8)
             .class(theme::Button::HeaderBar)
             .icon_size(16)

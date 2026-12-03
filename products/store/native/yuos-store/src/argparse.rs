@@ -27,11 +27,13 @@ fn parse_from<I>(argv: I, gui_launch: bool) -> Result<Cli, clap::Error>
 where
     I: IntoIterator<Item = OsString>,
 {
-    Cli::try_parse_from(yuos_app_gui_argv::normalize(
-        argv,
-        gui_launch,
-        OsStr::new("--gui"),
-    ))
+    Cli::try_parse_from(argv.into_iter().enumerate().filter_map(|(index, argument)| {
+        if gui_launch && index == 1 && argument == OsStr::new("--gui") {
+            None
+        } else {
+            Some(argument)
+        }
+    }))
 }
 
 #[cfg(test)]

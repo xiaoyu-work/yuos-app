@@ -446,9 +446,19 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
 
     /// Creates the widget for window controls.
     fn window_controls(&mut self, spacing: u16) -> Element<'a, Message> {
+        const MINIMIZE_SVG: &[u8] =
+            include_bytes!("../../cosmic-icons/extra/scalable/actions/window-minimize-symbolic.svg");
+        const MAXIMIZE_SVG: &[u8] =
+            include_bytes!("../../cosmic-icons/extra/scalable/actions/window-maximize-symbolic.svg");
+        const RESTORE_SVG: &[u8] =
+            include_bytes!("../../cosmic-icons/extra/scalable/actions/window-restore-symbolic.svg");
+        const CLOSE_SVG: &[u8] =
+            include_bytes!("../../cosmic-icons/freedesktop/scalable/actions/window-close-symbolic.svg");
+
         macro_rules! icon {
-            ($name:expr, $size:expr, $on_press:expr) => {{
-                widget::icon::from_name($name)
+            ($bytes:expr, $size:expr, $on_press:expr) => {{
+                widget::icon::from_svg_bytes($bytes)
+                    .symbolic(true)
                     .apply(widget::button::icon)
                     .padding(8)
                     .class(theme::Button::HeaderBar)
@@ -459,23 +469,15 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
         }
 
         widget::row::with_capacity(3)
-            .push_maybe(
-                self.on_minimize
-                    .take()
-                    .map(|m| icon!("window-minimize-symbolic", 16, m)),
-            )
+            .push_maybe(self.on_minimize.take().map(|m| icon!(MINIMIZE_SVG, 16, m)))
             .push_maybe(self.on_maximize.take().map(|m| {
                 if self.maximized {
-                    icon!("window-restore-symbolic", 16, m)
+                    icon!(RESTORE_SVG, 16, m)
                 } else {
-                    icon!("window-maximize-symbolic", 16, m)
+                    icon!(MAXIMIZE_SVG, 16, m)
                 }
             }))
-            .push_maybe(
-                self.on_close
-                    .take()
-                    .map(|m| icon!("window-close-symbolic", 16, m)),
-            )
+            .push_maybe(self.on_close.take().map(|m| icon!(CLOSE_SVG, 16, m)))
             .spacing(spacing)
             .align_y(iced::Alignment::Center)
             .into()

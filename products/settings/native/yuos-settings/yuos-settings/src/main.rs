@@ -183,6 +183,22 @@ impl CosmicFlags for Args {
     }
 }
 
+fn normalize_gui_argv<I>(argv: I, gui_launch: bool) -> Vec<std::ffi::OsString>
+where
+    I: IntoIterator<Item = std::ffi::OsString>,
+{
+    argv.into_iter()
+        .enumerate()
+        .filter_map(|(index, argument)| {
+            if gui_launch && index == 1 && argument == std::ffi::OsStr::new("--gui") {
+                None
+            } else {
+                Some(argument)
+            }
+        })
+        .collect()
+}
+
 /// # Errors
 ///
 /// Returns error if iced fails to run the application.
@@ -193,11 +209,7 @@ pub fn main() -> color_eyre::Result<()> {
 
     let is_gui =
         yuos_sdk::gui::is_gui_launch() || std::env::args_os().any(|a| a == "--gui");
-    let args = Args::parse_from(yuos_app_gui_argv::normalize(
-        std::env::args_os(),
-        is_gui,
-        std::ffi::OsStr::new("--gui"),
-    ));
+    let args = Args::parse_from(normalize_gui_argv(std::env::args_os(), is_gui));
 
     color_eyre::install()?;
 

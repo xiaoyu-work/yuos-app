@@ -27,11 +27,18 @@ fn parse_from<I>(argv: I, gui_launch: bool) -> Result<Arguments, DisplayRequest>
 where
     I: IntoIterator<Item = OsString>,
 {
-    let raw_args = RawArgs::new(yuos_app_gui_argv::normalize(
-        argv,
-        gui_launch,
-        OsStr::new("--gui"),
-    ));
+    let raw_args = RawArgs::new(
+        argv.into_iter()
+            .enumerate()
+            .filter_map(|(index, argument)| {
+                if gui_launch && index == 1 && argument == OsStr::new("--gui") {
+                    None
+                } else {
+                    Some(argument)
+                }
+            })
+            .collect::<Vec<_>>(),
+    );
     let mut cursor = raw_args.cursor();
     let mut arguments = Arguments::default();
     let mut urls = Vec::new();

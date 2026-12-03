@@ -295,6 +295,22 @@ async fn send_notification(path: &str) -> zbus::Result<()> {
     Ok(())
 }
 
+fn normalize_gui_argv<I>(argv: I, gui_launch: bool) -> Vec<std::ffi::OsString>
+where
+    I: IntoIterator<Item = std::ffi::OsString>,
+{
+    argv.into_iter()
+        .enumerate()
+        .filter_map(|(index, argument)| {
+            if gui_launch && index == 1 && argument == std::ffi::OsStr::new("--gui") {
+                None
+            } else {
+                Some(argument)
+            }
+        })
+        .collect()
+}
+
 //TODO: better error handling
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
@@ -307,10 +323,9 @@ async fn main() {
         return;
     }
 
-    let args = Args::parse_from(yuos_app_gui_argv::normalize(
+    let args = Args::parse_from(normalize_gui_argv(
         std::env::args_os(),
         yuos_sdk::gui::is_gui_launch(),
-        std::ffi::OsStr::new("--gui"),
     ));
 
     crate::localize::localize();

@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 
 fn launch_args<I, T>(argv: I, gui: bool) -> Result<Args, clap::Error>
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString>,
 {
-    Args::try_parse_from(yuos_app_gui_argv::normalize(
-        argv.into_iter().map(Into::into),
-        gui,
-        OsStr::new("--gui"),
-    ))
+    Args::try_parse_from(normalize_gui_argv(argv.into_iter().map(Into::into), gui))
 }
 
 fn result_text(value: Result<Args, clap::Error>) -> String {
