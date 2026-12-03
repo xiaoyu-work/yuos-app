@@ -308,6 +308,7 @@ pub struct State {
     pub last_apply: Option<Result<ApplyResult, String>>,
     pub last_test: Option<Result<TestResult, String>>,
     pub load_error: Option<String>,
+    pub local_models: super::models::State,
     /// Cached dropdown labels — owned here so the iced widgets can borrow
     /// them with a lifetime tied to `State`, not to a local in `view()`.
     /// Recomputed on provider/model changes via `refresh_labels`.
@@ -361,6 +362,7 @@ impl State {
             last_apply: None,
             last_test: None,
             load_error: None,
+            local_models: super::models::State::default(),
             provider_labels: Vec::new(),
             model_labels: Vec::new(),
             mode_labels: KeyMode::PICKER.iter().map(|m| m.label()).collect(),
@@ -370,6 +372,18 @@ impl State {
     pub fn selected_provider(&self) -> Option<&ProviderEntry> {
         let providers = self.providers.as_ref()?;
         providers.providers.get(self.provider_idx?)
+    }
+
+    pub fn is_local_provider_selected(&self) -> bool {
+        self.selected_provider()
+            .is_some_and(|p| matches!(p.name.as_str(), "local" | "qwen3-local"))
+    }
+
+    pub fn dialog<F>(&self, wrap: F) -> Option<Element<'_, pages::Message>>
+    where
+        F: Fn(Message) -> pages::Message + 'static,
+    {
+        self.local_models.dialog(move |m| wrap(Message::LocalModel(m)))
     }
 
     /// Rebuild the cached dropdown labels from the current providers /
@@ -383,7 +397,9 @@ impl State {
                 p.providers
                     .iter()
                     .map(|entry| {
-                        if entry.label.is_empty() || entry.label == entry.name {
+                        if matches!(entry.name.as_str(), "local" | "qwen3-local") {
+                            crate::fl!("agent-provider-local")
+                        } else if entry.label.is_empty() || entry.label == entry.name {
                             entry.name.clone()
                         } else {
                             format!("{} — {}", entry.name, entry.label)
@@ -578,6 +594,12 @@ impl State {
                 }
                 self.seed_from_loaded();
                 self.busy = false;
+                if self.is_local_provider_selected() {
+                    let wrap_local = wrap.clone();
+                    return self
+                        .local_models
+                        .ensure_loaded(move |m| wrap_local(Message::LocalModel(m)));
+                }
                 // If the user is already signed in to an oauth_device
                 // provider and we have no live models yet, kick off the
                 // discovery request — the dropdown should be populated
@@ -620,6 +642,12 @@ impl State {
                     self.env_var_input = default_env;
                 }
                 self.refresh_labels();
+                if self.is_local_provider_selected() {
+                    let wrap_local = wrap.clone();
+                    return self
+                        .local_models
+                        .ensure_loaded(move |m| wrap_local(Message::LocalModel(m)));
+                }
                 // Silent probe: if the user already has a stored OAuth token
                 // for this provider, `fetch_oauth_models` succeeds and we
                 // transition straight to signed-in + populated model list.
@@ -939,6 +967,17 @@ impl State {
                     }
                 }
             }
+            Message::LocalModel(msg) => {
+                let wrap_local = wrap.clone();
+                let (task, changed) = self
+                    .local_models
+                    .update(msg, move |m| wrap_local(Message::LocalModel(m)));
+                if changed {
+                    let reload = self.update(Message::Refresh, wrap);
+                    return Task::batch([task, reload]);
+                }
+                return task;
+            }
             Message::OauthModelsFetched(result) => {
                 match result {
                     Ok(models) if !models.is_empty() => {
@@ -1111,6 +1150,8 @@ pub enum Message {
     /// Result of the `models --provider <name>` shell-out fired after
     /// a successful sign-in (or on page entry if already signed in).
     OauthModelsFetched(Result<Vec<String>, String>),
+    /// Inline local-model catalog/download/remove/dialog event.
+    LocalModel(super::models::Message),
 }
 
 /// Combined `--providers` + `--status` payload for a single load round-trip.
@@ -1584,7 +1625,8 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
             );
         }
 
-        if !provider.is_oauth_device() {
+        let is_local = state.is_local_provider_selected();
+        if !provider.is_oauth_device() && !is_local {
             let placeholder = if provider.default_model.is_empty() {
                 String::new()
             } else {
@@ -1607,6 +1649,13 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                 settings::item::builder(crate::fl!("agent-model-custom"))
                     .flex_control(custom_input.apply(Element::from)),
             );
+        }
+
+        if is_local {
+            let model_id = state.selected_model_name();
+            if let Some(row) = state.local_models.inline_row(&model_id) {
+                col = col.push(row.map(Message::LocalModel));
+            }
         }
 
         // Credential section.
@@ -1751,12 +1800,17 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
 }
 
 fn actions_view(state: &State) -> Element<'_, Message> {
-    let save_btn = if state.busy {
+    let local_missing = state.is_local_provider_selected()
+        && state.local_models.model(&state.selected_model_name()).is_some()
+        && !state
+            .local_models
+            .is_model_installed(&state.selected_model_name());
+    let save_btn = if state.busy || local_missing {
         button::suggested(crate::fl!("agent-save"))
     } else {
         button::suggested(crate::fl!("agent-save")).on_press(Message::Save)
     };
-    let test_btn = if state.busy {
+    let test_btn = if state.busy || local_missing {
         button::standard(crate::fl!("agent-test"))
     } else {
         button::standard(crate::fl!("agent-test")).on_press(Message::Test)

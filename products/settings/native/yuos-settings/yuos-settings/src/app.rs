@@ -867,18 +867,6 @@ impl cosmic::Application for SettingsApp {
                         }
                     }
                 },
-                #[cfg(feature = "page-agent")]
-                crate::pages::Message::AgentModels(message) => {
-                    if let Some(page) = self.pages.page_mut::<agent::models::Page>() {
-                        return page.update(message).map(Into::into);
-                    }
-                }
-                #[cfg(feature = "page-agent")]
-                crate::pages::Message::AgentEmbedModels(message) => {
-                    if let Some(page) = self.pages.page_mut::<agent::embed::Page>() {
-                        return page.update_models(message).map(Into::into);
-                    }
-                }
                 #[cfg(feature = "page-accessibility")]
                 crate::pages::Message::AccessibilityMagnifier(message) => {
                     if let Some(page) = self.pages.page_mut::<accessibility::magnifier::Page>() {

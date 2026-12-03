@@ -870,28 +870,43 @@ mouse = Mouse
 
 ## Input: Touchpad
 
+point-and-click = Point & Click
+
 click-behavior = Click Behavior
-    .click-finger = Secondary click with two fingers and middle-click with three fingers
-    .button-areas = Secondary click in bottom right corner and middle-click in bottom center
+    .click-finger = Click or tap with two fingers (Secondary click)
+    .button-areas = Click in bottom right corner (Secondary click)
 
 pinch-to-zoom = Pinch to zoom
     .desc = Use two fingers to zoom into content, for applications that support zoom
 
 tap-to-click = Tap to click
     .desc = Enables single-finger tap for primary click, two-finger tap for secondary click, and three-finger tap for middle click
+tap-and-drag = Tap and drag
+drag-lock = Drag lock
+three-finger-drag = Three-finger drag
 
 touchpad = Touchpad
-    .acceleration = Enable touchpad acceleration
-    .speed = Touchpad speed
+    .acceleration = Pointer acceleration
+    .speed = Tracking speed
 
 ## Input: Gestures
 
-gestures = Gestures
+gestures = More Gestures
     .four-finger-down = Four-finger swipe down
     .four-finger-left = Four-finger swipe left
     .four-finger-right = Four-finger swipe right
     .four-finger-up = Four-finger swipe up
     .three-finger-any = Three-finger swipe any direction
+
+gesture-fingers = Fingers
+    .off = Off
+    .three = 3 Fingers
+    .four = 4 Fingers
+    .both = 3 or 4
+
+gesture-switch-spaces = Swipe between desktops
+gesture-mission-control = Mission Control
+gesture-launcher-pinch = App Launcher (4-finger pinch)
 
 switch-workspaces = Switch workspaces
     .horizontal = Four-finger swipe left/right
@@ -1121,13 +1136,22 @@ agent-tts = Text to speech
 agent-stt = Speech to text
 agent-imagegen = Image generation
 agent-embed = Embeddings
-agent-models = Local models
+agent-provider-local = Local
 agent-models-loading = Loading…
 agent-models-download = Download
 agent-models-downloading = Downloading…
-agent-models-downloading-engine = Installing llama.cpp…
+agent-models-preparing = Preparing…
 agent-models-installed = Installed
 agent-models-remove = Remove
+agent-models-retry = Retry
+agent-models-load-failed = Could not check local models
+agent-models-error-title = Model download failed
+agent-models-remove-error-title = Could not remove model
+agent-models-error-network = Could not reach the download server. Check your network connection and try again.
+agent-models-error-http = The download service is temporarily unavailable. Try again later.
+agent-models-error-checksum = The downloaded file was incomplete. Please download it again.
+agent-models-error-disk = Not enough disk space or permission to save the model.
+agent-models-error-unknown = The operation could not be completed. Try again.
 
 agent-status = Status
 agent-configuration = Configuration

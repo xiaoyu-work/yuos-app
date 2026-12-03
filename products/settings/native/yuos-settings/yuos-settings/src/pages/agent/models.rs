@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Local GGUF models sub-page under Agent settings. Queries and manages the
-// curated local model catalog through `yuosd`'s authenticated system-settings
-// channel so downloaded models land in the shared `/var/lib/yuos/` store.
+// Shared local-model download state, inline row widget, and error dialog used
+// inside any Agent modality page when its provider is set to `local`.
 
 use std::time::Duration;
 
 use cosmic::iced::{Alignment, Length};
-use cosmic::widget::{button, column, row, settings};
+use cosmic::widget::{self, button, column, icon, row, settings};
 use cosmic::{Element, Task};
 use serde::{Deserialize, Serialize};
-use slotmap::SlotMap;
-use yuos_settings_page::{self as page, Section, section};
 
 use crate::pages;
 use crate::widget::text;
@@ -23,27 +20,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(500);
 enum Request<'a> {
     ModelsStatus,
     ModelDownload { model_id: &'a str },
+    ModelCancel,
     ModelRemove { model_id: &'a str },
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct EngineInfo {
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub installed: bool,
-    #[serde(default)]
-    pub version: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CatalogModel {
     pub id: String,
     pub name: String,
-    #[serde(default)]
-    pub task: String,
-    #[serde(default)]
-    pub quant: String,
     #[serde(default)]
     pub size_bytes: u64,
     #[serde(default)]
@@ -64,12 +48,14 @@ pub struct DownloadStatus {
     pub total_bytes: u64,
     #[serde(default)]
     pub error: Option<String>,
+    #[serde(default)]
+    pub error_kind: Option<String>,
+    #[serde(default)]
+    pub error_id: u64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct ModelsState {
-    #[serde(default)]
-    pub engine: EngineInfo,
     #[serde(default)]
     pub models: Vec<CatalogModel>,
     #[serde(default)]
@@ -77,33 +63,63 @@ pub struct ModelsState {
 }
 
 #[derive(Clone, Debug)]
+pub enum RetryAction {
+    Download(String),
+    Remove(String),
+    Refresh,
+}
+
+#[derive(Clone, Debug)]
+pub struct ErrorDialog {
+    pub title: String,
+    pub body: String,
+    pub retry: Option<RetryAction>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Op {
+    Load,
+    Poll,
+    Download(String),
+    Cancel,
+    Remove(String),
+}
+
+#[derive(Clone, Debug)]
 pub enum Message {
     Refresh,
     Download(String),
+    Cancel,
     Remove(String),
     PollTick,
-    Loaded(Result<ModelsState, String>),
+    Loaded(Op, Result<ModelsState, String>),
+    DismissDialog,
+    RetryError,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct State {
     pub data: Option<ModelsState>,
     pub busy: bool,
-    pub error: Option<String>,
+    pub load_error: bool,
+    pub dialog: Option<ErrorDialog>,
     was_downloading: bool,
+    seen_error_id: u64,
 }
 
 impl State {
-    pub fn on_enter<F>(&mut self, wrap: F) -> Task<pages::Message>
+    pub fn ensure_loaded<F>(&mut self, wrap: F) -> Task<pages::Message>
     where
         F: Fn(Message) -> pages::Message + Send + Sync + 'static,
     {
+        if self.busy || self.data.is_some() {
+            return Task::none();
+        }
         self.busy = true;
-        Task::future(async move { wrap(Message::Loaded(fetch_status().await)) })
+        self.load_error = false;
+        Task::future(async move { wrap(Message::Loaded(Op::Load, fetch_status().await)) })
     }
 
-    /// Update state; returns `(task, download_just_finished)` so callers such
-    /// as the Embeddings page can reload their status once a download completes.
     pub fn update<F>(&mut self, message: Message, wrap: F) -> (Task<pages::Message>, bool)
     where
         F: Fn(Message) -> pages::Message + Send + Sync + Clone + 'static,
@@ -111,9 +127,11 @@ impl State {
         match message {
             Message::Refresh => {
                 self.busy = true;
-                self.error = None;
+                self.load_error = false;
                 return (
-                    Task::future(async move { wrap(Message::Loaded(fetch_status().await)) }),
+                    Task::future(
+                        async move { wrap(Message::Loaded(Op::Load, fetch_status().await)) },
+                    ),
                     false,
                 );
             }
@@ -122,10 +140,26 @@ impl State {
                     return (Task::none(), false);
                 }
                 self.busy = true;
-                self.error = None;
+                self.dialog = None;
                 self.was_downloading = true;
+                let op = Op::Download(id.clone());
                 return (
-                    Task::future(async move { wrap(Message::Loaded(start_download(&id).await)) }),
+                    Task::future(
+                        async move { wrap(Message::Loaded(op, start_download(&id).await)) },
+                    ),
+                    false,
+                );
+            }
+            Message::Cancel => {
+                if self.busy || !self.is_downloading() {
+                    return (Task::none(), false);
+                }
+                self.busy = true;
+                self.was_downloading = false;
+                return (
+                    Task::future(async move {
+                        wrap(Message::Loaded(Op::Cancel, cancel_download().await))
+                    }),
                     false,
                 );
             }
@@ -134,9 +168,10 @@ impl State {
                     return (Task::none(), false);
                 }
                 self.busy = true;
-                self.error = None;
+                self.dialog = None;
+                let op = Op::Remove(id.clone());
                 return (
-                    Task::future(async move { wrap(Message::Loaded(remove_model(&id).await)) }),
+                    Task::future(async move { wrap(Message::Loaded(op, remove_model(&id).await)) }),
                     false,
                 );
             }
@@ -145,18 +180,50 @@ impl State {
                     return (Task::none(), false);
                 }
                 return (
-                    Task::future(async move { wrap(Message::Loaded(fetch_status().await)) }),
+                    Task::future(
+                        async move { wrap(Message::Loaded(Op::Poll, fetch_status().await)) },
+                    ),
                     false,
                 );
             }
-            Message::Loaded(result) => {
+            Message::DismissDialog => {
+                self.dialog = None;
+            }
+            Message::RetryError => {
+                let retry = self.dialog.take().and_then(|d| d.retry);
+                return match retry {
+                    Some(RetryAction::Download(id)) => self.update(Message::Download(id), wrap),
+                    Some(RetryAction::Remove(id)) => self.update(Message::Remove(id), wrap),
+                    Some(RetryAction::Refresh) => self.update(Message::Refresh, wrap),
+                    None => (Task::none(), false),
+                };
+            }
+            Message::Loaded(op, result) => {
                 self.busy = false;
                 match result {
                     Ok(state) => {
+                        self.load_error = false;
                         let still_active = state.download.active;
-                        let finished = self.was_downloading && !still_active;
+                        let changed = (self.was_downloading && !still_active)
+                            || matches!(op, Op::Remove(_));
                         self.was_downloading = still_active;
-                        self.error = state.download.error.clone();
+
+                        if matches!(op, Op::Load) {
+                            self.seen_error_id = state.download.error_id;
+                        } else if !still_active
+                            && state.download.error.is_some()
+                            && state.download.error_id > self.seen_error_id
+                        {
+                            self.seen_error_id = state.download.error_id;
+                            let model_id = state.download.model_id.clone();
+                            self.dialog = Some(ErrorDialog {
+                                title: fl!("agent-models-error-title"),
+                                body: error_summary(state.download.error_kind.as_deref()),
+                                retry: (!model_id.is_empty())
+                                    .then_some(RetryAction::Download(model_id)),
+                            });
+                        }
+
                         self.data = Some(state);
                         if still_active {
                             return (
@@ -167,11 +234,36 @@ impl State {
                                 false,
                             );
                         }
-                        return (Task::none(), finished);
+                        return (Task::none(), changed);
                     }
-                    Err(err) => {
+                    Err(_) => {
                         self.was_downloading = false;
-                        self.error = Some(err);
+                        match op {
+                            Op::Load => {
+                                self.load_error = true;
+                            }
+                            Op::Download(id) => {
+                                self.dialog = Some(ErrorDialog {
+                                    title: fl!("agent-models-error-title"),
+                                    body: fl!("agent-models-error-unknown"),
+                                    retry: Some(RetryAction::Download(id)),
+                                });
+                            }
+                            Op::Remove(id) => {
+                                self.dialog = Some(ErrorDialog {
+                                    title: fl!("agent-models-remove-error-title"),
+                                    body: fl!("agent-models-error-unknown"),
+                                    retry: Some(RetryAction::Remove(id)),
+                                });
+                            }
+                            Op::Cancel | Op::Poll => {
+                                self.dialog = Some(ErrorDialog {
+                                    title: fl!("agent-models-error-title"),
+                                    body: fl!("agent-models-error-unknown"),
+                                    retry: Some(RetryAction::Refresh),
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -191,16 +283,64 @@ impl State {
             .find(|entry| entry.id == id)
     }
 
-    pub fn model_row<'a>(&'a self, entry: &'a CatalogModel) -> Element<'a, Message> {
+    pub fn is_model_installed(&self, id: &str) -> bool {
+        self.model(id).is_some_and(|m| m.installed)
+    }
+
+    pub fn dialog<F>(&self, wrap: F) -> Option<Element<'_, pages::Message>>
+    where
+        F: Fn(Message) -> pages::Message + 'static,
+    {
+        let err = self.dialog.as_ref()?;
+        let dlg = widget::dialog()
+            .title(&err.title)
+            .icon(icon::from_name("dialog-warning").size(64))
+            .body(&err.body);
+        let dlg = if err.retry.is_some() {
+            dlg.primary_action(
+                button::suggested(fl!("agent-models-retry")).on_press(Message::RetryError),
+            )
+            .secondary_action(
+                button::standard(fl!("close")).on_press(Message::DismissDialog),
+            )
+        } else {
+            dlg.primary_action(button::standard(fl!("close")).on_press(Message::DismissDialog))
+        };
+        Some(Element::from(dlg).map(wrap))
+    }
+
+    pub fn inline_row<'a>(&'a self, model_id: &str) -> Option<Element<'a, Message>> {
+        if let Some(entry) = self.model(model_id) {
+            return Some(self.model_row(entry));
+        }
+        if self.load_error {
+            let retry_btn = button::standard(fl!("agent-models-retry"))
+                .on_press_maybe((!self.busy).then_some(Message::Refresh));
+            return Some(
+                settings::item::builder(fl!("agent-models-load-failed"))
+                    .flex_control(retry_btn)
+                    .into(),
+            );
+        }
+        if self.busy {
+            return Some(
+                settings::item::builder(fl!("agent-models-loading"))
+                    .flex_control(text::caption(""))
+                    .into(),
+            );
+        }
+        None
+    }
+
+    fn model_row<'a>(&'a self, entry: &'a CatalogModel) -> Element<'a, Message> {
         let dl = self.data.as_ref().map(|d| &d.download);
         let downloading_this = dl.is_some_and(|d| d.active && d.model_id == entry.id);
         let any_busy = self.busy || self.is_downloading();
 
-        let meta = format!("{} · {}", entry.quant, format_size(entry.size_bytes));
         let control: Element<'_, Message> = if downloading_this {
             let d = dl.expect("downloading");
             let (pct, label) = if d.phase == "engine" {
-                (0.0_f32, fl!("agent-models-downloading-engine"))
+                (0.0_f32, fl!("agent-models-preparing"))
             } else if d.total_bytes > 0 {
                 let ratio = (d.downloaded_bytes as f64 / d.total_bytes as f64).clamp(0.0, 1.0);
                 let pct = (ratio * 100.0) as f32;
@@ -216,15 +356,22 @@ impl State {
             } else {
                 (0.0_f32, fl!("agent-models-downloading"))
             };
-            column::with_capacity(2)
+            let progress = column::with_capacity(2)
                 .spacing(4)
                 .align_x(Alignment::End)
                 .push(
                     cosmic::iced::widget::progress_bar(0.0..=100.0, pct)
-                        .length(Length::Fixed(160.0))
+                        .length(Length::Fixed(140.0))
                         .girth(Length::Fixed(6.0)),
                 )
-                .push(text::caption(label))
+                .push(text::caption(label));
+            let cancel_btn = button::standard(fl!("cancel"))
+                .on_press_maybe((!self.busy).then_some(Message::Cancel));
+            row::with_capacity(2)
+                .spacing(12)
+                .align_y(Alignment::Center)
+                .push(progress)
+                .push(cancel_btn)
                 .into()
         } else if entry.installed {
             let remove_btn = button::destructive(fl!("agent-models-remove"))
@@ -242,9 +389,19 @@ impl State {
         };
 
         settings::item::builder(entry.name.as_str())
-            .description(meta)
+            .description(format_size(entry.size_bytes))
             .flex_control(control)
             .into()
+    }
+}
+
+fn error_summary(kind: Option<&str>) -> String {
+    match kind {
+        Some("network") => fl!("agent-models-error-network"),
+        Some("http") => fl!("agent-models-error-http"),
+        Some("checksum") => fl!("agent-models-error-checksum"),
+        Some("disk") => fl!("agent-models-error-disk"),
+        _ => fl!("agent-models-error-unknown"),
     }
 }
 
@@ -272,80 +429,18 @@ async fn call_system_settings(request: Request<'_>) -> Result<ModelsState, Strin
     serde_json::from_value(value).map_err(|e| format!("invalid models response: {e}"))
 }
 
-pub async fn fetch_status() -> Result<ModelsState, String> {
+async fn fetch_status() -> Result<ModelsState, String> {
     call_system_settings(Request::ModelsStatus).await
 }
 
-pub async fn start_download(model_id: &str) -> Result<ModelsState, String> {
+async fn start_download(model_id: &str) -> Result<ModelsState, String> {
     call_system_settings(Request::ModelDownload { model_id }).await
 }
 
-pub async fn remove_model(model_id: &str) -> Result<ModelsState, String> {
+async fn cancel_download() -> Result<ModelsState, String> {
+    call_system_settings(Request::ModelCancel).await
+}
+
+async fn remove_model(model_id: &str) -> Result<ModelsState, String> {
     call_system_settings(Request::ModelRemove { model_id }).await
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Page {
-    entity: page::Entity,
-    state: State,
-}
-
-impl page::AutoBind<pages::Message> for Page {}
-
-impl page::Page<pages::Message> for Page {
-    fn set_id(&mut self, entity: page::Entity) {
-        self.entity = entity;
-    }
-
-    fn info(&self) -> page::Info {
-        page::Info::new("agent-models", "folder-download-symbolic")
-            .title(fl!("agent-models"))
-    }
-
-    fn content(
-        &self,
-        sections: &mut SlotMap<section::Entity, Section<pages::Message>>,
-    ) -> Option<page::Content> {
-        let content = Section::default().view::<Self>(|_, page, _| {
-            page.view().map(pages::Message::AgentModels)
-        });
-        Some(vec![sections.insert(content)])
-    }
-
-    fn on_enter(&mut self) -> Task<pages::Message> {
-        self.state.on_enter(pages::Message::AgentModels)
-    }
-}
-
-impl Page {
-    pub fn update(&mut self, message: Message) -> Task<crate::Message> {
-        let (task, _) = self.state.update(message, pages::Message::AgentModels);
-        task.map(Into::into)
-    }
-
-    fn view(&self) -> Element<'_, Message> {
-        let mut col = column::with_capacity(3).spacing(12);
-
-        let mut section = crate::widget::yuos_section();
-        if let Some(data) = &self.state.data {
-            for entry in &data.models {
-                section = section.add(self.state.model_row(entry));
-            }
-            if data.engine.installed && !data.engine.version.is_empty() {
-                section = section.add(
-                    settings::item::builder("llama.cpp")
-                        .flex_control(text::caption(data.engine.version.as_str())),
-                );
-            }
-        } else {
-            section = section.add(text::body(fl!("agent-models-loading")));
-        }
-        col = col.push(section);
-
-        if let Some(err) = &self.state.error {
-            col = col.push(text::caption(err.as_str()));
-        }
-
-        col.width(Length::Fill).into()
-    }
 }
