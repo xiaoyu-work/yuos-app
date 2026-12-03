@@ -408,6 +408,17 @@ configureSidePanel();
 chrome.runtime.onInstalled.addListener(configureSidePanel);
 chrome.runtime.onStartup.addListener(configureSidePanel);
 
+async function waitForLoad(tabId, timeoutMs = 15000) {
+  await sleep(300);
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab || tab.status === "complete") break;
+    await sleep(250);
+  }
+  await sleep(300);
+}
+
 async function handleInternalBrowserAction(action, args = {}) {
   const windowId = args.windowId;
   const [activeTab] = await chrome.tabs.query(
@@ -451,10 +462,10 @@ async function handleInternalBrowserAction(action, args = {}) {
         id: activeTab.id,
         title: activeTab.title || textSnap?.title || "",
         url: activeTab.url || textSnap?.url || "",
-        text: (textSnap?.text || "").slice(0, 8000),
+        text: (textSnap?.text || "").slice(0, 10000),
         elements: (querySnap?.matches || [])
           .filter((el) => el.visible && !el.secret)
-          .slice(0, 35)
+          .slice(0, 80)
           .map((el) => ({ ref: el.ref, tag: el.tag, text: el.text, attrs: el.attrs })),
       },
       tabs: allTabs,
@@ -468,11 +479,11 @@ async function handleInternalBrowserAction(action, args = {}) {
     const targetId = activeTab?.id;
     if (!targetId) {
       const created = await chrome.tabs.create({ url, active: true });
-      await sleep(1200);
+      await waitForLoad(created.id);
       return { navigated: created.id, url };
     }
     await chrome.tabs.update(targetId, { url });
-    await sleep(1200);
+    await waitForLoad(targetId);
     return { navigated: targetId, url };
   }
 
@@ -481,7 +492,7 @@ async function handleInternalBrowserAction(action, args = {}) {
     if (!url) throw new Error("url is required");
     if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
     const created = await chrome.tabs.create({ url, active: true, windowId });
-    await sleep(1200);
+    await waitForLoad(created.id);
     return { opened_tab_id: created.id, url };
   }
 
@@ -499,8 +510,19 @@ async function handleInternalBrowserAction(action, args = {}) {
     return { closed_tab_id: tabId };
   }
 
+  if (action === "wait") {
+    await sleep(Math.min(Math.max(Number(args.seconds) || 1, 0), 10) * 1000);
+    return { waited: true };
+  }
+
   if (!activeTab?.id || !activeTab.url) {
     throw new Error("no active web page tab");
+  }
+
+  if (action === "go_back") {
+    await chrome.tabs.goBack(activeTab.id);
+    await waitForLoad(activeTab.id);
+    return { went_back: true };
   }
   const expected = originScope(activeTab.url);
 
@@ -510,8 +532,28 @@ async function handleInternalBrowserAction(action, args = {}) {
       target: args.target,
       expected_origin: expected,
     });
-    await sleep(600);
+    await waitForLoad(activeTab.id);
     return res;
+  }
+
+  if (action === "press_key") {
+    const res = await sendToContent(activeTab.id, {
+      kind: "pressKey",
+      key: args.key,
+      target: args.target,
+      expected_origin: expected,
+    });
+    await waitForLoad(activeTab.id);
+    return res;
+  }
+
+  if (action === "select_option") {
+    return sendToContent(activeTab.id, {
+      kind: "selectOption",
+      target: args.target,
+      option: args.option,
+      expected_origin: expected,
+    });
   }
 
   if (action === "fill_input") {

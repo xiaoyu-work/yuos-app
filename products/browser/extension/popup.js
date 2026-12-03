@@ -115,6 +115,23 @@ function interrupted(message) {
   updateControls();
 }
 
+const MAX_STEPS = 40;
+const MAX_RESULT_CHARS = 2000;
+const MAX_PAYLOAD_BYTES = 60 * 1024;
+
+function clip(text) {
+  return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}...` : text;
+}
+
+function assistRequest(payload) {
+  const encoder = new TextEncoder();
+  while (payload.tool_turns.length > 1
+    && encoder.encode(JSON.stringify({ action: "assist", payload })).length > MAX_PAYLOAD_BYTES) {
+    payload.tool_turns = payload.tool_turns.slice(1);
+  }
+  return { action: "assist", payload };
+}
+
 function openStream(request) {
   let connection;
   try {
@@ -134,22 +151,28 @@ function openStream(request) {
           return;
         }
         const toolCalls = Array.isArray(data?.tool_calls) ? data.tool_calls : [];
-        if (toolCalls.length > 0 && (turn.stepCount || 0) < 6) {
-          turn.stepCount = (turn.stepCount || 0) + 1;
+        if (toolCalls.length > 0 && turn.stepCount >= MAX_STEPS) {
+          showAnswer(`${data?.text || ""}\n\nStopped after ${MAX_STEPS} steps.`.trim());
+          finish("");
+          return;
+        }
+        if (toolCalls.length > 0) {
+          turn.stepCount += 1;
+          if (data.text) showAnswer(data.text);
           const results = [];
           for (const call of toolCalls) {
             if (turn.stopping) {
               finish("Stopped.");
               return;
             }
-            status(`Running ${call.name}...`);
+            status(`Step ${turn.stepCount}: ${call.name}...`);
             try {
               const resp = await chrome.runtime.sendMessage({
                 browserAction: call.name,
                 args: { ...(call.input || {}), windowId },
               });
               if (resp && resp.ok) {
-                results.push({ id: call.id, content: JSON.stringify(resp.result ?? {}) });
+                results.push({ id: call.id, content: clip(JSON.stringify(resp.result ?? {})) });
               } else {
                 results.push({
                   id: call.id,
@@ -174,16 +197,19 @@ function openStream(request) {
           if (data.text) turnRecord.text = data.text;
           turn.toolTurns = [...(turn.toolTurns || []), turnRecord];
           const nextContext = await fetchPageContext(!accessPaused);
-          openStream({
-            action: "assist",
-            payload: {
-              prompt: turn.prompt,
-              history: turn.history,
-              page_context: nextContext.active_tab,
-              tabs: nextContext.tabs,
-              tool_turns: turn.toolTurns,
-            },
+          if (turn.stopping) {
+            finish("Stopped.");
+            return;
+          }
+          const request = assistRequest({
+            prompt: turn.prompt,
+            history: turn.history,
+            page_context: nextContext.active_tab,
+            tabs: nextContext.tabs,
+            tool_turns: turn.toolTurns,
           });
+          turn.toolTurns = request.payload.tool_turns;
+          openStream(request);
           return;
         }
         showAnswer(data?.text || turn.answer || "Done.");
@@ -246,7 +272,7 @@ function openStream(request) {
       interrupted(message);
     });
     connection.postMessage(request);
-    status(turn.stopping ? "Stopping..." : "Connecting...");
+    status(turn.stopping ? "Stopping..." : turn.stepCount ? `Step ${turn.stepCount}: thinking...` : "Connecting...");
     updateControls();
   } catch (_) {
     interrupted("Could not connect.");

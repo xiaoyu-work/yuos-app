@@ -585,6 +585,53 @@
       return { filled: true, target: needle };
     },
 
+    pressKey({ target, key }) {
+      const name = String(key || "Enter");
+      let el = document.activeElement || document.body;
+      const needle = String(target || "").trim();
+      if (needle) {
+        el = needle.startsWith("doc#") ? resolveRef(needle) : null;
+        if (!el) {
+          try { el = document.querySelector(needle); } catch (_) { el = null; }
+        }
+        if (!el) throw new Error(`element not found: ${needle}`);
+        el.focus?.();
+      }
+      const init = { key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name,
+        keyCode: name === "Enter" ? 13 : 0, which: name === "Enter" ? 13 : 0, bubbles: true, cancelable: true };
+      const down = el.dispatchEvent(new KeyboardEvent("keydown", init));
+      el.dispatchEvent(new KeyboardEvent("keypress", init));
+      el.dispatchEvent(new KeyboardEvent("keyup", init));
+      if (name === "Enter" && down && el.form) {
+        if (typeof el.form.requestSubmit === "function") el.form.requestSubmit();
+        else el.form.submit();
+      }
+      return { pressed: name, tag: (el.tagName || "").toLowerCase() };
+    },
+
+    selectOption({ target, option }) {
+      const needle = String(target || "").trim();
+      let el = needle.startsWith("doc#") ? resolveRef(needle) : null;
+      if (!el) {
+        try { el = document.querySelector(needle); } catch (_) { el = null; }
+      }
+      if (!el) {
+        const lower = needle.toLowerCase();
+        el = [...document.querySelectorAll("select")].find((node) => [
+          explicitAccessibleName(node), node.getAttribute("name"), node.getAttribute("id"),
+        ].filter(Boolean).join(" ").toLowerCase().includes(lower));
+      }
+      if (!el || el.tagName !== "SELECT") throw new Error(`select element not found: ${needle}`);
+      const want = String(option ?? "").trim().toLowerCase();
+      const opt = [...el.options].find((o) => o.value.toLowerCase() === want || o.text.trim().toLowerCase() === want)
+        || [...el.options].find((o) => o.text.toLowerCase().includes(want));
+      if (!opt) throw new Error(`option not found: ${option}`);
+      el.value = opt.value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return { selected: opt.value, text: opt.text.trim() };
+    },
+
     scroll({ direction }) {
       const dir = String(direction || "down").toLowerCase();
       if (dir === "top") window.scrollTo({ top: 0, behavior: "smooth" });
