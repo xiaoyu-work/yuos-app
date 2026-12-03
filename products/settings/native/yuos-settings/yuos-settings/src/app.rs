@@ -76,6 +76,7 @@ pub struct SettingsApp {
     context_title: Option<String>,
     user_name: String,
     user_initials: String,
+    user_avatar: Option<cosmic::widget::image::Handle>,
     device_label: String,
     kernel_label: String,
 }
@@ -164,14 +165,22 @@ impl SettingsApp {
             .scrollbar_padding(0.0)
             .class(cosmic::style::iced::Scrollable::Minimal);
 
-        let avatar = container(
-            text::caption_heading(self.user_initials.as_str()).size(11.0),
-        )
-        .width(Length::Fixed(28.0))
-        .height(Length::Fixed(28.0))
-        .align_x(Alignment::Center)
-        .align_y(Alignment::Center)
-        .class(crate::theme::avatar_badge());
+        let avatar: Element<'_, Message> = if let Some(handle) = &self.user_avatar {
+            cosmic::widget::image(handle.clone())
+                .width(Length::Fixed(30.0))
+                .height(Length::Fixed(30.0))
+                .content_fit(cosmic::iced::ContentFit::Cover)
+                .border_radius(15.0)
+                .into()
+        } else {
+            container(text::caption_heading(self.user_initials.as_str()).size(11.0))
+                .width(Length::Fixed(30.0))
+                .height(Length::Fixed(30.0))
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center)
+                .class(crate::theme::avatar_badge())
+                .into()
+        };
 
         let profile_meta = container(
             column::with_capacity(2)
@@ -524,6 +533,10 @@ pub enum Message {
     Surface(surface::Action),
     ToggleDarkMode,
     OpenSystem,
+    UserProfileLoaded {
+        name: Option<String>,
+        avatar: Option<std::path::PathBuf>,
+    },
     WindowDrag,
     WindowMinimize,
     WindowToggleMaximize,
@@ -551,7 +564,8 @@ impl cosmic::Application for SettingsApp {
         core.window.show_window_menu = false;
 
         let config = Config::new();
-        let (user_name, user_initials, device_label, kernel_label) = detect_host_profile();
+        let (user_name, user_initials, user_avatar, device_label, kernel_label) =
+            detect_host_profile();
 
         let mut app = SettingsApp {
             active_page: page::Entity::default(),
@@ -569,6 +583,7 @@ impl cosmic::Application for SettingsApp {
             context_title: None,
             user_name,
             user_initials,
+            user_avatar,
             device_label,
             kernel_label,
         };
@@ -607,6 +622,7 @@ impl cosmic::Application for SettingsApp {
             cosmic::command::set_theme(crate::owner_config::theme()
                 .unwrap_or_else(|_| cosmic::theme::system_preference())),
             app.activate_page(active_id),
+            cosmic::task::future(load_accounts_profile()),
         ]);
         (app, task)
     }
@@ -1035,8 +1051,29 @@ impl cosmic::Application for SettingsApp {
 
                 #[cfg(feature = "page-users")]
                 crate::pages::Message::User(message) => {
+                    let current_uid = u64::from(rustix::process::getuid().as_raw());
+                    let mut refresh_profile = false;
+                    match &message {
+                        system::users::Message::LoadedIcon(uid, path, _)
+                            if *uid == current_uid && path.is_file() =>
+                        {
+                            self.user_avatar =
+                                Some(cosmic::widget::image::Handle::from_path(path.clone()));
+                        }
+                        system::users::Message::ApplyEdit(_, _) => {
+                            refresh_profile = true;
+                        }
+                        _ => {}
+                    }
                     if let Some(page) = self.pages.page_mut::<system::users::Page>() {
-                        return page.update(message).map(Into::into);
+                        let task = page.update(message).map(Into::into);
+                        if refresh_profile {
+                            return Task::batch([
+                                task,
+                                cosmic::task::future(load_accounts_profile()),
+                            ]);
+                        }
+                        return task;
                     }
                 }
 
@@ -1298,6 +1335,15 @@ impl cosmic::Application for SettingsApp {
             Message::OpenSystem => {
                 if let Some(id) = self.pages.page_id::<system::Page>() {
                     return self.activate_page(id);
+                }
+            }
+            Message::UserProfileLoaded { name, avatar } => {
+                if let Some(name) = name {
+                    self.user_initials = initials_from(&name);
+                    self.user_name = name;
+                }
+                if let Some(path) = avatar {
+                    self.user_avatar = Some(cosmic::widget::image::Handle::from_path(path));
                 }
             }
             Message::WindowDrag => {
@@ -1885,24 +1931,36 @@ fn shorten_device_name(raw: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn detect_host_profile() -> (String, String, String, String) {
-    let raw_user = std::env::var("USER").unwrap_or_else(|_| "User".to_string());
-    let mut chars = raw_user.chars();
-    let user_name = match chars.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-        None => "User".to_string(),
-    };
-    let user_initials: String = user_name
+fn initials_from(name: &str) -> String {
+    let initials: String = name
         .chars()
         .filter(|c| c.is_alphanumeric())
         .take(2)
         .collect::<String>()
         .to_uppercase();
-    let user_initials = if user_initials.is_empty() {
+    if initials.is_empty() {
         "YU".to_string()
     } else {
-        user_initials
-    };
+        initials
+    }
+}
+
+fn detect_host_profile() -> (
+    String,
+    String,
+    Option<cosmic::widget::image::Handle>,
+    String,
+    String,
+) {
+    let user_name = std::env::var("USER").unwrap_or_else(|_| "User".to_string());
+    let user_initials = initials_from(&user_name);
+
+    let face_path = std::env::var_os("YUOS_OWNER_HOME")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+        .map(|home| home.join(".face"))
+        .filter(|p| p.is_file());
+    let user_avatar = face_path.map(cosmic::widget::image::Handle::from_path);
 
     let device_label = std::fs::read_to_string("/sys/class/dmi/id/product_name")
         .ok()
@@ -1923,7 +1981,35 @@ fn detect_host_profile() -> (String, String, String, String) {
         .map(|v| format!("Kernel {v}"))
         .unwrap_or_default();
 
-    (user_name, user_initials, device_label, kernel_label)
+    (user_name, user_initials, user_avatar, device_label, kernel_label)
+}
+
+async fn load_accounts_profile() -> Message {
+    #[cfg(feature = "page-users")]
+    {
+        let uid = u64::from(rustix::process::getuid().as_raw());
+        if let Ok(conn) = zbus::Connection::system().await
+            && let Ok(user) = accounts_zbus::UserProxy::from_uid(&conn, uid).await
+        {
+            let name = user
+                .real_name()
+                .await
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            let avatar = user
+                .icon_file()
+                .await
+                .ok()
+                .map(std::path::PathBuf::from)
+                .filter(|p| p.is_file());
+            return Message::UserProfileLoaded { name, avatar };
+        }
+    }
+    Message::UserProfileLoaded {
+        name: None,
+        avatar: None,
+    }
 }
 
 fn yuos_symbol<'a>(size: f32) -> Element<'a, Message> {
