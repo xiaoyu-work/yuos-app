@@ -910,6 +910,8 @@ im-share-state = Share input state
     .no = Per window
 im-wheel-paging = Mouse wheel paging
 im-inline-preedit = Inline preedit
+im-prediction = Word prediction
+im-cloud-pinyin = Cloud Pinyin
 
 ## Input: Touchpad
 

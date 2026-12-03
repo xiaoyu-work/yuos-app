@@ -172,6 +172,8 @@ pub enum Message {
     ShareStateSelected(cosmic::widget::segmented_button::Entity),
     WheelPaging(bool),
     InlinePreedit(bool),
+    Prediction(bool),
+    CloudPinyin(bool),
 }
 
 pub struct Page {
@@ -184,6 +186,8 @@ pub struct Page {
     share_state: ShareState,
     wheel_paging: bool,
     inline_preedit: bool,
+    prediction: bool,
+    cloud_pinyin: bool,
 
     appearance_model: cosmic::widget::segmented_button::SingleSelectModel,
     layout_model: cosmic::widget::segmented_button::SingleSelectModel,
@@ -224,6 +228,8 @@ impl Default for Page {
             share_state: loaded.share_state,
             wheel_paging: loaded.wheel_paging,
             inline_preedit: loaded.inline_preedit,
+            prediction: loaded.prediction,
+            cloud_pinyin: loaded.cloud_pinyin,
             appearance_model,
             layout_model,
             share_state_model,
@@ -241,6 +247,8 @@ struct LoadedConfig {
     share_state: ShareState,
     wheel_paging: bool,
     inline_preedit: bool,
+    prediction: bool,
+    cloud_pinyin: bool,
 }
 
 impl Page {
@@ -248,7 +256,7 @@ impl Page {
         let mut needs_classicui = false;
         let mut needs_theme = false;
         let mut needs_global = false;
-        let mut needs_rime_conf = false;
+        let mut needs_engine = false;
         let mut needs_rime_deploy = false;
 
         match message {
@@ -293,7 +301,8 @@ impl Page {
                 if self.page_size != clamped {
                     self.page_size = clamped;
                     needs_global = true;
-                    needs_rime_deploy = true;
+                    needs_engine = true;
+                    needs_rime_deploy = profile_uses_rime();
                 }
             }
             Message::ShareStateSelected(entity) => {
@@ -309,7 +318,15 @@ impl Page {
             }
             Message::InlinePreedit(enabled) => {
                 self.inline_preedit = enabled;
-                needs_rime_conf = true;
+                needs_engine = true;
+            }
+            Message::Prediction(enabled) => {
+                self.prediction = enabled;
+                needs_engine = true;
+            }
+            Message::CloudPinyin(enabled) => {
+                self.cloud_pinyin = enabled;
+                needs_engine = true;
             }
         }
 
@@ -327,13 +344,19 @@ impl Page {
         if needs_global {
             write_global_conf(self.share_state, self.page_size);
         }
-        if needs_rime_conf {
+        if needs_engine {
+            write_pinyin_conf(
+                self.page_size,
+                self.inline_preedit,
+                self.prediction,
+                self.cloud_pinyin,
+            );
             write_rime_conf(self.inline_preedit);
         }
         if needs_rime_deploy {
             write_rime_page_size(self.page_size);
             schedule_rime_redeploy();
-        } else if needs_theme || needs_classicui || needs_global || needs_rime_conf {
+        } else if needs_theme || needs_classicui || needs_global || needs_engine {
             reload_fcitx5();
         }
 
@@ -562,6 +585,8 @@ fn behavior_section() -> Section<crate::pages::Message> {
     crate::slab!(descriptions {
         page_size = fl!("im-page-size");
         share_state = fl!("im-share-state");
+        prediction = fl!("im-prediction");
+        cloud_pinyin = fl!("im-cloud-pinyin");
         wheel_paging = fl!("im-wheel-paging");
         inline_preedit = fl!("im-inline-preedit");
     });
@@ -598,6 +623,14 @@ fn behavior_section() -> Section<crate::pages::Message> {
                             .minimum_button_width(0)
                             .on_activate(Message::ShareStateSelected),
                     ),
+                )
+                .add(
+                    settings::item::builder(&descriptions[prediction])
+                        .toggler(page.prediction, Message::Prediction),
+                )
+                .add(
+                    settings::item::builder(&descriptions[cloud_pinyin])
+                        .toggler(page.cloud_pinyin, Message::CloudPinyin),
                 )
                 .add(
                     settings::item::builder(&descriptions[wheel_paging])
@@ -721,6 +754,9 @@ fn load_current_config() -> LoadedConfig {
     let classicui_raw = fs::read_to_string(fcitx_config_dir().join("conf/classicui.conf"))
         .or_else(|_| fs::read_to_string("/etc/xdg/fcitx5/conf/classicui.conf"))
         .unwrap_or_default();
+    let pinyin_raw = fs::read_to_string(fcitx_config_dir().join("conf/pinyin.conf"))
+        .or_else(|_| fs::read_to_string("/etc/xdg/fcitx5/conf/pinyin.conf"))
+        .unwrap_or_default();
     let global_raw = fs::read_to_string(fcitx_config_dir().join("config"))
         .or_else(|_| fs::read_to_string("/etc/xdg/fcitx5/config"))
         .unwrap_or_default();
@@ -770,14 +806,16 @@ fn load_current_config() -> LoadedConfig {
         })
         .unwrap_or(0);
 
-    let page_size = rime_custom_raw
-        .lines()
-        .find_map(|line| {
-            let trimmed = line.trim();
-            trimmed
-                .strip_prefix("menu/page_size:")
-                .or_else(|| trimmed.strip_prefix("page_size:"))
-                .and_then(|v| v.trim().parse::<u16>().ok())
+    let page_size = read_ini_value(&pinyin_raw, None, "PageSize")
+        .and_then(|v| v.parse::<u16>().ok())
+        .or_else(|| {
+            rime_custom_raw.lines().find_map(|line| {
+                let trimmed = line.trim();
+                trimmed
+                    .strip_prefix("menu/page_size:")
+                    .or_else(|| trimmed.strip_prefix("page_size:"))
+                    .and_then(|v| v.trim().parse::<u16>().ok())
+            })
         })
         .or_else(|| {
             read_ini_value(&global_raw, Some("Behavior"), "DefaultPageSize")
@@ -790,9 +828,18 @@ fn load_current_config() -> LoadedConfig {
         .map(|v| ShareState::from_fcitx(&v))
         .unwrap_or(ShareState::All);
 
-    let inline_preedit = read_ini_value(&rime_conf_raw, None, "PreeditMode")
+    let inline_preedit = read_ini_value(&pinyin_raw, None, "PreeditMode")
+        .or_else(|| read_ini_value(&rime_conf_raw, None, "PreeditMode"))
         .map(|v| !v.eq_ignore_ascii_case("do not show"))
         .unwrap_or(true);
+
+    let prediction = read_ini_value(&pinyin_raw, None, "Prediction")
+        .map(|v| !v.eq_ignore_ascii_case("false"))
+        .unwrap_or(true);
+
+    let cloud_pinyin = read_ini_value(&pinyin_raw, None, "CloudPinyinEnabled")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
 
     LoadedConfig {
         appearance,
@@ -804,7 +851,15 @@ fn load_current_config() -> LoadedConfig {
         share_state,
         wheel_paging,
         inline_preedit,
+        prediction,
+        cloud_pinyin,
     }
+}
+
+fn profile_uses_rime() -> bool {
+    fs::read_to_string(fcitx_config_dir().join("profile"))
+        .map(|raw| raw.lines().any(|line| line.trim() == "Name=rime"))
+        .unwrap_or(false)
 }
 
 fn render_panel_svg(fill: &str, stroke: &str) -> String {
@@ -981,6 +1036,33 @@ fn write_global_conf(share_state: ShareState, page_size: u16) {
         &[
             (Some("Behavior"), "ShareInputState", share_state.as_fcitx().to_string()),
             (Some("Behavior"), "DefaultPageSize", page_size.to_string()),
+        ],
+    );
+}
+
+fn write_pinyin_conf(page_size: u16, inline_preedit: bool, prediction: bool, cloud_pinyin: bool) {
+    let path = fcitx_config_dir().join("conf/pinyin.conf");
+    let mode = if inline_preedit {
+        "Composing pinyin"
+    } else {
+        "Do not show"
+    };
+    update_ini_file(
+        &path,
+        &[
+            (None, "PageSize", page_size.to_string()),
+            (None, "PreeditMode", mode.to_string()),
+            (
+                None,
+                "Prediction",
+                if prediction { "True" } else { "False" }.to_string(),
+            ),
+            (None, "PredictionSize", "10".to_string()),
+            (
+                None,
+                "CloudPinyinEnabled",
+                if cloud_pinyin { "True" } else { "False" }.to_string(),
+            ),
         ],
     );
 }

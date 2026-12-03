@@ -746,6 +746,8 @@ im-share-state = 共享输入状态
     .no = 独立窗口
 im-wheel-paging = 滚轮翻页候选词
 im-inline-preedit = 行内显示拼音
+im-prediction = 词组联想预测
+im-cloud-pinyin = 云拼音
 
 ## Input: Touchpad
 
