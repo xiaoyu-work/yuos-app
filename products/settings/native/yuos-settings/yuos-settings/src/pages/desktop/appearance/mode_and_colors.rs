@@ -80,12 +80,22 @@ fn mini_window_preview<'a>(kind: ModeKind) -> Element<'a, Message> {
         let left_half = container(space().width(Length::Fill).height(Length::Fill))
             .width(Length::FillPortion(1))
             .height(Length::Fill)
-            .class(crate::theme::solid_box(Color::from_rgb8(0xE2, 0xEA, 0xF7), 0.0));
+            .class(crate::theme::solid_box_radii(
+                Color::from_rgb8(0xE2, 0xEA, 0xF7),
+                [7.0, 0.0, 0.0, 7.0],
+            ));
         let right_half = container(space().width(Length::Fill).height(Length::Fill))
             .width(Length::FillPortion(1))
             .height(Length::Fill)
-            .class(crate::theme::solid_box(Color::from_rgb8(0x14, 0x1A, 0x28), 0.0));
-        let split_bg = row::with_capacity(2).push(left_half).push(right_half);
+            .class(crate::theme::solid_box_radii(
+                Color::from_rgb8(0x14, 0x1A, 0x28),
+                [0.0, 7.0, 7.0, 0.0],
+            ));
+        let split_bg = row::with_capacity(2)
+            .push(left_half)
+            .push(right_half)
+            .width(Length::Fill)
+            .height(Length::Fill);
         let overlay = container(mini_win)
             .width(Length::Fill)
             .height(Length::Fill)
@@ -157,48 +167,69 @@ fn mode_cards_row<'a>(page: &'a Page) -> Element<'a, Message> {
 
 fn accent_swatches_row<'a>(page: &'a Page) -> Element<'a, Message> {
     let accent = page.theme_manager.accent_palette().as_ref().unwrap();
-    let cur_accent = page.theme_manager.builder().accent.map_or_else(
-        || page.theme_manager.builder().palette.as_ref().accent_blue,
-        Srgba::from,
-    );
+    let cur_accent = page
+        .theme_manager
+        .builder()
+        .accent
+        .map(Srgba::from)
+        .unwrap_or_else(|| accent[0]);
     let mut swatches = Vec::with_capacity(accent.len() + 1);
 
-    for &color in accent {
+    let matches_color = |a: Srgba, b: Srgba| -> bool {
+        (a.red - b.red).abs() < 0.02
+            && (a.green - b.green).abs() < 0.02
+            && (a.blue - b.blue).abs() < 0.02
+    };
+    let any_matched = accent.iter().any(|&c| matches_color(cur_accent, c));
+
+    for (idx, &color) in accent.iter().enumerate() {
+        let selected = matches_color(cur_accent, color) || (!any_matched && idx == 0);
         swatches.push(color_button(
             Some(Message::PaletteAccent(color.into())),
             color.into(),
-            cur_accent == color,
+            selected,
             20,
             20,
         ));
     }
 
-    swatches.push(
-        if let Some(c) = page.drawer.custom_accent.get_applied_color() {
-            container(color_button(
-                Some(Message::DrawerOpen(ContextView::CustomAccent)),
-                c,
-                cosmic::iced::Color::from(cur_accent) == c,
-                20,
-                20,
-            ))
-        } else {
-            container(
-                page.drawer
-                    .custom_accent
-                    .picker_button(|_| Message::DrawerOpen(ContextView::CustomAccent), Some(16))
-                    .width(Length::Fixed(20.0))
-                    .height(Length::Fixed(20.0)),
+    if let Some(c) = page.drawer.custom_accent.get_applied_color() {
+        swatches.push(color_button(
+            Some(Message::DrawerOpen(ContextView::CustomAccent)),
+            c,
+            cosmic::iced::Color::from(cur_accent) == c,
+            20,
+            20,
+        ));
+    } else {
+        swatches.push(
+            button::custom(
+                container(
+                    from_name("list-add-symbolic")
+                        .symbolic(true)
+                        .size(12)
+                        .icon()
+                        .class(crate::theme::row_icon()),
+                )
+                .width(Length::Fixed(20.0))
+                .height(Length::Fixed(20.0))
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
             )
-        }
-        .into(),
-    );
+            .padding(0)
+            .class(crate::theme::custom_swatch_button())
+            .on_press(Message::DrawerOpen(ContextView::CustomAccent))
+            .into(),
+        );
+    }
 
-    settings::item(
-        fl!("accent-color"),
-        widget::flex_row(swatches).spacing(9),
-    )
-    .into()
+    row::with_capacity(2)
+        .push(text::body(fl!("accent-color")).width(Length::Fill))
+        .push(row::with_children(swatches).spacing(9).align_y(Alignment::Center))
+        .align_y(Alignment::Center)
+        .padding([4, 0])
+        .width(Length::Fill)
+        .into()
 }
 
 pub(crate) fn quick_section<'a>(page: &'a Page) -> Element<'a, Message> {

@@ -86,18 +86,28 @@ impl From<(Option<Config>, Option<Config>, Option<Vec<Srgba>>)> for ThemeCustomi
         };
 
         if customizer.accent_palette.is_none() {
-            let palette = customizer.builder.0.palette.as_ref();
-            customizer.accent_palette = Some(vec![
-                palette.accent_blue,
-                palette.accent_indigo,
-                palette.accent_purple,
-                palette.accent_pink,
-                palette.accent_red,
-                palette.accent_orange,
-                palette.accent_yellow,
-                palette.accent_green,
-                palette.accent_warm_grey,
-            ]);
+            let is_dark = customizer.theme.0.is_dark;
+            customizer.accent_palette = Some(if is_dark {
+                vec![
+                    Srgba::new(0.0, 0.36078432, 0.99607843, 1.0),
+                    Srgba::new(0.43137255, 0.42352942, 0.9098039, 1.0),
+                    Srgba::new(0.654902, 0.54509807, 0.98039216, 1.0),
+                    Srgba::new(0.20392157, 0.827451, 0.6, 1.0),
+                    Srgba::new(0.9843137, 0.7490196, 0.14117648, 1.0),
+                    Srgba::new(0.9843137, 0.44313726, 0.52156866, 1.0),
+                    Srgba::new(0.6313726, 0.6313726, 0.6666667, 1.0),
+                ]
+            } else {
+                vec![
+                    Srgba::new(0.0, 0.36078432, 0.99607843, 1.0),
+                    Srgba::new(0.34509805, 0.3372549, 0.8392157, 1.0),
+                    Srgba::new(0.54509807, 0.36078432, 0.9647059, 1.0),
+                    Srgba::new(0.0627451, 0.7254902, 0.5058824, 1.0),
+                    Srgba::new(0.9607843, 0.61960787, 0.043137256, 1.0),
+                    Srgba::new(0.95686275, 0.24705882, 0.36862746, 1.0),
+                    Srgba::new(0.32156864, 0.32156864, 0.35686275, 1.0),
+                ]
+            });
         }
 
         customizer

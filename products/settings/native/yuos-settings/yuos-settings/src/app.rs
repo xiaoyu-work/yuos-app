@@ -92,23 +92,23 @@ impl SettingsApp {
 
         let ask_yu = button::custom(
             container(yuos_symbol(17.0))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .center_x(Length::Fill)
-                .center_y(Length::Fill),
+                .width(Length::Fixed(30.0))
+                .height(Length::Fixed(30.0))
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
         )
-        .width(Length::Fixed(30.0))
-        .height(Length::Fixed(30.0))
         .padding(0)
         .class(crate::theme::tool_button())
         .on_press(Message::AskYu);
 
-        let search = text_input::search_input(fl!("type-to-search"), &self.search_input)
+        let mut search = text_input::search_input("Search", &self.search_input)
             .id(self.search_id.clone())
             .size(12.5)
             .on_input(Message::SearchChanged)
-            .on_clear(Message::SearchClear)
             .on_submit(|_| Message::SearchSubmit);
+        if !self.search_input.is_empty() {
+            search = search.on_clear(Message::SearchClear);
+        }
 
         let top = container(
             row::with_capacity(2)
@@ -117,18 +117,19 @@ impl SettingsApp {
                 .spacing(8)
                 .align_y(Alignment::Center),
         )
-        .height(Length::Fixed(52.0))
+        .width(Length::Fill)
+        .height(Length::Fixed(50.0))
         .padding([0, 12])
         .align_y(Alignment::Center);
 
-        let mut entries = column::with_capacity(28).spacing(2);
+        let mut entries = column::with_capacity(28).spacing(1);
         for (id, info) in self.pages.info.iter().filter(|(_, info)| info.parent.is_none()) {
             if matches!(info.id.as_ref(), "desktop" | "input-devices" | "time") {
                 entries = entries.push(
                     container(
                         cosmic::iced::widget::rule::horizontal(1).class(crate::theme::rule()),
                     )
-                    .padding([8, 8]),
+                    .padding([5, 4]),
                 );
             }
             entries = entries.push(self.sidebar_entry(
@@ -155,40 +156,55 @@ impl SettingsApp {
             }
         }
 
-        let nav_scroll = scrollable(container(entries).padding([4, 6, 14, 12]))
+        let nav_scroll = scrollable(container(entries).padding([2, 5, 8, 12]))
             .height(Length::Fill)
             .spacing(4.0)
-            .scrollbar_width(4.0)
-            .scroller_width(4.0)
-            .scrollbar_padding(0.0);
+            .scrollbar_width(3.0)
+            .scroller_width(3.0)
+            .scrollbar_padding(0.0)
+            .class(cosmic::style::iced::Scrollable::Minimal);
 
         let avatar = container(
-            text::caption_heading(self.user_initials.as_str()).size(11.5),
+            text::caption_heading(self.user_initials.as_str()).size(11.0),
         )
         .width(Length::Fixed(28.0))
         .height(Length::Fixed(28.0))
-        .center_x(Length::Fill)
-        .center_y(Length::Fill)
+        .align_x(Alignment::Center)
+        .align_y(Alignment::Center)
         .class(crate::theme::avatar_badge());
 
-        let profile_meta = column::with_capacity(2)
-            .push(text::heading(self.user_name.as_str()).size(12.5))
-            .push(
-                text::caption(self.device_label.as_str())
-                    .size(11.0)
-                    .class(crate::theme::tertiary_text()),
-            )
-            .spacing(1);
-
-        let footer = button::custom(
-            row::with_capacity(2)
-                .push(avatar)
-                .push(profile_meta)
-                .spacing(10)
-                .align_y(Alignment::Center),
+        let profile_meta = container(
+            column::with_capacity(2)
+                .push(
+                    text::heading(self.user_name.as_str())
+                        .size(12.5)
+                        .wrapping(cosmic::iced::core::text::Wrapping::None),
+                )
+                .push(
+                    text::caption(self.device_label.as_str())
+                        .size(11.0)
+                        .wrapping(cosmic::iced::core::text::Wrapping::None)
+                        .class(crate::theme::tertiary_text()),
+                )
+                .spacing(1),
         )
         .width(Length::Fill)
-        .padding([10, 12])
+        .clip(true);
+
+        let footer = button::custom(
+            container(
+                row::with_capacity(2)
+                    .push(avatar)
+                    .push(profile_meta)
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .padding([9, 12])
+            .align_y(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .padding(0)
         .class(crate::theme::profile_button())
         .on_press(Message::OpenSystem);
 
@@ -243,18 +259,24 @@ impl SettingsApp {
             content = content.push(
                 container(glyph)
                     .width(Length::Fixed(18.0))
-                    .center_x(Length::Fixed(18.0)),
+                    .align_x(Alignment::Center)
+                    .align_y(Alignment::Center),
             );
         }
         content = content.push(label);
-        button::custom(content)
-            .padding(if child { [0, 9, 0, 34] } else { [0, 9, 0, 9] })
-            .height(if child { 28 } else { 32 })
-            .width(Length::Fill)
-            .selected(selected)
-            .class(crate::theme::navigation_button(selected, child))
-            .on_press(Message::SidebarPage(id))
-            .into()
+        button::custom(
+            container(content)
+                .width(Length::Fill)
+                .height(Length::Fixed(if child { 25.0 } else { 29.0 }))
+                .padding(if child { [0, 10, 0, 34] } else { [0, 10, 0, 10] })
+                .align_y(Alignment::Center),
+        )
+        .padding(0)
+        .width(Length::Fill)
+        .selected(selected)
+        .class(crate::theme::navigation_button(selected, child))
+        .on_press(Message::SidebarPage(id))
+        .into()
     }
 
     fn topbar(&self) -> Element<'_, Message> {
@@ -267,20 +289,29 @@ impl SettingsApp {
             let parent_title = self.pages.info[parent].title.as_str();
             let current_title = page.title().unwrap_or(page_info.title.as_str());
             let back = button::custom(
-                icon::from_name("go-previous-symbolic")
-                    .symbolic(true)
-                    .size(15)
-                    .icon(),
+                container(
+                    icon::from_name("go-previous-symbolic")
+                        .symbolic(true)
+                        .size(15)
+                        .icon(),
+                )
+                .width(Length::Fixed(28.0))
+                .height(Length::Fixed(28.0))
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
             )
-            .width(Length::Fixed(28.0))
-            .height(Length::Fixed(28.0))
-            .padding(6)
+            .padding(0)
             .class(crate::theme::tool_button())
             .on_press(Message::Page(parent));
-            let crumb = button::custom(text::body(parent_title).size(13.5))
-                .padding([4, 6])
-                .class(crate::theme::tool_button())
-                .on_press(Message::Page(parent));
+            let crumb = button::custom(
+                container(text::body(parent_title).size(13.5))
+                    .height(Length::Fixed(28.0))
+                    .padding([0, 6])
+                    .align_y(Alignment::Center),
+            )
+            .padding(0)
+            .class(crate::theme::tool_button())
+            .on_press(Message::Page(parent));
             row::with_capacity(4)
                 .push(back)
                 .push(crumb)
@@ -303,38 +334,48 @@ impl SettingsApp {
 
         let is_dark = cosmic::theme::is_dark();
         let theme_toggle = button::custom(
-            row::with_capacity(2)
-                .push(
-                    icon::from_name(if is_dark {
-                        "weather-clear-symbolic"
+            container(
+                row::with_capacity(2)
+                    .push(
+                        icon::from_name(if is_dark {
+                            "weather-clear-symbolic"
+                        } else {
+                            "weather-clear-night-symbolic"
+                        })
+                        .symbolic(true)
+                        .size(13)
+                        .icon(),
+                    )
+                    .push(text::caption_heading(if is_dark {
+                        fl!("light")
                     } else {
-                        "weather-clear-night-symbolic"
-                    })
-                    .symbolic(true)
-                    .size(13)
-                    .icon(),
-                )
-                .push(text::caption_heading(if is_dark {
-                    fl!("light")
-                } else {
-                    fl!("dark")
-                }))
-                .spacing(6)
-                .align_y(Alignment::Center),
+                        fl!("dark")
+                    }))
+                    .spacing(6)
+                    .align_y(Alignment::Center),
+            )
+            .height(Length::Fixed(28.0))
+            .padding([0, 10])
+            .align_y(Alignment::Center),
         )
-        .height(Length::Fixed(28.0))
-        .padding([0, 10])
+        .padding(0)
         .class(crate::theme::theme_pill())
         .on_press(Message::ToggleDarkMode);
 
         let win_btn = |name: &'static str, msg: Message, close: bool| {
             button::custom(
-                icon::from_name(name)
-                    .symbolic(true)
-                    .size(14)
-                    .icon(),
+                container(
+                    icon::from_name(name)
+                        .symbolic(true)
+                        .size(14)
+                        .icon(),
+                )
+                .width(Length::Fixed(28.0))
+                .height(Length::Fixed(28.0))
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
             )
-            .padding([6, 7])
+            .padding(0)
             .class(if close {
                 crate::theme::close_button()
             } else {
@@ -366,7 +407,7 @@ impl SettingsApp {
         )
         .width(Length::Fill)
         .height(Length::Fixed(52.0))
-        .padding([0, 12, 0, 32])
+        .padding([0, 14, 0, 36])
         .align_y(Alignment::Center)
         .into()
     }
@@ -1553,6 +1594,7 @@ impl SettingsApp {
             .scrollbar_width(4.0)
             .scroller_width(4.0)
             .scrollbar_padding(0.0)
+            .class(cosmic::style::iced::Scrollable::Minimal)
             .apply(|w| id_container(w, self.id()))
             .into()
     }
@@ -1750,8 +1792,8 @@ impl SettingsApp {
         let mark = container(yuos_symbol(26.0))
             .width(Length::Fixed(48.0))
             .height(Length::Fixed(48.0))
-            .center_x(Length::Fill)
-            .center_y(Length::Fill)
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center)
             .class(crate::theme::device_mark_box());
 
         let subtitle = if self.kernel_label.is_empty() {
@@ -1795,19 +1837,7 @@ impl SettingsApp {
                         .map(Message::PageMessage),
                 );
             }
-            blocks.push(
-                column::with_capacity(2)
-                    .push(
-                        container(
-                            text::caption_heading(fl!("desktop"))
-                                .class(crate::theme::secondary_text()),
-                        )
-                        .padding([0, 4]),
-                    )
-                    .push(self.sub_page_list(sub_pages))
-                    .spacing(8)
-                    .into(),
-            );
+            blocks.push(self.sub_page_list(sub_pages));
         } else if active_id == "system" {
             blocks.push(self.system_hero_card());
             blocks.push(self.sub_page_list(sub_pages));
@@ -1821,6 +1851,7 @@ impl SettingsApp {
             .scrollbar_width(4.0)
             .scroller_width(4.0)
             .scrollbar_padding(0.0)
+            .class(cosmic::style::iced::Scrollable::Minimal)
             .into()
     }
 
@@ -1838,6 +1869,20 @@ impl SettingsApp {
             .padding([8, padding, 48, padding])
             .into()
     }
+}
+
+fn shorten_device_name(raw: &str) -> String {
+    let mut name = raw.trim().to_string();
+    for suffix in [" with Intel", " with AMD", " with Qualcomm", " Edition"] {
+        if let Some(idx) = name.find(suffix) {
+            name.truncate(idx);
+        }
+    }
+    name = name.replace(" for Business", "");
+    name = name.replace(" 7th", " 7");
+    name = name.replace(" 6th", " 6");
+    name = name.replace(" 5th", " 5");
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn detect_host_profile() -> (String, String, String, String) {
@@ -1861,7 +1906,7 @@ fn detect_host_profile() -> (String, String, String, String) {
 
     let device_label = std::fs::read_to_string("/sys/class/dmi/id/product_name")
         .ok()
-        .map(|s| s.trim().to_string())
+        .map(|s| shorten_device_name(&s))
         .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("to be filled by o.e.m."))
         .or_else(|| {
             std::fs::read_to_string("/etc/hostname")

@@ -451,6 +451,18 @@ pub fn mode_card_button(selected: bool) -> theme::Button {
 }
 
 #[must_use]
+pub fn solid_box_radii(color: Color, radius: [f32; 4]) -> theme::Container<'static> {
+    theme::Container::custom(move |_| cosmic::widget::container::Style {
+        background: Some(Background::Color(color)),
+        border: Border {
+            radius: radius.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
 pub fn solid_box(color: Color, radius: f32) -> theme::Container<'static> {
     theme::Container::custom(move |_| cosmic::widget::container::Style {
         background: Some(Background::Color(color)),
@@ -507,11 +519,15 @@ pub fn segment_track() -> theme::Container<'static> {
 
 #[must_use]
 pub fn color_swatch(color: Color, selected: bool) -> theme::Button {
-    let style = move |focused: bool, _theme: &Theme| cosmic::widget::button::Style {
+    let style = move |focused: bool, theme: &Theme| cosmic::widget::button::Style {
         background: Some(Background::Color(color)),
         border_radius: 999.0.into(),
-        border_width: 1.0,
-        border_color: Color::from_rgba(0.0, 0.0, 0.0, 0.14),
+        border_width: if selected { 2.0 } else { 1.0 },
+        border_color: if selected {
+            card_bg(theme)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.14)
+        },
         outline_width: if selected || focused { 2.0 } else { 0.0 },
         outline_color: color,
         ..Default::default()
@@ -521,6 +537,31 @@ pub fn color_swatch(color: Color, selected: bool) -> theme::Button {
         hovered: Box::new(style),
         pressed: Box::new(style),
         disabled: Box::new(move |theme| style(false, theme)),
+    }
+}
+
+#[must_use]
+pub fn custom_swatch_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool| cosmic::widget::button::Style {
+        background: Some(Background::Color(if hovered {
+            hover_wash(theme)
+        } else {
+            sidebar_bg(theme)
+        })),
+        border_radius: 999.0.into(),
+        border_width: 1.0,
+        border_color: border_strong(theme),
+        outline_width: if focused { 1.5 } else { 0.0 },
+        outline_color: accent_color(theme),
+        text_color: Some(fg_secondary(theme)),
+        icon_color: Some(fg_secondary(theme)),
+        ..Default::default()
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
     }
 }
 
