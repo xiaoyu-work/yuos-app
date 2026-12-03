@@ -421,6 +421,16 @@ pub enum Message {
     // panel messages
     AutoHidePanel(bool),
     PanelAnchor(usize),
+    PanelAlignment(usize),
+    PanelHeight(u32),
+    PanelIconSize(usize),
+    ShowAllDisplays(bool),
+    ShowAgent(bool),
+    ShowMedia(bool),
+    ShowBadges(bool),
+    ShowSeconds(bool),
+    ShowDate(bool),
+    ShowBatteryPercent(bool),
     Output(usize),
     AnchorGap(bool),
     PanelSize(PanelSize),
@@ -614,7 +624,17 @@ impl PageInner {
                     _ = helper.edit(panel_config, |entry, local| entry.set_autohide(local, None));
                 }
             }
-            Message::PanelAnchor(_) => {}
+            Message::PanelAnchor(_)
+            | Message::PanelAlignment(_)
+            | Message::PanelHeight(_)
+            | Message::PanelIconSize(_)
+            | Message::ShowAllDisplays(_)
+            | Message::ShowAgent(_)
+            | Message::ShowMedia(_)
+            | Message::ShowBadges(_)
+            | Message::ShowSeconds(_)
+            | Message::ShowDate(_)
+            | Message::ShowBatteryPercent(_) => {}
             Message::Output(i) => {
                 if i == 0 {
                     _ = helper.edit(panel_config, |entry, local| entry.set_output(local, CosmicPanelOuput::All));

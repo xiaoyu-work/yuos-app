@@ -280,49 +280,172 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
     }
 }
 
-pub fn read_bar_position_sync() -> Option<String> {
-    let home = owner_home()?;
-    for rel in [
-        ".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json",
-        ".local/share/yuos/apps/desktop-shell/quiet-desktop.json",
-    ] {
-        let path = home.join(rel);
-        if let Ok(raw) = std::fs::read_to_string(&path) {
-            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
-                if let Some(pos) = val.get("barPosition").and_then(|v| v.as_str()) {
-                    if !pos.is_empty() {
-                        return Some(pos.to_string());
-                    }
-                }
-            }
-        }
-    }
-    None
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanelSettings {
+    pub position: String,
+    pub alignment: String,
+    pub height: u32,
+    pub icon_size: String,
+    pub auto_hide: bool,
+    pub show_all_displays: bool,
+    pub opacity: f32,
+    pub appearance: String,
+    pub show_agent: bool,
+    pub show_media: bool,
+    pub show_badges: bool,
+    pub show_seconds: bool,
+    pub show_date: bool,
+    pub show_battery_percent: bool,
 }
 
-pub async fn sync_bar_position(anchor_str: &str) {
+impl Default for PanelSettings {
+    fn default() -> Self {
+        Self {
+            position: "top".into(),
+            alignment: "left".into(),
+            height: 44,
+            icon_size: "medium".into(),
+            auto_hide: false,
+            show_all_displays: true,
+            opacity: 0.94,
+            appearance: "match".into(),
+            show_agent: true,
+            show_media: true,
+            show_badges: true,
+            show_seconds: false,
+            show_date: true,
+            show_battery_percent: true,
+        }
+    }
+}
+
+fn quiet_desktop_paths() -> Vec<PathBuf> {
     let Some(home) = owner_home() else {
-        return;
+        return Vec::new();
     };
-    for rel in [
-        ".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json",
-        ".local/share/yuos/apps/desktop-shell/quiet-desktop.json",
-    ] {
-        let path = home.join(rel);
+    vec![
+        home.join(".local/share/yuos/apps/desktop-shell/quiet-desktop.json"),
+        home.join(".local/share/yuos/apps/desktop-shell/desktop-shell/quiet-desktop.json"),
+    ]
+}
+
+pub fn read_panel_settings_sync() -> PanelSettings {
+    let mut out = PanelSettings::default();
+    let Some(val) = quiet_desktop_paths()
+        .into_iter()
+        .find_map(|path| {
+            std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        })
+    else {
+        return out;
+    };
+    if let Some(pos) = val.get("barPosition").and_then(|v| v.as_str()) {
+        let lower = pos.to_lowercase();
+        if matches!(lower.as_str(), "top" | "bottom" | "left" | "right") {
+            out.position = lower;
+        }
+    }
+    if let Some(align) = val.get("barAlignment").and_then(|v| v.as_str()) {
+        if align.eq_ignore_ascii_case("center") {
+            out.alignment = "center".into();
+        }
+    }
+    if let Some(h) = val.get("barHeight").and_then(|v| v.as_u64()) {
+        out.height = (h as u32).clamp(36, 64);
+    }
+    if let Some(sz) = val.get("barIconSize").and_then(|v| v.as_str()) {
+        let lower = sz.to_lowercase();
+        if matches!(lower.as_str(), "small" | "medium" | "large") {
+            out.icon_size = lower;
+        }
+    }
+    if let Some(v) = val.get("barAutoHide").and_then(|v| v.as_bool()) {
+        out.auto_hide = v;
+    }
+    if let Some(v) = val.get("barShowAllDisplays").and_then(|v| v.as_bool()) {
+        out.show_all_displays = v;
+    }
+    if let Some(v) = val.get("barOpacity").and_then(|v| v.as_f64()) {
+        if v.is_finite() && v > 0.0 {
+            out.opacity = (v as f32).clamp(0.5, 1.0);
+        }
+    }
+    if let Some(a) = val.get("barAppearance").and_then(|v| v.as_str()) {
+        let lower = a.to_lowercase();
+        if matches!(lower.as_str(), "match" | "light" | "dark") {
+            out.appearance = lower;
+        }
+    }
+    if let Some(v) = val.get("barShowAgent").and_then(|v| v.as_bool()) {
+        out.show_agent = v;
+    }
+    if let Some(v) = val.get("barShowMedia").and_then(|v| v.as_bool()) {
+        out.show_media = v;
+    }
+    if let Some(v) = val.get("barShowBadges").and_then(|v| v.as_bool()) {
+        out.show_badges = v;
+    }
+    if let Some(v) = val.get("barShowSeconds").and_then(|v| v.as_bool()) {
+        out.show_seconds = v;
+    }
+    if let Some(v) = val.get("barShowDate").and_then(|v| v.as_bool()) {
+        out.show_date = v;
+    }
+    if let Some(v) = val.get("barShowBatteryPercent").and_then(|v| v.as_bool()) {
+        out.show_battery_percent = v;
+    }
+    out
+}
+
+pub async fn sync_panel_settings(settings: PanelSettings) {
+    let paths = quiet_desktop_paths();
+    let mut written = false;
+    for (idx, path) in paths.into_iter().enumerate() {
+        if idx > 0 && !path.exists() && written {
+            continue;
+        }
         let mut obj = std::fs::read_to_string(&path)
             .ok()
             .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
             .and_then(|val| val.as_object().cloned())
             .unwrap_or_default();
+        obj.insert("barPosition".into(), serde_json::Value::String(settings.position.clone()));
+        obj.insert("barAlignment".into(), serde_json::Value::String(settings.alignment.clone()));
+        obj.insert("barHeight".into(), serde_json::Value::from(settings.height.clamp(36, 64)));
+        obj.insert("barIconSize".into(), serde_json::Value::String(settings.icon_size.clone()));
+        obj.insert("barAutoHide".into(), serde_json::Value::Bool(settings.auto_hide));
+        obj.insert("barShowAllDisplays".into(), serde_json::Value::Bool(settings.show_all_displays));
+        let opacity_rounded = ((settings.opacity.clamp(0.5, 1.0) * 100.0).round() / 100.0) as f64;
+        obj.insert("barOpacity".into(), serde_json::Value::from(opacity_rounded));
+        obj.insert("barAppearance".into(), serde_json::Value::String(settings.appearance.clone()));
+        obj.insert("barShowAgent".into(), serde_json::Value::Bool(settings.show_agent));
+        obj.insert("barShowMedia".into(), serde_json::Value::Bool(settings.show_media));
+        obj.insert("barShowBadges".into(), serde_json::Value::Bool(settings.show_badges));
+        obj.insert("barShowSeconds".into(), serde_json::Value::Bool(settings.show_seconds));
+        obj.insert("barShowDate".into(), serde_json::Value::Bool(settings.show_date));
         obj.insert(
-            "barPosition".into(),
-            serde_json::Value::String(anchor_str.into()),
+            "barShowBatteryPercent".into(),
+            serde_json::Value::Bool(settings.show_battery_percent),
         );
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
         if let Ok(serialized) = serde_json::to_string(&serde_json::Value::Object(obj)) {
-            let _ = std::fs::write(&path, format!("{serialized}\n"));
+            if std::fs::write(&path, format!("{serialized}\n")).is_ok() {
+                written = true;
+            }
         }
     }
+}
+
+pub fn read_bar_position_sync() -> Option<String> {
+    Some(read_panel_settings_sync().position)
+}
+
+pub async fn sync_bar_position(anchor_str: &str) {
+    let mut settings = read_panel_settings_sync();
+    settings.position = anchor_str.to_string();
+    sync_panel_settings(settings).await;
 }

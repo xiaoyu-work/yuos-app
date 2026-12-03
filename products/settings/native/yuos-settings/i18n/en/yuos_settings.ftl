@@ -446,20 +446,39 @@ panel-appearance = Appearance
     .light = Light
     .dark = Dark
 
-panel-behavior-and-position = Behavior and positions
+panel-behavior-and-position = Behavior and position
     .autohide = Automatically hide panel
     .dock-autohide = Automatically hide dock
     .position = Position on screen
+    .alignment = Panel alignment
+    .all-displays = Show panel on all displays
     .display = Show on display
 
-panel-style = Style
+panel-alignment = Alignment
+    .left = Left
+    .center = Center
+
+panel-icon-size = Icon size
+    .medium = Standard
+
+panel-style = Size and appearance
     .anchor-gap = Gap between panel and screen edges
     .dock-anchor-gap = Gap between dock and screen edges
     .extend = Extend panel to screen edges
     .dock-extend = Extend dock to screen edges
     .appearance = Appearance
     .size = Size
+    .height = Panel height
+    .icon-size = Icon size
     .background-opacity = Background opacity
+
+panel-items = Panel items
+    .agent = Yu Agent button
+    .media = Now playing
+    .badges = Notification badges
+    .seconds = Show seconds in clock
+    .date = Show date in clock
+    .battery-percent = Show battery percentage
 
 panel-applets = Configuration
     .dock-desc = Configure dock applets
