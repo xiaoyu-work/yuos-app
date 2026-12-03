@@ -1062,15 +1062,11 @@ fn schedule_rime_redeploy() {
                 "/usr/share/rime-data",
             ])
             .status();
-        let _ = Command::new("/usr/bin/busctl")
-            .args([
-                "--user",
-                "call",
-                "org.fcitx.Fcitx5",
-                "/controller",
-                "org.fcitx.Fcitx.Controller1",
-                "Restart",
-            ])
+        let status = Command::new("/usr/bin/systemctl")
+            .args(["--user", "restart", "yuos-input-method.service"])
             .status();
+        if !status.is_ok_and(|s| s.success()) {
+            let _ = Command::new("/usr/bin/fcitx5-remote").arg("-r").status();
+        }
     });
 }
