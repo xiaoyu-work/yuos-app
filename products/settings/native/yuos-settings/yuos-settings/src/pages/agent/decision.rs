@@ -38,7 +38,6 @@ impl page::Page<crate::pages::Message> for Page {
         sections: &mut SlotMap<section::Entity, Section<crate::pages::Message>>,
     ) -> Option<page::Content> {
         Some(vec![
-            sections.insert(common::status_section::<Page, _>(|p| &p.state, wrap)),
             sections.insert(common::provider_section::<Page, _>(|p| &p.state, wrap)),
             sections.insert(common::actions_section::<Page, _>(|p| &p.state, wrap)),
         ])

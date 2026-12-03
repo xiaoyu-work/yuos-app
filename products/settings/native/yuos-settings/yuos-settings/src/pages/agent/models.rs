@@ -344,7 +344,7 @@ impl State {
                 .align_x(Alignment::End)
                 .push(
                     cosmic::iced::widget::progress_bar(0.0..=100.0, pct)
-                        .length(Length::Fixed(128.0))
+                        .length(Length::Fixed(116.0))
                         .girth(Length::Fixed(4.0))
                         .class(crate::theme::progress_bar_style()),
                 )
@@ -401,8 +401,8 @@ fn compact_button<'a>(
     on_press: Option<Message>,
 ) -> Element<'a, Message> {
     let mut btn = button::custom(
-        container(text::heading(label).size(12.5))
-            .padding([4, 12])
+        container(text::body(label).size(13.0))
+            .padding([3, 12])
             .align_x(Alignment::Center)
             .align_y(Alignment::Center),
     )

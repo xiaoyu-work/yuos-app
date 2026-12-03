@@ -177,6 +177,23 @@ pub enum Checkbox {
     Danger,
 }
 
+fn macos_accent(theme: &Theme) -> Color {
+    let cosmic = theme.cosmic();
+    let base: Color = cosmic.accent.base.into();
+    let is_muddy_teal = (base.r - 0.0).abs() < 0.05
+        && (base.g - 0.32).abs() < 0.06
+        && (base.b - 0.35).abs() < 0.06;
+    if is_muddy_teal {
+        if cosmic.is_dark {
+            Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0)
+        } else {
+            Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0)
+        }
+    } else {
+        base
+    }
+}
+
 impl Default for Checkbox {
     fn default() -> Self {
         Self::Primary
@@ -197,8 +214,18 @@ impl iced_checkbox::Catalog for Theme {
         status: iced_checkbox::Status,
     ) -> iced_checkbox::Style {
         let cosmic = self.cosmic();
-
-        let corners = &cosmic.corner_radii;
+        let dark = cosmic.is_dark;
+        let accent = macos_accent(self);
+        let unchecked_bg = if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.10)
+        } else {
+            Color::WHITE
+        };
+        let unchecked_border = if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.24)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.22)
+        };
 
         let disabled = matches!(status, iced_checkbox::Status::Disabled { .. });
         match status {
@@ -207,20 +234,15 @@ impl iced_checkbox::Catalog for Theme {
                 let mut active = match class {
                     Checkbox::Primary => iced_checkbox::Style {
                         background: Background::Color(if is_checked {
-                            cosmic.accent.base.into()
+                            accent
                         } else {
-                            self.current_container().small_widget.into()
+                            unchecked_bg
                         }),
-                        icon_color: cosmic.accent.on.into(),
+                        icon_color: Color::WHITE,
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
-                            color: if is_checked {
-                                cosmic.accent.base
-                            } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                            color: if is_checked { accent } else { unchecked_border },
                         },
 
                         text_color: None,
@@ -229,13 +251,13 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             cosmic.background.component.base.into()
                         } else {
-                            self.current_container().small_widget.into()
+                            unchecked_bg
                         }),
                         icon_color: cosmic.background.on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
-                            color: cosmic.palette.neutral_8.into(),
+                            color: unchecked_border,
                         },
                         text_color: None,
                     },
@@ -243,18 +265,17 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             cosmic.success.base.into()
                         } else {
-                            self.current_container().small_widget.into()
+                            unchecked_bg
                         }),
                         icon_color: cosmic.success.on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
                             color: if is_checked {
-                                cosmic.success.base
+                                cosmic.success.base.into()
                             } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                                unchecked_border
+                            },
                         },
                         text_color: None,
                     },
@@ -262,18 +283,17 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             cosmic.destructive.base.into()
                         } else {
-                            self.current_container().small_widget.into()
+                            unchecked_bg
                         }),
                         icon_color: cosmic.destructive.on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
                             color: if is_checked {
-                                cosmic.destructive.base
+                                cosmic.destructive.base.into()
                             } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                                unchecked_border
+                            },
                         },
                         text_color: None,
                     },
@@ -295,26 +315,23 @@ impl iced_checkbox::Catalog for Theme {
                 active
             }
             iced_checkbox::Status::Hovered { is_checked } => {
-                let cur_container = self.current_container().small_widget;
-                // TODO: this should probably be done with a custom widget instead, or the theme needs more small widget variables.
-                let hovered_bg = over(cosmic.palette.neutral_0.with_alpha(0.1), cur_container);
+                let hovered_unchecked = if dark {
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.16)
+                } else {
+                    Color::from_rgb(0.96, 0.96, 0.97)
+                };
                 match class {
                     Checkbox::Primary => iced_checkbox::Style {
                         background: Background::Color(if is_checked {
-                            cosmic.accent.hover_state_color().into()
+                            accent
                         } else {
-                            hovered_bg.into()
+                            hovered_unchecked
                         }),
-                        icon_color: cosmic.accent.on.into(),
+                        icon_color: Color::WHITE,
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
-                            color: if is_checked {
-                                cosmic.accent.base
-                            } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                            color: if is_checked { accent } else { unchecked_border },
                         },
                         text_color: None,
                     },
@@ -322,18 +339,17 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             self.current_container().component.hover.into()
                         } else {
-                            hovered_bg.into()
+                            hovered_unchecked
                         }),
                         icon_color: self.current_container().on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
                             color: if is_checked {
-                                self.current_container().base
+                                self.current_container().base.into()
                             } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                                unchecked_border
+                            },
                         },
                         text_color: None,
                     },
@@ -341,18 +357,17 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             cosmic.success.hover.into()
                         } else {
-                            hovered_bg.into()
+                            hovered_unchecked
                         }),
                         icon_color: cosmic.success.on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
                             color: if is_checked {
-                                cosmic.success.base
+                                cosmic.success.base.into()
                             } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                                unchecked_border
+                            },
                         },
                         text_color: None,
                     },
@@ -360,18 +375,17 @@ impl iced_checkbox::Catalog for Theme {
                         background: Background::Color(if is_checked {
                             cosmic.destructive.hover.into()
                         } else {
-                            hovered_bg.into()
+                            hovered_unchecked
                         }),
                         icon_color: cosmic.destructive.on.into(),
                         border: Border {
-                            radius: corners.radius_xs.into(),
+                            radius: 4.0.into(),
                             width: if is_checked { 0.0 } else { 1.0 },
                             color: if is_checked {
-                                cosmic.destructive.base
+                                cosmic.destructive.base.into()
                             } else {
-                                cosmic.palette.neutral_8
-                            }
-                            .into(),
+                                unchecked_border
+                            },
                         },
                         text_color: None,
                     },
@@ -733,48 +747,36 @@ impl slider::Catalog for Theme {
         let is_dark = self.theme_type.is_dark();
 
         let mut appearance = match class {
-            Slider::Standard =>
-            //TODO: no way to set rail thickness
-            {
-                let (active_track, inactive_track) = if hc {
-                    (
-                        cosmic.accent_text_color(),
-                        if is_dark {
-                            cosmic.palette.neutral_5
-                        } else {
-                            cosmic.palette.neutral_3
-                        },
-                    )
+            Slider::Standard => {
+                let accent = macos_accent(self);
+                let inactive_track = if is_dark {
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.16)
                 } else {
-                    (cosmic.accent.base, cosmic.palette.neutral_6)
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.11)
                 };
                 slider::Style {
                     rail: Rail {
                         backgrounds: (
-                            Background::Color(active_track.into()),
-                            Background::Color(inactive_track.into()),
+                            Background::Color(accent),
+                            Background::Color(inactive_track),
                         ),
                         border: Border {
-                            radius: cosmic.corner_radii.radius_xs.into(),
-                            color: if hc && !is_dark {
-                                self.current_container().component.border.into()
-                            } else {
-                                Color::TRANSPARENT
-                            },
-                            width: if hc && !is_dark { 1. } else { 0. },
+                            radius: 999.0.into(),
+                            color: Color::TRANSPARENT,
+                            width: 0.0,
                         },
                         width: 4.0,
                     },
 
                     handle: slider::Handle {
-                        shape: slider::HandleShape::Rectangle {
-                            height: 20,
-                            width: 20,
-                            border_radius: cosmic.corner_radii.radius_m.into(),
+                        shape: slider::HandleShape::Circle { radius: 8.5 },
+                        border_color: if is_dark {
+                            Color::from_rgba(0.0, 0.0, 0.0, 0.35)
+                        } else {
+                            Color::from_rgba(0.0, 0.0, 0.0, 0.18)
                         },
-                        border_color: Color::TRANSPARENT,
-                        border_width: 0.0,
-                        background: Background::Color(cosmic.accent.base.into()),
+                        border_width: 0.75,
+                        background: Background::Color(Color::WHITE),
                     },
 
                     breakpoint: slider::Breakpoint {
@@ -894,54 +896,63 @@ impl pick_list::Catalog for Theme {
 }
 
 /*
- * TODO: Radio
+ * Radio (macOS System Settings style: crisp white circle unselected, system blue with white center dot selected)
  */
 impl radio::Catalog for Theme {
     type Class<'a> = ();
 
     fn default<'a>() -> Self::Class<'a> {}
 
-    fn style(&self, class: &Self::Class<'_>, status: radio::Status) -> radio::Style {
-        let cur_container = self.current_container();
-        let theme = self.cosmic();
+    fn style(&self, _class: &Self::Class<'_>, status: radio::Status) -> radio::Style {
+        let dark = self.cosmic().is_dark;
+        let accent = macos_accent(self);
+        let unselected_bg = if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+        } else {
+            Color::WHITE
+        };
+        let unselected_hover = if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.18)
+        } else {
+            Color::from_rgb(0.97, 0.97, 0.98)
+        };
+        let unselected_border = if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.24)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.20)
+        };
 
         match status {
             radio::Status::Active { is_selected } => radio::Style {
                 background: if is_selected {
-                    Color::from(theme.accent.base).into()
+                    accent.into()
                 } else {
-                    // TODO: this seems to be defined weirdly in FIGMA
-                    Color::from(cur_container.small_widget).into()
+                    unselected_bg.into()
                 },
-                dot_color: theme.accent.on.into(),
-                border_width: 1.0,
+                dot_color: Color::WHITE,
+                border_width: if is_selected { 0.0 } else { 1.0 },
                 border_color: if is_selected {
-                    Color::from(theme.accent.base)
+                    accent
                 } else {
-                    Color::from(theme.palette.neutral_8)
+                    unselected_border
                 },
                 text_color: None,
             },
-            radio::Status::Hovered { is_selected } => {
-                let bg = if is_selected {
-                    theme.accent.base
+            radio::Status::Hovered { is_selected } => radio::Style {
+                background: if is_selected {
+                    accent.into()
                 } else {
-                    self.current_container().small_widget
-                };
-                // TODO: this should probably be done with a custom widget instead, or the theme needs more small widget variables.
-                let hovered_bg = Color::from(over(theme.palette.neutral_0.with_alpha(0.1), bg));
-                radio::Style {
-                    background: hovered_bg.into(),
-                    dot_color: theme.accent.on.into(),
-                    border_width: 1.0,
-                    border_color: if is_selected {
-                        Color::from(theme.accent.base)
-                    } else {
-                        Color::from(theme.palette.neutral_8)
-                    },
-                    text_color: None,
-                }
-            }
+                    unselected_hover.into()
+                },
+                dot_color: Color::WHITE,
+                border_width: if is_selected { 0.0 } else { 1.0 },
+                border_color: if is_selected {
+                    accent
+                } else {
+                    unselected_border
+                },
+                text_color: None,
+            },
         }
     }
 }
@@ -957,23 +968,11 @@ impl toggler::Catalog for Theme {
     fn style(&self, _class: &Self::Class<'_>, status: toggler::Status) -> toggler::Style {
         let cosmic = self.cosmic();
         const HANDLE_MARGIN: f32 = 2.0;
-        let base_accent: Color = cosmic.accent.base.into();
-        let is_muddy_teal = (base_accent.r - 0.0).abs() < 0.05
-            && (base_accent.g - 0.32).abs() < 0.06
-            && (base_accent.b - 0.35).abs() < 0.06;
-        let on_bg = if is_muddy_teal {
-            if cosmic.is_dark {
-                Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0)
-            } else {
-                Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0)
-            }
-        } else {
-            base_accent
-        };
+        let on_bg = macos_accent(self);
         let off_bg = if cosmic.is_dark {
-            Color::from_rgba(1.0, 1.0, 1.0, 0.20)
+            Color::from_rgba(1.0, 1.0, 1.0, 0.18)
         } else {
-            Color::from_rgba(0.0, 0.0, 0.0, 0.16)
+            Color::from_rgba(0.0, 0.0, 0.0, 0.14)
         };
         let is_toggled = matches!(
             status,
@@ -1134,15 +1133,23 @@ impl rule::Catalog for Theme {
     }
 
     fn style(&self, class: &Self::Class<'_>) -> rule::Style {
+        let cosmic = self.cosmic();
+        let subtle_divider = if cosmic.is_high_contrast {
+            self.current_container().divider.into()
+        } else if cosmic.is_dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.08)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.06)
+        };
         match class {
             Rule::Default => rule::Style {
-                color: self.current_container().divider.into(),
+                color: subtle_divider,
                 radius: 0.0.into(),
                 fill_mode: rule::FillMode::Full,
                 snap: true,
             },
             Rule::LightDivider => rule::Style {
-                color: self.current_container().divider.into(),
+                color: subtle_divider,
                 radius: 0.0.into(),
                 fill_mode: rule::FillMode::Padded(8),
                 snap: true,

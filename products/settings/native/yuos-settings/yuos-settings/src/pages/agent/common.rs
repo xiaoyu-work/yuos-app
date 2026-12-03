@@ -277,6 +277,7 @@ pub struct State {
     /// Index into the selected provider's `models` list. `None` if the user
     /// hasn't picked one yet or the catalogue is empty (free-form model).
     pub model_idx: Option<usize>,
+    pub custom_model_active: bool,
     pub custom_model: String,
     pub api_key_input: String,
     pub api_key_hidden: bool,
@@ -346,6 +347,7 @@ impl State {
             providers: None,
             provider_idx: None,
             model_idx: None,
+            custom_model_active: false,
             custom_model: String::new(),
             api_key_input: String::new(),
             api_key_hidden: true,
@@ -397,7 +399,12 @@ impl State {
             if p.is_oauth_device() && !self.live_models.is_empty() {
                 self.live_models.clone()
             } else {
-                p.models.iter().map(|m| m.name.clone()).collect()
+                let mut labels: Vec<String> = p.models.iter().map(|m| m.name.clone()).collect();
+                if !labels.is_empty() && !p.is_oauth_device() && !self.is_local_provider_selected()
+                {
+                    labels.push(crate::fl!("agent-model-custom-option"));
+                }
+                labels
             }
         } else {
             Vec::new()
@@ -526,8 +533,10 @@ impl State {
                         }
                     });
                 if self.model_idx.is_none() && !status_model.is_empty() {
+                    self.custom_model_active = true;
                     self.custom_model = status_model.to_string();
                 } else {
+                    self.custom_model_active = false;
                     self.custom_model.clear();
                 }
             }
@@ -624,6 +633,7 @@ impl State {
             }
             Message::ProviderSelected(idx) => {
                 self.provider_idx = Some(idx);
+                self.custom_model_active = false;
                 self.custom_model.clear();
                 self.last_test = None;
                 self.extra_field_values.clear();
@@ -675,8 +685,20 @@ impl State {
                 }
             }
             Message::ModelSelected(idx) => {
-                self.model_idx = Some(idx);
-                self.custom_model.clear();
+                let is_custom_sentinel = self.selected_provider().is_some_and(|p| {
+                    !p.is_oauth_device()
+                        && !self.is_local_provider_selected()
+                        && !p.models.is_empty()
+                        && idx == p.models.len()
+                });
+                if is_custom_sentinel {
+                    self.custom_model_active = true;
+                    self.model_idx = None;
+                } else {
+                    self.custom_model_active = false;
+                    self.model_idx = Some(idx);
+                    self.custom_model.clear();
+                }
                 if self
                     .selected_provider()
                     .is_some_and(|p| p.is_oauth_device())
@@ -694,6 +716,7 @@ impl State {
                 }
             }
             Message::CustomModelInput(s) => {
+                self.custom_model_active = true;
                 self.custom_model = s;
                 self.model_idx = None;
             }
@@ -777,6 +800,7 @@ impl State {
                     Ok(()) => {
                         self.api_key_input.clear();
                         self.env_var_input.clear();
+                        self.custom_model_active = false;
                         self.custom_model.clear();
                         self.last_test = None;
                         self.last_apply = None;
@@ -1506,41 +1530,21 @@ async fn yu_setup(extra_argv: &[&str], stdin_input: Option<String>) -> Result<St
 // Views
 // ---------------------------------------------------------------------------
 
-pub fn status_section<P, F>(state_of: fn(&P) -> &State, wrap: F) -> Section<pages::Message>
-where
-    P: yuos_settings_page::Page<pages::Message> + 'static,
-    F: Fn(Message) -> pages::Message + Send + Sync + Clone + 'static,
-{
-    Section::default()
-        .title(crate::fl!("agent-status"))
-        .view::<P>(move |_, page, section| {
-            let state = state_of(page);
-            let view: Element<'_, Message> = status_view(state);
-            let wrap = wrap.clone();
-            crate::widget::yuos_section()
-                .title(&section.title)
-                .add(view.map(move |m| wrap(m)))
-                .into()
-        })
-}
-
 pub fn provider_section<P, F>(state_of: fn(&P) -> &State, wrap: F) -> Section<pages::Message>
 where
     P: yuos_settings_page::Page<pages::Message> + 'static,
     F: Fn(Message) -> pages::Message + Send + Sync + Clone + 'static,
 {
-    Section::default()
-        .title(crate::fl!("agent-configuration"))
-        .view::<P>(move |_, page, section| {
-            let state = state_of(page);
-            let wrap = wrap.clone();
-            let mut card = crate::widget::yuos_section().title(&section.title);
-            for item in configuration_rows(state) {
-                let wrap_item = wrap.clone();
-                card = card.add(item.map(move |m| wrap_item(m)));
-            }
-            card.into()
-        })
+    Section::default().view::<P>(move |_, page, _section| {
+        let state = state_of(page);
+        let wrap = wrap.clone();
+        let mut card = crate::widget::yuos_section();
+        for item in configuration_rows(state) {
+            let wrap_item = wrap.clone();
+            card = card.add(item.map(move |m| wrap_item(m)));
+        }
+        card.into()
+    })
 }
 
 pub fn actions_section<P, F>(state_of: fn(&P) -> &State, wrap: F) -> Section<pages::Message>
@@ -1621,8 +1625,8 @@ fn action_button<'a>(
     on_press: Option<Message>,
 ) -> Element<'a, Message> {
     let mut btn = button::custom(
-        container(text::heading(label).size(12.5))
-            .padding([4, 12])
+        container(text::body(label).size(13.0))
+            .padding([3, 12])
             .align_x(Alignment::Center)
             .align_y(Alignment::Center),
     )
@@ -1634,116 +1638,112 @@ fn action_button<'a>(
     btn.into()
 }
 
-fn segmented_picker<'a>(
+/// macOS System Settings horizontal radio group (e.g. Temperature / Measurement system).
+fn radio_picker<'a>(
     labels: &'a [String],
     selected: Option<usize>,
     on_select: impl Fn(usize) -> Message + 'a,
 ) -> Element<'a, Message> {
     let mut bar = row::with_capacity(labels.len())
-        .spacing(2)
+        .spacing(16)
         .align_y(Alignment::Center);
     for (idx, label) in labels.iter().enumerate() {
-        let is_selected = selected == Some(idx);
-        let text_el: Element<'_, Message> = if is_selected {
-            text::heading(label.as_str()).size(12.5).into()
-        } else {
-            text::body(label.as_str())
-                .size(12.5)
-                .class(crate::theme::secondary_text())
-                .into()
-        };
-        let seg = button::custom(
-            container(text_el)
-                .padding([3, 11])
-                .align_x(Alignment::Center)
-                .align_y(Alignment::Center),
-        )
-        .padding(0)
-        .class(crate::theme::segment_button(is_selected))
-        .on_press(on_select(idx));
-        bar = bar.push(seg);
-    }
-    container(bar)
-        .padding(2)
-        .class(crate::theme::segment_track())
-        .into()
-}
-
-fn status_view(state: &State) -> Element<'_, Message> {
-    if state.load_error.is_some() {
-        return text::body(crate::fl!("agent-status-load-error"))
-            .class(crate::theme::danger_text())
-            .into();
-    }
-
-    let Some(status) = &state.status else {
-        return text::body(crate::fl!("agent-status-loading"))
-            .class(crate::theme::secondary_text())
-            .into();
-    };
-
-    let badge_label = if status.ready {
-        crate::fl!("agent-status-ready")
-    } else if state.modality == Modality::Decision && status.configured {
-        crate::fl!("agent-decision-status-unavailable")
-    } else {
-        crate::fl!("agent-status-not-ready")
-    };
-
-    let dot = container(horizontal().width(Length::Fixed(8.0)))
-        .width(Length::Fixed(8.0))
-        .height(Length::Fixed(8.0))
-        .class(crate::theme::status_dot(status.ready));
-
-    let left = row::with_capacity(2)
-        .spacing(9)
-        .align_y(Alignment::Center)
-        .push(dot)
-        .push(text::heading(badge_label).size(13.5));
-
-    let mut line = row::with_capacity(3)
-        .spacing(12)
-        .align_y(Alignment::Center)
-        .width(Length::Fill)
-        .push(left)
-        .push(horizontal());
-
-    if !status.provider.is_empty() && status.provider != "none" {
-        let summary = if status.model.is_empty() {
-            provider_name_by_id(&status.provider)
-        } else {
-            format!("{} · {}", provider_name_by_id(&status.provider), status.model)
-        };
-        line = line.push(
-            text::caption(summary)
-                .size(12.5)
-                .class(crate::theme::secondary_text()),
+        bar = bar.push(
+            widget::radio(
+                text::body(label.as_str()).size(13.0),
+                idx,
+                selected,
+                &on_select,
+            )
+            .size(15.0)
+            .spacing(6.0),
         );
     }
+    bar.into()
+}
 
-    line.into()
+fn status_row(state: &State) -> Element<'_, Message> {
+    let trailing: Element<'_, Message> = if state.load_error.is_some() {
+        text::body(crate::fl!("agent-status-load-error"))
+            .size(13.0)
+            .class(crate::theme::danger_text())
+            .into()
+    } else if let Some(status) = &state.status {
+        let badge_label = if status.ready {
+            if !status.provider.is_empty() && status.provider != "none" {
+                if status.model.is_empty() {
+                    format!(
+                        "{} · {}",
+                        crate::fl!("agent-status-ready"),
+                        provider_name_by_id(&status.provider)
+                    )
+                } else {
+                    format!(
+                        "{} · {} · {}",
+                        crate::fl!("agent-status-ready"),
+                        provider_name_by_id(&status.provider),
+                        status.model
+                    )
+                }
+            } else {
+                crate::fl!("agent-status-ready")
+            }
+        } else if state.modality == Modality::Decision && status.configured {
+            crate::fl!("agent-decision-status-unavailable")
+        } else {
+            crate::fl!("agent-status-not-ready")
+        };
+
+        let dot = container(horizontal().width(Length::Fixed(7.0)))
+            .width(Length::Fixed(7.0))
+            .height(Length::Fixed(7.0))
+            .class(crate::theme::status_dot(status.ready));
+
+        row::with_capacity(2)
+            .spacing(7)
+            .align_y(Alignment::Center)
+            .push(dot)
+            .push(
+                text::body(badge_label)
+                    .size(13.0)
+                    .class(crate::theme::secondary_text()),
+            )
+            .into()
+    } else {
+        text::body(crate::fl!("agent-status-loading"))
+            .size(13.0)
+            .class(crate::theme::secondary_text())
+            .into()
+    };
+
+    form_row(crate::fl!("agent-status"), trailing)
 }
 
 fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
+    let mut rows: Vec<Element<'_, Message>> = Vec::with_capacity(8);
+    rows.push(status_row(state));
+
     let Some(providers) = &state.providers else {
-        return vec![
+        rows.push(
             text::body(crate::fl!("agent-providers-loading"))
+                .size(13.0)
                 .class(crate::theme::secondary_text())
                 .into(),
-        ];
+        );
+        return rows;
     };
     if providers.providers.is_empty() {
-        return vec![
+        rows.push(
             text::body(crate::fl!("agent-providers-empty"))
+                .size(13.0)
                 .class(crate::theme::secondary_text())
                 .into(),
-        ];
+        );
+        return rows;
     }
 
-    let mut rows: Vec<Element<'_, Message>> = Vec::with_capacity(8);
-
     let provider_control: Element<'_, Message> = if state.provider_labels.len() <= 3 {
-        segmented_picker(
+        radio_picker(
             &state.provider_labels,
             state.provider_idx,
             Message::ProviderSelected,
@@ -1754,7 +1754,7 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             state.provider_idx,
             Message::ProviderSelected,
         )
-        .padding([4, 8])
+        .padding([3, 6])
         .text_size(13.0)
         .into()
     };
@@ -1762,41 +1762,44 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
     rows.push(form_row(crate::fl!("agent-provider"), provider_control));
 
     if let Some(provider) = state.selected_provider() {
+        let is_local = state.is_local_provider_selected();
         let dropdown_visible = if provider.is_oauth_device() {
             state.is_signed_in_to_selected_provider() && !state.live_models.is_empty()
+        } else if is_local {
+            provider.models.len() > 1
         } else {
             !provider.models.is_empty()
         };
         if dropdown_visible {
-            let model_dropdown =
-                dropdown(&state.model_labels, state.model_idx, Message::ModelSelected)
-                    .padding([4, 8])
-                    .text_size(13.0);
+            let selected_dropdown_idx = if state.custom_model_active && !provider.is_oauth_device()
+            {
+                Some(provider.models.len())
+            } else {
+                state.model_idx
+            };
+            let model_dropdown = dropdown(
+                &state.model_labels,
+                selected_dropdown_idx,
+                Message::ModelSelected,
+            )
+            .padding([3, 6])
+            .text_size(13.0);
             rows.push(form_row(
                 crate::fl!("agent-model"),
                 model_dropdown.apply(Element::from),
             ));
         }
 
-        let is_local = state.is_local_provider_selected();
-        if !provider.is_oauth_device() && !is_local {
+        let show_custom_input = !provider.is_oauth_device()
+            && !is_local
+            && (provider.models.is_empty() || state.custom_model_active);
+        if show_custom_input {
             let placeholder = if provider.default_model.is_empty() {
                 String::new()
             } else {
                 provider.default_model.clone()
             };
-            let custom_value: &str = if !state.custom_model.is_empty() {
-                state.custom_model.as_str()
-            } else if let Some(idx) = state.model_idx {
-                provider
-                    .models
-                    .get(idx)
-                    .map(|m| m.name.as_str())
-                    .unwrap_or("")
-            } else {
-                ""
-            };
-            let custom_input = widget::text_input(placeholder, custom_value)
+            let custom_input = widget::text_input(placeholder, state.custom_model.as_str())
                 .on_input(Message::CustomModelInput)
                 .style(crate::theme::text_input())
                 .size(13.0)
@@ -1822,26 +1825,22 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
                 KeyMode::EnvVar => Some(1usize),
                 KeyMode::NotRequired => None,
             };
-            let mode_control = segmented_picker(&state.mode_labels, mode_idx, |idx| {
+            let mode_control = radio_picker(&state.mode_labels, mode_idx, |idx| {
                 Message::KeyModeSelected(KeyMode::PICKER[idx])
             });
             rows.push(form_row(crate::fl!("agent-key-mode"), mode_control));
 
             match state.key_mode {
                 KeyMode::Stored => {
-                    let secure = widget::text_input::secure_input(
-                        "",
-                        &state.api_key_input,
-                        Some(Message::TogglePasswordVisibility),
-                        state.api_key_hidden,
-                    )
-                    .on_input(Message::ApiKeyInput)
-                    .style(crate::theme::text_input())
-                    .size(13.0)
-                    .width(Length::Fixed(CONTROL_WIDTH));
+                    let secret_input = widget::text_input("", &state.api_key_input)
+                        .password()
+                        .on_input(Message::ApiKeyInput)
+                        .style(crate::theme::text_input())
+                        .size(13.0)
+                        .width(Length::Fixed(CONTROL_WIDTH));
                     rows.push(form_row(
                         crate::fl!("agent-key-input"),
-                        secure.apply(Element::from),
+                        secret_input.apply(Element::from),
                     ));
                 }
                 KeyMode::EnvVar => {
@@ -1875,27 +1874,15 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             };
             let key_for_msg = field.key.clone();
             let on_input = move |v: String| Message::ExtraFieldInput(key_for_msg.clone(), v);
-            let input: Element<'_, Message> = if field.secret {
-                widget::text_input::secure_input(
-                    field.placeholder.as_str(),
-                    value,
-                    Some(Message::TogglePasswordVisibility),
-                    state.api_key_hidden,
-                )
+            let mut input = widget::text_input(field.placeholder.as_str(), value)
                 .on_input(on_input)
                 .style(crate::theme::text_input())
                 .size(13.0)
-                .width(Length::Fixed(CONTROL_WIDTH))
-                .apply(Element::from)
-            } else {
-                widget::text_input(field.placeholder.as_str(), value)
-                    .on_input(on_input)
-                    .style(crate::theme::text_input())
-                    .size(13.0)
-                    .width(Length::Fixed(CONTROL_WIDTH))
-                    .apply(Element::from)
-            };
-            rows.push(form_row(label, input));
+                .width(Length::Fixed(CONTROL_WIDTH));
+            if field.secret {
+                input = input.password();
+            }
+            rows.push(form_row(label, input.apply(Element::from)));
         }
     }
 
@@ -1977,11 +1964,11 @@ fn actions_view(state: &State) -> Element<'_, Message> {
     );
 
     let buttons = row::with_capacity(4)
-        .spacing(10)
+        .spacing(8)
         .align_y(Alignment::Center)
         .width(Length::Fill)
-        .push(reset_btn)
         .push(horizontal())
+        .push(reset_btn)
         .push(test_btn)
         .push(save_btn);
 

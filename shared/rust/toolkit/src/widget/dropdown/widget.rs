@@ -211,7 +211,7 @@ where
                 align_x: text::Alignment::Left,
                 align_y: alignment::Vertical::Top,
                 shaping: text::Shaping::Advanced,
-                wrapping: text::Wrapping::default(),
+                wrapping: text::Wrapping::None,
                 ellipsize: text::Ellipsize::default(),
             });
         }
@@ -481,7 +481,7 @@ pub fn layout(
                             align_x: text::Alignment::Left,
                             align_y: alignment::Vertical::Top,
                             shaping: text::Shaping::Advanced,
-                            wrapping: text::Wrapping::default(),
+                            wrapping: text::Wrapping::None,
                             ellipsize: text::Ellipsize::default(),
                         };
                         p.update(text);
@@ -497,13 +497,13 @@ pub fn layout(
                             align_x: text::Alignment::Left,
                             align_y: alignment::Vertical::Top,
                             shaping: text::Shaping::Advanced,
-                            wrapping: text::Wrapping::default(),
+                            wrapping: text::Wrapping::None,
                             ellipsize: text::Ellipsize::default(),
                         };
                         &mut crate::Plain::new(text)
                     }
                 };
-                paragraph.min_width().round()
+                paragraph.min_width().ceil()
             };
 
             selection
@@ -519,7 +519,7 @@ pub fn layout(
 
     let size = {
         let intrinsic = Size::new(
-            max_width + icon_size + gap + 16.0,
+            max_width + icon_size + gap + 24.0,
             f32::from(text_line_height.to_absolute(Pixels(text_size))),
         );
 
@@ -901,15 +901,15 @@ pub fn draw<'a, S>(
     if let Some(handle) = state.icon.clone() {
         let dark = theme.cosmic().is_dark;
         let badge_bg = if dark {
-            iced_core::Color::from_rgba(1.0, 1.0, 1.0, 0.11)
+            iced_core::Color::from_rgba(1.0, 1.0, 1.0, 0.10)
         } else {
-            iced_core::Color::from_rgba(0.0, 0.0, 0.0, 0.065)
+            iced_core::Color::from_rgba(0.0, 0.0, 0.0, 0.055)
         };
         let badge_bounds = Rectangle {
-            x: bounds.x + bounds.width - padding.right.max(4.0) - 16.0,
-            y: bounds.center_y() - 8.0,
-            width: 16.0,
-            height: 16.0,
+            x: bounds.x + bounds.width - padding.right.max(4.0) - 15.0,
+            y: bounds.center_y() - 7.5,
+            width: 15.0,
+            height: 15.0,
         };
         iced_core::Renderer::fill_quad(
             renderer,
@@ -926,8 +926,8 @@ pub fn draw<'a, S>(
         );
         let svg_handle = svg::Svg::new(handle).color(style.handle_color);
         let icon_bounds = Rectangle {
-            x: badge_bounds.x + 2.5,
-            y: badge_bounds.y + 2.5,
+            x: badge_bounds.x + 2.0,
+            y: badge_bounds.y + 2.0,
             width: 11.0,
             height: 11.0,
         };
@@ -940,7 +940,7 @@ pub fn draw<'a, S>(
         let mut bounds = Rectangle {
             x: bounds.x + padding.left,
             y: bounds.center_y(),
-            width: (bounds.width - padding.left - padding.right.max(4.0) - gap - 18.0).max(0.0),
+            width: (bounds.width - padding.left - padding.right.max(4.0) - gap - 17.0).max(0.0),
             height: f32::from(text_line_height.to_absolute(Pixels(text_size))),
         };
 
@@ -968,7 +968,7 @@ pub fn draw<'a, S>(
                 align_x: text::Alignment::Left,
                 align_y: alignment::Vertical::Center,
                 shaping: text::Shaping::Advanced,
-                wrapping: text::Wrapping::default(),
+                wrapping: text::Wrapping::None,
                 ellipsize: text::Ellipsize::End(text::EllipsizeHeightLimit::Lines(1)),
             },
             bounds.position(),

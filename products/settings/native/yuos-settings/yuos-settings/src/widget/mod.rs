@@ -63,8 +63,8 @@ pub fn yuos_section_with_capacity<'a, Message: Clone + 'static>(
 ) -> SettingsSection<'a, Message> {
     SettingsSection(settings::section::with_column(
         list::list_column::with_capacity(capacity)
-            .list_item_padding([8, 16])
-            .divider_padding(16)
+            .list_item_padding([5, 12])
+            .divider_padding(12)
             .style(crate::theme::section_card()),
     ))
 }
@@ -75,10 +75,7 @@ impl<'a, Message: Clone + 'static> SettingsSection<'a, Message> {
     pub fn title(self, title: impl Into<Cow<'a, str>> + 'a) -> Self {
         Self(
             self.0.header(
-                container(
-                    text::caption_heading(title).class(crate::theme::secondary_text()),
-                )
-                .padding([0, 4]),
+                container(text::heading(title).size(13.0)).padding([0, 4]),
             ),
         )
     }
@@ -111,8 +108,8 @@ impl<'a, Message: Clone + 'static> From<SettingsSection<'a, Message>> for Elemen
 #[must_use]
 pub fn yuos_list_column<'a, Message: Clone + 'static>() -> widget::ListColumn<'a, Message> {
     list_column()
-        .list_item_padding([8, 16])
-        .divider_padding(16)
+        .list_item_padding([5, 12])
+        .divider_padding(12)
         .style(crate::theme::section_card())
 }
 

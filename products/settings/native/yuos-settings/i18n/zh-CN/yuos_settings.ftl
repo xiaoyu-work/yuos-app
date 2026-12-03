@@ -723,6 +723,30 @@ mouse = 鼠标
     .speed = 鼠标速度
     .acceleration = 启用鼠标加速度
 
+## Input: Input Method
+
+input-method = 输入法
+xdg-entry-input-method-comment = 候选框颜色、排列、候选词数量与输入状态
+im-candidate-appearance = 候选框外观
+im-appearance = 外观模式
+    .auto = 跟随系统
+    .light = 浅色
+    .dark = 深色
+im-panel-color = 候选框背景色
+im-highlight-color = 高亮颜色
+im-layout = 候选词排列
+    .horizontal = 横排
+    .vertical = 竖排
+im-font-size = 字体大小
+im-behavior = 候选词与行为
+im-page-size = 每页候选词数量
+im-share-state = 共享输入状态
+    .all = 全局共享
+    .program = 按应用
+    .no = 独立窗口
+im-wheel-paging = 滚轮翻页候选词
+im-inline-preedit = 行内显示拼音
+
 ## Input: Touchpad
 
 point-and-click = 光标与点按
@@ -1025,12 +1049,13 @@ agent-providers-empty = 无可用提供方
 agent-provider = 提供方
 agent-model = 模型
 agent-model-custom = 自定义模型
+agent-model-custom-option = 自定义…
 agent-key-mode = API 密钥
 agent-key-mode-stored = 已保存
 agent-key-mode-env = 环境变量
 agent-key-mode-none = 无需凭证
-agent-key-input = 新 API 密钥
-agent-key-env = 环境变量名
+agent-key-input = 密钥
+agent-key-env = 变量名
 agent-save = 保存
 agent-test = 测试连接
 agent-reset = 重置

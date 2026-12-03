@@ -887,6 +887,30 @@ mouse = Mouse
     .speed = Mouse speed
     .acceleration = Enable mouse acceleration
 
+## Input: Input Method
+
+input-method = Input Method
+xdg-entry-input-method-comment = Candidate window colors, layout, count, and input state
+im-candidate-appearance = Candidate Window
+im-appearance = Appearance
+    .auto = Auto
+    .light = Light
+    .dark = Dark
+im-panel-color = Background color
+im-highlight-color = Highlight color
+im-layout = Layout
+    .horizontal = Horizontal
+    .vertical = Vertical
+im-font-size = Font size
+im-behavior = Candidates & Behavior
+im-page-size = Candidates per page
+im-share-state = Share input state
+    .all = Global
+    .program = Per app
+    .no = Per window
+im-wheel-paging = Mouse wheel paging
+im-inline-preedit = Inline preedit
+
 ## Input: Touchpad
 
 point-and-click = Point & Click
@@ -1185,14 +1209,15 @@ agent-providers-empty = No providers are available in this build.
 
 agent-provider = Provider
 agent-model = Model
-agent-model-custom = Custom model name
+agent-model-custom = Custom model
+agent-model-custom-option = Custom…
 
 agent-key-mode = API key
 agent-key-mode-stored = Stored
 agent-key-mode-env = Env var
 agent-key-mode-none = No credential required
-agent-key-input = New API key
-agent-key-env = Environment variable name
+agent-key-input = Secret
+agent-key-env = Variable name
 
 agent-save = Save
 agent-test = Test connection

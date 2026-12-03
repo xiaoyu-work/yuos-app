@@ -193,9 +193,9 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
                 on_option_hovered,
                 text_size,
                 text_line_height,
-                padding: Padding::from([4.0, 8.0]),
+                padding: Padding::from([3.0, 6.0]),
             })
-            .padding(5.0),
+            .padding(4.0),
         ))
         .class(crate::style::Container::Dropdown);
 
@@ -661,7 +661,7 @@ where
                     align_x: text::Alignment::Left,
                     align_y: alignment::Vertical::Center,
                     shaping: text::Shaping::Advanced,
-                    wrapping: text::Wrapping::default(),
+                    wrapping: text::Wrapping::None,
                     ellipsize: text::Ellipsize::End(text::EllipsizeHeightLimit::Lines(1)),
                 },
                 bounds.position(),
