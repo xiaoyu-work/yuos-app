@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use cosmic::iced::{Alignment, Length};
-use cosmic::widget::{button, column, container, row, settings};
+use cosmic::widget::{button, column, container, row};
 use cosmic::{Element, Task};
 use serde::{Deserialize, Serialize};
 
@@ -284,8 +284,9 @@ impl State {
         }
         if self.busy {
             return Some(
-                settings::item::builder(fl!("agent-models-loading"))
-                    .flex_control(text::caption(""))
+                text::body(fl!("agent-models-loading"))
+                    .size(13.5)
+                    .class(crate::theme::secondary_text())
                     .into(),
             );
         }
@@ -316,7 +317,7 @@ impl State {
         let left = column::with_capacity(2)
             .spacing(2)
             .width(Length::Fill)
-            .push(text::body(entry.name.as_str()))
+            .push(text::body(entry.name.as_str()).size(13.5))
             .push(subtitle);
 
         let control: Element<'_, Message> = if downloading_this {

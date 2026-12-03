@@ -23,7 +23,7 @@ use std::process::Stdio;
 
 use cosmic::iced::{Alignment, Length};
 use crate::widget::text;
-use cosmic::widget::{self, button, column, container, dropdown, row, settings, space::horizontal};
+use cosmic::widget::{self, button, column, container, dropdown, row, space::horizontal};
 use cosmic::{Apply, Element, Task};
 use yuos_settings_page::Section;
 use serde::Deserialize;
@@ -510,7 +510,21 @@ impl State {
                 self.custom_model.clear();
             } else {
                 self.oauth_signed_in = false;
-                self.model_idx = provider.models.iter().position(|m| m.name == status_model);
+                self.model_idx = provider
+                    .models
+                    .iter()
+                    .position(|m| m.name == status_model)
+                    .or_else(|| {
+                        if status_model.is_empty() {
+                            provider
+                                .models
+                                .iter()
+                                .position(|m| m.name == provider.default_model)
+                                .or((!provider.models.is_empty()).then_some(0))
+                        } else {
+                            None
+                        }
+                    });
                 if self.model_idx.is_none() && !status_model.is_empty() {
                     self.custom_model = status_model.to_string();
                 } else {
@@ -610,7 +624,6 @@ impl State {
             }
             Message::ProviderSelected(idx) => {
                 self.provider_idx = Some(idx);
-                self.model_idx = None;
                 self.custom_model.clear();
                 self.last_test = None;
                 self.extra_field_values.clear();
@@ -619,16 +632,25 @@ impl State {
                 self.oauth_error = None;
                 self.oauth_signed_in = false;
                 self.live_models.clear();
-                if let Some((needs_credential, default_env)) = self
-                    .selected_provider()
-                    .map(|p| (p.needs_credential, p.default_env.clone()))
+                if let Some((needs_credential, default_env, default_idx)) =
+                    self.selected_provider().map(|p| {
+                        let idx = p
+                            .models
+                            .iter()
+                            .position(|m| m.name == p.default_model)
+                            .or((!p.models.is_empty()).then_some(0));
+                        (p.needs_credential, p.default_env.clone(), idx)
+                    })
                 {
+                    self.model_idx = default_idx;
                     self.key_mode = if needs_credential {
                         KeyMode::Stored
                     } else {
                         KeyMode::NotRequired
                     };
                     self.env_var_input = default_env;
+                } else {
+                    self.model_idx = None;
                 }
                 self.refresh_labels();
                 if self.is_local_provider_selected() {
@@ -1581,6 +1603,20 @@ fn provider_name_by_id(id: &str) -> String {
     }
 }
 
+const CONTROL_WIDTH: f32 = 248.0;
+// Dropdown::layout expands its resolved width by horizontal padding (10 * 2).
+const DROPDOWN_INNER_WIDTH: f32 = CONTROL_WIDTH - 20.0;
+
+fn form_row<'a>(label: String, control: Element<'a, Message>) -> Element<'a, Message> {
+    row::with_capacity(2)
+        .spacing(16)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .push(text::body(label).size(13.5).width(Length::Fill))
+        .push(control)
+        .into()
+}
+
 fn action_button<'a>(
     label: String,
     style: cosmic::theme::Button,
@@ -1720,16 +1756,13 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             state.provider_idx,
             Message::ProviderSelected,
         )
-        .padding([6, 10])
+        .width(Length::Fixed(DROPDOWN_INNER_WIDTH))
+        .padding([7, 10])
         .text_size(13.0)
         .into()
     };
 
-    rows.push(
-        settings::item::builder(crate::fl!("agent-provider"))
-            .flex_control(provider_control)
-            .into(),
-    );
+    rows.push(form_row(crate::fl!("agent-provider"), provider_control));
 
     if let Some(provider) = state.selected_provider() {
         let dropdown_visible = if provider.is_oauth_device() {
@@ -1738,14 +1771,15 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             !provider.models.is_empty()
         };
         if dropdown_visible {
-            let model_dropdown = dropdown(&state.model_labels, state.model_idx, Message::ModelSelected)
-                .padding([6, 10])
-                .text_size(13.0);
-            rows.push(
-                settings::item::builder(crate::fl!("agent-model"))
-                    .flex_control(model_dropdown.apply(Element::from))
-                    .into(),
-            );
+            let model_dropdown =
+                dropdown(&state.model_labels, state.model_idx, Message::ModelSelected)
+                    .width(Length::Fixed(DROPDOWN_INNER_WIDTH))
+                    .padding([7, 10])
+                    .text_size(13.0);
+            rows.push(form_row(
+                crate::fl!("agent-model"),
+                model_dropdown.apply(Element::from),
+            ));
         }
 
         let is_local = state.is_local_provider_selected();
@@ -1769,12 +1803,12 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             let custom_input = widget::text_input(placeholder, custom_value)
                 .on_input(Message::CustomModelInput)
                 .style(crate::theme::text_input())
-                .width(Length::Fixed(240.0));
-            rows.push(
-                settings::item::builder(crate::fl!("agent-model-custom"))
-                    .flex_control(custom_input.apply(Element::from))
-                    .into(),
-            );
+                .size(13.0)
+                .width(Length::Fixed(CONTROL_WIDTH));
+            rows.push(form_row(
+                crate::fl!("agent-model-custom"),
+                custom_input.apply(Element::from),
+            ));
         }
 
         if is_local {
@@ -1795,11 +1829,7 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             let mode_control = segmented_picker(&state.mode_labels, mode_idx, |idx| {
                 Message::KeyModeSelected(KeyMode::PICKER[idx])
             });
-            rows.push(
-                settings::item::builder(crate::fl!("agent-key-mode"))
-                    .flex_control(mode_control)
-                    .into(),
-            );
+            rows.push(form_row(crate::fl!("agent-key-mode"), mode_control));
 
             match state.key_mode {
                 KeyMode::Stored => {
@@ -1811,24 +1841,24 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
                     )
                     .on_input(Message::ApiKeyInput)
                     .style(crate::theme::text_input())
-                    .width(Length::Fixed(240.0));
-                    rows.push(
-                        settings::item::builder(crate::fl!("agent-key-input"))
-                            .flex_control(secure.apply(Element::from))
-                            .into(),
-                    );
+                    .size(13.0)
+                    .width(Length::Fixed(CONTROL_WIDTH));
+                    rows.push(form_row(
+                        crate::fl!("agent-key-input"),
+                        secure.apply(Element::from),
+                    ));
                 }
                 KeyMode::EnvVar => {
                     let env_input =
                         widget::text_input(provider.default_env.as_str(), &state.env_var_input)
                             .on_input(Message::EnvVarInput)
                             .style(crate::theme::text_input())
-                            .width(Length::Fixed(240.0));
-                    rows.push(
-                        settings::item::builder(crate::fl!("agent-key-env"))
-                            .flex_control(env_input.apply(Element::from))
-                            .into(),
-                    );
+                            .size(13.0)
+                            .width(Length::Fixed(CONTROL_WIDTH));
+                    rows.push(form_row(
+                        crate::fl!("agent-key-env"),
+                        env_input.apply(Element::from),
+                    ));
                 }
                 KeyMode::NotRequired => {}
             }
@@ -1858,16 +1888,18 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
                 )
                 .on_input(on_input)
                 .style(crate::theme::text_input())
-                .width(Length::Fixed(240.0))
+                .size(13.0)
+                .width(Length::Fixed(CONTROL_WIDTH))
                 .apply(Element::from)
             } else {
                 widget::text_input(field.placeholder.as_str(), value)
                     .on_input(on_input)
                     .style(crate::theme::text_input())
-                    .width(Length::Fixed(240.0))
+                    .size(13.0)
+                    .width(Length::Fixed(CONTROL_WIDTH))
                     .apply(Element::from)
             };
-            rows.push(settings::item::builder(label).flex_control(input).into());
+            rows.push(form_row(label, input));
         }
     }
 
@@ -1891,9 +1923,7 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
                     .class(crate::theme::secondary_text()),
             )
             .push(sign_out_btn);
-        inner = inner.push(
-            settings::item::builder(crate::fl!("agent-key-mode")).flex_control(Element::from(pane)),
-        );
+        inner = inner.push(form_row(crate::fl!("agent-key-mode"), Element::from(pane)));
     } else if let Some(device) = &state.oauth_device {
         let cancel_btn = action_button(
             crate::fl!("agent-oauth-cancel"),
@@ -1905,20 +1935,17 @@ fn oauth_credential_view(state: &State) -> Element<'_, Message> {
             .align_y(Alignment::Center)
             .push(text::heading(device.user_code.clone()))
             .push(cancel_btn);
-        inner = inner.push(
-            settings::item::builder(crate::fl!("agent-oauth-user-code"))
-                .flex_control(Element::from(pane)),
-        );
+        inner = inner.push(form_row(
+            crate::fl!("agent-oauth-user-code"),
+            Element::from(pane),
+        ));
     } else {
         let sign_in_btn = action_button(
             crate::fl!("agent-oauth-sign-in"),
             crate::theme::primary_button(),
             (!state.busy && !state.oauth_polling).then_some(Message::OauthSignIn),
         );
-        inner = inner.push(
-            settings::item::builder(crate::fl!("agent-key-mode"))
-                .flex_control(sign_in_btn),
-        );
+        inner = inner.push(form_row(crate::fl!("agent-key-mode"), sign_in_btn));
     }
 
     if state.oauth_error.is_some() {

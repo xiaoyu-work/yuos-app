@@ -1189,7 +1189,7 @@ agent-model-custom = Custom model name
 
 agent-key-mode = API key
 agent-key-mode-stored = Stored
-agent-key-mode-env = Environment variable
+agent-key-mode-env = Env var
 agent-key-mode-none = No credential required
 agent-key-input = New API key
 agent-key-env = Environment variable name

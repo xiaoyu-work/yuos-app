@@ -916,7 +916,7 @@ pub fn draw<'a, S>(
         let mut bounds = Rectangle {
             x: bounds.x + padding.left,
             y: bounds.center_y(),
-            width: bounds.width - padding.x(),
+            width: (bounds.width - padding.x() - gap - 18.0).max(0.0),
             height: f32::from(text_line_height.to_absolute(Pixels(text_size))),
         };
 
@@ -929,6 +929,7 @@ pub fn draw<'a, S>(
             };
 
             bounds.x += 24.0;
+            bounds.width = (bounds.width - 24.0).max(0.0);
             icon::draw(renderer, handle, icon_bounds);
         }
 
@@ -944,7 +945,7 @@ pub fn draw<'a, S>(
                 align_y: alignment::Vertical::Center,
                 shaping: text::Shaping::Advanced,
                 wrapping: text::Wrapping::default(),
-                ellipsize: text::Ellipsize::default(),
+                ellipsize: text::Ellipsize::End(text::EllipsizeHeightLimit::Lines(1)),
             },
             bounds.position(),
             style.text_color,

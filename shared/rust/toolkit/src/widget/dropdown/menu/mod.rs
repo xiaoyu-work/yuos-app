@@ -195,7 +195,7 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
                 text_line_height,
                 padding,
             })
-            .padding(padding),
+            .padding(4.0),
         ))
         .class(crate::style::Container::Dropdown);
 
@@ -214,32 +214,39 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
     }
 
     fn _layout(&mut self, renderer: &crate::Renderer, bounds: Size) -> layout::Node {
-        let space_below = bounds.height - (self.position.y + self.target_height);
-        let space_above = self.position.y;
+        let margin = 12.0_f32;
+        let space_below = (bounds.height - (self.position.y + self.target_height) - margin).max(0.0);
+        let space_above = (self.position.y - margin).max(0.0);
+        let max_width = (bounds.width - margin * 2.0).max(0.0);
 
         let limits = layout::Limits::new(
             Size::ZERO,
             Size::new(
-                bounds.width - self.position.x,
-                if space_below > space_above {
+                max_width,
+                if space_below >= space_above {
                     space_below
                 } else {
                     space_above
                 },
             ),
         )
-        .width(self.width);
+        .width(self.width.min(max_width));
 
         let node = self
             .state
             .with_data_mut(|tree| self.container.layout(tree, renderer, &limits));
 
         let node_size = node.size();
-        node.move_to(if space_below > space_above {
-            self.position + Vector::new(0.0, self.target_height + 4.0)
+        let x = self
+            .position
+            .x
+            .min((bounds.width - node_size.width - margin).max(margin));
+        let y = if space_below >= space_above {
+            self.position.y + self.target_height + 4.0
         } else {
-            self.position - Vector::new(0.0, node_size.height + 4.0)
-        })
+            (self.position.y - node_size.height - 4.0).max(margin)
+        };
+        node.move_to(Point::new(x, y))
     }
 
     fn _update(
@@ -281,22 +288,7 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
         layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        let appearance = theme.appearance(&self.style);
         let bounds = layout.bounds();
-
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds,
-                border: Border {
-                    width: appearance.border_width,
-                    color: appearance.border_color,
-                    radius: appearance.border_radius,
-                },
-                shadow: Shadow::default(),
-                snap: true,
-            },
-            appearance.background,
-        );
 
         self.state.with_data(|tree| {
             self.container
@@ -653,7 +645,7 @@ where
             let mut bounds = Rectangle {
                 x: bounds.x + self.padding.left,
                 y: bounds.center_y(),
-                width: f32::INFINITY,
+                width: (bounds.width - self.padding.left - 32.0).max(0.0),
                 ..bounds
             };
 
@@ -666,6 +658,7 @@ where
                 };
 
                 bounds.x += 24.0;
+                bounds.width = (bounds.width - 24.0).max(0.0);
                 icon::draw(renderer, handle, icon_bounds);
             }
 
@@ -681,7 +674,7 @@ where
                     align_y: alignment::Vertical::Center,
                     shaping: text::Shaping::Advanced,
                     wrapping: text::Wrapping::default(),
-                    ellipsize: text::Ellipsize::default(),
+                    ellipsize: text::Ellipsize::End(text::EllipsizeHeightLimit::Lines(1)),
                 },
                 bounds.position(),
                 color,
