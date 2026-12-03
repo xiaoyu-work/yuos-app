@@ -633,3 +633,198 @@ pub fn display_container_screen() -> theme::Container<'static> {
     })
 }
 
+#[must_use]
+pub fn dialog_scrim() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(if is_dark(theme) {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.56)
+        } else {
+            Color::from_rgba(0.067, 0.067, 0.075, 0.28)
+        })),
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn dialog_card() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        text_color: Some(fg_primary(theme)),
+        icon_color: Some(fg_primary(theme)),
+        background: Some(Background::Color(if is_dark(theme) {
+            Color::from_rgb8(0x1E, 0x1E, 0x24)
+        } else {
+            Color::WHITE
+        })),
+        border: Border {
+            color: border_strong(theme),
+            radius: 16.0.into(),
+            width: 1.0,
+        },
+        shadow: Shadow {
+            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark(theme) { 0.48 } else { 0.18 }),
+            offset: Vector::new(0.0, 14.0),
+            blur_radius: 40.0,
+        },
+        snap: true,
+    })
+}
+
+#[must_use]
+pub fn dialog_danger_badge() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(Color {
+            a: if is_dark(theme) { 0.18 } else { 0.11 },
+            ..DANGER
+        })),
+        border: Border {
+            radius: 12.0.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn danger_icon() -> theme::Svg {
+    theme::Svg::custom(|theme| cosmic::iced::widget::svg::Style {
+        color: Some(if is_dark(theme) {
+            Color::from_rgb8(0xF1, 0x63, 0x68)
+        } else {
+            DANGER
+        }),
+    })
+}
+
+#[must_use]
+pub fn primary_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
+        let base = accent_color(theme);
+        let bg = if disabled {
+            Color { a: 0.42, ..base }
+        } else if hovered {
+            Color::from_rgb(
+                (base.r * 0.88).max(0.0),
+                (base.g * 0.88).max(0.0),
+                (base.b * 0.92).max(0.0),
+            )
+        } else {
+            base
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(bg)),
+            border_radius: 8.5.into(),
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
+            outline_color: base,
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(Color::WHITE),
+            icon_color: Some(Color::WHITE),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        disabled: Box::new(move |theme| style(false, theme, false, true)),
+    }
+}
+
+#[must_use]
+pub fn secondary_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
+        let fg = if disabled {
+            fg_tertiary(theme)
+        } else {
+            fg_primary(theme)
+        };
+        let bg = if is_dark(theme) {
+            if hovered && !disabled {
+                Color::from_rgb8(0x2E, 0x2E, 0x36)
+            } else {
+                Color::from_rgb8(0x25, 0x25, 0x2C)
+            }
+        } else if hovered && !disabled {
+            Color::from_rgb8(0xF3, 0xF4, 0xF6)
+        } else {
+            Color::WHITE
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(bg)),
+            border_radius: 8.5.into(),
+            border_width: 1.0,
+            border_color: border_strong(theme),
+            outline_color: accent_color(theme),
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(fg),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        disabled: Box::new(move |theme| style(false, theme, false, true)),
+    }
+}
+
+#[must_use]
+pub fn danger_soft_button() -> theme::Button {
+    let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
+        let fg = if is_dark(theme) {
+            Color::from_rgb8(0xF1, 0x63, 0x68)
+        } else {
+            DANGER
+        };
+        let alpha = if disabled {
+            0.05
+        } else if hovered {
+            if is_dark(theme) { 0.26 } else { 0.16 }
+        } else if is_dark(theme) {
+            0.18
+        } else {
+            0.10
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(Color { a: alpha, ..DANGER })),
+            border_radius: 8.5.into(),
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
+            outline_color: DANGER,
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(if disabled {
+                Color { a: 0.45, ..fg }
+            } else {
+                fg
+            }),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true, false)),
+        disabled: Box::new(move |theme| style(false, theme, false, true)),
+    }
+}
+
+#[must_use]
+pub fn progress_bar_style() -> cosmic::theme::ProgressBar {
+    cosmic::theme::ProgressBar::Custom(Box::new(|theme| {
+        cosmic::iced::widget::progress_bar::Style {
+            background: Background::Color(if is_dark(theme) {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.08)
+            }),
+            bar: Background::Color(accent_color(theme)),
+            border: Border {
+                radius: 999.0.into(),
+                ..Default::default()
+            },
+        }
+    }))
+}
+

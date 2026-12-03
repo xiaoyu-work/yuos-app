@@ -5,13 +5,16 @@
 
 use std::time::Duration;
 
+use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Alignment, Length};
-use cosmic::widget::{self, button, column, icon, row, settings};
+use cosmic::widget::{button, column, container, row, settings, svg};
 use cosmic::{Element, Task};
 use serde::{Deserialize, Serialize};
 
 use crate::pages;
 use crate::widget::text;
+
+const ALERT_ICON_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>"#;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -292,21 +295,77 @@ impl State {
         F: Fn(Message) -> pages::Message + 'static,
     {
         let err = self.dialog.as_ref()?;
-        let dlg = widget::dialog()
-            .title(&err.title)
-            .icon(icon::from_name("dialog-warning").size(64))
-            .body(&err.body);
-        let dlg = if err.retry.is_some() {
-            dlg.primary_action(
-                button::suggested(fl!("agent-models-retry")).on_press(Message::RetryError),
-            )
-            .secondary_action(
-                button::standard(fl!("close")).on_press(Message::DismissDialog),
-            )
+
+        let badge = container(
+            svg(svg::Handle::from_memory(ALERT_ICON_SVG))
+                .width(Length::Fixed(22.0))
+                .height(Length::Fixed(22.0))
+                .class(crate::theme::danger_icon()),
+        )
+        .width(Length::Fixed(44.0))
+        .height(Length::Fixed(44.0))
+        .align_x(Alignment::Center)
+        .align_y(Alignment::Center)
+        .class(crate::theme::dialog_danger_badge());
+
+        let title = text::heading(err.title.as_str())
+            .size(16.0)
+            .align_x(Horizontal::Center)
+            .width(Length::Fill);
+
+        let body = text::body(err.body.as_str())
+            .size(13.0)
+            .line_height(cosmic::iced::widget::text::LineHeight::Relative(1.45))
+            .align_x(Horizontal::Center)
+            .width(Length::Fill)
+            .class(crate::theme::secondary_text());
+
+        let close_btn = dialog_action_button(
+            fl!("close"),
+            crate::theme::secondary_button(),
+            Some(Message::DismissDialog),
+        );
+
+        let actions: Element<'_, Message> = if err.retry.is_some() {
+            let retry_btn = dialog_action_button(
+                fl!("agent-models-retry"),
+                crate::theme::primary_button(),
+                Some(Message::RetryError),
+            );
+            row::with_capacity(2)
+                .spacing(10)
+                .width(Length::Fill)
+                .push(close_btn)
+                .push(retry_btn)
+                .into()
         } else {
-            dlg.primary_action(button::standard(fl!("close")).on_press(Message::DismissDialog))
+            row::with_capacity(1)
+                .width(Length::Fill)
+                .push(close_btn)
+                .into()
         };
-        Some(Element::from(dlg).map(wrap))
+
+        let card = container(
+            column::with_capacity(4)
+                .align_x(Alignment::Center)
+                .spacing(0)
+                .push(badge)
+                .push(container(title).padding([14, 0, 6, 0]).width(Length::Fill))
+                .push(container(body).padding([0, 4, 22, 4]).width(Length::Fill))
+                .push(actions),
+        )
+        .width(Length::Fixed(340.0))
+        .padding([24, 22, 20, 22])
+        .class(crate::theme::dialog_card());
+
+        let scrim = container(card)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center)
+            .class(crate::theme::dialog_scrim());
+
+        Some(Element::from(scrim).map(wrap))
     }
 
     pub fn inline_row<'a>(&'a self, model_id: &str) -> Option<Element<'a, Message>> {
@@ -314,8 +373,11 @@ impl State {
             return Some(self.model_row(entry));
         }
         if self.load_error {
-            let retry_btn = button::standard(fl!("agent-models-retry"))
-                .on_press_maybe((!self.busy).then_some(Message::Refresh));
+            let retry_btn = compact_button(
+                fl!("agent-models-retry"),
+                crate::theme::secondary_button(),
+                (!self.busy).then_some(Message::Refresh),
+            );
             return Some(
                 settings::item::builder(fl!("agent-models-load-failed"))
                     .flex_control(retry_btn)
@@ -357,35 +419,45 @@ impl State {
                 (0.0_f32, fl!("agent-models-downloading"))
             };
             let progress = column::with_capacity(2)
-                .spacing(4)
+                .spacing(5)
                 .align_x(Alignment::End)
                 .push(
                     cosmic::iced::widget::progress_bar(0.0..=100.0, pct)
                         .length(Length::Fixed(140.0))
-                        .girth(Length::Fixed(6.0)),
+                        .girth(Length::Fixed(6.0))
+                        .class(crate::theme::progress_bar_style()),
                 )
-                .push(text::caption(label));
-            let cancel_btn = button::standard(fl!("cancel"))
-                .on_press_maybe((!self.busy).then_some(Message::Cancel));
+                .push(text::caption(label).class(crate::theme::secondary_text()));
+            let cancel_btn = compact_button(
+                fl!("cancel"),
+                crate::theme::secondary_button(),
+                (!self.busy).then_some(Message::Cancel),
+            );
             row::with_capacity(2)
-                .spacing(12)
+                .spacing(10)
                 .align_y(Alignment::Center)
                 .push(progress)
                 .push(cancel_btn)
                 .into()
         } else if entry.installed {
-            let remove_btn = button::destructive(fl!("agent-models-remove"))
-                .on_press_maybe((!any_busy).then(|| Message::Remove(entry.id.clone())));
+            let remove_btn = compact_button(
+                fl!("agent-models-remove"),
+                crate::theme::danger_soft_button(),
+                (!any_busy).then(|| Message::Remove(entry.id.clone())),
+            );
             row::with_capacity(2)
                 .spacing(12)
                 .align_y(Alignment::Center)
-                .push(text::caption(fl!("agent-models-installed")))
+                .push(text::caption(fl!("agent-models-installed")).class(crate::theme::secondary_text()))
                 .push(remove_btn)
                 .into()
         } else {
-            button::suggested(fl!("agent-models-download"))
-                .on_press_maybe((!any_busy).then(|| Message::Download(entry.id.clone())))
-                .into()
+            compact_button(
+                fl!("agent-models-download"),
+                crate::theme::primary_button(),
+                (!any_busy).then(|| Message::Download(entry.id.clone())),
+            )
+            .into()
         };
 
         settings::item::builder(entry.name.as_str())
@@ -393,6 +465,46 @@ impl State {
             .flex_control(control)
             .into()
     }
+}
+
+fn dialog_action_button<'a>(
+    label: String,
+    style: cosmic::theme::Button,
+    on_press: Option<Message>,
+) -> Element<'a, Message> {
+    let mut btn = button::custom(
+        container(text::heading(label).size(13.0))
+            .width(Length::Fill)
+            .height(Length::Fixed(36.0))
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center),
+    )
+    .width(Length::FillPortion(1))
+    .padding(0)
+    .class(style);
+    if let Some(msg) = on_press {
+        btn = btn.on_press(msg);
+    }
+    btn.into()
+}
+
+fn compact_button<'a>(
+    label: String,
+    style: cosmic::theme::Button,
+    on_press: Option<Message>,
+) -> Element<'a, Message> {
+    let mut btn = button::custom(
+        container(text::heading(label).size(12.5))
+            .padding([6, 14])
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center),
+    )
+    .padding(0)
+    .class(style);
+    if let Some(msg) = on_press {
+        btn = btn.on_press(msg);
+    }
+    btn.into()
 }
 
 fn error_summary(kind: Option<&str>) -> String {
