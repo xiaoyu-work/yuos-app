@@ -13,6 +13,31 @@ use crate::backend::{BackendName, Backends};
 use crate::explore::ExplorePage;
 use crate::{MAX_RESULTS, Message};
 
+pub(crate) fn literal_matcher(query: &str) -> Result<regex::Regex, regex::Error> {
+    regex::RegexBuilder::new(&regex::escape(query))
+        .case_insensitive(true)
+        .build()
+}
+
+pub(crate) fn text_match_weight(matcher: &regex::Regex, fields: &[&str]) -> Option<i64> {
+    fields.iter().enumerate().find_map(|(index, text)| {
+        let matched = matcher.find(text)?;
+        let rank = if matched.start() != 0 {
+            2
+        } else if matched.end() != text.len() {
+            1
+        } else {
+            0
+        };
+        Some(index as i64 * 3 + rank)
+    })
+}
+
+pub(crate) fn app_text_weight(matcher: &regex::Regex, info: &AppInfo) -> Option<i64> {
+    let weight = text_match_weight(matcher, &[&info.name, &info.summary, &info.description])?;
+    Some((weight << 56) - info.monthly_downloads as i64)
+}
+
 pub struct GridMetrics {
     pub cols: usize,
     pub item_width: usize,

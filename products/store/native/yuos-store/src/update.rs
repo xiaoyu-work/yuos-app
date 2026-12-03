@@ -64,33 +64,11 @@ impl App {
                 return self.update_config();
             }
 
-            Message::AskYu => {
-                let outcome = if let Some(selected) = &self.selected_opt {
-                    crate::yuos_glue::ask_yu_app(selected.id.raw(), &selected.info.name)
-                } else if let Some(page) = self.explore_page_opt {
-                    crate::yuos_glue::ask_yu_explore(&format!("{page:?}"))
-                } else {
-                    crate::yuos_glue::ask_yu_home()
-                };
-                if let Err(err) = outcome {
-                    log::error!("failed to open Ask Yu OS overlay: {err}");
-                }
-            }
-
-            Message::AskYuSearch => {
-                // The Store's literal search misses fuzzy / NL queries
-                // like "screen recording app" — keyword-match has no way
-                // to bridge concept→appstream-id. Hand the raw query to
-                // the kernel agent, which has the store.search MCP tool
-                // (commit 562d1326) plus a real LLM to pick the right
-                // result.
-                let query = self.search_input.trim().to_string();
-                if !query.is_empty() {
-                    if let Err(err) = crate::yuos_glue::ask_yu_search(&query) {
-                        log::error!("failed to open Ask Yu OS overlay: {err}");
-                    }
-                }
-            }
+            Message::AskYu => return self.open_ask_yu(false),
+            Message::AskYuSearch => return self.open_ask_yu(true),
+            Message::AskYuInput(input) => self.ask_yu.input = input,
+            Message::AskYuSubmit => return self.submit_ask_yu(),
+            Message::AskYuReply(result) => self.finish_ask_yu(result),
 
             Message::BackendUpdate(name, backend) => {
                 log::debug!("adding backend {name}");
@@ -497,8 +475,7 @@ impl App {
             Message::PendingHandoff(id, request) => {
                 self.pending_operations.remove(&id);
                 self.root_operations.insert(request.intent.invocation_id.clone(), request);
-                self.context_page = ContextPage::Operations;
-                self.core.window.show_context = true;
+                self.open_context_page(ContextPage::Operations);
                 if self.pending_operations.is_empty() {
                     self.progress_operations.clear();
                     return self.update_notification();
@@ -960,11 +937,10 @@ impl App {
             }
             Message::ToggleContextPage(context_page) => {
                 //TODO: ensure context menus are closed
-                if self.context_page == context_page {
-                    self.core.window.show_context = !self.core.window.show_context;
+                if self.context_page == context_page && self.core.window.show_context {
+                    self.core.set_show_context(false);
                 } else {
-                    self.context_page = context_page;
-                    self.core.window.show_context = true;
+                    self.open_context_page(context_page);
                 }
             }
             Message::UpdateAll => {

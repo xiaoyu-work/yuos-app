@@ -1,9 +1,7 @@
-//! Human Store UI adapters and Agent activation.
+//! Human Store UI adapters.
 
 use std::{io, path::Path};
-use yuos_sdk::ask_yu;
 use yuos_sdk::BridgeError;
-use serde::Serialize;
 
 pub fn user_message(err: &BridgeError) -> String {
     if err.is_denied() {
@@ -27,45 +25,4 @@ pub(crate) fn read_path(path: &Path) -> Result<std::path::PathBuf, BridgeError> 
 
 pub fn read_bytes(path: &Path) -> Result<Vec<u8>, BridgeError> {
     Ok(std::fs::read(read_path(path)?)?)
-}
-
-#[derive(Serialize)]
-struct StoreViewContext<'a> {
-    view: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    page: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    app_id: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'a str>,
-}
-
-impl ask_yu::Context for StoreViewContext<'_> {
-    const APP_ID: &'static str = "yuos-store";
-}
-
-#[derive(Serialize)]
-struct StoreSearchContext<'a> {
-    mode: &'static str,
-    query: &'a str,
-}
-
-impl ask_yu::Context for StoreSearchContext<'_> {
-    const APP_ID: &'static str = "yuos-store";
-}
-
-pub fn ask_yu_home() -> Result<(), ask_yu::LaunchError> {
-    ask_yu::launch(&StoreViewContext { view: "home", page: None, app_id: None, name: None })
-}
-
-pub fn ask_yu_explore(page: &str) -> Result<(), ask_yu::LaunchError> {
-    ask_yu::launch(&StoreViewContext { view: "explore", page: Some(page), app_id: None, name: None })
-}
-
-pub fn ask_yu_app(app_id: &str, name: &str) -> Result<(), ask_yu::LaunchError> {
-    ask_yu::launch(&StoreViewContext { view: "app", page: None, app_id: Some(app_id), name: Some(name) })
-}
-
-pub fn ask_yu_search(query: &str) -> Result<(), ask_yu::LaunchError> {
-    ask_yu::launch(&StoreSearchContext { mode: "search", query })
 }

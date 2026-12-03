@@ -11,11 +11,12 @@ translations, assets, original Cargo graph and `flathub-stats` workspace member.
 | `apps/pkg/server.py` | Runtime adapter from manifest operations to SDK MCP |
 | `apps/pkg/test_main.py` | Search arguments, package-name validation and all MCP operation routes |
 | `package.json` | Product-owned staging and test inputs |
-| `apps/yuos-store/app.json` | Unchanged four-tool native descriptor and independent grants |
+| `apps/yuos-store/app.json` | Four native MCP tools and GUI-only optional `ai.chat` |
 | `native/yuos-store/src/mcp.rs` | Three package queries (via the embedded `pkg` backend) and Store activation via `gtk4-launch` |
 | `native/yuos-store/src/argparse.rs`, `native/yuos-store/test/unit/argparse.rs` | Native search/helper arguments, bounded Host GUI selector adaptation and parser regressions |
 | `native/yuos-store/src/product.rs`, `product_bridge.py` | Embedded `pkg` search/show/list (APT read directly as the user), Yu App catalog query and desktop-entry activation |
 | `native/yuos-store/src/yuos_apps.rs` | Yu Apps navigation, official release versions and exact install/update actions |
+| `native/yuos-store/src/ask_yu.rs` | In-app chat and bounded read-only catalog search through the SDK; no system Agent tasks |
 | `native/yuos-store/src/backend/{packagekit,flatpak}.rs` | Upstream COSMIC Store backends: PackageKit D-Bus and libflatpak, run as the user |
 | `native/yuos-store/src/package.rs` | Yu App install/update handoff to Yu OS, status and read-only recovery |
 | `native/test_process.py` | Real binary/resource installation and authenticated synthetic stdio fixture |

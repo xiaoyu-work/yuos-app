@@ -14,8 +14,14 @@
     "apps",
     "network"
   ],
+  "ai": {},
   "desktop": {
-    "exec": "--gui"
+    "exec": "--gui",
+    "optional_needs": [
+      {
+        "verb": "ai.chat"
+      }
+    ]
   },
   "mcp": {
     "entry": "bin/yuos-store",

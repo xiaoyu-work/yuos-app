@@ -51,6 +51,7 @@ mod appstream_cache;
 use backend::{BackendName, Backends, Package};
 mod backend;
 
+mod ask_yu;
 mod yuos_glue;
 mod yuos_apps;
 mod mcp;
@@ -284,6 +285,9 @@ pub enum Message {
     AppTheme(AppTheme),
     AskYu,
     AskYuSearch,
+    AskYuInput(String),
+    AskYuSubmit,
+    AskYuReply(Result<String, String>),
     BackendUpdate(BackendName, Arc<dyn Backend>),
     BackendUpdateFinished,
     BackendUpdateStart,
@@ -373,6 +377,7 @@ pub enum Message {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContextPage {
+    AskYu,
     Operations,
     ReleaseNotes(usize, String),
     Repositories,
@@ -461,6 +466,8 @@ pub struct App {
     pub category_index: Arc<CategoryIndex>,
     pub backends: Backends,
     pub context_page: ContextPage,
+    ask_yu: ask_yu::Chat,
+    wide_window: bool,
     pub dialog_pages: VecDeque<DialogPage>,
     pub explore_page_opt: Option<ExplorePage>,
     pub key_binds: HashMap<KeyBind, Action>,
@@ -511,6 +518,17 @@ pub struct App {
 }
 
 impl App {
+    fn update_context_placement(&mut self) {
+        self.core.window.context_is_overlay =
+            self.context_page != ContextPage::AskYu || !self.wide_window;
+    }
+
+    fn open_context_page(&mut self, page: ContextPage) {
+        self.context_page = page;
+        self.update_context_placement();
+        self.core.set_show_context(true);
+    }
+
     #[cfg(feature = "desktop")]
     fn open_desktop_id(&self, desktop_id: String) {
         #[derive(Debug, Clone, Copy)]
@@ -619,9 +637,8 @@ impl App {
         self.pending_operations.insert(id, (operation, 0.0));
     }
 
-    fn generic_search<F: Fn(&AppId, &AppInfo, bool) -> Option<i64> + Send + Sync>(
+    fn catalog_search<F: Fn(&AppId, &AppInfo, bool) -> Option<i64> + Send + Sync>(
         apps: &Apps,
-        backends: &Backends,
         filter_map: F,
     ) -> Vec<SearchResult> {
         let filter_start = Instant::now();
@@ -672,10 +689,19 @@ impl App {
             ordering => ordering,
         });
         log::debug!(
-            "generic_search: scanned {} apps in {:?}",
+            "catalog_search: scanned {} apps in {:?}",
             num_apps,
             filter_start.elapsed()
         );
+        results
+    }
+
+    fn generic_search<F: Fn(&AppId, &AppInfo, bool) -> Option<i64> + Send + Sync>(
+        apps: &Apps,
+        backends: &Backends,
+        filter_map: F,
+    ) -> Vec<SearchResult> {
+        let mut results = Self::catalog_search(apps, filter_map);
         // Load only enough icons to show one page of results
         //TODO: load in background
         for result in results.iter_mut().take(MAX_RESULTS) {
@@ -1092,14 +1118,10 @@ impl App {
             return self.handle_gstreamer_codec(input.clone(), gstreamer_codec);
         }
 
-        let pattern = regex::escape(&input);
-        let regex = match regex::RegexBuilder::new(&pattern)
-            .case_insensitive(true)
-            .build()
-        {
+        let regex = match search::literal_matcher(&input) {
             Ok(ok) => ok,
             Err(err) => {
-                log::warn!("failed to parse regex {:?}: {}", pattern, err);
+                log::warn!("failed to build search pattern for {:?}: {}", input, err);
                 return Task::none();
             }
         };
@@ -1114,38 +1136,7 @@ impl App {
                             if !matches!(info.kind, AppKind::DesktopApplication) {
                                 return None;
                             }
-                            //TODO: improve performance
-                            let stats_weight = |weight: i64| -> i64 {
-                                //TODO: make sure no overflows
-                                (weight << 56) - (info.monthly_downloads as i64)
-                            };
-
-                            //TODO: fuzzy match (nucleus-matcher?)
-                            let regex_weight = |string: &str, weight: i64| -> Option<i64> {
-                                let mat = regex.find(string)?;
-                                if mat.range().start == 0 {
-                                    if mat.range().end == string.len() {
-                                        // String equals search phrase
-                                        Some(stats_weight(weight))
-                                    } else {
-                                        // String starts with search phrase
-                                        Some(stats_weight(weight + 1))
-                                    }
-                                } else {
-                                    // String contains search phrase
-                                    Some(stats_weight(weight + 2))
-                                }
-                            };
-                            if let Some(weight) = regex_weight(&info.name, 0) {
-                                return Some(weight);
-                            }
-                            if let Some(weight) = regex_weight(&info.summary, 3) {
-                                return Some(weight);
-                            }
-                            if let Some(weight) = regex_weight(&info.description, 6) {
-                                return Some(weight);
-                            }
-                            None
+                            search::app_text_weight(&regex, info)
                         });
                     let duration = start.elapsed();
                     log::info!(
@@ -2141,6 +2132,8 @@ impl Application for App {
             category_index: Arc::new(CategoryIndex::new()),
             backends: Backends::new(),
             context_page: ContextPage::Settings,
+            ask_yu: ask_yu::Chat::default(),
+            wide_window: false,
             dialog_pages: VecDeque::new(),
             explore_page_opt: None,
             key_binds: key_binds(),
@@ -2277,6 +2270,13 @@ impl Application for App {
         Task::none()
     }
 
+    fn on_window_resize(&mut self, id: window::Id, width: f32, _height: f32) {
+        if self.core.main_window_is(id) {
+            self.wide_window = width / self.core.scale_factor() >= 1_000.0;
+            self.update_context_placement();
+        }
+    }
+
     fn on_nav_select(&mut self, id: widget::nav_bar::Id) -> Task<Message> {
         // Note: Don't clear category_results here to avoid flicker - new results will replace
         self.explore_page_opt = None;
@@ -2320,6 +2320,7 @@ impl Application for App {
         }
 
         Some(match &self.context_page {
+            ContextPage::AskYu => self.ask_yu_drawer(),
             ContextPage::Operations => context_drawer::context_drawer(
                 self.operations(),
                 Message::ToggleContextPage(ContextPage::Operations),
