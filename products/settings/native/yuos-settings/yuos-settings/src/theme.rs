@@ -42,7 +42,7 @@ fn canvas_bg(theme: &Theme) -> Color {
     } else if is_dark(theme) {
         Color::from_rgb8(0x1E, 0x1E, 0x20)
     } else {
-        Color::from_rgb8(0xF2, 0xF2, 0xF1)
+        Color::WHITE
     }
 }
 
@@ -52,7 +52,7 @@ fn sidebar_bg(theme: &Theme) -> Color {
     } else if is_dark(theme) {
         Color::from_rgb8(0x25, 0x25, 0x27)
     } else {
-        Color::from_rgb8(0xE6, 0xE6, 0xE5)
+        Color::from_rgb8(0xF8, 0xF8, 0xF8)
     }
 }
 
@@ -62,7 +62,7 @@ fn card_bg(theme: &Theme) -> Color {
     } else if is_dark(theme) {
         Color::from_rgb8(0x28, 0x28, 0x2B)
     } else {
-        Color::from_rgb8(0xEA, 0xEA, 0xE9)
+        Color::from_rgb8(0xF6, 0xF6, 0xF6)
     }
 }
 
@@ -102,7 +102,7 @@ fn border_subtle(theme: &Theme) -> Color {
     } else if is_dark(theme) {
         Color::from_rgba(1.0, 1.0, 1.0, 0.08)
     } else {
-        Color::from_rgba(0.0, 0.0, 0.0, 0.06)
+        Color::from_rgba(0.0, 0.0, 0.0, 0.045)
     }
 }
 
@@ -110,7 +110,7 @@ fn border_strong(theme: &Theme) -> Color {
     if is_dark(theme) {
         Color::from_rgba(1.0, 1.0, 1.0, 0.16)
     } else {
-        Color::from_rgba(0.0, 0.0, 0.0, 0.13)
+        Color::from_rgba(0.0, 0.0, 0.0, 0.10)
     }
 }
 
@@ -152,7 +152,7 @@ pub fn section_card() -> theme::Container<'static> {
         background: Some(Background::Color(card_bg(theme))),
         border: Border {
             color: border_subtle(theme),
-            radius: 8.0.into(),
+            radius: 12.0.into(),
             width: 1.0,
         },
         shadow: Shadow::default(),
@@ -227,7 +227,7 @@ pub fn navigation_button(selected: bool, sub: bool) -> theme::Button {
             } else {
                 Color::TRANSPARENT
             })),
-            border_radius: 6.0.into(),
+            border_radius: 8.0.into(),
             outline_color: accent_color(theme),
             outline_width: if focused { 1.5 } else { 0.0 },
             text_color: Some(fg),
@@ -655,18 +655,18 @@ pub fn text_input() -> theme::TextInput {
             accent_color(theme)
         } else if hovered {
             if dark {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.20)
+                Color::from_rgba(1.0, 1.0, 1.0, 0.18)
             } else {
-                Color::from_rgba(0.0, 0.0, 0.0, 0.22)
+                Color::from_rgba(0.0, 0.0, 0.0, 0.18)
             }
         } else if dark {
-            Color::from_rgba(1.0, 1.0, 1.0, 0.14)
+            Color::from_rgba(1.0, 1.0, 1.0, 0.12)
         } else {
-            Color::from_rgba(0.0, 0.0, 0.0, 0.14)
+            Color::from_rgba(0.0, 0.0, 0.0, 0.11)
         };
         cosmic::widget::text_input::Appearance {
             background: Background::Color(bg),
-            border_radius: 5.0.into(),
+            border_radius: 6.0.into(),
             border_width: if focused { 1.5 } else { 1.0 },
             border_offset: None,
             border_color,
@@ -712,7 +712,7 @@ pub fn primary_button() -> theme::Button {
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(bg)),
-            border_radius: 5.0.into(),
+            border_radius: 6.0.into(),
             border_width: 0.0,
             border_color: Color::TRANSPARENT,
             outline_color: base,
@@ -746,19 +746,15 @@ pub fn secondary_button() -> theme::Button {
                 Color::from_rgb8(0x38, 0x38, 0x3E)
             }
         } else if hovered && !disabled {
-            Color::from_rgb8(0xF6, 0xF6, 0xF7)
+            Color::from_rgb8(0xDE, 0xDE, 0xE1)
         } else {
-            Color::WHITE
+            Color::from_rgb8(0xE8, 0xE8, 0xEB)
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(bg)),
-            border_radius: 5.0.into(),
-            border_width: 1.0,
-            border_color: if dark {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.14)
-            } else {
-                Color::from_rgba(0.0, 0.0, 0.0, 0.14)
-            },
+            border_radius: 6.0.into(),
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
             outline_color: accent_color(theme),
             outline_width: if focused { 1.5 } else { 0.0 },
             text_color: Some(fg),
@@ -774,7 +770,7 @@ pub fn secondary_button() -> theme::Button {
     }
 }
 
-/// macOS destructive push button: crisp white surface with system red label.
+/// macOS Tahoe destructive push button: soft neutral pill with system red label.
 #[must_use]
 pub fn danger_soft_button() -> theme::Button {
     let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
@@ -791,19 +787,15 @@ pub fn danger_soft_button() -> theme::Button {
                 Color::from_rgb8(0x38, 0x38, 0x3E)
             }
         } else if hovered && !disabled {
-            Color::from_rgb8(0xF6, 0xF6, 0xF7)
+            Color::from_rgb8(0xDE, 0xDE, 0xE1)
         } else {
-            Color::WHITE
+            Color::from_rgb8(0xE8, 0xE8, 0xEB)
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(bg)),
-            border_radius: 5.0.into(),
-            border_width: 1.0,
-            border_color: if dark {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.14)
-            } else {
-                Color::from_rgba(0.0, 0.0, 0.0, 0.14)
-            },
+            border_radius: 6.0.into(),
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
             outline_color: red,
             outline_width: if focused { 1.5 } else { 0.0 },
             text_color: Some(if disabled {
