@@ -570,6 +570,28 @@ Size: 13474076
 SHA256: 4d67086cabafbdc7173bff6cad9159394a194f4a1c22da81cd20ceec477b780a
 SHA512: de33937e684a1f408cd4f24d31d02f1f1ff1944d9ef2920a43cf4a5628aa51b1e8bf8967d184aa4b9403af1f950aa37bee6d875e52b2a80696392975e8593848
 
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120301
+Architecture: amd64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libpipewire-0.3-0t64 (>= 0.3.1), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-core
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 6790fca174c297f8dd66ebad84c34c6b180718d0
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120301_amd64.deb
+Size: 13315556
+SHA256: c14b13e192e069fccd18719affbf59eb52fed88ca8a46c5967d1baa8ea15c51e
+SHA512: 5e82cd670ce7b075cf7cf1ff1b21a1d000bb0dfb660ea6bf563256a38ddb1df03deabe74632018ec54388c052c69b8fb22784dbd2a5fd7387934245c66434153
+
 Package: yuos-app-storage
 Version: 0.1.0.dev2026120209
 Architecture: all
