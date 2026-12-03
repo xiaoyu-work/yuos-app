@@ -70,6 +70,11 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("network", "Network", "Connections overview."),
     ("panel", "Panel", "Top bar size, position, applets."),
     (
+        "passwords",
+        "Passwords",
+        "Saved website logins, API keys, and keyring encryption.",
+    ),
+    (
         "power",
         "Power",
         "Battery, screen timeout, suspend behaviour.",

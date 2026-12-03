@@ -12,6 +12,8 @@
 //   { id: "<uuid>", ok: false, error: "..." }
 
 const HOST_NAME = "com.yuos.browser";
+const PASSWORDS_HOST = "com.yuos.passwords";
+const PENDING_SAVE_TTL_MS = 30_000;
 const RECONNECT_BACKOFF_MS = [500, 1000, 2000, 5000, 10000];
 // A connection is considered "stable" — and the backoff index reset — only
 // after STABLE_MS without a disconnect, OR after at least one successful
@@ -37,8 +39,9 @@ chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
     browserStateGeneration++;
   }
 });
-chrome.tabs.onRemoved.addListener(() => {
+chrome.tabs.onRemoved.addListener((tabId) => {
   browserStateGeneration++;
+  chrome.storage.session.remove(`pwPending:${tabId}`).catch(() => {});
 });
 chrome.tabs.onReplaced.addListener(() => {
   browserStateGeneration++;
@@ -535,7 +538,137 @@ async function handleInternalBrowserAction(action, args = {}) {
   throw new Error(`unknown browser action: ${action}`);
 }
 
+function canonicalOrigin(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("tab is not on an HTTP or HTTPS origin");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const defaultPort = parsed.protocol === "https:" ? "443" : "80";
+  const port = parsed.port && parsed.port !== defaultPort ? `:${parsed.port}` : "";
+  return { origin: `${parsed.protocol}//${host}${port}`, host };
+}
+
+function callPasswordsHost(payload) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendNativeMessage(PASSWORDS_HOST, payload, (response) => {
+      const err = chrome.runtime.lastError;
+      if (err) {
+        reject(new Error(err.message || "password host unavailable"));
+        return;
+      }
+      if (!response || response.ok !== true) {
+        reject(new Error((response && response.error) || "password host error"));
+        return;
+      }
+      resolve(response.result);
+    });
+  });
+}
+
+async function handlePasswordMessage(msg, sender) {
+  if (sender.frameId !== 0 || !sender.tab || sender.tab.id === undefined || sender.tab.incognito) {
+    throw new Error("password autofill requires a non-incognito top frame");
+  }
+  const { origin, host } = canonicalOrigin(sender.tab.url || "");
+  const pendingKey = `pwPending:${sender.tab.id}`;
+
+  switch (msg.yuos_passwords) {
+    case "match": {
+      return callPasswordsHost({ action: "match", origin });
+    }
+    case "fill": {
+      if (typeof msg.name !== "string" || !msg.name) {
+        throw new Error("missing credential name");
+      }
+      return callPasswordsHost({ action: "fill", origin, name: msg.name });
+    }
+    case "stage_save": {
+      const username = typeof msg.username === "string" ? msg.username.trim() : "";
+      const password = typeof msg.password === "string" ? msg.password : "";
+      const title = typeof msg.title === "string" ? msg.title.trim().slice(0, 120) : host;
+      if (!password) return { prompt: false };
+      const check = await callPasswordsHost({
+        action: "check_unchanged",
+        origin,
+        username,
+        password,
+      });
+      if (check?.unchanged) {
+        await chrome.storage.session.remove(pendingKey).catch(() => {});
+        return { prompt: false };
+      }
+      const entry = {
+        origin,
+        host,
+        username,
+        password,
+        title: title || host,
+        exists: Boolean(check?.exists),
+        expiresAt: Date.now() + PENDING_SAVE_TTL_MS,
+      };
+      await chrome.storage.session.set({ [pendingKey]: entry });
+      return {
+        prompt: true,
+        origin: entry.origin,
+        host: entry.host,
+        username: entry.username,
+        title: entry.title,
+        exists: entry.exists,
+      };
+    }
+    case "get_pending": {
+      const stored = await chrome.storage.session.get(pendingKey);
+      const entry = stored[pendingKey];
+      if (!entry || Date.now() > entry.expiresAt) {
+        if (entry) await chrome.storage.session.remove(pendingKey).catch(() => {});
+        return { pending: null };
+      }
+      return {
+        pending: {
+          origin: entry.origin,
+          host: entry.host,
+          username: entry.username,
+          title: entry.title,
+          exists: Boolean(entry.exists),
+        },
+      };
+    }
+    case "commit_pending": {
+      const stored = await chrome.storage.session.get(pendingKey);
+      const entry = stored[pendingKey];
+      if (!entry || Date.now() > entry.expiresAt) {
+        await chrome.storage.session.remove(pendingKey).catch(() => {});
+        throw new Error("no pending password to save");
+      }
+      const username =
+        typeof msg.username === "string" ? msg.username.trim() : entry.username;
+      const saved = await callPasswordsHost({
+        action: "save",
+        origin: entry.origin,
+        username,
+        password: entry.password,
+        title: entry.title,
+      });
+      await chrome.storage.session.remove(pendingKey).catch(() => {});
+      return saved;
+    }
+    case "dismiss_pending": {
+      await chrome.storage.session.remove(pendingKey).catch(() => {});
+      return { dismissed: true };
+    }
+    default:
+      throw new Error(`unknown password action: ${msg.yuos_passwords}`);
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.yuos_passwords) {
+    handlePasswordMessage(msg, sender)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
   if (sender.url !== chrome.runtime.getURL("popup.html")) return false;
   if (msg?.browserAction) {
     handleInternalBrowserAction(msg.browserAction, msg.args || {})

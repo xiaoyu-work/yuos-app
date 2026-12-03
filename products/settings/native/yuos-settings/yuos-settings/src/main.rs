@@ -123,6 +123,8 @@ pub enum PageCommands {
     /// Panel applets page
     #[cfg(feature = "wayland")]
     PanelApplet,
+    /// Passwords and credentials page
+    Passwords,
     /// Power settings page
     #[cfg(feature = "page-power")]
     Power,

@@ -611,4 +611,405 @@
     }
     return false;
   });
+
+  // -------------------------------------------------------------------------
+  // Yu OS Password Manager — Autofill dropdown + Save/Update prompt
+  // Isolated in closed Shadow DOM so page JS/CSS cannot read or break it.
+  // -------------------------------------------------------------------------
+  (() => {
+    const proto = window.location.protocol;
+    if (proto !== "http:" && proto !== "https:") return;
+
+    let cachedMatches = null;
+    let cachedAt = 0;
+    let dropdownHost = null;
+    let activeInput = null;
+    let saveBannerHost = null;
+    let lastStagedSig = "";
+    let lastStagedAt = 0;
+
+    function sendPw(payload) {
+      return new Promise((resolve) => {
+        try {
+          chrome.runtime.sendMessage(payload, (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.ok) {
+              resolve(null);
+            } else {
+              resolve(resp.result);
+            }
+          });
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    function setNativeValue(input, value) {
+      const desc =
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value") ||
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value");
+      if (desc && desc.set) desc.set.call(input, value);
+      else input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function isVisibleInput(el) {
+      if (!(el instanceof HTMLInputElement)) return false;
+      if (el.disabled || el.readOnly) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 12) return false;
+      const style = window.getComputedStyle(el);
+      return style.visibility !== "hidden" && style.display !== "none";
+    }
+
+    function isPasswordInput(el) {
+      return isVisibleInput(el) && (el.type || "").toLowerCase() === "password";
+    }
+
+    function isUsernameCandidate(el) {
+      if (!isVisibleInput(el)) return false;
+      const type = (el.type || "text").toLowerCase();
+      if (!["text", "email", "tel", ""].includes(type)) return false;
+      const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+      if (ac.includes("one-time-code") || ac.includes("off") && /search|query/i.test(el.name || "")) {
+        return false;
+      }
+      const role = (el.getAttribute("role") || "").toLowerCase();
+      if (role === "searchbox") return false;
+      return true;
+    }
+
+    function loginScopeFor(el) {
+      return el.form || el.closest("form, [role='dialog'], main, section") || document.body;
+    }
+
+    function findPasswordInputNear(el) {
+      if (isPasswordInput(el)) return el;
+      const scope = loginScopeFor(el);
+      if (!scope) return null;
+      const pwds = Array.from(scope.querySelectorAll('input[type="password"]')).filter(isVisibleInput);
+      return pwds.length > 0 ? pwds[0] : null;
+    }
+
+    function findUsernameInputNear(pwInput) {
+      const scope = loginScopeFor(pwInput);
+      if (!scope) return null;
+      const inputs = Array.from(scope.querySelectorAll("input")).filter(isVisibleInput);
+      const pwIdx = inputs.indexOf(pwInput);
+      const before = pwIdx > 0 ? inputs.slice(0, pwIdx) : inputs;
+      const preferred = before.filter((inp) => {
+        if (!isUsernameCandidate(inp)) return false;
+        const hint = `${inp.type} ${inp.name} ${inp.id} ${inp.autocomplete} ${inp.placeholder}`.toLowerCase();
+        return /user|email|mail|login|account|phone|id/.test(hint);
+      });
+      if (preferred.length > 0) return preferred[preferred.length - 1];
+      const fallback = before.filter(isUsernameCandidate);
+      return fallback.length > 0 ? fallback[fallback.length - 1] : null;
+    }
+
+    function removeDropdown() {
+      if (dropdownHost) {
+        dropdownHost.remove();
+        dropdownHost = null;
+      }
+      activeInput = null;
+    }
+
+    async function fetchMatches(force = false) {
+      const now = Date.now();
+      if (!force && cachedMatches !== null && now - cachedAt < 5000) {
+        return cachedMatches;
+      }
+      const res = await sendPw({ yuos_passwords: "match" });
+      cachedMatches = Array.isArray(res?.matches) ? res.matches : [];
+      cachedAt = Date.now();
+      return cachedMatches;
+    }
+
+    async function showAutofillFor(input) {
+      const pwInput = findPasswordInputNear(input);
+      if (!pwInput) return;
+      const isTarget =
+        input === pwInput ||
+        (isUsernameCandidate(input) && findUsernameInputNear(pwInput) === input);
+      if (!isTarget) return;
+
+      const matches = await fetchMatches();
+      if (!matches.length) return;
+      if (document.activeElement !== input) return;
+
+      removeDropdown();
+      activeInput = input;
+
+      const rect = input.getBoundingClientRect();
+      const host = document.createElement("div");
+      host.style.cssText = [
+        "position:fixed",
+        `left:${Math.max(8, Math.min(rect.left, window.innerWidth - 280))}px`,
+        `top:${Math.min(rect.bottom + 4, window.innerHeight - 160)}px`,
+        `min-width:${Math.max(240, Math.min(rect.width, 360))}px`,
+        "max-width:360px",
+        "z-index:2147483647",
+      ].join(";");
+
+      const shadow = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = `
+        :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+        .menu {
+          background: #ffffff; color: #18181b; border: 1px solid rgba(0,0,0,0.12);
+          border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.16);
+          padding: 4px; overflow: hidden;
+        }
+        @media (prefers-color-scheme: dark) {
+          .menu { background: #1f2024; color: #f4f4f5; border-color: rgba(255,255,255,0.14); }
+          .item:hover { background: rgba(255,255,255,0.08); }
+          .sub { color: #a1a1aa; }
+        }
+        .item {
+          display: flex; align-items: center; gap: 10px; width: 100%;
+          border: none; background: transparent; color: inherit; cursor: pointer;
+          padding: 8px 10px; border-radius: 7px; text-align: left; font: inherit;
+        }
+        .item:hover { background: rgba(0,0,0,0.06); }
+        .icon {
+          width: 24px; height: 24px; border-radius: 6px; flex: 0 0 24px;
+          background: rgba(59,130,246,0.14); color: #2563eb;
+          display: flex; align-items: center; justify-content: center; font-size: 13px;
+        }
+        .meta { min-width: 0; flex: 1; }
+        .user { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sub { font-size: 11px; color: #71717a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      `;
+      const menu = document.createElement("div");
+      menu.className = "menu";
+
+      for (const item of matches) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "item";
+        const icon = document.createElement("span");
+        icon.className = "icon";
+        icon.textContent = "🔑";
+        const meta = document.createElement("span");
+        meta.className = "meta";
+        const userEl = document.createElement("div");
+        userEl.className = "user";
+        userEl.textContent = item.username || item.title || item.name;
+        const subEl = document.createElement("div");
+        subEl.className = "sub";
+        subEl.textContent = item.title || item.origin || window.location.hostname;
+        meta.append(userEl, subEl);
+        btn.append(icon, meta);
+        btn.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          void (async () => {
+            const filled = await sendPw({ yuos_passwords: "fill", name: item.name });
+            if (filled) {
+              const userInput = findUsernameInputNear(pwInput);
+              if (userInput && filled.username) setNativeValue(userInput, filled.username);
+              if (filled.password) setNativeValue(pwInput, filled.password);
+            }
+            removeDropdown();
+          })();
+        });
+        menu.appendChild(btn);
+      }
+
+      shadow.append(style, menu);
+      document.documentElement.appendChild(host);
+      dropdownHost = host;
+    }
+
+    function removeSaveBanner() {
+      if (saveBannerHost) {
+        saveBannerHost.remove();
+        saveBannerHost = null;
+      }
+    }
+
+    function showSaveBanner(pending) {
+      if (!pending) return;
+      removeSaveBanner();
+
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;top:14px;right:14px;z-index:2147483647;width:300px;";
+      const shadow = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = `
+        :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+        .card {
+          background: #ffffff; color: #18181b; border: 1px solid rgba(0,0,0,0.12);
+          border-radius: 12px; box-shadow: 0 12px 34px rgba(0,0,0,0.18);
+          padding: 14px; display: flex; flex-direction: column; gap: 10px;
+        }
+        @media (prefers-color-scheme: dark) {
+          .card { background: #1f2024; color: #f4f4f5; border-color: rgba(255,255,255,0.14); }
+          .host { color: #a1a1aa; }
+          input { background: #2a2b30; color: #f4f4f5; border-color: rgba(255,255,255,0.16); }
+          .secondary { background: #2a2b30; color: #e4e4e7; }
+        }
+        .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .title { font-size: 13.5px; font-weight: 600; }
+        .host { font-size: 11.5px; color: #71717a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        input {
+          width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 12.5px;
+          border: 1px solid rgba(0,0,0,0.16); border-radius: 7px; outline: none;
+          background: #fafafa; color: inherit;
+        }
+        input:focus { border-color: #2563eb; }
+        .actions { display: flex; justify-content: flex-end; gap: 8px; }
+        button {
+          border: none; border-radius: 7px; padding: 6px 13px; font-size: 12.5px;
+          font-weight: 500; cursor: pointer;
+        }
+        .primary { background: #2563eb; color: #ffffff; }
+        .primary:hover { background: #1d4ed8; }
+        .secondary { background: #f4f4f5; color: #27272a; }
+        .secondary:hover { opacity: 0.9; }
+      `;
+
+      const card = document.createElement("div");
+      card.className = "card";
+      const head = document.createElement("div");
+      head.className = "head";
+      const title = document.createElement("div");
+      title.className = "title";
+      title.textContent = pending.exists ? "更新密码？" : "保存密码？";
+      const site = document.createElement("div");
+      site.className = "host";
+      site.textContent = pending.host || pending.origin;
+      head.append(title, site);
+
+      const userField = document.createElement("input");
+      userField.type = "text";
+      userField.placeholder = "用户名 / 邮箱";
+      userField.value = pending.username || "";
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className = "secondary";
+      dismissBtn.textContent = "暂不";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "primary";
+      saveBtn.textContent = pending.exists ? "更新" : "保存";
+
+      dismissBtn.addEventListener("click", () => {
+        void sendPw({ yuos_passwords: "dismiss_pending" });
+        removeSaveBanner();
+      });
+      saveBtn.addEventListener("click", () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "保存中…";
+        void (async () => {
+          const saved = await sendPw({
+            yuos_passwords: "commit_pending",
+            username: userField.value,
+          });
+          if (saved) {
+            cachedMatches = null;
+            saveBtn.textContent = "已保存";
+            setTimeout(removeSaveBanner, 800);
+          } else {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "重试";
+          }
+        })();
+      });
+
+      actions.append(dismissBtn, saveBtn);
+      card.append(head, userField, actions);
+      shadow.append(style, card);
+      document.documentElement.appendChild(host);
+      saveBannerHost = host;
+    }
+
+    function captureLoginFromScope(scopeEl) {
+      const root = scopeEl || document.body;
+      if (!root) return;
+      const pwds = Array.from(root.querySelectorAll('input[type="password"]')).filter(
+        (el) => isVisibleInput(el) && el.value.length > 0
+      );
+      if (!pwds.length) return;
+      const pwInput = pwds[pwds.length - 1];
+      const password = pwInput.value;
+      const userInput = findUsernameInputNear(pwInput);
+      const username = userInput ? userInput.value.trim() : "";
+      const sig = `${username}\0${password.length}`;
+      const now = Date.now();
+      if (sig === lastStagedSig && now - lastStagedAt < 1500) return;
+      lastStagedSig = sig;
+      lastStagedAt = now;
+
+      void sendPw({
+        yuos_passwords: "stage_save",
+        username,
+        password,
+        title: document.title || window.location.hostname,
+      }).then((res) => {
+        if (res && res.prompt) {
+          showSaveBanner(res);
+        }
+      });
+    }
+
+    document.addEventListener(
+      "focusin",
+      (ev) => {
+        if (ev.target instanceof HTMLInputElement) {
+          void showAutofillFor(ev.target);
+        }
+      },
+      true
+    );
+
+    document.addEventListener(
+      "mousedown",
+      (ev) => {
+        if (dropdownHost && ev.target !== activeInput && ev.target !== dropdownHost) {
+          removeDropdown();
+        }
+      },
+      true
+    );
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") removeDropdown();
+      if (ev.key === "Enter" && ev.target instanceof HTMLInputElement && isPasswordInput(ev.target)) {
+        captureLoginFromScope(loginScopeFor(ev.target));
+      }
+    });
+
+    document.addEventListener(
+      "submit",
+      (ev) => {
+        if (ev.target instanceof Element) captureLoginFromScope(ev.target);
+      },
+      true
+    );
+
+    document.addEventListener(
+      "click",
+      (ev) => {
+        const btn = ev.target instanceof Element
+          ? ev.target.closest('button, input[type="submit"], [role="button"]')
+          : null;
+        if (!btn) return;
+        const scope = btn.form || btn.closest("form, [role='dialog'], main, section");
+        if (scope && scope.querySelector('input[type="password"]')) {
+          captureLoginFromScope(scope);
+        }
+      },
+      true
+    );
+
+    void sendPw({ yuos_passwords: "get_pending" }).then((res) => {
+      if (res && res.pending) showSaveBanner(res.pending);
+    });
+  })();
 })();

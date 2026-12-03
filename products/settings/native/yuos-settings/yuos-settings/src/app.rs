@@ -9,6 +9,7 @@ use crate::pages::accessibility;
 #[cfg(feature = "page-agent")]
 use crate::pages::agent;
 use crate::pages::applications;
+use crate::pages::passwords;
 #[cfg(feature = "page-bluetooth")]
 use crate::pages::bluetooth;
 use crate::pages::desktop::{self, appearance};
@@ -470,6 +471,7 @@ impl SettingsApp {
             PageCommands::PanelApplet => {
                 self.pages.page_id::<desktop::panel::applets_inner::Page>()
             }
+            PageCommands::Passwords => self.pages.page_id::<passwords::Page>(),
             #[cfg(feature = "page-power")]
             PageCommands::Power => self.pages.page_id::<power::Page>(),
             #[cfg(feature = "page-region")]
@@ -606,6 +608,7 @@ impl cosmic::Application for SettingsApp {
         app.insert_page::<applications::Page>();
         #[cfg(feature = "page-agent")]
         app.insert_page::<agent::Page>();
+        app.insert_page::<passwords::Page>();
         app.insert_page::<time::Page>();
         #[cfg(feature = "page-accessibility")]
         app.insert_page::<accessibility::Page>();
@@ -893,6 +896,14 @@ impl cosmic::Application for SettingsApp {
                 crate::pages::Message::Applications(message) => {
                     if let Some(page) = self.pages.page_mut::<applications::Page>() {
                         return page.update(message).map(Into::into);
+                    }
+                }
+
+                crate::pages::Message::Passwords(message) => {
+                    if let Some(page) = self.pages.page_mut::<passwords::Page>() {
+                        return page
+                            .update(message)
+                            .map(|message| Message::PageMessage(message).into());
                     }
                 }
 
@@ -2046,6 +2057,7 @@ fn sidebar_icon_svg(id: &str) -> Option<&'static [u8]> {
         "input-devices" => include_bytes!("../res/sidebar-icons/keyboard.svg").as_slice(),
         "applications" => include_bytes!("../res/sidebar-icons/layout-grid.svg").as_slice(),
         "agent" => include_bytes!("../res/sidebar-icons/sparkles.svg").as_slice(),
+        "passwords" => include_bytes!("../res/sidebar-icons/key-round.svg").as_slice(),
         "time" => include_bytes!("../res/sidebar-icons/languages.svg").as_slice(),
         "system" => include_bytes!("../res/sidebar-icons/users.svg").as_slice(),
         _ => return None,

@@ -17,6 +17,7 @@ pub mod display;
 pub mod input;
 #[cfg(feature = "page-networking")]
 pub mod networking;
+pub mod passwords;
 #[cfg(feature = "page-power")]
 pub mod power;
 #[cfg(feature = "page-sound")]
@@ -89,6 +90,7 @@ pub enum Message {
     Panel(desktop::panel::Message),
     #[cfg(feature = "wayland")]
     PanelApplet(desktop::panel::applets_inner::Message),
+    Passwords(passwords::Message),
     #[cfg(feature = "page-power")]
     Power(power::Message),
     #[cfg(feature = "page-region")]
