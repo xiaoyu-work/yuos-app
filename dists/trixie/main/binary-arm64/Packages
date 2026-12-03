@@ -42,6 +42,28 @@ Size: 47924
 SHA256: f6e09d03edcc1927e9e13146cbd1b824ad4cfc42d0bd98387e1d0aa6c142e403
 SHA512: 13876c35b330f71e429b2fff917658881b21f681ce76767780944c5f99574a0f885d49ebfa470ee09c3bc6c97d52d03ae682e69f3320df4a4be6a74726411078
 
+Package: yuos-app-browser
+Version: 0.1.0.dev2026120302
+Architecture: all
+Depends: helium-bin (>= 0.22.1.1-1), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - browser (agent)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: search, web, browser-attached
+X-YuOS-Product: browser
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: c7bc6bd65cc6eb59e47749736b7a23e481dc2306
+X-YuOS-Variant: agent
+Filename: pool/main/yuos-app-browser/yuos-app-browser_0.1.0.dev2026120302_all.deb
+Size: 51632
+SHA256: 845f77ceacf2c76e655e6c766009de8252953d6b14138ef1c8201c26c962310f
+SHA512: fcd69f31993984f48517541bd190eca94c40b8333339f2d51e976e20d1dcb5eb5b2f1c6371269a2de268cf3f1b9295d5bbe608809776160f17533043bddb4059
+
 Package: yuos-app-calendar
 Version: 0.1.0.dev2026120209
 Architecture: all
@@ -591,6 +613,28 @@ Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120301_arm6
 Size: 11932820
 SHA256: 42720a10ad6e561eb2c9fd63e2b2e951ab3fc2ba6f133f511af85e6a096596af
 SHA512: bd4d33abc8af02e15719384173a4ccf4daf1b4e6c7d81207469e648cb5b867d000e761cbc87faa5ca07b9757f3b93bbe045a8b9ac3ead53b97be7079b6d319b5
+
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120302
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libpipewire-0.3-0t64 (>= 0.3.1), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-core
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: c7bc6bd65cc6eb59e47749736b7a23e481dc2306
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120302_arm64.deb
+Size: 12026488
+SHA256: 1ff2a12fb9a57e5775e0aeb023a297bf22543643872140ff099bfc88921d5d05
+SHA512: 5ec193d7a1377521b0ce66659acd4726c93e431338b98d624e5fe14b501e90b1c1f617632b2a0450db8f48fd9dc3c2ec47568e245b173acd53b57fd54aa04a72
 
 Package: yuos-app-storage
 Version: 0.1.0.dev2026120209
