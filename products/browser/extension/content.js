@@ -497,6 +497,7 @@
           title: document.title || "",
           url: location.href,
           text: document.body ? safeRenderedText(document.body, 50000) : "",
+          selection: String(getSelection() || "").trim().slice(0, 4000),
         };
       }
       const budget = { nodes: 0, bytes: 0, truncated: false };

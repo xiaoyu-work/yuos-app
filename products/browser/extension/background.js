@@ -419,6 +419,34 @@ async function waitForLoad(tabId, timeoutMs = 15000) {
   await sleep(300);
 }
 
+async function tabContext(tab, withElements) {
+  const context = { id: tab.id, title: tab.title || "", url: tab.url || "" };
+  let expected;
+  try {
+    expected = originScope(tab.url);
+  } catch (_) {
+    return context;
+  }
+  try {
+    const snap = await sendToContent(tab.id, { kind: "snapshot", snapshot_kind: "text", expected_origin: expected });
+    context.text = (snap.text || "").slice(0, withElements ? 10000 : 6000);
+    if (snap.selection) context.selection = snap.selection;
+  } catch (_) {}
+  if (!withElements) return context;
+  try {
+    const query = await sendToContent(tab.id, {
+      kind: "query",
+      selector: "a[href], button, input, textarea, select, [role='button'], [role='link']",
+      expected_origin: expected,
+    });
+    context.elements = (query.matches || [])
+      .filter((el) => el.visible && !el.secret)
+      .slice(0, 80)
+      .map((el) => ({ ref: el.ref, tag: el.tag, text: el.text, attrs: el.attrs }));
+  } catch (_) {}
+  return context;
+}
+
 async function handleInternalBrowserAction(action, args = {}) {
   const windowId = args.windowId;
   const [activeTab] = await chrome.tabs.query(
@@ -428,48 +456,19 @@ async function handleInternalBrowserAction(action, args = {}) {
   if (action === "get_context") {
     const allTabs = (await chrome.tabs.query(windowId !== undefined ? { windowId } : {}))
       .filter((t) => !t.incognito)
-      .map((t) => ({ id: t.id, title: t.title || "", url: t.url || "", active: !!t.active }));
+      .map((t) => ({
+        id: t.id, title: t.title || "", url: t.url || "", active: !!t.active, favicon: t.favIconUrl || "",
+      }));
     if (!activeTab?.id || !activeTab.url || activeTab.incognito) {
       return { active_tab: null, tabs: allTabs };
     }
-    let expected;
-    try {
-      expected = originScope(activeTab.url);
-    } catch (_) {
-      return {
-        active_tab: { id: activeTab.id, title: activeTab.title || "", url: activeTab.url || "" },
-        tabs: allTabs,
-      };
-    }
-    let textSnap = null;
-    let querySnap = null;
-    try {
-      textSnap = await sendToContent(activeTab.id, {
-        kind: "snapshot",
-        snapshot_kind: "text",
-        expected_origin: expected,
-      });
-    } catch (_) {}
-    try {
-      querySnap = await sendToContent(activeTab.id, {
-        kind: "query",
-        selector: "a[href], button, input, textarea, select, [role='button'], [role='link']",
-        expected_origin: expected,
-      });
-    } catch (_) {}
-    return {
-      active_tab: {
-        id: activeTab.id,
-        title: activeTab.title || textSnap?.title || "",
-        url: activeTab.url || textSnap?.url || "",
-        text: (textSnap?.text || "").slice(0, 10000),
-        elements: (querySnap?.matches || [])
-          .filter((el) => el.visible && !el.secret)
-          .slice(0, 80)
-          .map((el) => ({ ref: el.ref, tag: el.tag, text: el.text, attrs: el.attrs })),
-      },
-      tabs: allTabs,
-    };
+    return { active_tab: await tabContext(activeTab, true), tabs: allTabs };
+  }
+
+  if (action === "read_tab") {
+    const target = await chrome.tabs.get(Number(args.tab_id));
+    if (target.incognito) throw new Error("private tabs are not readable");
+    return tabContext(target, false);
   }
 
   if (action === "navigate_tab") {
