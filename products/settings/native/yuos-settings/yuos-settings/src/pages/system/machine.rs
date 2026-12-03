@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Sign-in through AccountsService and system updates through PackageKit.
+//! Sign-in via Yu OS boot login (`yuos-desktop-login`) and system updates through PackageKit.
 
 use crate::widget::text;
 use cosmic::widget::{button, settings};
@@ -62,24 +62,6 @@ pub struct MachinePage<const LOGIN: bool> {
 
 pub type SignInPage = MachinePage<true>;
 pub type UpdatesPage = MachinePage<false>;
-
-async fn current_user(conn: &zbus::Connection) -> zbus::Result<accounts_zbus::UserProxy<'static>> {
-    accounts_zbus::UserProxy::from_uid(conn, rustix::process::getuid().as_raw() as u64).await
-}
-
-async fn automatic_login_users(
-    conn: &zbus::Connection,
-) -> zbus::Result<Vec<accounts_zbus::UserProxy<'static>>> {
-    let mut users = Vec::new();
-    for path in accounts_zbus::AccountsProxy::new(conn)
-        .await?
-        .automatic_login_users()
-        .await?
-    {
-        users.push(accounts_zbus::UserProxy::new(conn, path).await?);
-    }
-    Ok(users)
-}
 
 /// Runs one PackageKit transaction and returns the package IDs it reported.
 async fn packagekit<B>(conn: &zbus::Connection, method: &str, body: &B) -> Result<Vec<String>, String>
@@ -145,8 +127,8 @@ async fn offline(conn: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> 
     .await
 }
 
-/// The automatic update policy is a Yu OS service with no freedesktop equivalent.
-async fn update_policy(action: &str) -> Result<serde_json::Value, String> {
+/// Calls Yu OS machine settings (`yuos-desktop-login` and automatic update policy).
+async fn system_settings(action: &str) -> Result<serde_json::Value, String> {
     yuos_sdk::yu_call_json_async_with_binary(
         "/usr/local/bin/yu",
         "settings",
@@ -158,28 +140,27 @@ async fn update_policy(action: &str) -> Result<serde_json::Value, String> {
 }
 
 async fn request<const LOGIN: bool>(action: Action, mut state: State) -> Result<State, String> {
+    if LOGIN {
+        let action_name = match action {
+            Action::EnableAutomaticLogin => "enable-automatic-login",
+            Action::DisableAutomaticLogin => "disable-automatic-login",
+            _ => "status",
+        };
+        let response = system_settings(action_name).await?;
+        state.current_user = response["current_user"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        state.automatic_login_user = response["automatic_login_user"].as_str().map(str::to_owned);
+        return Ok(state);
+    }
+
     let conn = zbus::Connection::system()
         .await
         .map_err(|why| why.to_string())?;
     let mut policy = None;
     match action {
-        Action::Status => {}
-        Action::EnableAutomaticLogin => current_user(&conn)
-            .await
-            .map_err(|why| why.to_string())?
-            .set_automatic_login(true)
-            .await
-            .map_err(|why| why.to_string())?,
-        Action::DisableAutomaticLogin => {
-            for user in automatic_login_users(&conn)
-                .await
-                .map_err(|why| why.to_string())?
-            {
-                user.set_automatic_login(false)
-                    .await
-                    .map_err(|why| why.to_string())?;
-            }
-        }
+        Action::Status | Action::EnableAutomaticLogin | Action::DisableAutomaticLogin => {}
         Action::CheckUpdates => {
             packagekit(&conn, "RefreshCache", &(false,)).await?;
             state.updates = Some(packagekit(&conn, "GetUpdates", &(FILTER_NONE,)).await?);
@@ -207,45 +188,32 @@ async fn request<const LOGIN: bool>(action: Action, mut state: State) -> Result<
             .await
             .map_err(|why| why.to_string())?;
         }
-        Action::EnableAutomaticUpdates => policy = Some(update_policy("enable-automatic-updates").await?),
-        Action::DisableAutomaticUpdates => {
-            policy = Some(update_policy("disable-automatic-updates").await?)
+        Action::EnableAutomaticUpdates => {
+            policy = Some(system_settings("enable-automatic-updates").await?)
         }
-        Action::EnableAutomaticRestart => policy = Some(update_policy("enable-automatic-restart").await?),
+        Action::DisableAutomaticUpdates => {
+            policy = Some(system_settings("disable-automatic-updates").await?)
+        }
+        Action::EnableAutomaticRestart => {
+            policy = Some(system_settings("enable-automatic-restart").await?)
+        }
         Action::DisableAutomaticRestart => {
-            policy = Some(update_policy("disable-automatic-restart").await?)
+            policy = Some(system_settings("disable-automatic-restart").await?)
         }
     }
 
-    if LOGIN {
-        state.current_user = current_user(&conn)
-            .await
-            .map_err(|why| why.to_string())?
-            .user_name()
-            .await
-            .map_err(|why| why.to_string())?;
-        state.automatic_login_user = match automatic_login_users(&conn)
-            .await
-            .map_err(|why| why.to_string())?
-            .first()
-        {
-            Some(user) => Some(user.user_name().await.map_err(|why| why.to_string())?),
-            None => None,
-        };
-    } else {
-        state.prepared = offline(&conn)
-            .await
-            .map_err(|why| why.to_string())?
-            .get_property("UpdatePrepared")
-            .await
-            .map_err(|why| why.to_string())?;
-        let policy = match policy {
-            Some(policy) => policy,
-            None => update_policy("status").await?,
-        };
-        state.automatic_updates = policy["updates"]["automatic_updates"] == true;
-        state.automatic_restart = policy["updates"]["automatic_restart"] == true;
-    }
+    state.prepared = offline(&conn)
+        .await
+        .map_err(|why| why.to_string())?
+        .get_property("UpdatePrepared")
+        .await
+        .map_err(|why| why.to_string())?;
+    let policy = match policy {
+        Some(policy) => policy,
+        None => system_settings("status").await?,
+    };
+    state.automatic_updates = policy["updates"]["automatic_updates"] == true;
+    state.automatic_restart = policy["updates"]["automatic_restart"] == true;
     Ok(state)
 }
 

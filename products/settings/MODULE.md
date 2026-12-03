@@ -41,12 +41,12 @@ binds changes to the displayed App revision, and reloads the actual state
 after a change. The shared MCP client cannot submit these owner decisions.
 Exact secret and icon-file authority remain separate requirements.
 
-**Sign-in** sets automatic login through AccountsService
-`User.SetAutomaticLogin`. **System Updates** refreshes and lists updates and
+**Sign-in** sets greetd automatic login through `yu __system-settings`
+(`yuos-desktop-login`). **System Updates** refreshes and lists updates and
 downloads them as a prepared offline update through PackageKit; **Restart and
 install** calls PackageKit `Offline.Trigger("reboot")` and logind `Reboot`.
-Only the automatic update/restart policy, which has no freedesktop service,
-still uses `yu __system-settings`. These controls are not exposed through MCP.
+The automatic update/restart policy also uses `yu __system-settings`. These
+controls are not exposed through MCP.
 
 **System & accounts → AI Budget** uses the same protected Settings transport
 to show the owner's confirmed aggregate App AI usage and edit the monthly
