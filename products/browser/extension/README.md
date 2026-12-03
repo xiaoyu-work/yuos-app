@@ -43,19 +43,15 @@ ordinary typed input values.
 
 ## Loading
 
-The OS-owned
-[`tools/install-browser-agent.sh`](https://github.com/xiaoyu-work/Yu-OS/blob/main/tools/install-browser-agent.sh)
-checks the installed `yuos-app-browser` package assets and configures the
-extension allowlist and Native Messaging registration. The package owns this
-complete directory at `/usr/share/yuos/extensions/yuos-agent-browser` and
-`/usr/lib/yuos/yuos-browser-host`, which executes the canonical Native Messaging host at
-`/usr/lib/yuos/apps/browser-attached/native_host.py` with isolated `/usr/bin/python3`.
-The matching `yuos-core` package supplies the browser bridge transport
-directly; this is transport availability, not an App grant. Independent Browser APT upgrades update the
-extension and its launcher together; the OS registration
-command never clones App source or copies a second Native Host. It does not
-force-install an extension, kill a running browser, or modify browser profiles.
-Reload the extension/browser normally after an update.
+The `yuos-app-browser` package installs the extension at
+`/usr/share/yuos/extensions/yuos-agent-browser`. `yuos-core` installs the
+separate chat Native Messaging host and its registration at
+`/usr/lib/yuos/browser-chat-native-host` and
+`/etc/chromium/native-messaging-hosts/com.yuos.browser_chat.json`. The
+registration authorizes the extension ID derived from this manifest's key.
+Chat also requires the local desktop Agent bridge to be running. Browser APT
+upgrades update the extension and its launcher together; reload the
+extension/browser normally after an update.
 
 Load the installed directory unpacked, or this source directory during development:
 
@@ -69,9 +65,8 @@ Note the resulting extension ID and put it into
 `/etc/chromium/native-messaging-hosts/com.yuos.browser.json`'s
 `allowed_origins` array so Helium will start the native host. This is the
 upstream-compatible Linux path the Helium binary resolves.
-Run the installer with `YUOS_EXT_ID` to register both hosts; for chat,
-install the matching Yu OS Desktop package and keep the existing local
-Agent bridge available. The chat panel shows an error if it cannot reach it.
+The separate chat registration is installed by `yuos-core`; the host relays
+chat to the local Agent bridge and does not start that bridge itself.
 
 ## Wire protocol
 
