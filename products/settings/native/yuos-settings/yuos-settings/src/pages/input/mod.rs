@@ -3,19 +3,123 @@
 
 use crate::app;
 use crate::owner_config::{self as cosmic_config, ConfigGet, ConfigSet};
-use cosmic::{
-    Task,
-};
+use cosmic::Task;
 use cosmic_comp_config::input::{
     AccelConfig, AccelProfile, ClickMethod, InputConfig, ScrollConfig, ScrollMethod, TapButtonMap,
     TapConfig,
 };
+use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use yuos_settings_page as page;
 use tracing::error;
 
 pub mod keyboard;
 pub mod mouse;
 pub mod touchpad;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GestureFingers {
+    Off,
+    Three,
+    Four,
+    #[default]
+    Both,
+}
+
+impl GestureFingers {
+    pub fn to_index(self) -> u16 {
+        match self {
+            Self::Off => 0,
+            Self::Three => 1,
+            Self::Four => 2,
+            Self::Both => 3,
+        }
+    }
+
+    pub fn from_index(idx: u16) -> Self {
+        match idx {
+            0 => Self::Off,
+            1 => Self::Three,
+            2 => Self::Four,
+            _ => Self::Both,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TouchpadGestures {
+    #[serde(default)]
+    pub mission_control: GestureFingers,
+    #[serde(default)]
+    pub switch_spaces: GestureFingers,
+    #[serde(default)]
+    pub drag_3fg: bool,
+    #[serde(default = "default_true")]
+    pub launcher_pinch: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for TouchpadGestures {
+    fn default() -> Self {
+        Self {
+            mission_control: GestureFingers::Both,
+            switch_spaces: GestureFingers::Both,
+            drag_3fg: false,
+            launcher_pinch: true,
+        }
+    }
+}
+
+fn macos_touchpad_defaults() -> InputConfig {
+    let mut cfg = InputConfig::default();
+    cfg.click_method = Some(ClickMethod::Clickfinger);
+    cfg.disable_while_typing = Some(true);
+    cfg.scroll_config = Some(ScrollConfig {
+        method: Some(ScrollMethod::TwoFinger),
+        natural_scroll: Some(true),
+        scroll_button: None,
+        scroll_factor: Some(1.0),
+    });
+    cfg.tap_config = Some(TapConfig {
+        enabled: true,
+        button_map: Some(TapButtonMap::LeftRightMiddle),
+        drag: true,
+        drag_lock: false,
+    });
+    cfg
+}
+
+fn gesture_fingers_model(selected: GestureFingers) -> cosmic::widget::segmented_button::SingleSelectModel {
+    let mut model = cosmic::widget::segmented_button::SingleSelectModel::builder()
+        .insert(|b| b.text(fl!("gesture-fingers", "off")))
+        .insert(|b| b.text(fl!("gesture-fingers", "three")))
+        .insert(|b| b.text(fl!("gesture-fingers", "four")))
+        .insert(|b| b.text(fl!("gesture-fingers", "both")))
+        .build();
+    model.activate_position(selected.to_index());
+    model
+}
+
+fn reload_hyprland_input() {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
+    let Some(hypr_dir) = runtime.map(|dir| dir.join("hypr")) else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(hypr_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let sock = entry.path().join(".socket.sock");
+        if let Ok(mut stream) = UnixStream::connect(sock) {
+            let _ = stream.write_all(b"reload");
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub enum Message {
@@ -29,6 +133,12 @@ pub enum Message {
     SetScrollFactor(f64, bool),
     SetScrollMethod(Option<ScrollMethod>, bool),
     TapToClick(bool),
+    TapAndDrag(bool),
+    DragLock(bool),
+    ThreeFingerDrag(bool),
+    MissionControlSelected(cosmic::widget::segmented_button::Entity),
+    SwitchSpacesSelected(cosmic::widget::segmented_button::Entity),
+    LauncherPinch(bool),
 }
 
 pub struct Page {
@@ -36,12 +146,15 @@ pub struct Page {
     input_default: InputConfig,
     #[allow(dead_code)]
     input_touchpad: InputConfig,
+    touchpad_gestures: TouchpadGestures,
 
     // Mouse
     primary_button: cosmic::widget::segmented_button::SingleSelectModel,
 
     // Touchpad
     touchpad_primary_button: cosmic::widget::segmented_button::SingleSelectModel,
+    mission_control_model: cosmic::widget::segmented_button::SingleSelectModel,
+    switch_spaces_model: cosmic::widget::segmented_button::SingleSelectModel,
 }
 
 fn get_config<T: Default + serde::de::DeserializeOwned>(
@@ -61,7 +174,13 @@ impl Default for Page {
     fn default() -> Self {
         let config = cosmic_config::Config::new("com.yuos.Comp", 1).unwrap();
         let input_default: InputConfig = get_config(&config, "input_default");
-        let input_touchpad: InputConfig = get_config(&config, "input_touchpad");
+        let input_touchpad: InputConfig = config.get("input_touchpad").unwrap_or_else(|why| {
+            if why.is_err() {
+                error!(?why, "Failed to read config 'input_touchpad'");
+            }
+            macos_touchpad_defaults()
+        });
+        let touchpad_gestures: TouchpadGestures = get_config(&config, "touchpad_gestures");
 
         let mut primary_button = mouse::default_primary_button();
         let idx = input_default.left_handed.unwrap_or(false) as u16;
@@ -71,16 +190,22 @@ impl Default for Page {
         let idx = input_touchpad.left_handed.unwrap_or(false) as u16;
         touchpad_primary_button.activate_position(idx);
 
+        let mission_control_model = gesture_fingers_model(touchpad_gestures.mission_control);
+        let switch_spaces_model = gesture_fingers_model(touchpad_gestures.switch_spaces);
+
         Self {
             config,
             input_default,
             input_touchpad,
+            touchpad_gestures,
 
             // Mouse
             primary_button,
 
             // Touchpad
             touchpad_primary_button,
+            mission_control_model,
+            switch_spaces_model,
         }
     }
 }
@@ -95,6 +220,17 @@ impl Page {
         f(input_config);
         if let Err(err) = self.config.set(name, input_config) {
             error!(?err, "Failed to set config '{}'", name);
+        } else {
+            reload_hyprland_input();
+        }
+    }
+
+    fn update_gestures<F: FnOnce(&mut TouchpadGestures)>(&mut self, f: F) {
+        f(&mut self.touchpad_gestures);
+        if let Err(err) = self.config.set("touchpad_gestures", &self.touchpad_gestures) {
+            error!(?err, "Failed to set config 'touchpad_gestures'");
+        } else {
+            reload_hyprland_input();
         }
     }
 
@@ -176,6 +312,54 @@ impl Page {
                         })
                         .enabled = enabled;
                 });
+            }
+
+            Message::TapAndDrag(enabled) => {
+                self.update_input(true, |conf| {
+                    conf.tap_config
+                        .get_or_insert(TapConfig {
+                            enabled: true,
+                            button_map: Some(TapButtonMap::LeftRightMiddle),
+                            drag: true,
+                            drag_lock: false,
+                        })
+                        .drag = enabled;
+                });
+            }
+
+            Message::DragLock(enabled) => {
+                self.update_input(true, |conf| {
+                    conf.tap_config
+                        .get_or_insert(TapConfig {
+                            enabled: true,
+                            button_map: Some(TapButtonMap::LeftRightMiddle),
+                            drag: true,
+                            drag_lock: false,
+                        })
+                        .drag_lock = enabled;
+                });
+            }
+
+            Message::ThreeFingerDrag(enabled) => {
+                self.update_gestures(|g| g.drag_3fg = enabled);
+            }
+
+            Message::MissionControlSelected(entity) => {
+                self.mission_control_model.activate(entity);
+                if let Some(pos) = self.mission_control_model.position(entity) {
+                    self.update_gestures(|g| g.mission_control = GestureFingers::from_index(pos));
+                }
+            }
+
+            Message::SwitchSpacesSelected(entity) => {
+                self.switch_spaces_model.activate(entity);
+                if let Some(pos) = self.switch_spaces_model.position(entity) {
+                    self.update_gestures(|g| g.switch_spaces = GestureFingers::from_index(pos));
+                }
+            }
+
+            Message::LauncherPinch(enabled) => {
+                self.update_gestures(|g| g.launcher_pinch = enabled);
             }
         }
 
