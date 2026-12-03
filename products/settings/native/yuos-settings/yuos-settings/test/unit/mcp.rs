@@ -11,7 +11,7 @@ fn page_catalog_has_unique_ids_supported_by_default_cli() {
         assert!(command.get_subcommands().any(|command| command.get_name() == *id), "{id}");
         assert!(crate::Args::try_parse_from(["yuos-settings", id]).is_ok(), "{id}");
     }
-    assert_eq!(ids.len(), 31);
+    assert_eq!(ids.len(), 32);
     for page in ["accessibility-magnifier", "dock-applet", "panel-applet"] {
         assert!(valid_page(page), "{page}");
     }
