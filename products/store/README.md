@@ -20,6 +20,10 @@ software indexes without installing anything. Installs and updates use the
 protected OS review and retained status; Flatpak requires a configured signed
 remote. The Agent Web Store is separate and does not list Linux software.
 
+When the first Debian AppStream preview is no longer available at its URL,
+the Store tries Debian Screenshots for that package. Unavailable images do
+not leave empty slots in the gallery.
+
 See [native/PROVENANCE.md](native/PROVENANCE.md) for source origins and licensing.
 
 See [MODULE.md](MODULE.md) for source navigation and commands.

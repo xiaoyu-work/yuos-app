@@ -429,6 +429,26 @@ pub struct Selected {
     pub addons_view_more: bool,
 }
 
+impl Selected {
+    fn debian_screenshot_fallback(&self, source: &str) -> Option<reqwest::Url> {
+        let source = reqwest::Url::parse(source).ok()?;
+        if self.backend_name != BackendName::Packagekit
+            || source.scheme() != "https"
+            || source.host_str() != Some("appstream.debian.org")
+            || !source.path().starts_with("/media/")
+        {
+            return None;
+        }
+        let package = self.info.pkgnames.first()?;
+        if !product::valid_package_name(package) {
+            return None;
+        }
+        let mut fallback = reqwest::Url::parse("https://screenshots.debian.net/screenshot").ok()?;
+        fallback.path_segments_mut().ok()?.push(package);
+        Some(fallback)
+    }
+}
+
 /// The [`App`] stores application-specific state.
 pub struct App {
     pub core: Core,
@@ -2842,42 +2862,47 @@ impl Application for App {
         if let Some(selected) = &self.selected_opt {
             for (screenshot_i, screenshot) in selected.info.screenshots.iter().enumerate() {
                 let url = screenshot.url.clone();
+                let fallback = if screenshot_i == 0 {
+                    selected.debian_screenshot_fallback(&url)
+                } else {
+                    None
+                };
                 subscriptions.push(Subscription::run_with(
-                    (screenshot_i, url.clone()),
-                    |(screenshot_i, url)| {
+                    (screenshot_i, url, fallback),
+                    |(screenshot_i, url, fallback)| {
                         let screenshot_i = *screenshot_i;
                         let url = url.clone();
+                        let fallback = fallback.clone();
                         stream::channel(
                             16,
                             move |mut msg_tx: futures::channel::mpsc::Sender<Message>| async move {
                                 log::info!("fetch screenshot {}", url);
-                                match reqwest::get(&url).await {
-                                    Ok(response) => match response.bytes().await {
-                                        Ok(bytes) => {
-                                            log::info!(
-                                                "fetched screenshot from {}: {} bytes",
+                                let result = async {
+                                    let mut response = reqwest::get(&url).await?;
+                                    if matches!(
+                                        response.status(),
+                                        reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE
+                                    ) && let Some(fallback) = fallback
+                                    {
+                                        log::info!("screenshot {} is gone, trying {}", url, fallback);
+                                        response = reqwest::get(fallback).await?;
+                                    }
+                                    response.error_for_status()?.bytes().await
+                                }
+                                .await;
+                                match result {
+                                    Ok(bytes) => {
+                                        let _ = msg_tx
+                                            .send(Message::SelectedScreenshot(
+                                                screenshot_i,
                                                 url,
-                                                bytes.len()
-                                            );
-                                            let _ = msg_tx
-                                                .send(Message::SelectedScreenshot(
-                                                    screenshot_i,
-                                                    url.clone(),
-                                                    bytes.to_vec(),
-                                                ))
-                                                .await;
-                                        }
-                                        Err(err) => {
-                                            log::warn!(
-                                                "failed to read screenshot from {}: {}",
-                                                url,
-                                                err
-                                            );
-                                        }
-                                    },
+                                                bytes.to_vec(),
+                                            ))
+                                            .await;
+                                    }
                                     Err(err) => {
                                         log::warn!(
-                                            "failed to request screenshot from {}: {}",
+                                            "failed to load screenshot from {}: {}",
                                             url,
                                             err
                                         );

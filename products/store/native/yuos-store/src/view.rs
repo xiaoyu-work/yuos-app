@@ -895,46 +895,43 @@ impl App {
         children.push(strip);
         children.push(crate::glass::hairline());
 
-        // Screenshots
-        if let Some(screenshot) = selected.info.screenshots.get(selected.screenshot_shown) {
-            let count = selected.info.screenshots.len();
-            let prev = selected
-                .screenshot_shown
-                .checked_sub(1)
-                .unwrap_or_else(|| count.saturating_sub(1));
-            let next = if selected.screenshot_shown + 1 == count {
-                0
-            } else {
-                selected.screenshot_shown + 1
-            };
+        let screenshots: Vec<_> = selected
+            .info
+            .screenshots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, screenshot)| {
+                selected
+                    .screenshot_images
+                    .get(&index)
+                    .map(|image| (index, screenshot, image))
+            })
+            .collect();
+        let shown = screenshots
+            .iter()
+            .position(|(index, _, _)| *index == selected.screenshot_shown)
+            .unwrap_or_default();
+        if let Some(&(_, screenshot, image)) = screenshots.get(shown) {
+            let count = screenshots.len();
+            let prev = (shown + count - 1) % count;
+            let next = (shown + 1) % count;
             let nav_button = |name: &'static str, index: usize| -> Element<'a, Message> {
                 widget::button::custom(widget::icon::from_name(name).size(16))
                     .padding(6)
                     .class(crate::glass::tool())
-                    .on_press_maybe(
-                        (index != selected.screenshot_shown)
-                            .then_some(Message::SelectedScreenshotShown(index)),
-                    )
+                    .on_press_maybe((index != shown).then_some(Message::SelectedScreenshotShown(
+                        screenshots[index].0,
+                    )))
                     .into()
             };
-            let image_height = Length::Fixed(340.0);
-            let image: Element<_> = match selected.screenshot_images.get(&selected.screenshot_shown)
-            {
-                Some(image) => widget::container(widget::image(image.clone()))
-                    .center_x(Length::Fill)
-                    .center_y(image_height)
-                    .padding(4)
-                    .class(crate::glass::screenshot_class())
-                    .into(),
-                None => widget::container(widget::space::horizontal())
-                    .width(Length::Fill)
-                    .height(image_height)
-                    .class(crate::glass::screenshot_class())
-                    .into(),
-            };
+            let image = widget::container(widget::image(image.clone()))
+                .center_x(Length::Fill)
+                .center_y(Length::Fixed(340.0))
+                .padding(4)
+                .class(crate::glass::screenshot_class());
             let mut dots = widget::row::with_capacity(count).spacing(6);
             for i in 0..count {
-                let on = i == selected.screenshot_shown;
+                let on = i == shown;
                 dots = dots.push(
                     widget::container(widget::space::horizontal().width(Length::Fixed(6.0)))
                         .width(Length::Fixed(6.0))
@@ -959,7 +956,7 @@ impl App {
                 widget::column::with_children(vec![
                     widget::row::with_children(vec![
                         nav_button("go-previous-symbolic", prev),
-                        image,
+                        image.into(),
                         nav_button("go-next-symbolic", next),
                     ])
                     .spacing(8)
