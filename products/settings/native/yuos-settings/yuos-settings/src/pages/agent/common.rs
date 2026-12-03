@@ -379,13 +379,6 @@ impl State {
             .is_some_and(|p| matches!(p.name.as_str(), "local" | "qwen3-local"))
     }
 
-    pub fn dialog<F>(&self, wrap: F) -> Option<Element<'_, pages::Message>>
-    where
-        F: Fn(Message) -> pages::Message + 'static,
-    {
-        self.local_models.dialog(move |m| wrap(Message::LocalModel(m)))
-    }
-
     /// Rebuild the cached dropdown labels from the current providers /
     /// selected provider. Cheap (small allocs) and called after every state
     /// mutation that affects what the dropdowns show.

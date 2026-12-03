@@ -634,59 +634,8 @@ pub fn display_container_screen() -> theme::Container<'static> {
 }
 
 #[must_use]
-pub fn dialog_scrim() -> theme::Container<'static> {
-    theme::Container::custom(|theme| cosmic::widget::container::Style {
-        background: Some(Background::Color(if is_dark(theme) {
-            Color::from_rgba(0.0, 0.0, 0.0, 0.56)
-        } else {
-            Color::from_rgba(0.067, 0.067, 0.075, 0.28)
-        })),
-        ..Default::default()
-    })
-}
-
-#[must_use]
-pub fn dialog_card() -> theme::Container<'static> {
-    theme::Container::custom(|theme| cosmic::widget::container::Style {
-        text_color: Some(fg_primary(theme)),
-        icon_color: Some(fg_primary(theme)),
-        background: Some(Background::Color(if is_dark(theme) {
-            Color::from_rgb8(0x1E, 0x1E, 0x24)
-        } else {
-            Color::WHITE
-        })),
-        border: Border {
-            color: border_strong(theme),
-            radius: 16.0.into(),
-            width: 1.0,
-        },
-        shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark(theme) { 0.48 } else { 0.18 }),
-            offset: Vector::new(0.0, 14.0),
-            blur_radius: 40.0,
-        },
-        snap: true,
-    })
-}
-
-#[must_use]
-pub fn dialog_danger_badge() -> theme::Container<'static> {
-    theme::Container::custom(|theme| cosmic::widget::container::Style {
-        background: Some(Background::Color(Color {
-            a: if is_dark(theme) { 0.18 } else { 0.11 },
-            ..DANGER
-        })),
-        border: Border {
-            radius: 12.0.into(),
-            ..Default::default()
-        },
-        ..Default::default()
-    })
-}
-
-#[must_use]
-pub fn danger_icon() -> theme::Svg {
-    theme::Svg::custom(|theme| cosmic::iced::widget::svg::Style {
+pub fn danger_text() -> theme::Text {
+    theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
         color: Some(if is_dark(theme) {
             Color::from_rgb8(0xF1, 0x63, 0x68)
         } else {

@@ -46,10 +46,6 @@ impl page::Page<crate::pages::Message> for Page {
         ])
     }
 
-    fn dialog(&self) -> Option<cosmic::Element<'_, crate::pages::Message>> {
-        self.state.dialog(wrap)
-    }
-
     fn on_enter(&mut self) -> Task<crate::pages::Message> {
         self.state.on_enter(wrap)
     }

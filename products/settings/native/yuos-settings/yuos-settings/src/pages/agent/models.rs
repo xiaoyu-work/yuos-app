@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Shared local-model download state, inline row widget, and error dialog used
-// inside any Agent modality page when its provider is set to `local`.
+// Shared local-model download state and inline row widget used inside any
+// Agent modality page when its provider is set to `local`.
 
 use std::time::Duration;
 
-use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::{Alignment, Length};
-use cosmic::widget::{button, column, container, row, settings, svg};
+use cosmic::widget::{button, column, container, row, settings};
 use cosmic::{Element, Task};
 use serde::{Deserialize, Serialize};
 
 use crate::pages;
 use crate::widget::text;
-
-const ALERT_ICON_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>"#;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -66,20 +63,6 @@ pub struct ModelsState {
 }
 
 #[derive(Clone, Debug)]
-pub enum RetryAction {
-    Download(String),
-    Remove(String),
-    Refresh,
-}
-
-#[derive(Clone, Debug)]
-pub struct ErrorDialog {
-    pub title: String,
-    pub body: String,
-    pub retry: Option<RetryAction>,
-}
-
-#[derive(Clone, Debug)]
 pub enum Op {
     Load,
     Poll,
@@ -96,8 +79,6 @@ pub enum Message {
     Remove(String),
     PollTick,
     Loaded(Op, Result<ModelsState, String>),
-    DismissDialog,
-    RetryError,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -105,7 +86,8 @@ pub struct State {
     pub data: Option<ModelsState>,
     pub busy: bool,
     pub load_error: bool,
-    pub dialog: Option<ErrorDialog>,
+    /// Inline error attached to a specific model id (cleared on next action).
+    pub row_error: Option<(String, String)>,
     was_downloading: bool,
     seen_error_id: u64,
 }
@@ -131,6 +113,7 @@ impl State {
             Message::Refresh => {
                 self.busy = true;
                 self.load_error = false;
+                self.row_error = None;
                 return (
                     Task::future(
                         async move { wrap(Message::Loaded(Op::Load, fetch_status().await)) },
@@ -143,7 +126,7 @@ impl State {
                     return (Task::none(), false);
                 }
                 self.busy = true;
-                self.dialog = None;
+                self.row_error = None;
                 self.was_downloading = true;
                 let op = Op::Download(id.clone());
                 return (
@@ -158,6 +141,7 @@ impl State {
                     return (Task::none(), false);
                 }
                 self.busy = true;
+                self.row_error = None;
                 self.was_downloading = false;
                 return (
                     Task::future(async move {
@@ -171,7 +155,7 @@ impl State {
                     return (Task::none(), false);
                 }
                 self.busy = true;
-                self.dialog = None;
+                self.row_error = None;
                 let op = Op::Remove(id.clone());
                 return (
                     Task::future(async move { wrap(Message::Loaded(op, remove_model(&id).await)) }),
@@ -188,18 +172,6 @@ impl State {
                     ),
                     false,
                 );
-            }
-            Message::DismissDialog => {
-                self.dialog = None;
-            }
-            Message::RetryError => {
-                let retry = self.dialog.take().and_then(|d| d.retry);
-                return match retry {
-                    Some(RetryAction::Download(id)) => self.update(Message::Download(id), wrap),
-                    Some(RetryAction::Remove(id)) => self.update(Message::Remove(id), wrap),
-                    Some(RetryAction::Refresh) => self.update(Message::Refresh, wrap),
-                    None => (Task::none(), false),
-                };
             }
             Message::Loaded(op, result) => {
                 self.busy = false;
@@ -218,13 +190,10 @@ impl State {
                             && state.download.error_id > self.seen_error_id
                         {
                             self.seen_error_id = state.download.error_id;
-                            let model_id = state.download.model_id.clone();
-                            self.dialog = Some(ErrorDialog {
-                                title: fl!("agent-models-error-title"),
-                                body: error_summary(state.download.error_kind.as_deref()),
-                                retry: (!model_id.is_empty())
-                                    .then_some(RetryAction::Download(model_id)),
-                            });
+                            self.row_error = Some((
+                                state.download.model_id.clone(),
+                                error_summary(state.download.error_kind.as_deref()),
+                            ));
                         }
 
                         self.data = Some(state);
@@ -246,25 +215,22 @@ impl State {
                                 self.load_error = true;
                             }
                             Op::Download(id) => {
-                                self.dialog = Some(ErrorDialog {
-                                    title: fl!("agent-models-error-title"),
-                                    body: fl!("agent-models-error-unknown"),
-                                    retry: Some(RetryAction::Download(id)),
-                                });
+                                self.row_error = Some((id, fl!("agent-models-error-unknown")));
                             }
                             Op::Remove(id) => {
-                                self.dialog = Some(ErrorDialog {
-                                    title: fl!("agent-models-remove-error-title"),
-                                    body: fl!("agent-models-error-unknown"),
-                                    retry: Some(RetryAction::Remove(id)),
-                                });
+                                self.row_error = Some((id, fl!("agent-models-remove-error")));
                             }
                             Op::Cancel | Op::Poll => {
-                                self.dialog = Some(ErrorDialog {
-                                    title: fl!("agent-models-error-title"),
-                                    body: fl!("agent-models-error-unknown"),
-                                    retry: Some(RetryAction::Refresh),
-                                });
+                                if let Some(id) = self
+                                    .data
+                                    .as_ref()
+                                    .map(|d| d.download.model_id.clone())
+                                    .filter(|id| !id.is_empty())
+                                {
+                                    self.row_error = Some((id, fl!("agent-models-error-unknown")));
+                                } else {
+                                    self.load_error = true;
+                                }
                             }
                         }
                     }
@@ -290,84 +256,6 @@ impl State {
         self.model(id).is_some_and(|m| m.installed)
     }
 
-    pub fn dialog<F>(&self, wrap: F) -> Option<Element<'_, pages::Message>>
-    where
-        F: Fn(Message) -> pages::Message + 'static,
-    {
-        let err = self.dialog.as_ref()?;
-
-        let badge = container(
-            svg(svg::Handle::from_memory(ALERT_ICON_SVG))
-                .width(Length::Fixed(22.0))
-                .height(Length::Fixed(22.0))
-                .class(crate::theme::danger_icon()),
-        )
-        .width(Length::Fixed(44.0))
-        .height(Length::Fixed(44.0))
-        .align_x(Alignment::Center)
-        .align_y(Alignment::Center)
-        .class(crate::theme::dialog_danger_badge());
-
-        let title = text::heading(err.title.as_str())
-            .size(16.0)
-            .align_x(Horizontal::Center)
-            .width(Length::Fill);
-
-        let body = text::body(err.body.as_str())
-            .size(13.0)
-            .line_height(cosmic::iced::widget::text::LineHeight::Relative(1.45))
-            .align_x(Horizontal::Center)
-            .width(Length::Fill)
-            .class(crate::theme::secondary_text());
-
-        let close_btn = dialog_action_button(
-            fl!("close"),
-            crate::theme::secondary_button(),
-            Some(Message::DismissDialog),
-        );
-
-        let actions: Element<'_, Message> = if err.retry.is_some() {
-            let retry_btn = dialog_action_button(
-                fl!("agent-models-retry"),
-                crate::theme::primary_button(),
-                Some(Message::RetryError),
-            );
-            row::with_capacity(2)
-                .spacing(10)
-                .width(Length::Fill)
-                .push(close_btn)
-                .push(retry_btn)
-                .into()
-        } else {
-            row::with_capacity(1)
-                .width(Length::Fill)
-                .push(close_btn)
-                .into()
-        };
-
-        let card = container(
-            column::with_capacity(4)
-                .align_x(Alignment::Center)
-                .spacing(0)
-                .push(badge)
-                .push(container(title).padding([14, 0, 6, 0]).width(Length::Fill))
-                .push(container(body).padding([0, 4, 22, 4]).width(Length::Fill))
-                .push(actions),
-        )
-        .width(Length::Fixed(340.0))
-        .padding([24, 22, 20, 22])
-        .class(crate::theme::dialog_card());
-
-        let scrim = container(card)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(Alignment::Center)
-            .align_y(Alignment::Center)
-            .class(crate::theme::dialog_scrim());
-
-        Some(Element::from(scrim).map(wrap))
-    }
-
     pub fn inline_row<'a>(&'a self, model_id: &str) -> Option<Element<'a, Message>> {
         if let Some(entry) = self.model(model_id) {
             return Some(self.model_row(entry));
@@ -379,8 +267,16 @@ impl State {
                 (!self.busy).then_some(Message::Refresh),
             );
             return Some(
-                settings::item::builder(fl!("agent-models-load-failed"))
-                    .flex_control(retry_btn)
+                row::with_capacity(2)
+                    .spacing(12)
+                    .align_y(Alignment::Center)
+                    .width(Length::Fill)
+                    .push(
+                        text::body(fl!("agent-models-load-failed"))
+                            .class(crate::theme::danger_text())
+                            .width(Length::Fill),
+                    )
+                    .push(retry_btn)
                     .into(),
             );
         }
@@ -398,6 +294,28 @@ impl State {
         let dl = self.data.as_ref().map(|d| &d.download);
         let downloading_this = dl.is_some_and(|d| d.active && d.model_id == entry.id);
         let any_busy = self.busy || self.is_downloading();
+        let err_msg = self
+            .row_error
+            .as_ref()
+            .and_then(|(id, msg)| (id == &entry.id).then_some(msg.as_str()));
+
+        let subtitle: Element<'_, Message> = if let Some(err) = err_msg {
+            text::caption(err)
+                .size(12.0)
+                .class(crate::theme::danger_text())
+                .into()
+        } else {
+            text::caption(format_size(entry.size_bytes))
+                .size(12.0)
+                .class(crate::theme::secondary_text())
+                .into()
+        };
+
+        let left = column::with_capacity(2)
+            .spacing(2)
+            .width(Length::Fill)
+            .push(text::body(entry.name.as_str()))
+            .push(subtitle);
 
         let control: Element<'_, Message> = if downloading_this {
             let d = dl.expect("downloading");
@@ -452,40 +370,26 @@ impl State {
                 .push(remove_btn)
                 .into()
         } else {
+            let label = if err_msg.is_some() {
+                fl!("agent-models-retry")
+            } else {
+                fl!("agent-models-download")
+            };
             compact_button(
-                fl!("agent-models-download"),
+                label,
                 crate::theme::primary_button(),
                 (!any_busy).then(|| Message::Download(entry.id.clone())),
             )
-            .into()
         };
 
-        settings::item::builder(entry.name.as_str())
-            .description(format_size(entry.size_bytes))
-            .flex_control(control)
+        row::with_capacity(2)
+            .spacing(16)
+            .align_y(Alignment::Center)
+            .width(Length::Fill)
+            .push(left)
+            .push(control)
             .into()
     }
-}
-
-fn dialog_action_button<'a>(
-    label: String,
-    style: cosmic::theme::Button,
-    on_press: Option<Message>,
-) -> Element<'a, Message> {
-    let mut btn = button::custom(
-        container(text::heading(label).size(13.0))
-            .width(Length::Fill)
-            .height(Length::Fixed(36.0))
-            .align_x(Alignment::Center)
-            .align_y(Alignment::Center),
-    )
-    .width(Length::FillPortion(1))
-    .padding(0)
-    .class(style);
-    if let Some(msg) = on_press {
-        btn = btn.on_press(msg);
-    }
-    btn.into()
 }
 
 fn compact_button<'a>(
