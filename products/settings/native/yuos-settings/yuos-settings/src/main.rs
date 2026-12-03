@@ -226,7 +226,6 @@ pub fn main() -> color_eyre::Result<()> {
 
     let settings = cosmic::app::Settings::default()
         .default_text_size(13.0)
-        .default_font(cosmic::iced::Font::with_name("Noto Sans SC"))
         .size(cosmic::iced::Size::new(1180.0, 720.0))
         .size_limits(Limits::NONE.min_width(360.0).min_height(300.0))
         .transparent(false);

@@ -2,14 +2,14 @@
 
 use std::borrow::Cow;
 
-use cosmic::iced::{Font, core::text::LineHeight, font::Weight};
+use cosmic::iced::core::text::LineHeight;
 use cosmic::widget::text::Text;
 
 type SettingsText<'a> = Text<'a, cosmic::Theme, cosmic::Renderer>;
 
 pub fn text<'a>(content: impl Into<Cow<'a, str>> + 'a) -> SettingsText<'a> {
     cosmic::widget::text(content)
-        .font(Font::with_name("Noto Sans SC"))
+        .font(cosmic::font::default())
         .size(13)
         .line_height(LineHeight::Absolute(18.0.into()))
 }
@@ -25,10 +25,7 @@ pub fn caption<'a>(content: impl Into<Cow<'a, str>> + 'a) -> SettingsText<'a> {
 }
 
 pub fn heading<'a>(content: impl Into<Cow<'a, str>> + 'a) -> SettingsText<'a> {
-    text(content).font(Font {
-        weight: Weight::Semibold,
-        ..Font::with_name("Noto Sans SC")
-    })
+    text(content).font(cosmic::font::semibold())
 }
 
 pub fn caption_heading<'a>(content: impl Into<Cow<'a, str>> + 'a) -> SettingsText<'a> {

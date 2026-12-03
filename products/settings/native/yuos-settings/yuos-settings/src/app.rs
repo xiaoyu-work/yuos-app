@@ -118,7 +118,14 @@ impl SettingsApp {
         container(
             column::with_capacity(2)
                 .push(search)
-                .push(scrollable(entries).height(Length::Fill))
+                .push(
+                    scrollable(entries)
+                        .height(Length::Fill)
+                        .spacing(4.0)
+                        .scrollbar_width(4.0)
+                        .scroller_width(4.0)
+                        .scrollbar_padding(0.0),
+                )
                 .spacing(8),
         )
         .padding(10)
@@ -357,20 +364,12 @@ impl cosmic::Application for SettingsApp {
         let mut widgets = Vec::new();
 
         widgets.push(
-            cosmic::widget::image(cosmic::widget::image::Handle::from_bytes(
-                if cosmic::theme::is_dark() {
-                    include_bytes!("../res/yuos-symbol-dark.png").as_slice()
-                } else {
-                    include_bytes!("../res/yuos-symbol.png").as_slice()
-                },
-            ))
-            .width(Length::Fixed(16.0))
-            .height(Length::Fixed(16.0))
-            .apply(button::custom)
-            .class(cosmic::theme::Button::Icon)
-            .padding(8)
-            .on_press(Message::AskYu)
-            .into(),
+            yuos_symbol(16.0)
+                .apply(button::custom)
+                .class(cosmic::theme::Button::Icon)
+                .padding(8)
+                .on_press(Message::AskYu)
+                .into(),
         );
 
         if self.core.nav_bar_active() {
@@ -1105,7 +1104,11 @@ impl cosmic::Application for SettingsApp {
             return self.page_container(cosmic::widget::space());
         };
 
-        container(view).class(crate::theme::page()).into()
+        container(view)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .class(crate::theme::page())
+            .into()
     }
 
     #[allow(clippy::too_many_lines)]
@@ -1331,9 +1334,9 @@ impl SettingsApp {
             .apply(|w| id_container(w, self.id()));
 
         column::with_capacity(2)
-            .push(self.page_container(header))
+            .push(self.page_header_container(header))
             .push(view)
-            .spacing(cosmic::theme::spacing().space_s)
+            .spacing(cosmic::theme::spacing().space_xs)
             .height(Length::Fill)
             .into()
     }
@@ -1478,10 +1481,8 @@ impl SettingsApp {
             ])
             .spacing(spacing.space_xxs);
 
-            let icon_widget = cosmic::widget::icon::from_name("face-smile-symbolic")
-                .size(24)
-                .icon();
-            let inner = row::with_children(vec![icon_widget.into(), card_col.into()])
+            let icon_widget = yuos_symbol(24.0);
+            let inner = row::with_children(vec![icon_widget, card_col.into()])
                 .spacing(spacing.space_s)
                 .align_y(iced::Alignment::Center);
             let card = cosmic::widget::button::custom(inner)
@@ -1522,10 +1523,25 @@ impl SettingsApp {
             .height(Length::Fill);
 
         column::with_capacity(2)
-            .push(self.page_container(page_title(&self.pages.info[self.active_page])))
+            .push(self.page_header_container(page_title(&self.pages.info[self.active_page])))
             .push(page_list)
-            .spacing(cosmic::theme::spacing().space_s)
+            .spacing(cosmic::theme::spacing().space_xs)
             .height(Length::Fill)
+            .into()
+    }
+
+    fn page_header_container<'a, Message: 'static>(
+        &self,
+        content: impl Into<cosmic::Element<'a, Message>>,
+    ) -> cosmic::Element<'a, Message> {
+        let padding: u16 = if self.core.is_condensed() { 14 } else { 28 };
+
+        container(content.into())
+            .max_width(640)
+            .width(Length::Fill)
+            .apply(container)
+            .center_x(Length::Fill)
+            .padding([12, padding, 4, padding])
             .into()
     }
 
@@ -1547,6 +1563,19 @@ impl SettingsApp {
             .padding([0, padding, bottom_spacer, padding])
             .into()
     }
+}
+
+fn yuos_symbol<'a>(size: f32) -> Element<'a, Message> {
+    cosmic::widget::svg(cosmic::widget::svg::Handle::from_memory(
+        if cosmic::theme::is_dark() {
+            include_bytes!("../res/yuos-symbol-dark.svg").as_slice()
+        } else {
+            include_bytes!("../res/yuos-symbol.svg").as_slice()
+        },
+    ))
+    .width(Length::Fixed(size))
+    .height(Length::Fixed(size))
+    .into()
 }
 
 fn sidebar_icon_svg(id: &str) -> Option<&'static [u8]> {
