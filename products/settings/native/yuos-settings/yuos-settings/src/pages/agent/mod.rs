@@ -9,6 +9,7 @@ pub mod decision;
 pub mod embed;
 pub mod imagegen;
 pub mod llm;
+pub mod models;
 pub mod stt;
 pub mod tts;
 
@@ -42,5 +43,6 @@ impl page::AutoBind<crate::pages::Message> for Page {
             .sub_page::<stt::Page>()
             .sub_page::<imagegen::Page>()
             .sub_page::<embed::Page>()
+            .sub_page::<models::Page>()
     }
 }

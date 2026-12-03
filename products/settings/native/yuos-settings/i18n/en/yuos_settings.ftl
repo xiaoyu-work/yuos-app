@@ -1121,6 +1121,13 @@ agent-tts = Text to speech
 agent-stt = Speech to text
 agent-imagegen = Image generation
 agent-embed = Embeddings
+agent-models = Local models
+agent-models-loading = Loading…
+agent-models-download = Download
+agent-models-downloading = Downloading…
+agent-models-downloading-engine = Installing llama.cpp…
+agent-models-installed = Installed
+agent-models-remove = Remove
 
 agent-status = Status
 agent-configuration = Configuration

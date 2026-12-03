@@ -39,6 +39,10 @@ pub enum Message {
     About(system::about::Message),
     #[cfg(feature = "page-agent")]
     Agent(agent::Modality, agent::Message),
+    #[cfg(feature = "page-agent")]
+    AgentModels(agent::models::Message),
+    #[cfg(feature = "page-agent")]
+    AgentEmbedModels(agent::models::Message),
     AiBudget(system::ai_budget::Message),
     Appearance(desktop::appearance::Message),
     Applications(applications::Message),

@@ -1403,7 +1403,11 @@ fn format_yu_setup_error(stdout: String, stderr: String, status_desc: &str) -> S
 /// is empty — `yu` writes JSON error envelopes there too).
 async fn yu_setup(extra_argv: &[&str], stdin_input: Option<String>) -> Result<String, String> {
     let mut cmd = Command::new("yu");
-    cmd.arg("agent")
+    // Unset the sandboxed Settings app's own YUOS_DATA_DIR so `yu` resolves
+    // shared system models/engines under `/var/lib/yuos/` instead of the
+    // app's private data directory.
+    cmd.env_remove("YUOS_DATA_DIR")
+        .arg("agent")
         .arg("setup")
         .args(extra_argv)
         .stdout(Stdio::piped())
