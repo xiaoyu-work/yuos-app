@@ -7,8 +7,7 @@ use cosmic::{
     theme,
 };
 
-pub const BRAND_BLUE: Color = Color::from_rgb8(0x00, 0x7A, 0xFF);
-const DARK_ACCENT_BLUE: Color = Color::from_rgb8(0x0A, 0x84, 0xFF);
+pub const BRAND_BLUE: Color = Color::from_rgb8(0x00, 0x5C, 0xFE);
 const DANGER: Color = Color::from_rgb8(0xFF, 0x3B, 0x30);
 
 fn is_dark(theme: &Theme) -> bool {
@@ -20,20 +19,7 @@ fn is_hc(theme: &Theme) -> bool {
 }
 
 fn accent_color(theme: &Theme) -> Color {
-    let base: Color = theme.cosmic().accent.base.into();
-    // Avoid muddy upstream default teal; prefer macOS/Yu OS system blue when uncustomized.
-    if (base.r - 0.0).abs() < 0.05
-        && (base.g - 0.32).abs() < 0.06
-        && (base.b - 0.35).abs() < 0.06
-    {
-        if is_dark(theme) {
-            DARK_ACCENT_BLUE
-        } else {
-            BRAND_BLUE
-        }
-    } else {
-        base
-    }
+    theme.cosmic().accent.base.into()
 }
 
 fn canvas_bg(theme: &Theme) -> Color {

@@ -177,21 +177,8 @@ pub enum Checkbox {
     Danger,
 }
 
-fn macos_accent(theme: &Theme) -> Color {
-    let cosmic = theme.cosmic();
-    let base: Color = cosmic.accent.base.into();
-    let is_muddy_teal = (base.r - 0.0).abs() < 0.05
-        && (base.g - 0.32).abs() < 0.06
-        && (base.b - 0.35).abs() < 0.06;
-    if is_muddy_teal {
-        if cosmic.is_dark {
-            Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0)
-        } else {
-            Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0)
-        }
-    } else {
-        base
-    }
+fn accent_color(theme: &Theme) -> Color {
+    theme.cosmic().accent.base.into()
 }
 
 impl Default for Checkbox {
@@ -215,7 +202,7 @@ impl iced_checkbox::Catalog for Theme {
     ) -> iced_checkbox::Style {
         let cosmic = self.cosmic();
         let dark = cosmic.is_dark;
-        let accent = macos_accent(self);
+        let accent = accent_color(self);
         let unchecked_bg = if dark {
             Color::from_rgba(1.0, 1.0, 1.0, 0.10)
         } else {
@@ -748,7 +735,7 @@ impl slider::Catalog for Theme {
 
         let mut appearance = match class {
             Slider::Standard => {
-                let accent = macos_accent(self);
+                let accent = accent_color(self);
                 let inactive_track = if is_dark {
                     Color::from_rgba(1.0, 1.0, 1.0, 0.16)
                 } else {
@@ -905,7 +892,7 @@ impl radio::Catalog for Theme {
 
     fn style(&self, _class: &Self::Class<'_>, status: radio::Status) -> radio::Style {
         let dark = self.cosmic().is_dark;
-        let accent = macos_accent(self);
+        let accent = accent_color(self);
         let unselected_bg = if dark {
             Color::from_rgba(1.0, 1.0, 1.0, 0.12)
         } else {
@@ -968,7 +955,7 @@ impl toggler::Catalog for Theme {
     fn style(&self, _class: &Self::Class<'_>, status: toggler::Status) -> toggler::Style {
         let cosmic = self.cosmic();
         const HANDLE_MARGIN: f32 = 2.0;
-        let on_bg = macos_accent(self);
+        let on_bg = accent_color(self);
         let off_bg = if cosmic.is_dark {
             Color::from_rgba(1.0, 1.0, 1.0, 0.18)
         } else {

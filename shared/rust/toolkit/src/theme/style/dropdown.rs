@@ -5,32 +5,13 @@ use crate::Theme;
 use crate::widget::dropdown;
 use iced::{Background, Color};
 
-const MACOS_BLUE_LIGHT: Color = Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0);
-const MACOS_BLUE_DARK: Color = Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0);
-
-fn menu_accent(theme: &Theme) -> Color {
-    let base: Color = theme.cosmic().accent.base.into();
-    let is_muddy_teal = (base.r - 0.0).abs() < 0.05
-        && (base.g - 0.32).abs() < 0.06
-        && (base.b - 0.35).abs() < 0.06;
-    if is_muddy_teal {
-        if theme.cosmic().is_dark {
-            MACOS_BLUE_DARK
-        } else {
-            MACOS_BLUE_LIGHT
-        }
-    } else {
-        base
-    }
-}
-
 impl dropdown::menu::StyleSheet for Theme {
     type Style = ();
 
     fn appearance(&self, _style: &Self::Style) -> dropdown::menu::Appearance {
         let cosmic = self.cosmic();
         let dark = cosmic.is_dark;
-        let accent = menu_accent(self);
+        let accent: Color = cosmic.accent.base.into();
         let fg = if dark {
             Color::from_rgb(0xF5 as f32 / 255.0, 0xF5 as f32 / 255.0, 0xF7 as f32 / 255.0)
         } else {
