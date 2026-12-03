@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use yuos_settings_page as page;
 use tracing::error;
 
+pub mod input_method;
 pub mod keyboard;
 pub mod mouse;
 pub mod touchpad;
@@ -378,7 +379,10 @@ impl page::Page<crate::pages::Message> for Page {
 
 impl page::AutoBind<crate::pages::Message> for Page {
     fn sub_pages(page: page::Insert<crate::pages::Message>) -> page::Insert<crate::pages::Message> {
-        let insert = page.sub_page::<keyboard::Page>().sub_page::<mouse::Page>();
+        let insert = page
+            .sub_page::<keyboard::Page>()
+            .sub_page::<input_method::Page>()
+            .sub_page::<mouse::Page>();
 
         if system_has_touchpad() {
             insert.sub_page::<touchpad::Page>()

@@ -102,6 +102,9 @@ pub enum PageCommands {
     /// Input Devices settings page
     #[cfg(feature = "page-input")]
     Input,
+    /// Input Method settings page
+    #[cfg(feature = "page-input")]
+    InputMethod,
     /// Keyboard settings page
     #[cfg(feature = "page-input")]
     Keyboard,

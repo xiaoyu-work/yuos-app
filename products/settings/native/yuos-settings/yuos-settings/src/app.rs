@@ -453,6 +453,8 @@ impl SettingsApp {
             #[cfg(feature = "page-input")]
             PageCommands::Input => self.pages.page_id::<input::Page>(),
             #[cfg(feature = "page-input")]
+            PageCommands::InputMethod => self.pages.page_id::<input::input_method::Page>(),
+            #[cfg(feature = "page-input")]
             PageCommands::Keyboard => self.pages.page_id::<input::keyboard::Page>(),
             #[cfg(feature = "page-legacy-applications")]
             PageCommands::LegacyApplications => self
@@ -954,6 +956,13 @@ impl cosmic::Application for SettingsApp {
                 #[cfg(feature = "page-input")]
                 crate::pages::Message::Input(message) => {
                     if let Some(page) = self.pages.page_mut::<input::Page>() {
+                        return page.update(message).map(Into::into);
+                    }
+                }
+
+                #[cfg(feature = "page-input")]
+                crate::pages::Message::InputMethod(message) => {
+                    if let Some(page) = self.pages.page_mut::<input::input_method::Page>() {
                         return page.update(message).map(Into::into);
                     }
                 }

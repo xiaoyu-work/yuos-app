@@ -67,6 +67,8 @@ pub enum Message {
     #[cfg(feature = "page-input")]
     Input(input::Message),
     #[cfg(feature = "page-input")]
+    InputMethod(input::input_method::Message),
+    #[cfg(feature = "page-input")]
     Keyboard(input::keyboard::Message),
     #[cfg(feature = "page-input")]
     KeyboardShortcuts(input::keyboard::shortcuts::Message),
