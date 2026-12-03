@@ -587,21 +587,25 @@ impl iced_container::Catalog for Theme {
             Container::Dropdown => iced_container::Style {
                 icon_color: None,
                 text_color: None,
-                background: Some(iced::Background::Color({
-                    let mut color: Color = cosmic.bg_component_color().into();
-                    color.a = 0.48;
-                    color
+                background: Some(iced::Background::Color(if cosmic.is_dark {
+                    Color::from_rgb(0x22 as f32 / 255.0, 0x22 as f32 / 255.0, 0x29 as f32 / 255.0)
+                } else {
+                    Color::WHITE
                 })),
                 border: Border {
-                    color: {
-                        let mut color: Color = cosmic.bg_component_divider().into();
-                        color.a = 0.45;
-                        color
+                    color: if cosmic.is_dark {
+                        Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+                    } else {
+                        Color::from_rgba(0.0, 0.0, 0.0, 0.09)
                     },
                     width: 1.0,
-                    radius: cosmic.corner_radii.radius_s.into(),
+                    radius: 10.0.into(),
                 },
-                shadow: Shadow::default(),
+                shadow: Shadow {
+                    color: Color::from_rgba(0.0, 0.0, 0.0, if cosmic.is_dark { 0.44 } else { 0.14 }),
+                    offset: Vector::new(0.0, 8.0),
+                    blur_radius: 24.0,
+                },
                 snap: true,
             },
 
@@ -848,35 +852,57 @@ impl pick_list::Catalog for Theme {
 
     fn style(
         &self,
-        class: &<Self as pick_list::Catalog>::Class<'_>,
+        _class: &<Self as pick_list::Catalog>::Class<'_>,
         status: pick_list::Status,
     ) -> pick_list::Style {
         let cosmic = &self.cosmic();
-        let hc = cosmic.is_high_contrast;
-        let appearance = pick_list::Style {
-            text_color: cosmic.on_bg_color().into(),
-            background: Color::TRANSPARENT.into(),
-            placeholder_color: cosmic.on_bg_color().into(),
-            border: Border {
-                radius: cosmic.corner_radii.radius_m.into(),
-                width: if hc { 1. } else { 0. },
-                color: if hc {
-                    self.current_container().component.border.into()
-                } else {
-                    Color::TRANSPARENT
-                },
-            },
-            // icon_size: 0.7, // TODO: how to replace
-            handle_color: cosmic.on_bg_color().into(),
+        let dark = cosmic.is_dark;
+        let fg = if dark {
+            Color::from_rgb(0xF4 as f32 / 255.0, 0xF4 as f32 / 255.0, 0xF6 as f32 / 255.0)
+        } else {
+            Color::from_rgb(0x11 as f32 / 255.0, 0x11 as f32 / 255.0, 0x13 as f32 / 255.0)
         };
-
-        match status {
-            pick_list::Status::Active => appearance,
-            pick_list::Status::Hovered => pick_list::Style {
-                background: Background::Color(cosmic.background.base.into()),
-                ..appearance
+        let handle = if dark {
+            Color::from_rgb(0x9A as f32 / 255.0, 0x9A as f32 / 255.0, 0xA6 as f32 / 255.0)
+        } else {
+            Color::from_rgb(0x60 as f32 / 255.0, 0x64 as f32 / 255.0, 0x6C as f32 / 255.0)
+        };
+        let (bg, border_color) = match status {
+            pick_list::Status::Active => (
+                if dark {
+                    Color::from_rgb(0x25 as f32 / 255.0, 0x25 as f32 / 255.0, 0x2C as f32 / 255.0)
+                } else {
+                    Color::WHITE
+                },
+                if dark {
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.14)
+                } else {
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.11)
+                },
+            ),
+            pick_list::Status::Hovered | pick_list::Status::Opened { .. } => (
+                if dark {
+                    Color::from_rgb(0x2E as f32 / 255.0, 0x2E as f32 / 255.0, 0x36 as f32 / 255.0)
+                } else {
+                    Color::from_rgb(0xF5 as f32 / 255.0, 0xF6 as f32 / 255.0, 0xF8 as f32 / 255.0)
+                },
+                if dark {
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.22)
+                } else {
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.18)
+                },
+            ),
+        };
+        pick_list::Style {
+            text_color: fg,
+            background: Background::Color(bg),
+            placeholder_color: handle,
+            border: Border {
+                radius: 7.5.into(),
+                width: 1.0,
+                color: border_color,
             },
-            pick_list::Status::Opened { is_hovered: _ } => appearance,
+            handle_color: handle,
         }
     }
 }

@@ -756,9 +756,9 @@ where
         .zip(state.selections.iter())
         .map(|(label, selection)| measure(label.as_ref(), selection.raw()))
         .fold(0.0, |next, current| current.max(next));
-    let pad_width = padding.x().mul_add(2.0, 16.0);
+    let pad_width = padding.x().mul_add(2.0, 40.0);
 
-    let width = selections_width + gap + pad_width + icon_width;
+    let width = (selections_width + gap + pad_width + icon_width).max(bounds.width);
     let is_open = state.is_open.clone();
     let menu: Menu<'static, S, Message> = Menu::new(
         state.menu.clone(),
@@ -832,18 +832,19 @@ where
                 selection_paragraph.min_width().round()
             };
 
-            let pad_width = padding.x().mul_add(2.0, 16.0);
+            let pad_width = padding.x().mul_add(2.0, 40.0);
 
             let icon_width = if icons.is_empty() { 0.0 } else { 24.0 };
 
-            selections
+            (selections
                 .iter()
                 .zip(state.selections.iter_mut())
                 .map(|(label, selection)| measure(label.as_ref(), selection.raw()))
                 .fold(0.0, |next, current| current.max(next))
                 + gap
                 + pad_width
-                + icon_width
+                + icon_width)
+                .max(bounds.width)
         })
         .padding(padding)
         .text_size(text_size);

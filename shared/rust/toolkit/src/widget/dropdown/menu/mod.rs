@@ -236,9 +236,9 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
 
         let node_size = node.size();
         node.move_to(if space_below > space_above {
-            self.position + Vector::new(0.0, self.target_height)
+            self.position + Vector::new(0.0, self.target_height + 4.0)
         } else {
-            self.position - Vector::new(0.0, node_size.height)
+            self.position - Vector::new(0.0, node_size.height + 4.0)
         })
     }
 

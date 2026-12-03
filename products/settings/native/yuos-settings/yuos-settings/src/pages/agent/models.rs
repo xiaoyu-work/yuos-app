@@ -179,7 +179,9 @@ impl State {
                     Ok(state) => {
                         self.load_error = false;
                         let still_active = state.download.active;
-                        let changed = (self.was_downloading && !still_active)
+                        let changed = (self.was_downloading
+                            && !still_active
+                            && state.download.error.is_none())
                             || matches!(op, Op::Remove(_));
                         self.was_downloading = still_active;
 

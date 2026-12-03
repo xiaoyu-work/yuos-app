@@ -19,12 +19,11 @@
 // emits structured JSON on both happy and error paths so we can render
 // the same error envelope ("error" / "details" / "fix") the wizard prints.
 
-use std::borrow::Cow;
 use std::process::Stdio;
 
 use cosmic::iced::{Alignment, Length};
 use crate::widget::text;
-use cosmic::widget::{self, button, column, dropdown, row, settings};
+use cosmic::widget::{self, button, column, container, dropdown, row, settings, space::horizontal};
 use cosmic::{Apply, Element, Task};
 use yuos_settings_page::Section;
 use serde::Deserialize;
@@ -386,20 +385,7 @@ impl State {
         self.provider_labels = self
             .providers
             .as_ref()
-            .map(|p| {
-                p.providers
-                    .iter()
-                    .map(|entry| {
-                        if matches!(entry.name.as_str(), "local" | "qwen3-local") {
-                            crate::fl!("agent-provider-local")
-                        } else if entry.label.is_empty() || entry.label == entry.name {
-                            entry.name.clone()
-                        } else {
-                            format!("{} — {}", entry.name, entry.label)
-                        }
-                    })
-                    .collect()
-            })
+            .map(|p| p.providers.iter().map(provider_display_name).collect())
             .unwrap_or_default();
 
         // For OAuth providers the static `models` list is intentionally
@@ -468,7 +454,17 @@ impl State {
                     p.is_oauth_device() && (status_provider.is_empty() || status_provider == p.name)
                 });
 
-        let provider_idx = if keep_oauth_selection {
+        let keep_local_selection = self
+            .provider_idx
+            .and_then(|i| providers.providers.get(i))
+            .is_some_and(|p| {
+                matches!(p.name.as_str(), "local" | "qwen3-local")
+                    && (status_provider.is_empty()
+                        || status_provider == "none"
+                        || status_provider == p.name)
+            });
+
+        let provider_idx = if keep_oauth_selection || keep_local_selection {
             self.provider_idx
         } else {
             providers
@@ -1515,12 +1511,13 @@ where
         .title(crate::fl!("agent-configuration"))
         .view::<P>(move |_, page, section| {
             let state = state_of(page);
-            let view: Element<'_, Message> = configuration_view(state);
             let wrap = wrap.clone();
-            crate::widget::yuos_section()
-                .title(&section.title)
-                .add(view.map(move |m| wrap(m)))
-                .into()
+            let mut card = crate::widget::yuos_section().title(&section.title);
+            for item in configuration_rows(state) {
+                let wrap_item = wrap.clone();
+                card = card.add(item.map(move |m| wrap_item(m)));
+            }
+            card.into()
         })
 }
 
@@ -1529,92 +1526,225 @@ where
     P: yuos_settings_page::Page<pages::Message> + 'static,
     F: Fn(Message) -> pages::Message + Send + Sync + Clone + 'static,
 {
-    Section::default()
-        .title(crate::fl!("agent-actions"))
-        .view::<P>(move |_, page, _section| {
-            // Actions render without the `settings::section()` card
-            // background — three buttons + a status caption don't need
-            // the visual weight of a framed container, and the page
-            // already renders the "Actions" heading above this view.
-            let state = state_of(page);
-            let view: Element<'_, Message> = actions_view(state);
-            let wrap = wrap.clone();
-            view.map(move |m| wrap(m))
-        })
+    Section::default().view::<P>(move |_, page, _section| {
+        let state = state_of(page);
+        let view: Element<'_, Message> = actions_view(state);
+        let wrap = wrap.clone();
+        view.map(move |m| wrap(m))
+    })
+}
+
+fn provider_display_name(entry: &ProviderEntry) -> String {
+    match entry.name.as_str() {
+        "local" | "qwen3-local" => crate::fl!("agent-provider-local"),
+        "openai" => "OpenAI".to_string(),
+        "anthropic" => "Anthropic".to_string(),
+        "copilot" => "GitHub Copilot".to_string(),
+        "azure" => "Azure OpenAI".to_string(),
+        "gemini" => "Gemini".to_string(),
+        "deepseek" => "DeepSeek".to_string(),
+        "xai" => "xAI".to_string(),
+        "openrouter" => "OpenRouter".to_string(),
+        "ollama" => "Ollama".to_string(),
+        "groq" => "Groq".to_string(),
+        "mistral" => "Mistral".to_string(),
+        "edge" | "edge-tts" => "Edge".to_string(),
+        "elevenlabs" => "ElevenLabs".to_string(),
+        "minimax" => "MiniMax".to_string(),
+        "fal" => "fal.ai".to_string(),
+        "bedrock" => "Amazon Bedrock".to_string(),
+        "system-one-local" => crate::fl!("agent-provider-local"),
+        other => other.to_string(),
+    }
+}
+
+fn provider_name_by_id(id: &str) -> String {
+    match id {
+        "local" | "qwen3-local" | "system-one-local" => crate::fl!("agent-provider-local"),
+        "openai" => "OpenAI".to_string(),
+        "anthropic" => "Anthropic".to_string(),
+        "copilot" => "GitHub Copilot".to_string(),
+        "azure" => "Azure OpenAI".to_string(),
+        "gemini" => "Gemini".to_string(),
+        "deepseek" => "DeepSeek".to_string(),
+        "xai" => "xAI".to_string(),
+        "openrouter" => "OpenRouter".to_string(),
+        "ollama" => "Ollama".to_string(),
+        "groq" => "Groq".to_string(),
+        "mistral" => "Mistral".to_string(),
+        "edge" | "edge-tts" => "Edge".to_string(),
+        "elevenlabs" => "ElevenLabs".to_string(),
+        "minimax" => "MiniMax".to_string(),
+        "fal" => "fal.ai".to_string(),
+        "bedrock" => "Amazon Bedrock".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn action_button<'a>(
+    label: String,
+    style: cosmic::theme::Button,
+    on_press: Option<Message>,
+) -> Element<'a, Message> {
+    let mut btn = button::custom(
+        container(text::heading(label).size(12.5))
+            .padding([6, 15])
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center),
+    )
+    .padding(0)
+    .class(style);
+    if let Some(msg) = on_press {
+        btn = btn.on_press(msg);
+    }
+    btn.into()
+}
+
+fn segmented_picker<'a>(
+    labels: &'a [String],
+    selected: Option<usize>,
+    on_select: impl Fn(usize) -> Message + 'a,
+) -> Element<'a, Message> {
+    let mut bar = row::with_capacity(labels.len())
+        .spacing(2)
+        .align_y(Alignment::Center);
+    for (idx, label) in labels.iter().enumerate() {
+        let is_selected = selected == Some(idx);
+        let text_el: Element<'_, Message> = if is_selected {
+            text::heading(label.as_str()).size(12.5).into()
+        } else {
+            text::body(label.as_str())
+                .size(12.5)
+                .class(crate::theme::secondary_text())
+                .into()
+        };
+        let seg = button::custom(
+            container(text_el)
+                .padding([5, 12])
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
+        )
+        .padding(0)
+        .class(crate::theme::segment_button(is_selected))
+        .on_press(on_select(idx));
+        bar = bar.push(seg);
+    }
+    container(bar)
+        .padding(3)
+        .class(crate::theme::segment_track())
+        .into()
 }
 
 fn status_view(state: &State) -> Element<'_, Message> {
-    let mut col = column::with_capacity(4).spacing(8);
-
     if state.load_error.is_some() {
-        col = col.push(text::body(crate::fl!("agent-status-load-error")));
+        return text::body(crate::fl!("agent-status-load-error"))
+            .class(crate::theme::danger_text())
+            .into();
     }
 
-    if let Some(status) = &state.status {
-        let badge_label = if status.ready {
-            crate::fl!("agent-status-ready")
-        } else if state.modality == Modality::Decision && status.configured {
-            crate::fl!("agent-decision-status-unavailable")
+    let Some(status) = &state.status else {
+        return text::body(crate::fl!("agent-status-loading"))
+            .class(crate::theme::secondary_text())
+            .into();
+    };
+
+    let badge_label = if status.ready {
+        crate::fl!("agent-status-ready")
+    } else if state.modality == Modality::Decision && status.configured {
+        crate::fl!("agent-decision-status-unavailable")
+    } else {
+        crate::fl!("agent-status-not-ready")
+    };
+
+    let dot = container(horizontal().width(Length::Fixed(8.0)))
+        .width(Length::Fixed(8.0))
+        .height(Length::Fixed(8.0))
+        .class(crate::theme::status_dot(status.ready));
+
+    let left = row::with_capacity(2)
+        .spacing(9)
+        .align_y(Alignment::Center)
+        .push(dot)
+        .push(text::heading(badge_label).size(13.5));
+
+    let mut line = row::with_capacity(3)
+        .spacing(12)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .push(left)
+        .push(horizontal());
+
+    if !status.provider.is_empty() && status.provider != "none" {
+        let summary = if status.model.is_empty() {
+            provider_name_by_id(&status.provider)
         } else {
-            crate::fl!("agent-status-not-ready")
+            format!("{} · {}", provider_name_by_id(&status.provider), status.model)
         };
-        let mut row = row::with_capacity(3).spacing(12).align_y(Alignment::Center);
-        row = row.push(text::heading(badge_label));
-        if !status.provider.is_empty() {
-            row = row.push(text::body(format!(
-                "{} / {}",
-                status.provider,
-                if status.model.is_empty() {
-                    Cow::Borrowed("—")
-                } else {
-                    Cow::Borrowed(status.model.as_str())
-                }
-            )));
-        }
-        col = col.push(row);
-    } else if state.load_error.is_none() {
-        col = col.push(text::body(crate::fl!("agent-status-loading")));
+        line = line.push(
+            text::caption(summary)
+                .size(12.5)
+                .class(crate::theme::secondary_text()),
+        );
     }
 
-    col.into()
+    line.into()
 }
 
-fn configuration_view(state: &State) -> Element<'_, Message> {
+fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
     let Some(providers) = &state.providers else {
-        return text::body(crate::fl!("agent-providers-loading")).into();
+        return vec![
+            text::body(crate::fl!("agent-providers-loading"))
+                .class(crate::theme::secondary_text())
+                .into(),
+        ];
     };
     if providers.providers.is_empty() {
-        return text::body(crate::fl!("agent-providers-empty")).into();
+        return vec![
+            text::body(crate::fl!("agent-providers-empty"))
+                .class(crate::theme::secondary_text())
+                .into(),
+        ];
     }
 
-    let provider_dropdown = dropdown(
-        &state.provider_labels,
-        state.provider_idx,
-        Message::ProviderSelected,
+    let mut rows: Vec<Element<'_, Message>> = Vec::with_capacity(8);
+
+    let provider_control: Element<'_, Message> = if state.provider_labels.len() <= 3 {
+        segmented_picker(
+            &state.provider_labels,
+            state.provider_idx,
+            Message::ProviderSelected,
+        )
+    } else {
+        dropdown(
+            &state.provider_labels,
+            state.provider_idx,
+            Message::ProviderSelected,
+        )
+        .padding([6, 10])
+        .text_size(13.0)
+        .into()
+    };
+
+    rows.push(
+        settings::item::builder(crate::fl!("agent-provider"))
+            .flex_control(provider_control)
+            .into(),
     );
 
-    let provider_row = settings::item::builder(crate::fl!("agent-provider"))
-        .flex_control(provider_dropdown.apply(Element::from));
-
-    let mut col = column::with_capacity(8).spacing(12).push(provider_row);
-
     if let Some(provider) = state.selected_provider() {
-        // Model picker. If we have a curated list, render a dropdown; the
-        // text input is always available so users can override. For
-        // OAuth providers the dropdown is populated from `live_models`
-        // (fetched post-sign-in); when empty it's hidden, leaving only
-        // the free-form textbox until the user signs in.
         let dropdown_visible = if provider.is_oauth_device() {
             state.is_signed_in_to_selected_provider() && !state.live_models.is_empty()
         } else {
             !provider.models.is_empty()
         };
         if dropdown_visible {
-            let model_dropdown =
-                dropdown(&state.model_labels, state.model_idx, Message::ModelSelected);
-            col = col.push(
+            let model_dropdown = dropdown(&state.model_labels, state.model_idx, Message::ModelSelected)
+                .padding([6, 10])
+                .text_size(13.0);
+            rows.push(
                 settings::item::builder(crate::fl!("agent-model"))
-                    .flex_control(model_dropdown.apply(Element::from)),
+                    .flex_control(model_dropdown.apply(Element::from))
+                    .into(),
             );
         }
 
@@ -1636,71 +1766,74 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
             } else {
                 ""
             };
-            let custom_input =
-                widget::text_input(placeholder, custom_value).on_input(Message::CustomModelInput);
-            col = col.push(
+            let custom_input = widget::text_input(placeholder, custom_value)
+                .on_input(Message::CustomModelInput)
+                .style(crate::theme::text_input())
+                .width(Length::Fixed(240.0));
+            rows.push(
                 settings::item::builder(crate::fl!("agent-model-custom"))
-                    .flex_control(custom_input.apply(Element::from)),
+                    .flex_control(custom_input.apply(Element::from))
+                    .into(),
             );
         }
 
         if is_local {
             let model_id = state.selected_model_name();
             if let Some(row) = state.local_models.inline_row(&model_id) {
-                col = col.push(row.map(Message::LocalModel));
+                rows.push(row.map(Message::LocalModel));
             }
         }
 
-        // Credential section.
         if provider.is_oauth_device() {
-            col = col.push(oauth_credential_view(state));
+            rows.push(oauth_credential_view(state));
         } else if provider.needs_credential {
             let mode_idx = match state.key_mode {
                 KeyMode::Stored => Some(0usize),
                 KeyMode::EnvVar => Some(1usize),
                 KeyMode::NotRequired => None,
             };
-            let mode_dropdown = dropdown(&state.mode_labels, mode_idx, |idx| {
+            let mode_control = segmented_picker(&state.mode_labels, mode_idx, |idx| {
                 Message::KeyModeSelected(KeyMode::PICKER[idx])
             });
-            col = col.push(
+            rows.push(
                 settings::item::builder(crate::fl!("agent-key-mode"))
-                    .flex_control(mode_dropdown.apply(Element::from)),
+                    .flex_control(mode_control)
+                    .into(),
             );
 
             match state.key_mode {
                 KeyMode::Stored => {
-                    let placeholder = "";
                     let secure = widget::text_input::secure_input(
-                        placeholder,
+                        "",
                         &state.api_key_input,
                         Some(Message::TogglePasswordVisibility),
                         state.api_key_hidden,
                     )
-                    .on_input(Message::ApiKeyInput);
-                    col = col.push(
+                    .on_input(Message::ApiKeyInput)
+                    .style(crate::theme::text_input())
+                    .width(Length::Fixed(240.0));
+                    rows.push(
                         settings::item::builder(crate::fl!("agent-key-input"))
-                            .flex_control(secure.apply(Element::from)),
+                            .flex_control(secure.apply(Element::from))
+                            .into(),
                     );
                 }
                 KeyMode::EnvVar => {
                     let env_input =
                         widget::text_input(provider.default_env.as_str(), &state.env_var_input)
-                            .on_input(Message::EnvVarInput);
-                    col = col.push(
+                            .on_input(Message::EnvVarInput)
+                            .style(crate::theme::text_input())
+                            .width(Length::Fixed(240.0));
+                    rows.push(
                         settings::item::builder(crate::fl!("agent-key-env"))
-                            .flex_control(env_input.apply(Element::from)),
+                            .flex_control(env_input.apply(Element::from))
+                            .into(),
                     );
                 }
                 KeyMode::NotRequired => {}
             }
         }
 
-        // Provider-declared extra inputs (e.g. Azure endpoint URL +
-        // API version). Rendered as a plain text input for non-secret
-        // fields and a masked input for secrets. Labels come straight
-        // from the kernel's `--providers` JSON so localizing them is
-        // the kernel's responsibility, not ours.
         for field in &provider.extra_fields {
             let value = state
                 .extra_field_values
@@ -1724,69 +1857,74 @@ fn configuration_view(state: &State) -> Element<'_, Message> {
                     state.api_key_hidden,
                 )
                 .on_input(on_input)
+                .style(crate::theme::text_input())
+                .width(Length::Fixed(240.0))
                 .apply(Element::from)
             } else {
                 widget::text_input(field.placeholder.as_str(), value)
                     .on_input(on_input)
+                    .style(crate::theme::text_input())
+                    .width(Length::Fixed(240.0))
                     .apply(Element::from)
             };
-            col = col.push(settings::item::builder(label).flex_control(input));
+            rows.push(settings::item::builder(label).flex_control(input).into());
         }
     }
 
-    col.into()
+    rows
 }
 
-/// Render the credential pane for providers whose `auth_kind` is
-/// `oauth_device`. Three states: (1) signed in — show the stored
-/// credential name + Sign out button; (2) device-flow in progress —
-/// show user code, verification URL, and a Cancel button; (3) idle —
-/// show a Sign in button. Errors from previous attempts (denied /
-/// expired / network) are surfaced inline so the user knows why
-/// nothing happened.
 fn oauth_credential_view(state: &State) -> Element<'_, Message> {
-    let mut inner = column::with_capacity(4).spacing(12);
+    let mut inner = column::with_capacity(3).spacing(8);
 
     if state.is_signed_in_to_selected_provider() {
-        let signed_in_label = crate::fl!("agent-oauth-signed-in");
-        let sign_out_btn = if state.busy {
-            button::standard(crate::fl!("agent-oauth-sign-out"))
-        } else {
-            button::standard(crate::fl!("agent-oauth-sign-out")).on_press(Message::OauthSignOut)
-        };
+        let sign_out_btn = action_button(
+            crate::fl!("agent-oauth-sign-out"),
+            crate::theme::secondary_button(),
+            (!state.busy).then_some(Message::OauthSignOut),
+        );
         let pane = row::with_capacity(2)
             .spacing(12)
             .align_y(Alignment::Center)
-            .push(text::body(signed_in_label))
+            .push(
+                text::caption(crate::fl!("agent-oauth-signed-in"))
+                    .class(crate::theme::secondary_text()),
+            )
             .push(sign_out_btn);
         inner = inner.push(
             settings::item::builder(crate::fl!("agent-key-mode")).flex_control(Element::from(pane)),
         );
     } else if let Some(device) = &state.oauth_device {
-        let cancel_btn =
-            button::destructive(crate::fl!("agent-oauth-cancel")).on_press(Message::OauthCancel);
-        let body = column::with_capacity(2)
-            .spacing(8)
+        let cancel_btn = action_button(
+            crate::fl!("agent-oauth-cancel"),
+            crate::theme::danger_soft_button(),
+            Some(Message::OauthCancel),
+        );
+        let pane = row::with_capacity(2)
+            .spacing(12)
+            .align_y(Alignment::Center)
             .push(text::heading(device.user_code.clone()))
             .push(cancel_btn);
         inner = inner.push(
             settings::item::builder(crate::fl!("agent-oauth-user-code"))
-                .flex_control(Element::from(body)),
+                .flex_control(Element::from(pane)),
         );
     } else {
-        let sign_in_btn = if state.busy || state.oauth_polling {
-            button::suggested(crate::fl!("agent-oauth-sign-in"))
-        } else {
-            button::suggested(crate::fl!("agent-oauth-sign-in")).on_press(Message::OauthSignIn)
-        };
+        let sign_in_btn = action_button(
+            crate::fl!("agent-oauth-sign-in"),
+            crate::theme::primary_button(),
+            (!state.busy && !state.oauth_polling).then_some(Message::OauthSignIn),
+        );
         inner = inner.push(
             settings::item::builder(crate::fl!("agent-key-mode"))
-                .flex_control(Element::from(sign_in_btn)),
+                .flex_control(sign_in_btn),
         );
     }
 
     if state.oauth_error.is_some() {
-        inner = inner.push(text::caption(crate::fl!("agent-oauth-failed")));
+        inner = inner.push(
+            text::caption(crate::fl!("agent-oauth-failed")).class(crate::theme::danger_text()),
+        );
     }
 
     inner.into()
@@ -1798,43 +1936,50 @@ fn actions_view(state: &State) -> Element<'_, Message> {
         && !state
             .local_models
             .is_model_installed(&state.selected_model_name());
-    let save_btn = if state.busy || local_missing {
-        button::suggested(crate::fl!("agent-save"))
-    } else {
-        button::suggested(crate::fl!("agent-save")).on_press(Message::Save)
-    };
-    let test_btn = if state.busy || local_missing {
-        button::standard(crate::fl!("agent-test"))
-    } else {
-        button::standard(crate::fl!("agent-test")).on_press(Message::Test)
-    };
-    let reset_btn = if state.busy {
-        button::destructive(crate::fl!("agent-reset"))
-    } else {
-        button::destructive(crate::fl!("agent-reset")).on_press(Message::Reset)
-    };
 
-    let buttons = row::with_capacity(3)
-        .spacing(12)
+    let reset_btn = action_button(
+        crate::fl!("agent-reset"),
+        crate::theme::danger_soft_button(),
+        (!state.busy).then_some(Message::Reset),
+    );
+    let test_btn = action_button(
+        crate::fl!("agent-test"),
+        crate::theme::secondary_button(),
+        (!state.busy && !local_missing).then_some(Message::Test),
+    );
+    let save_btn = action_button(
+        crate::fl!("agent-save"),
+        crate::theme::primary_button(),
+        (!state.busy && !local_missing).then_some(Message::Save),
+    );
+
+    let buttons = row::with_capacity(4)
+        .spacing(10)
         .align_y(Alignment::Center)
-        .push(save_btn)
+        .width(Length::Fill)
+        .push(reset_btn)
+        .push(horizontal())
         .push(test_btn)
-        .push(reset_btn);
+        .push(save_btn);
 
-    let mut col = column::with_capacity(4).spacing(12).push(buttons);
+    let mut col = column::with_capacity(3).spacing(8).push(buttons);
 
     if let Some(result) = &state.last_apply {
-        col = col.push(text::body(match result {
-            Ok(_) => crate::fl!("agent-apply-ok"),
-            Err(_) => crate::fl!("agent-apply-failed"),
-        }));
+        col = col.push(match result {
+            Ok(_) => text::caption(crate::fl!("agent-apply-ok"))
+                .class(crate::theme::secondary_text()),
+            Err(_) => text::caption(crate::fl!("agent-apply-failed"))
+                .class(crate::theme::danger_text()),
+        });
     }
 
     if let Some(result) = &state.last_test {
-        col = col.push(text::body(match result {
-            Ok(r) if r.ok => crate::fl!("agent-test-ok"),
-            _ => crate::fl!("agent-test-failed"),
-        }));
+        col = col.push(match result {
+            Ok(r) if r.ok => text::caption(crate::fl!("agent-test-ok"))
+                .class(crate::theme::secondary_text()),
+            _ => text::caption(crate::fl!("agent-test-failed"))
+                .class(crate::theme::danger_text()),
+        });
     }
 
     col.width(Length::Fill).into()

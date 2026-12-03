@@ -645,6 +645,79 @@ pub fn danger_text() -> theme::Text {
 }
 
 #[must_use]
+pub fn status_dot(ready: bool) -> theme::Container<'static> {
+    theme::Container::custom(move |theme| cosmic::widget::container::Style {
+        background: Some(Background::Color(if ready {
+            if is_dark(theme) {
+                Color::from_rgb8(0x3D, 0xD6, 0x8C)
+            } else {
+                Color::from_rgb8(0x2A, 0x9D, 0x62)
+            }
+        } else {
+            fg_tertiary(theme)
+        })),
+        border: Border {
+            radius: 999.0.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn text_input() -> theme::TextInput {
+    let make = |theme: &Theme, focused: bool, hovered: bool, disabled: bool| {
+        let dark = is_dark(theme);
+        let bg = if disabled {
+            sidebar_bg(theme)
+        } else if dark {
+            Color::from_rgb8(0x22, 0x22, 0x28)
+        } else {
+            Color::WHITE
+        };
+        let border_color = if focused {
+            accent_color(theme)
+        } else if hovered {
+            if dark {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.22)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.20)
+            }
+        } else {
+            border_strong(theme)
+        };
+        cosmic::widget::text_input::Appearance {
+            background: Background::Color(bg),
+            border_radius: 7.5.into(),
+            border_width: if focused { 1.5 } else { 1.0 },
+            border_offset: None,
+            border_color,
+            label_color: fg_secondary(theme),
+            placeholder_color: fg_tertiary(theme),
+            selected_text_color: Color::WHITE,
+            icon_color: Some(fg_secondary(theme)),
+            text_color: Some(if disabled {
+                fg_tertiary(theme)
+            } else {
+                fg_primary(theme)
+            }),
+            selected_fill: accent_color(theme),
+        }
+    };
+    theme::TextInput::Custom {
+        active: Box::new(move |theme| make(theme, false, false, false)),
+        error: Box::new(move |theme| {
+            let mut a = make(theme, false, false, false);
+            a.border_color = DANGER;
+            a
+        }),
+        hovered: Box::new(move |theme| make(theme, false, true, false)),
+        focused: Box::new(move |theme| make(theme, true, false, false)),
+        disabled: Box::new(move |theme| make(theme, false, false, true)),
+    }
+}
+
+#[must_use]
 pub fn primary_button() -> theme::Button {
     let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
         let base = accent_color(theme);
