@@ -5,8 +5,8 @@ use crate::Theme;
 use crate::widget::dropdown;
 use iced::{Background, Color};
 
-const YUOS_BRAND_BLUE: Color = Color::from_rgb(0.0, 0x5C as f32 / 255.0, 0xFE as f32 / 255.0);
-const YUOS_DARK_BLUE: Color = Color::from_rgb(0x6C as f32 / 255.0, 0xA2 as f32 / 255.0, 1.0);
+const MACOS_BLUE_LIGHT: Color = Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0);
+const MACOS_BLUE_DARK: Color = Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0);
 
 fn menu_accent(theme: &Theme) -> Color {
     let base: Color = theme.cosmic().accent.base.into();
@@ -15,12 +15,10 @@ fn menu_accent(theme: &Theme) -> Color {
         && (base.b - 0.35).abs() < 0.06;
     if is_muddy_teal {
         if theme.cosmic().is_dark {
-            YUOS_DARK_BLUE
+            MACOS_BLUE_DARK
         } else {
-            YUOS_BRAND_BLUE
+            MACOS_BLUE_LIGHT
         }
-    } else if theme.cosmic().is_dark {
-        theme.cosmic().accent_text_color().into()
     } else {
         base
     }
@@ -34,37 +32,30 @@ impl dropdown::menu::StyleSheet for Theme {
         let dark = cosmic.is_dark;
         let accent = menu_accent(self);
         let fg = if dark {
-            Color::from_rgb(0xF4 as f32 / 255.0, 0xF4 as f32 / 255.0, 0xF6 as f32 / 255.0)
+            Color::from_rgb(0xF5 as f32 / 255.0, 0xF5 as f32 / 255.0, 0xF7 as f32 / 255.0)
         } else {
-            Color::from_rgb(0x11 as f32 / 255.0, 0x11 as f32 / 255.0, 0x13 as f32 / 255.0)
+            Color::from_rgb(0x1D as f32 / 255.0, 0x1D as f32 / 255.0, 0x1F as f32 / 255.0)
         };
         let bg = if dark {
-            Color::from_rgb(0x22 as f32 / 255.0, 0x22 as f32 / 255.0, 0x29 as f32 / 255.0)
+            Color::from_rgb(0x2A as f32 / 255.0, 0x2A as f32 / 255.0, 0x2E as f32 / 255.0)
         } else {
             Color::WHITE
-        };
-        let hover_bg = if dark {
-            Color::from_rgba(1.0, 1.0, 1.0, 0.07)
-        } else {
-            Color::from_rgba(0.0, 0.0, 0.0, 0.045)
-        };
-        let selected_bg = Color {
-            a: if dark { 0.20 } else { 0.10 },
-            ..accent
         };
 
         dropdown::menu::Appearance {
             text_color: fg,
             background: Background::Color(bg),
             border_width: 0.0,
-            border_radius: 6.0.into(),
+            border_radius: 5.0.into(),
             border_color: Color::TRANSPARENT,
 
-            hovered_text_color: fg,
-            hovered_background: Background::Color(hover_bg),
+            // macOS NSMenu: solid system blue highlight with white text on hover.
+            hovered_text_color: Color::WHITE,
+            hovered_background: Background::Color(accent),
 
-            selected_text_color: accent,
-            selected_background: Background::Color(selected_bg),
+            // Selected item without hover uses a left checkmark and plain background.
+            selected_text_color: fg,
+            selected_background: Background::Color(Color::TRANSPARENT),
 
             description_color: cosmic.primary.component.on_disabled.into(),
         }

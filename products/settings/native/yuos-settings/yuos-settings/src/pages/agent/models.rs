@@ -317,7 +317,7 @@ impl State {
         let left = column::with_capacity(2)
             .spacing(2)
             .width(Length::Fill)
-            .push(text::body(entry.name.as_str()).size(13.5))
+            .push(text::body(entry.name.as_str()).size(13.0))
             .push(subtitle);
 
         let control: Element<'_, Message> = if downloading_this {
@@ -340,22 +340,22 @@ impl State {
                 (0.0_f32, fl!("agent-models-downloading"))
             };
             let progress = column::with_capacity(2)
-                .spacing(5)
+                .spacing(4)
                 .align_x(Alignment::End)
                 .push(
                     cosmic::iced::widget::progress_bar(0.0..=100.0, pct)
-                        .length(Length::Fixed(140.0))
-                        .girth(Length::Fixed(6.0))
+                        .length(Length::Fixed(128.0))
+                        .girth(Length::Fixed(4.0))
                         .class(crate::theme::progress_bar_style()),
                 )
-                .push(text::caption(label).class(crate::theme::secondary_text()));
+                .push(text::caption(label).size(11.5).class(crate::theme::secondary_text()));
             let cancel_btn = compact_button(
                 fl!("cancel"),
                 crate::theme::secondary_button(),
                 (!self.busy).then_some(Message::Cancel),
             );
             row::with_capacity(2)
-                .spacing(10)
+                .spacing(8)
                 .align_y(Alignment::Center)
                 .push(progress)
                 .push(cancel_btn)
@@ -367,7 +367,7 @@ impl State {
                 (!any_busy).then(|| Message::Remove(entry.id.clone())),
             );
             row::with_capacity(2)
-                .spacing(12)
+                .spacing(10)
                 .align_y(Alignment::Center)
                 .push(text::caption(fl!("agent-models-installed")).class(crate::theme::secondary_text()))
                 .push(remove_btn)
@@ -402,7 +402,7 @@ fn compact_button<'a>(
 ) -> Element<'a, Message> {
     let mut btn = button::custom(
         container(text::heading(label).size(12.5))
-            .padding([6, 14])
+            .padding([4, 12])
             .align_x(Alignment::Center)
             .align_y(Alignment::Center),
     )

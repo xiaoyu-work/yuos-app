@@ -193,9 +193,9 @@ impl<'a, Message: Clone + 'a> Overlay<'a, Message> {
                 on_option_hovered,
                 text_size,
                 text_line_height,
-                padding,
+                padding: Padding::from([4.0, 8.0]),
             })
-            .padding(4.0),
+            .padding(5.0),
         ))
         .class(crate::style::Container::Dropdown);
 
@@ -580,46 +580,14 @@ where
             };
 
             let hovered_guard = self.hovered_option.lock().unwrap();
+            let is_hovered = *hovered_guard == Some(i);
+            let is_selected = self.selected_option == Some(i);
+            drop(hovered_guard);
 
-            let (color, font) = if self.selected_option == Some(i) {
-                let item_x = bounds.x + appearance.border_width;
-                let item_width = appearance.border_width.mul_add(-2.0, bounds.width);
+            let item_x = bounds.x + appearance.border_width;
+            let item_width = appearance.border_width.mul_add(-2.0, bounds.width);
 
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: Rectangle {
-                            x: item_x,
-                            width: item_width,
-                            ..bounds
-                        },
-                        border: Border {
-                            radius: appearance.border_radius,
-                            ..Default::default()
-                        },
-                        shadow: Shadow::default(),
-                        snap: true,
-                    },
-                    appearance.selected_background,
-                );
-
-                let svg_handle =
-                    iced_core::Svg::new(crate::widget::common::object_select().clone())
-                        .color(appearance.selected_text_color)
-                        .border_radius(appearance.border_radius);
-
-                let bounds = Rectangle {
-                    x: item_x + item_width - 16.0 - 8.0,
-                    y: bounds.y + (bounds.height / 2.0 - 8.0),
-                    width: 16.0,
-                    height: 16.0,
-                };
-                svg::Renderer::draw_svg(renderer, svg_handle, bounds, bounds);
-
-                (appearance.selected_text_color, crate::font::semibold())
-            } else if *hovered_guard == Some(i) {
-                let item_x = bounds.x + appearance.border_width;
-                let item_width = appearance.border_width.mul_add(-2.0, bounds.width);
-
+            if is_hovered {
                 renderer.fill_quad(
                     renderer::Quad {
                         bounds: Rectangle {
@@ -636,16 +604,36 @@ where
                     },
                     appearance.hovered_background,
                 );
+            }
 
-                (appearance.hovered_text_color, crate::font::default())
+            let color = if is_hovered {
+                appearance.hovered_text_color
+            } else if is_selected {
+                appearance.selected_text_color
             } else {
-                (appearance.text_color, crate::font::default())
+                appearance.text_color
             };
+            let font = crate::font::default();
+
+            // macOS NSMenu checkmark sits in a dedicated left gutter before the label.
+            const CHECK_GUTTER: f32 = 22.0;
+            if is_selected {
+                let svg_handle =
+                    iced_core::Svg::new(crate::widget::common::object_select().clone())
+                        .color(color);
+                let check_bounds = Rectangle {
+                    x: item_x + 6.0,
+                    y: bounds.y + (bounds.height / 2.0 - 6.0),
+                    width: 12.0,
+                    height: 12.0,
+                };
+                svg::Renderer::draw_svg(renderer, svg_handle, check_bounds, check_bounds);
+            }
 
             let mut bounds = Rectangle {
-                x: bounds.x + self.padding.left,
+                x: item_x + CHECK_GUTTER,
                 y: bounds.center_y(),
-                width: (bounds.width - self.padding.left - 32.0).max(0.0),
+                width: (item_width - CHECK_GUTTER - 10.0).max(0.0),
                 ..bounds
             };
 

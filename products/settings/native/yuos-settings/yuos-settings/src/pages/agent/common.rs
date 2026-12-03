@@ -1603,16 +1603,14 @@ fn provider_name_by_id(id: &str) -> String {
     }
 }
 
-const CONTROL_WIDTH: f32 = 248.0;
-// Dropdown::layout expands its resolved width by horizontal padding (10 * 2).
-const DROPDOWN_INNER_WIDTH: f32 = CONTROL_WIDTH - 20.0;
+const CONTROL_WIDTH: f32 = 224.0;
 
 fn form_row<'a>(label: String, control: Element<'a, Message>) -> Element<'a, Message> {
     row::with_capacity(2)
         .spacing(16)
         .align_y(Alignment::Center)
         .width(Length::Fill)
-        .push(text::body(label).size(13.5).width(Length::Fill))
+        .push(text::body(label).size(13.0).width(Length::Fill))
         .push(control)
         .into()
 }
@@ -1624,7 +1622,7 @@ fn action_button<'a>(
 ) -> Element<'a, Message> {
     let mut btn = button::custom(
         container(text::heading(label).size(12.5))
-            .padding([6, 15])
+            .padding([4, 12])
             .align_x(Alignment::Center)
             .align_y(Alignment::Center),
     )
@@ -1656,7 +1654,7 @@ fn segmented_picker<'a>(
         };
         let seg = button::custom(
             container(text_el)
-                .padding([5, 12])
+                .padding([3, 11])
                 .align_x(Alignment::Center)
                 .align_y(Alignment::Center),
         )
@@ -1666,7 +1664,7 @@ fn segmented_picker<'a>(
         bar = bar.push(seg);
     }
     container(bar)
-        .padding(3)
+        .padding(2)
         .class(crate::theme::segment_track())
         .into()
 }
@@ -1756,8 +1754,7 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
             state.provider_idx,
             Message::ProviderSelected,
         )
-        .width(Length::Fixed(DROPDOWN_INNER_WIDTH))
-        .padding([7, 10])
+        .padding([4, 8])
         .text_size(13.0)
         .into()
     };
@@ -1773,8 +1770,7 @@ fn configuration_rows(state: &State) -> Vec<Element<'_, Message>> {
         if dropdown_visible {
             let model_dropdown =
                 dropdown(&state.model_labels, state.model_idx, Message::ModelSelected)
-                    .width(Length::Fixed(DROPDOWN_INNER_WIDTH))
-                    .padding([7, 10])
+                    .padding([4, 8])
                     .text_size(13.0);
             rows.push(form_row(
                 crate::fl!("agent-model"),

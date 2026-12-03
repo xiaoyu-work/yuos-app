@@ -570,16 +570,25 @@ pub fn segment_button(selected: bool) -> theme::Button {
     let style = move |focused: bool, theme: &Theme| cosmic::widget::button::Style {
         background: Some(Background::Color(if selected {
             if is_dark(theme) {
-                Color::from_rgb8(0x2B, 0x2B, 0x31)
+                Color::from_rgb8(0x3A, 0x3A, 0x3F)
             } else {
                 Color::WHITE
             }
         } else {
             Color::TRANSPARENT
         })),
-        border_radius: 6.0.into(),
+        border_radius: 5.5.into(),
         border_width: if selected { 0.5 } else { 0.0 },
-        border_color: border_subtle(theme),
+        border_color: if is_dark(theme) {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.08)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.08)
+        },
+        shadow_offset: if selected {
+            Vector::new(0.0, 1.0)
+        } else {
+            Vector::ZERO
+        },
         text_color: Some(if selected {
             fg_primary(theme)
         } else {
@@ -637,9 +646,9 @@ pub fn display_container_screen() -> theme::Container<'static> {
 pub fn danger_text() -> theme::Text {
     theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
         color: Some(if is_dark(theme) {
-            Color::from_rgb8(0xF1, 0x63, 0x68)
+            Color::from_rgb8(0xFF, 0x45, 0x3A)
         } else {
-            DANGER
+            Color::from_rgb8(0xFF, 0x3B, 0x30)
         }),
     })
 }
@@ -649,9 +658,9 @@ pub fn status_dot(ready: bool) -> theme::Container<'static> {
     theme::Container::custom(move |theme| cosmic::widget::container::Style {
         background: Some(Background::Color(if ready {
             if is_dark(theme) {
-                Color::from_rgb8(0x3D, 0xD6, 0x8C)
+                Color::from_rgb8(0x30, 0xD1, 0x58)
             } else {
-                Color::from_rgb8(0x2A, 0x9D, 0x62)
+                Color::from_rgb8(0x34, 0xC7, 0x59)
             }
         } else {
             fg_tertiary(theme)
@@ -670,25 +679,33 @@ pub fn text_input() -> theme::TextInput {
         let dark = is_dark(theme);
         let bg = if disabled {
             sidebar_bg(theme)
+        } else if focused {
+            if dark {
+                Color::from_rgb8(0x1E, 0x1E, 0x22)
+            } else {
+                Color::WHITE
+            }
         } else if dark {
-            Color::from_rgb8(0x22, 0x22, 0x28)
+            Color::from_rgba(1.0, 1.0, 1.0, 0.06)
         } else {
-            Color::WHITE
+            Color::from_rgba(0.0, 0.0, 0.0, 0.03)
         };
         let border_color = if focused {
             accent_color(theme)
         } else if hovered {
             if dark {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.22)
+                Color::from_rgba(1.0, 1.0, 1.0, 0.18)
             } else {
-                Color::from_rgba(0.0, 0.0, 0.0, 0.20)
+                Color::from_rgba(0.0, 0.0, 0.0, 0.16)
             }
+        } else if dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.10)
         } else {
-            border_strong(theme)
+            Color::from_rgba(0.0, 0.0, 0.0, 0.10)
         };
         cosmic::widget::text_input::Appearance {
             background: Background::Color(bg),
-            border_radius: 7.5.into(),
+            border_radius: 6.0.into(),
             border_width: if focused { 1.5 } else { 1.0 },
             border_offset: None,
             border_color,
@@ -708,7 +725,7 @@ pub fn text_input() -> theme::TextInput {
         active: Box::new(move |theme| make(theme, false, false, false)),
         error: Box::new(move |theme| {
             let mut a = make(theme, false, false, false);
-            a.border_color = DANGER;
+            a.border_color = Color::from_rgb8(0xFF, 0x3B, 0x30);
             a
         }),
         hovered: Box::new(move |theme| make(theme, false, true, false)),
@@ -722,19 +739,19 @@ pub fn primary_button() -> theme::Button {
     let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
         let base = accent_color(theme);
         let bg = if disabled {
-            Color { a: 0.42, ..base }
+            Color { a: 0.38, ..base }
         } else if hovered {
             Color::from_rgb(
-                (base.r * 0.88).max(0.0),
-                (base.g * 0.88).max(0.0),
-                (base.b * 0.92).max(0.0),
+                (base.r * 0.90).max(0.0),
+                (base.g * 0.90).max(0.0),
+                (base.b * 0.94).max(0.0),
             )
         } else {
             base
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(bg)),
-            border_radius: 8.5.into(),
+            border_radius: 6.0.into(),
             border_width: 0.0,
             border_color: Color::TRANSPARENT,
             outline_color: base,
@@ -755,27 +772,32 @@ pub fn primary_button() -> theme::Button {
 #[must_use]
 pub fn secondary_button() -> theme::Button {
     let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
+        let dark = is_dark(theme);
         let fg = if disabled {
             fg_tertiary(theme)
         } else {
             fg_primary(theme)
         };
-        let bg = if is_dark(theme) {
+        let bg = if dark {
             if hovered && !disabled {
-                Color::from_rgb8(0x2E, 0x2E, 0x36)
+                Color::from_rgb8(0x40, 0x40, 0x47)
             } else {
-                Color::from_rgb8(0x25, 0x25, 0x2C)
+                Color::from_rgb8(0x34, 0x34, 0x3A)
             }
         } else if hovered && !disabled {
-            Color::from_rgb8(0xF3, 0xF4, 0xF6)
+            Color::from_rgb8(0xF5, 0xF5, 0xF7)
         } else {
             Color::WHITE
         };
         cosmic::widget::button::Style {
             background: Some(Background::Color(bg)),
-            border_radius: 8.5.into(),
+            border_radius: 6.0.into(),
             border_width: 1.0,
-            border_color: border_strong(theme),
+            border_color: if dark {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.12)
+            },
             outline_color: accent_color(theme),
             outline_width: if focused { 1.5 } else { 0.0 },
             text_color: Some(fg),
@@ -791,36 +813,44 @@ pub fn secondary_button() -> theme::Button {
     }
 }
 
+/// macOS destructive push button: clean neutral surface with red text.
 #[must_use]
 pub fn danger_soft_button() -> theme::Button {
     let style = |focused: bool, theme: &Theme, hovered: bool, disabled: bool| {
-        let fg = if is_dark(theme) {
-            Color::from_rgb8(0xF1, 0x63, 0x68)
+        let dark = is_dark(theme);
+        let red = if dark {
+            Color::from_rgb8(0xFF, 0x45, 0x3A)
         } else {
-            DANGER
+            Color::from_rgb8(0xFF, 0x3B, 0x30)
         };
-        let alpha = if disabled {
-            0.05
-        } else if hovered {
-            if is_dark(theme) { 0.26 } else { 0.16 }
-        } else if is_dark(theme) {
-            0.18
+        let bg = if dark {
+            if hovered && !disabled {
+                Color::from_rgb8(0x40, 0x40, 0x47)
+            } else {
+                Color::from_rgb8(0x34, 0x34, 0x3A)
+            }
+        } else if hovered && !disabled {
+            Color::from_rgb8(0xF5, 0xF5, 0xF7)
         } else {
-            0.10
+            Color::WHITE
         };
         cosmic::widget::button::Style {
-            background: Some(Background::Color(Color { a: alpha, ..DANGER })),
-            border_radius: 8.5.into(),
-            border_width: 0.0,
-            border_color: Color::TRANSPARENT,
-            outline_color: DANGER,
+            background: Some(Background::Color(bg)),
+            border_radius: 6.0.into(),
+            border_width: 1.0,
+            border_color: if dark {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.12)
+            },
+            outline_color: red,
             outline_width: if focused { 1.5 } else { 0.0 },
             text_color: Some(if disabled {
-                Color { a: 0.45, ..fg }
+                Color { a: 0.42, ..red }
             } else {
-                fg
+                red
             }),
-            icon_color: Some(fg),
+            icon_color: Some(red),
             ..Default::default()
         }
     };

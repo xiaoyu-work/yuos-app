@@ -412,14 +412,13 @@ pub struct State {
     popup_id: window::Id,
 }
 
+const POPUP_CHEVRONS_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5"/><path d="M3.5 7.5L6 10l2.5-2.5"/></svg>"#;
+
 impl State {
     /// Creates a new [`State`] for a [`Dropdown`].
     pub fn new() -> Self {
         Self {
-            icon: match icon::from_name("pan-down-symbolic").size(16).handle().data {
-                icon::Data::Svg(handle) => Some(handle),
-                icon::Data::Image(_) => None,
-            },
+            icon: Some(svg::Handle::from_memory(POPUP_CHEVRONS_SVG)),
             menu: menu::State::default(),
             keyboard_modifiers: keyboard::Modifiers::default(),
             is_open: Arc::new(AtomicBool::new(false)),
@@ -900,14 +899,39 @@ pub fn draw<'a, S>(
     );
 
     if let Some(handle) = state.icon.clone() {
-        let svg_handle = svg::Svg::new(handle).color(style.text_color);
-        let bounds = Rectangle {
-            x: bounds.x + bounds.width - gap - 16.0,
+        let dark = theme.cosmic().is_dark;
+        let badge_bg = if dark {
+            iced_core::Color::from_rgba(1.0, 1.0, 1.0, 0.11)
+        } else {
+            iced_core::Color::from_rgba(0.0, 0.0, 0.0, 0.065)
+        };
+        let badge_bounds = Rectangle {
+            x: bounds.x + bounds.width - padding.right.max(4.0) - 16.0,
             y: bounds.center_y() - 8.0,
             width: 16.0,
             height: 16.0,
         };
-        svg::Renderer::draw_svg(renderer, svg_handle, bounds, bounds);
+        iced_core::Renderer::fill_quad(
+            renderer,
+            renderer::Quad {
+                bounds: badge_bounds,
+                border: iced_core::Border {
+                    radius: 4.0.into(),
+                    ..Default::default()
+                },
+                shadow: Shadow::default(),
+                snap: true,
+            },
+            iced_core::Background::Color(badge_bg),
+        );
+        let svg_handle = svg::Svg::new(handle).color(style.handle_color);
+        let icon_bounds = Rectangle {
+            x: badge_bounds.x + 2.5,
+            y: badge_bounds.y + 2.5,
+            width: 11.0,
+            height: 11.0,
+        };
+        svg::Renderer::draw_svg(renderer, svg_handle, icon_bounds, icon_bounds);
     }
 
     if let Some(content) = selected.map(AsRef::as_ref).or(placeholder) {
@@ -916,7 +940,7 @@ pub fn draw<'a, S>(
         let mut bounds = Rectangle {
             x: bounds.x + padding.left,
             y: bounds.center_y(),
-            width: (bounds.width - padding.x() - gap - 18.0).max(0.0),
+            width: (bounds.width - padding.left - padding.right.max(4.0) - gap - 18.0).max(0.0),
             height: f32::from(text_line_height.to_absolute(Pixels(text_size))),
         };
 

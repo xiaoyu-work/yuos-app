@@ -588,21 +588,21 @@ impl iced_container::Catalog for Theme {
                 icon_color: None,
                 text_color: None,
                 background: Some(iced::Background::Color(if cosmic.is_dark {
-                    Color::from_rgb(0x22 as f32 / 255.0, 0x22 as f32 / 255.0, 0x29 as f32 / 255.0)
+                    Color::from_rgb(0x2A as f32 / 255.0, 0x2A as f32 / 255.0, 0x2E as f32 / 255.0)
                 } else {
                     Color::WHITE
                 })),
                 border: Border {
                     color: if cosmic.is_dark {
-                        Color::from_rgba(1.0, 1.0, 1.0, 0.12)
+                        Color::from_rgba(1.0, 1.0, 1.0, 0.14)
                     } else {
-                        Color::from_rgba(0.0, 0.0, 0.0, 0.09)
+                        Color::from_rgba(0.0, 0.0, 0.0, 0.10)
                     },
                     width: 1.0,
-                    radius: 10.0.into(),
+                    radius: 8.0.into(),
                 },
                 shadow: Shadow {
-                    color: Color::from_rgba(0.0, 0.0, 0.0, if cosmic.is_dark { 0.44 } else { 0.14 }),
+                    color: Color::from_rgba(0.0, 0.0, 0.0, if cosmic.is_dark { 0.48 } else { 0.16 }),
                     offset: Vector::new(0.0, 8.0),
                     blur_radius: 24.0,
                 },
@@ -858,49 +858,35 @@ impl pick_list::Catalog for Theme {
         let cosmic = &self.cosmic();
         let dark = cosmic.is_dark;
         let fg = if dark {
-            Color::from_rgb(0xF4 as f32 / 255.0, 0xF4 as f32 / 255.0, 0xF6 as f32 / 255.0)
+            Color::from_rgb(0xF5 as f32 / 255.0, 0xF5 as f32 / 255.0, 0xF7 as f32 / 255.0)
         } else {
-            Color::from_rgb(0x11 as f32 / 255.0, 0x11 as f32 / 255.0, 0x13 as f32 / 255.0)
+            Color::from_rgb(0x1D as f32 / 255.0, 0x1D as f32 / 255.0, 0x1F as f32 / 255.0)
         };
         let handle = if dark {
-            Color::from_rgb(0x9A as f32 / 255.0, 0x9A as f32 / 255.0, 0xA6 as f32 / 255.0)
+            Color::from_rgb(0xC7 as f32 / 255.0, 0xC7 as f32 / 255.0, 0xCC as f32 / 255.0)
         } else {
-            Color::from_rgb(0x60 as f32 / 255.0, 0x64 as f32 / 255.0, 0x6C as f32 / 255.0)
+            Color::from_rgb(0x48 as f32 / 255.0, 0x48 as f32 / 255.0, 0x4A as f32 / 255.0)
         };
-        let (bg, border_color) = match status {
-            pick_list::Status::Active => (
+        // macOS System Settings pop-up button: borderless inline label + subtle chevron badge;
+        // soft neutral tint appears only on hover / open.
+        let bg = match status {
+            pick_list::Status::Active => Color::TRANSPARENT,
+            pick_list::Status::Hovered | pick_list::Status::Opened { .. } => {
                 if dark {
-                    Color::from_rgb(0x25 as f32 / 255.0, 0x25 as f32 / 255.0, 0x2C as f32 / 255.0)
+                    Color::from_rgba(1.0, 1.0, 1.0, 0.07)
                 } else {
-                    Color::WHITE
-                },
-                if dark {
-                    Color::from_rgba(1.0, 1.0, 1.0, 0.14)
-                } else {
-                    Color::from_rgba(0.0, 0.0, 0.0, 0.11)
-                },
-            ),
-            pick_list::Status::Hovered | pick_list::Status::Opened { .. } => (
-                if dark {
-                    Color::from_rgb(0x2E as f32 / 255.0, 0x2E as f32 / 255.0, 0x36 as f32 / 255.0)
-                } else {
-                    Color::from_rgb(0xF5 as f32 / 255.0, 0xF6 as f32 / 255.0, 0xF8 as f32 / 255.0)
-                },
-                if dark {
-                    Color::from_rgba(1.0, 1.0, 1.0, 0.22)
-                } else {
-                    Color::from_rgba(0.0, 0.0, 0.0, 0.18)
-                },
-            ),
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.045)
+                }
+            }
         };
         pick_list::Style {
             text_color: fg,
             background: Background::Color(bg),
             placeholder_color: handle,
             border: Border {
-                radius: 7.5.into(),
-                width: 1.0,
-                color: border_color,
+                radius: 6.0.into(),
+                width: 0.0,
+                color: Color::TRANSPARENT,
             },
             handle_color: handle,
         }
@@ -968,25 +954,38 @@ impl toggler::Catalog for Theme {
 
     fn default<'a>() -> Self::Class<'a> {}
 
-    fn style(&self, class: &Self::Class<'_>, status: toggler::Status) -> toggler::Style {
+    fn style(&self, _class: &Self::Class<'_>, status: toggler::Status) -> toggler::Style {
         let cosmic = self.cosmic();
         const HANDLE_MARGIN: f32 = 2.0;
-        let neutral_10 = cosmic.palette.neutral_10.with_alpha(0.1);
-
-        let mut active = toggler::Style {
-            background: if matches!(status, toggler::Status::Active { is_toggled: true }) {
-                cosmic.accent.base.into()
-            } else if cosmic.is_dark {
-                cosmic.palette.neutral_6.into()
+        let base_accent: Color = cosmic.accent.base.into();
+        let is_muddy_teal = (base_accent.r - 0.0).abs() < 0.05
+            && (base_accent.g - 0.32).abs() < 0.06
+            && (base_accent.b - 0.35).abs() < 0.06;
+        let on_bg = if is_muddy_teal {
+            if cosmic.is_dark {
+                Color::from_rgb(0x0A as f32 / 255.0, 0x84 as f32 / 255.0, 1.0)
             } else {
-                cosmic.palette.neutral_5.into()
-            },
-            foreground: cosmic.palette.neutral_2.into(),
-            border_radius: cosmic.radius_xl().into(),
-            handle_radius: cosmic
-                .radius_xl()
-                .map(|x| (x - HANDLE_MARGIN).max(0.0))
-                .into(),
+                Color::from_rgb(0.0, 0x7A as f32 / 255.0, 1.0)
+            }
+        } else {
+            base_accent
+        };
+        let off_bg = if cosmic.is_dark {
+            Color::from_rgba(1.0, 1.0, 1.0, 0.20)
+        } else {
+            Color::from_rgba(0.0, 0.0, 0.0, 0.16)
+        };
+        let is_toggled = matches!(
+            status,
+            toggler::Status::Active { is_toggled: true }
+                | toggler::Status::Hovered { is_toggled: true }
+                | toggler::Status::Disabled { is_toggled: true }
+        );
+        let mut style = toggler::Style {
+            background: Background::Color(if is_toggled { on_bg } else { off_bg }),
+            foreground: Background::Color(Color::WHITE),
+            border_radius: 999.0.into(),
+            handle_radius: 999.0.into(),
             handle_margin: HANDLE_MARGIN,
             background_border_width: 0.0,
             background_border_color: Color::TRANSPARENT,
@@ -995,33 +994,11 @@ impl toggler::Catalog for Theme {
             text_color: None,
             padding_ratio: 0.0,
         };
-        match status {
-            toggler::Status::Active { is_toggled } => active,
-            toggler::Status::Hovered { is_toggled } => {
-                let is_active = matches!(status, toggler::Status::Hovered { is_toggled: true });
-                toggler::Style {
-                    background: if is_active {
-                        over(neutral_10, cosmic.accent_color())
-                    } else {
-                        over(
-                            neutral_10,
-                            if cosmic.is_dark {
-                                cosmic.palette.neutral_6
-                            } else {
-                                cosmic.palette.neutral_5
-                            },
-                        )
-                    }
-                    .into(),
-                    ..active
-                }
-            }
-            toggler::Status::Disabled { is_toggled } => {
-                active.background = active.background.scale_alpha(0.5);
-                active.foreground = active.foreground.scale_alpha(0.5);
-                active
-            }
+        if matches!(status, toggler::Status::Disabled { .. }) {
+            style.background = style.background.scale_alpha(0.45);
+            style.foreground = style.foreground.scale_alpha(0.7);
         }
+        style
     }
 }
 
