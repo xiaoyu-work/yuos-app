@@ -1238,3 +1238,17 @@ sharing-description = 远程登录到本设备。
 sharing-ssh = 远程登录（SSH）
 sharing-connect = 连接方式
 sharing-note = 允许网络上的其他电脑用你的密码登录本设备。修改时需要输入管理员密码。
+
+## Privacy page
+privacy = 隐私
+privacy-description = 文件历史和缓存的预览图。
+privacy-recent = 记住最近使用的文件
+privacy-recent-age = 历史保留时间
+privacy-day = 1 天
+privacy-week = 7 天
+privacy-month = 30 天
+privacy-forever = 永久
+privacy-clear-recent = 清除最近使用的文件
+privacy-clear-thumbnails = 清除缩略图缓存
+privacy-cleared = 已清除。
+privacy-permissions-note = 相机、麦克风、文件等应用访问权限在“应用程序”中管理。

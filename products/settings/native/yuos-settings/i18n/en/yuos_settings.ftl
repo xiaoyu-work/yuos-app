@@ -1403,3 +1403,17 @@ sharing-description = Remote login to this device.
 sharing-ssh = Remote login (SSH)
 sharing-connect = Connect with
 sharing-note = Lets other computers on the network sign in to this device with your password. Changes ask for the administrator password.
+
+## Privacy page
+privacy = Privacy
+privacy-description = File history and cached previews.
+privacy-recent = Remember recently used files
+privacy-recent-age = Keep history for
+privacy-day = 1 day
+privacy-week = 7 days
+privacy-month = 30 days
+privacy-forever = Forever
+privacy-clear-recent = Clear recent files
+privacy-clear-thumbnails = Clear thumbnail cache
+privacy-cleared = Cleared.
+privacy-permissions-note = Camera, microphone, files and other app access is managed in Applications.
