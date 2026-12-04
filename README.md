@@ -77,5 +77,22 @@ Third-party Store `.deb` submissions are staged in
 [`submissions/incoming/`](submissions/README.md) for mandatory owner review and
 signing via `python3 tools/store_submission.py review` and `approve`.
 
+## WordCraft source
+
+The [Office source tree](products/office/native/wordcraft) is based on
+[WordCraft by the ArtCraft Team](https://github.com/storytold/wordcraft) at
+[`0600244e11d4`](https://github.com/storytold/wordcraft/tree/0600244e11d454020ce0e836a6922d190ab8d492).
+Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
+The source is licensed under [MIT](products/office/native/wordcraft/LICENSE-MIT)
+or [Apache-2.0](products/office/native/wordcraft/LICENSE-APACHE), at your option.
+The original WordCraft app icon, [notices](products/office/native/wordcraft/NOTICE)
+and [asset attributions](products/office/native/wordcraft/ATTRIBUTION.md) are
+preserved. ArtCraft's separately licensed logos and marks are excluded;
+this fork is not an official ArtCraft release. Upstream development logs
+are not included.
+
+This is a source import only. No Yu OS App package or System Agent tools are
+registered for it yet.
+
 The root license covers first-party code imported from Yu OS; vendored
 products retain their own licenses and notices.
