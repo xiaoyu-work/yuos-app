@@ -59,7 +59,19 @@ impl App {
         let mut search = widget::text_input::search_input(fl!("search"), &self.search_input)
             .id(self.search_id.clone())
             .on_input(Message::SearchInput)
-            .on_submit(Message::SearchSubmit);
+            .on_submit(Message::SearchSubmit)
+            .leading_icon(
+                widget::icon::icon(
+                    widget::icon::from_svg_bytes(include_bytes!(
+                        "../res/icons/system-search-symbolic.svg"
+                    ) as &[u8])
+                    .symbolic(true),
+                )
+                .size(16)
+                .apply(widget::container)
+                .padding(8)
+                .into(),
+            );
         if !self.search_input.is_empty() {
             search = search.trailing_icon(
                 widget::icon::icon(
