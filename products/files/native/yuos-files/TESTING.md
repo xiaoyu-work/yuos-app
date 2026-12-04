@@ -49,5 +49,6 @@ This document provides a regression testing checklist for COSMIC Files. The chec
 
 ### Integrations
 
+- [ ] In the Files AI sidebar, replies with headings, bold text, lists, and code render as formatted content; status and error messages remain plain text.
 - [ ] Desktop icons display as expected
 - [ ] Drag-and-drop into Firefox works

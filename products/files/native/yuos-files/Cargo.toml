@@ -84,6 +84,7 @@ features = [
     "about",
     "advanced-shaping",
     "autosize",
+    "markdown",
     "multi-window",
     "tokio",
     "winit",

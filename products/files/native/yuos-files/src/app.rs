@@ -12,6 +12,7 @@ use cosmic::iced::keyboard::{Event as KeyEvent, Key, Modifiers};
 use cosmic::iced::platform_specific::shell::wayland::commands::overlap_notify::overlap_notify;
 use cosmic::iced::runtime::{clipboard, task};
 use cosmic::iced::widget::button::focus;
+use cosmic::iced::widget::markdown;
 use cosmic::iced::widget::scrollable;
 use cosmic::iced::widget::scrollable::AbsoluteOffset;
 use cosmic::iced::window::{self, Event as WindowEvent, Id as WindowId};
@@ -897,7 +898,7 @@ pub struct App {
     ai_drawer_width: f32,
     active_splitter: Option<SplitterKind>,
     ai_last_prompt: Option<String>,
-    ai_last_response: Option<Result<String, String>>,
+    ai_last_response: Option<Result<Vec<markdown::Item>, String>>,
     sidebar_expanded: FxHashSet<PathBuf>,
     #[cfg(feature = "notify")]
     notification_opt: Option<Arc<Mutex<notify_rust::NotificationHandle>>>,
@@ -3429,13 +3430,33 @@ impl App {
             summary
         };
 
-        let agent_text = match (&self.ai_last_response, &self.ai_assist_status) {
-            (_, AiAssistStatus::Loading) => "Thinking…".to_string(),
-            (Some(Ok(text)), _) => text.clone(),
-            (Some(Err(err)), _) => format!("Note: {err}"),
-            (_, AiAssistStatus::Error(err)) => format!("Search note: {err}"),
+        let plain_text = |text: String| -> Element<'_, Message> {
+            widget::text::text(text)
+                .size(12.0)
+                .line_height(iced::widget::text::LineHeight::Absolute(18.0.into()))
+                .font(cosmic::font::default())
+                .class(theme::Text::Color(iced::Color::from_rgb8(0x25, 0x30, 0x41)))
+                .into()
+        };
+        let agent_content = match (&self.ai_last_response, &self.ai_assist_status) {
+            (_, AiAssistStatus::Loading) => plain_text("Thinking…".to_string()),
+            (Some(Ok(items)), _) => {
+                let palette = if theme::is_dark() {
+                    iced::Theme::Dark.palette()
+                } else {
+                    iced::Theme::Light.palette()
+                };
+                let style = markdown::Style {
+                    font: cosmic::font::default(),
+                    ..markdown::Style::from_palette(palette)
+                };
+                markdown::view(items, markdown::Settings::with_text_size(12, style))
+                    .map(|_| Message::None)
+            }
+            (Some(Err(err)), _) => plain_text(format!("Note: {err}")),
+            (_, AiAssistStatus::Error(err)) => plain_text(format!("Search note: {err}")),
             (_, AiAssistStatus::Ready(hits)) if hits.is_empty() => {
-                "No matching files found.".to_string()
+                plain_text("No matching files found.".to_string())
             }
             (_, AiAssistStatus::Ready(hits)) => {
                 let mut lines = vec![format!("Found {} matching files:", hits.len())];
@@ -3447,9 +3468,9 @@ impl App {
                         .unwrap_or_else(|| hit.path.display().to_string());
                     lines.push(format!("• {name}"));
                 }
-                lines.join("\n")
+                plain_text(lines.join("\n"))
             }
-            _ => folder_summary,
+            _ => plain_text(folder_summary),
         };
 
         let mut thread_items: Vec<Element<'_, Message>> = Vec::with_capacity(4);
@@ -3471,18 +3492,7 @@ impl App {
             thread_items.push(user_bubble.into());
         }
 
-        // Clean borderless AI response block (no boxy border!)
-        let agent_block = widget::column::with_children([
-            widget::text::text(agent_text)
-                .size(12.0)
-                .line_height(cosmic::iced::widget::text::LineHeight::Absolute(18.0.into()))
-                .font(cosmic::font::default())
-                .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(0x25, 0x30, 0x41)))
-                .into(),
-        ])
-        .spacing(6)
-        .padding([4, 2]);
-        thread_items.push(agent_block.into());
+        thread_items.push(widget::container(agent_content).padding([4, 2]).into());
 
         // Soft rounded pill suggestion chips
         let chip = |label: &'static str, msg: Message| -> Element<'_, Message> {
@@ -4965,7 +4975,12 @@ impl Application for App {
             }
             Message::AiSummaryResult { path, outcome } => {
                 self.ai_assist_status = AiAssistStatus::Idle;
-                self.ai_last_response = Some(outcome.clone());
+                self.ai_last_response = Some(
+                    outcome
+                        .as_ref()
+                        .map(|text| markdown::parse(text).collect())
+                        .map_err(Clone::clone),
+                );
                 // Only mutate the dialog if it's still the one we kicked off
                 // (the user may have already closed it).
                 if let Some(DialogPage::AiSummary { path: cur_path, .. }) =
@@ -5014,7 +5029,12 @@ impl Application for App {
             }
             Message::AiExplainResult { path, outcome } => {
                 self.ai_assist_status = AiAssistStatus::Idle;
-                self.ai_last_response = Some(outcome.clone());
+                self.ai_last_response = Some(
+                    outcome
+                        .as_ref()
+                        .map(|text| markdown::parse(text).collect())
+                        .map_err(Clone::clone),
+                );
                 // Same "is this still our dialog?" guard as AiSummaryResult.
                 if let Some(DialogPage::AiExplain { path: cur_path, .. }) =
                     self.dialog_pages.front()
