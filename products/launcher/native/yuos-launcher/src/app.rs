@@ -1,5 +1,6 @@
 use crate::app::iced::event::listen_raw;
 use crate::argparse::{self, Args, LauncherTasks};
+use crate::search::{self, ContentHit, FileHit, FilePreview, IndexedFile};
 use crate::subscriptions::launcher;
 use crate::{components, fl};
 use cosmic::app::{Core, CosmicFlags, Settings, Task};
@@ -41,10 +42,10 @@ use iced::keyboard::Key;
 use iced::{Alignment, Color};
 use pop_launcher::{ContextOption, GpuPreference, IconSource, SearchResult, SearchResultCategory};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::str::FromStr;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info};
@@ -56,9 +57,15 @@ static SCROLLABLE: LazyLock<Id> = LazyLock::new(|| Id::new("scrollable"));
 
 pub(crate) static MENU_ID: LazyLock<SurfaceId> = LazyLock::new(SurfaceId::unique);
 const SCROLL_MIN: usize = 8;
-const PALETTE_WIDTH: f32 = 840.0;
-const PALETTE_HEIGHT: f32 = 540.0;
-const PALETTE_NARROW_BREAKPOINT: f32 = 760.0;
+const SURFACE_WIDTH: f32 = 768.0;
+const SURFACE_HEIGHT: f32 = 576.0;
+const SURFACE_TOP_MARGIN: i32 = 168;
+const PALETTE_WIDTH: f32 = 720.0;
+const SEARCH_BAR_HEIGHT: f32 = 60.0;
+const ALL_APPS_LIMIT: usize = 4;
+const ALL_SETTINGS_LIMIT: usize = 3;
+const ALL_FILES_LIMIT: usize = 4;
+const ALL_CONTENT_LIMIT: usize = 4;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ResultFilter {
@@ -66,24 +73,26 @@ pub(crate) enum ResultFilter {
     All,
     Apps,
     Files,
+    Content,
     Commands,
     Recent,
     Settings,
+    Ai,
 }
 
 impl ResultFilter {
-    const ALL: [Self; 6] = [
+    const TABS: [Self; 6] = [
         Self::All,
         Self::Apps,
         Self::Files,
-        Self::Commands,
-        Self::Recent,
+        Self::Content,
         Self::Settings,
+        Self::Ai,
     ];
 
     fn category(self) -> Option<SearchResultCategory> {
         match self {
-            Self::All => None,
+            Self::All | Self::Content | Self::Ai => None,
             Self::Apps => Some(SearchResultCategory::Apps),
             Self::Files => Some(SearchResultCategory::Files),
             Self::Commands => Some(SearchResultCategory::Commands),
@@ -97,11 +106,31 @@ impl ResultFilter {
             Self::All => fl!("category-all"),
             Self::Apps => fl!("category-apps"),
             Self::Files => fl!("category-files"),
+            Self::Content => fl!("category-content"),
             Self::Commands => fl!("category-commands"),
             Self::Recent => fl!("category-recent"),
             Self::Settings => fl!("category-settings"),
+            Self::Ai => fl!("category-ai"),
         }
     }
+
+    fn next_tab(self) -> Self {
+        let pos = Self::TABS.iter().position(|tab| *tab == self).unwrap_or(0);
+        Self::TABS[(pos + 1) % Self::TABS.len()]
+    }
+
+    fn prev_tab(self) -> Self {
+        let pos = Self::TABS.iter().position(|tab| *tab == self).unwrap_or(0);
+        Self::TABS[(pos + Self::TABS.len() - 1) % Self::TABS.len()]
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DisplayItem {
+    Launcher(usize),
+    File(usize),
+    Content(usize),
+    AskAi,
 }
 
 fn result_identity(result: &SearchResult) -> String {
@@ -153,42 +182,35 @@ fn ctrl_number_index(key: &str) -> Option<usize> {
 }
 
 /// Hairline for glass chrome.
-///
-/// `on_bg_color` is near-black on a light theme and near-white on a dark one,
-/// so taking it at a low alpha gives an edge that reads as a neutral highlight
-/// in both without tinting the surface it borders.
 fn hairline(cosmic: &cosmic::cosmic_theme::Theme, alpha: f32) -> Color {
     cosmic.on_bg_color().with_alpha(alpha).into()
 }
 
-fn palette_appearance(theme: &cosmic::Theme) -> container::Style {
+fn surface_card_appearance(theme: &cosmic::Theme) -> container::Style {
     let cosmic = theme.cosmic();
     let is_dark = theme.theme_type.is_dark();
-    // The palette floats over the wallpaper on the compositor's strongest
-    // blur tier, which is doing the work of keeping this legible; the fill
-    // only has to anchor luminance, so it can sit lighter than a surface that
-    // has to carry contrast on its own.
-    let background = Color {
-        a: if is_dark { 0.74 } else { 0.78 },
-        ..Color::from(cosmic.background.base)
+    let background = if is_dark {
+        Color::from_rgba(0.115, 0.12, 0.135, 0.94)
+    } else {
+        Color::from_rgba(0.985, 0.988, 0.996, 0.96)
+    };
+    let border_color = if is_dark {
+        Color::from_rgba(1.0, 1.0, 1.0, 0.14)
+    } else {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.10)
     };
 
     container::Style {
         text_color: Some(cosmic.on_bg_color().into()),
         background: Some(background.into()),
         border: Border {
-            // `radius_xl` is 160 px — a pill radius, meant for chips and
-            // buttons where it clamps to half the height. On a panel this size
-            // it eats the corners, leaving the fill looking like a lozenge with
-            // the blurred wallpaper showing through around it. `radius_l` (32)
-            // is the large-surface step.
-            radius: cosmic.corner_radii.radius_l.into(),
+            radius: 20.0.into(),
             width: 1.0,
-            color: hairline(cosmic, if is_dark { 0.16 } else { 0.10 }),
+            color: border_color,
         },
         shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark { 0.34 } else { 0.16 }),
-            offset: Vector::new(0.0, 10.0),
+            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark { 0.44 } else { 0.16 }),
+            offset: Vector::new(0.0, 12.0),
             blur_radius: 32.0,
         },
         icon_color: Some(cosmic.on_bg_color().into()),
@@ -196,15 +218,49 @@ fn palette_appearance(theme: &cosmic::Theme) -> container::Style {
     }
 }
 
-fn section_appearance(theme: &cosmic::Theme) -> container::Style {
+fn seamless_search_appearance(theme: &cosmic::Theme) -> cosmic::widget::text_input::Appearance {
     let cosmic = theme.cosmic();
+    let is_dark = theme.theme_type.is_dark();
+    let fg: Color = if is_dark {
+        Color::from_rgba(0.96, 0.97, 0.99, 1.0)
+    } else {
+        Color::from_rgba(0.08, 0.09, 0.11, 1.0)
+    };
+    let placeholder = Color { a: 0.42, ..fg };
+    let icon_color = Color { a: 0.56, ..fg };
+
+    cosmic::widget::text_input::Appearance {
+        background: cosmic::iced::Background::Color(Color::TRANSPARENT),
+        border_radius: 0.0.into(),
+        border_offset: None,
+        border_width: 0.0,
+        border_color: Color::TRANSPARENT,
+        label_color: fg,
+        placeholder_color: placeholder,
+        selected_text_color: cosmic.on_accent_color().into(),
+        icon_color: Some(icon_color),
+        text_color: Some(fg),
+        selected_fill: cosmic.accent_color().into(),
+    }
+}
+
+fn snippet_card_appearance(theme: &cosmic::Theme) -> container::Style {
+    let cosmic = theme.cosmic();
+    let is_dark = theme.theme_type.is_dark();
     container::Style {
         text_color: Some(cosmic.on_bg_color().into()),
-        background: None,
+        background: Some(
+            if is_dark {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.05)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.035)
+            }
+            .into(),
+        ),
         border: Border {
-            radius: 0.0.into(),
-            width: 0.0,
-            color: Color::TRANSPARENT,
+            radius: 10.0.into(),
+            width: 1.0,
+            color: hairline(cosmic, if is_dark { 0.08 } else { 0.06 }),
         },
         shadow: Shadow::default(),
         icon_color: Some(cosmic.on_bg_color().into()),
@@ -212,14 +268,19 @@ fn section_appearance(theme: &cosmic::Theme) -> container::Style {
     }
 }
 
-/// Frosted search pill for the launcher.
-///
-/// The pill floats over an arbitrary wallpaper like macOS Spotlight, so its
-/// fill is a fixed luminance anchor rather than a theme colour: that is what
-/// keeps text readable whether the wallpaper behind it is white sand or a
-/// night sky. The frost, the text and the hairline are all neutral. Brand blue
-/// is spent only where it carries meaning - the selected result and the text
-/// selection - so that it reads as state rather than decoration.
+fn hairline_rule_appearance(theme: &cosmic::Theme) -> container::Style {
+    let cosmic = theme.cosmic();
+    let is_dark = theme.theme_type.is_dark();
+    container::Style {
+        text_color: None,
+        background: Some(hairline(cosmic, if is_dark { 0.10 } else { 0.08 }).into()),
+        border: Border::default(),
+        shadow: Shadow::default(),
+        icon_color: None,
+        snap: true,
+    }
+}
+
 fn spotlight_pill_appearance(theme: &cosmic::Theme) -> cosmic::widget::text_input::Appearance {
     let cosmic = theme.cosmic();
     let is_dark = theme.theme_type.is_dark();
@@ -239,8 +300,6 @@ fn spotlight_pill_appearance(theme: &cosmic::Theme) -> cosmic::widget::text_inpu
         a: 0.85,
         ..fg_color
     };
-    // The hairline tracks the frost, not the theme: over a wallpaper the pill
-    // has no reliable backdrop to borrow a foreground colour from.
     let border_color = if is_dark {
         Color::from_rgba(1.0, 1.0, 1.0, border_alpha)
     } else {
@@ -258,7 +317,6 @@ fn spotlight_pill_appearance(theme: &cosmic::Theme) -> cosmic::widget::text_inpu
         selected_text_color: cosmic.on_accent_color().into(),
         icon_color: Some(icon_color),
         text_color: Some(fg_color),
-        // Brand blue earns its place here: this is selection, not chrome.
         selected_fill: cosmic.accent_color().into(),
     }
 }
@@ -318,6 +376,14 @@ pub struct YuOsLauncher {
     surface_state: SurfaceState,
     launcher_items: Vec<SearchResult>,
     launcher_item_icon_handles: Vec<Option<cosmic::widget::icon::Handle>>,
+    home_dir: Option<PathBuf>,
+    file_index: Arc<Vec<IndexedFile>>,
+    file_results: Vec<FileHit>,
+    content_results: Vec<ContentHit>,
+    content_token: u64,
+    is_content_loading: bool,
+    preview_path: Option<PathBuf>,
+    focused_preview: Option<FilePreview>,
     tx: Option<mpsc::Sender<launcher::Request>>,
     menu: Option<(u32, Vec<ContextOption>)>,
     cursor_position: Option<Point<f32>>,
@@ -340,17 +406,6 @@ pub struct YuOsLauncher {
     width: f32,
 }
 
-/// State machine for the inline AI answer card shown when the user
-/// prefixes their launcher query with `?` (or `？`).
-///
-/// Transitions:
-/// `Idle` -> `Pending` on `InputChanged` with AI prefix (debounce starts).
-/// `Pending` -> `Streaming` once the debounce fires and `yu agent ask`
-/// is spawned.
-/// `Streaming` -> `Done` when the child process exits with a final
-/// answer on stdout, or `Error` on non-zero exit / spawn failure.
-/// Any transition out of an in-flight state increments `ai_token` so
-/// late deltas from a previous request are ignored.
 #[derive(Debug, Clone)]
 pub enum AiInlineState {
     Idle,
@@ -358,10 +413,9 @@ pub enum AiInlineState {
         token: u64,
         query: String,
     },
-    Streaming {
+    Running {
         token: u64,
         query: String,
-        partial: String,
     },
     Done {
         query: String,
@@ -375,12 +429,17 @@ pub enum AiInlineState {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    Noop,
     InputChanged(String),
+    ClearInput,
     FilterSelected(ResultFilter),
     Backspace,
     TabPress,
+    ShiftTabPress,
     CompleteFocusedId(Id),
     Activate(Option<usize>),
+    FocusItem(usize),
+    OpenPath(PathBuf),
     AskAi,
     Context(usize),
     MenuButton(u32, u32),
@@ -388,6 +447,9 @@ pub enum Message {
     CursorMoved(Point<f32>),
     Hide,
     LauncherEvent(launcher::Event),
+    FileIndexReady(Arc<Vec<IndexedFile>>),
+    StartContentSearch(u64, String),
+    ContentSearchDone(u64, Vec<ContentHit>),
     Layer(LayerEvent),
     KeyboardNav(keyboard_nav::Action),
     ActivationToken(Option<String>, String, String, GpuPreference, bool),
@@ -398,7 +460,6 @@ pub enum Message {
     Overlap(OverlapNotifyEvent),
     Surface(surface::Action),
     StartAiInline(u64, String),
-    AiInlineDelta(u64, String),
     AiInlineDone(u64, String),
     AiInlineError(u64, String),
 }
@@ -413,6 +474,16 @@ fn ai_prompt(input: &str) -> Option<&str> {
         .or_else(|| trimmed.strip_prefix('？'))?;
     let rest = rest.trim();
     if rest.is_empty() { None } else { Some(rest) }
+}
+
+fn clean_query_for_ai(input: &str) -> String {
+    let trimmed = input.trim();
+    trimmed
+        .strip_prefix('?')
+        .or_else(|| trimmed.strip_prefix('？'))
+        .unwrap_or(trimmed)
+        .trim()
+        .to_string()
 }
 
 impl YuOsLauncher {
@@ -439,8 +510,10 @@ impl YuOsLauncher {
         self.surface_state = SurfaceState::Visible;
         self.needs_clear = true;
 
-        let (size, size_limits) = if self.alt_tab {
+        let (anchor, margin, size, size_limits) = if self.alt_tab {
             (
+                Anchor::empty(),
+                IcedMargin::default(),
                 None,
                 Limits::NONE
                     .min_width(1.0)
@@ -448,13 +521,21 @@ impl YuOsLauncher {
                     .max_width(PALETTE_WIDTH),
             )
         } else {
+            // Fixed upper-center transparent layer surface: the search bar
+            // stays pinned at the exact same position from idle to expanded
+            // results with zero resize jitter.
             (
-                Some((Some(PALETTE_WIDTH as u32), Some(PALETTE_HEIGHT as u32))),
+                Anchor::TOP,
+                IcedMargin {
+                    top: SURFACE_TOP_MARGIN,
+                    ..Default::default()
+                },
+                Some((Some(SURFACE_WIDTH as u32), Some(SURFACE_HEIGHT as u32))),
                 Limits::NONE
-                    .min_width(PALETTE_WIDTH)
-                    .max_width(PALETTE_WIDTH)
-                    .min_height(PALETTE_HEIGHT)
-                    .max_height(PALETTE_HEIGHT),
+                    .min_width(SURFACE_WIDTH)
+                    .max_width(SURFACE_WIDTH)
+                    .min_height(SURFACE_HEIGHT)
+                    .max_height(SURFACE_HEIGHT),
             )
         };
 
@@ -462,14 +543,12 @@ impl YuOsLauncher {
             get_layer_surface(SctkLayerSurfaceSettings {
                 id: self.window_id,
                 keyboard_interactivity: KeyboardInteractivity::Exclusive,
-                // Layer-shell surfaces without edge anchors are placed in the
-                // center of the output, like the Spotlight palette.
-                anchor: Anchor::empty(),
+                anchor,
                 namespace: "launcher".into(),
                 size,
                 size_limits,
                 exclusive_zone: 0,
-                margin: IcedMargin::default(),
+                margin,
                 ..Default::default()
             }),
             overlap_notify(self.window_id, true),
@@ -482,6 +561,14 @@ impl YuOsLauncher {
         self.alt_tab = false;
         self.selected_filter = ResultFilter::All;
         self.is_loading = false;
+        self.is_content_loading = false;
+        self.file_results.clear();
+        self.content_results.clear();
+        self.preview_path = None;
+        self.focused_preview = None;
+        self.ai_inline = AiInlineState::Idle;
+        self.ai_token = self.ai_token.wrapping_add(1);
+        self.content_token = self.content_token.wrapping_add(1);
         self.queue.clear();
         self.hand_over.clear();
 
@@ -537,20 +624,149 @@ impl YuOsLauncher {
         Task::none()
     }
 
+    fn app_result_indices(&self) -> Vec<usize> {
+        let mut seen = HashSet::new();
+        self.launcher_items
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| {
+                if matches!(
+                    item.category,
+                    SearchResultCategory::Settings | SearchResultCategory::Recent
+                ) {
+                    return None;
+                }
+                seen.insert(result_identity(item)).then_some(index)
+            })
+            .collect()
+    }
+
+    fn settings_result_indices(&self) -> Vec<usize> {
+        self.launcher_items
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| {
+                (item.category == SearchResultCategory::Settings).then_some(index)
+            })
+            .collect()
+    }
+
+    fn display_items(&self) -> Vec<DisplayItem> {
+        if self.input_value.trim().is_empty() || self.selected_filter == ResultFilter::Ai {
+            return Vec::new();
+        }
+        match self.selected_filter {
+            ResultFilter::All => {
+                let mut items = Vec::new();
+                for idx in self.app_result_indices().into_iter().take(ALL_APPS_LIMIT) {
+                    items.push(DisplayItem::Launcher(idx));
+                }
+                for idx in self
+                    .settings_result_indices()
+                    .into_iter()
+                    .take(ALL_SETTINGS_LIMIT)
+                {
+                    items.push(DisplayItem::Launcher(idx));
+                }
+                for idx in 0..self.file_results.len().min(ALL_FILES_LIMIT) {
+                    items.push(DisplayItem::File(idx));
+                }
+                for idx in 0..self.content_results.len().min(ALL_CONTENT_LIMIT) {
+                    items.push(DisplayItem::Content(idx));
+                }
+                items.push(DisplayItem::AskAi);
+                items
+            }
+            ResultFilter::Apps => self
+                .app_result_indices()
+                .into_iter()
+                .map(DisplayItem::Launcher)
+                .collect(),
+            ResultFilter::Settings => self
+                .settings_result_indices()
+                .into_iter()
+                .map(DisplayItem::Launcher)
+                .collect(),
+            ResultFilter::Files => (0..self.file_results.len())
+                .map(DisplayItem::File)
+                .collect(),
+            ResultFilter::Content => (0..self.content_results.len())
+                .map(DisplayItem::Content)
+                .collect(),
+            ResultFilter::Commands | ResultFilter::Recent => {
+                filtered_result_indices(&self.launcher_items, self.selected_filter)
+                    .into_iter()
+                    .map(DisplayItem::Launcher)
+                    .collect()
+            }
+            ResultFilter::Ai => Vec::new(),
+        }
+    }
+
+    fn ensure_result_ids(&mut self, needed: usize) {
+        if self.result_ids.len() < needed {
+            self.result_ids.extend(
+                (self.result_ids.len()..needed)
+                    .map(|id| Id::new(id.to_string()))
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+
+    fn clamp_focus_and_preview(&mut self) {
+        let len = if self.alt_tab {
+            self.launcher_items.len()
+        } else {
+            self.display_items().len()
+        };
+        self.ensure_result_ids(len);
+        self.focused = if len == 0 {
+            0
+        } else {
+            self.focused.min(len - 1)
+        };
+        self.refresh_focused_preview();
+    }
+
+    fn refresh_focused_preview(&mut self) {
+        let next_path = self.display_items().get(self.focused).and_then(|item| match item {
+            DisplayItem::File(idx) => self.file_results.get(*idx).map(|f| f.path.clone()),
+            DisplayItem::Content(idx) => self.content_results.get(*idx).map(|c| c.path.clone()),
+            _ => None,
+        });
+        if next_path == self.preview_path {
+            return;
+        }
+        self.focused_preview = next_path
+            .as_deref()
+            .and_then(search::load_file_preview);
+        self.preview_path = next_path;
+    }
+
     fn focus_next(&mut self) {
-        let visible_len = self.visible_result_indices().len();
+        let visible_len = if self.alt_tab {
+            self.launcher_items.len()
+        } else {
+            self.display_items().len()
+        };
         if visible_len == 0 {
             return;
         }
         self.focused = (self.focused + 1) % visible_len;
+        self.refresh_focused_preview();
     }
 
     fn focus_previous(&mut self) {
-        let visible_len = self.visible_result_indices().len();
+        let visible_len = if self.alt_tab {
+            self.launcher_items.len()
+        } else {
+            self.display_items().len()
+        };
         if visible_len == 0 {
             return;
         }
         self.focused = (self.focused + visible_len - 1) % visible_len;
+        self.refresh_focused_preview();
     }
 
     fn visible_result_indices(&self) -> Vec<usize> {
@@ -559,6 +775,36 @@ impl YuOsLauncher {
 
     fn source_index_for_visible(&self, visible_index: usize) -> Option<usize> {
         self.visible_result_indices().get(visible_index).copied()
+    }
+
+    fn schedule_ai_query(&mut self, prompt: String, delay_ms: u64) -> Task<Message> {
+        let already_same = match &self.ai_inline {
+            AiInlineState::Running { query, .. } | AiInlineState::Done { query, .. } => {
+                query == &prompt
+            }
+            _ => false,
+        };
+        if already_same {
+            return Task::none();
+        }
+        self.ai_token = self.ai_token.wrapping_add(1);
+        let token = self.ai_token;
+        self.ai_inline = AiInlineState::Pending {
+            token,
+            query: prompt.clone(),
+        };
+        if delay_ms == 0 {
+            return cosmic::task::message(cosmic::Action::App(Message::StartAiInline(
+                token, prompt,
+            )));
+        }
+        cosmic::Task::perform(
+            async move {
+                tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                (token, prompt)
+            },
+            |(t, q)| cosmic::action::app(Message::StartAiInline(t, q)),
+        )
     }
 
     fn handle_overlap(&mut self) {
@@ -579,49 +825,30 @@ impl YuOsLauncher {
         }
     }
 
-    /// Render the inline AI answer card for the current `ai_inline`
-    /// state. Returns `None` when there is nothing to show (Idle).
-    /// The card stays clickable in every non-Idle state: pressing it
-    /// (or hitting Enter) opens the full overlay with the same query
-    /// via `Message::AskAi`.
     fn ai_inline_card(&self) -> Option<Element<'_, Message>> {
-        let (title, body, hint, is_error) = match &self.ai_inline {
+        let (body, is_error, is_loading) = match &self.ai_inline {
             AiInlineState::Idle => return None,
-            AiInlineState::Pending { query, .. } => (
-                fl!("ai-card-title"),
-                fl!("ai-card-thinking", query = query.clone()),
-                fl!("ai-card-hint-thinking"),
-                false,
-            ),
-            AiInlineState::Streaming { query, partial, .. } => {
-                let body = if partial.trim().is_empty() {
-                    fl!("ai-card-thinking", query = query.clone())
-                } else {
-                    partial.clone()
-                };
-                (
-                    fl!("ai-card-title"),
-                    body,
-                    fl!("ai-card-hint-streaming"),
-                    false,
-                )
+            AiInlineState::Pending { .. } | AiInlineState::Running { .. } => {
+                (fl!("ai-card-thinking"), false, true)
             }
-            AiInlineState::Done { answer, .. } => (
-                fl!("ai-card-title"),
-                answer.clone(),
-                fl!("ai-card-hint-open"),
-                false,
-            ),
-            AiInlineState::Error { message, .. } => (
-                fl!("ai-card-error-title"),
-                message.clone(),
-                fl!("ai-card-hint-open"),
-                true,
-            ),
+            AiInlineState::Done { answer, .. } => (answer.clone(), false, false),
+            AiInlineState::Error { message, .. } => (message.clone(), true, false),
         };
 
         let header = row![
-            text::heading(title)
+            icon::from_name("starred-symbolic")
+                .size(16)
+                .icon()
+                .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
+                    cosmic::iced::widget::svg::Style {
+                        color: Some(if is_error {
+                            theme.cosmic().destructive_color().into()
+                        } else {
+                            theme.cosmic().accent_color().into()
+                        }),
+                    }
+                }))),
+            text::heading(fl!("ai-card-title"))
                 .align_y(Vertical::Center)
                 .class(if is_error {
                     theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
@@ -633,11 +860,35 @@ impl YuOsLauncher {
                     })
                 }),
             horizontal_space().width(Length::Fill),
-            text::caption(hint)
-                .align_y(Vertical::Center)
-                .class(theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                    color: Some(t.cosmic().on_bg_color().into()),
-                })),
+            button::custom(text::caption(fl!("action-continue-ai")).align_y(Vertical::Center))
+                .on_press(Message::AskAi)
+                .padding([5, 11])
+                .class(Button::Custom {
+                    active: Box::new(|focused, theme| {
+                        let cosmic = theme.cosmic();
+                        let mut style =
+                            button::Catalog::active(theme, focused, focused, &Button::Text);
+                        style.background = Some(cosmic.on_bg_color().with_alpha(0.06).into());
+                        style.border_radius = 999.0.into();
+                        style
+                    }),
+                    hovered: Box::new(|focused, theme| {
+                        let cosmic = theme.cosmic();
+                        let mut style =
+                            button::Catalog::hovered(theme, focused, focused, &Button::Text);
+                        style.background = Some(cosmic.on_bg_color().with_alpha(0.11).into());
+                        style.border_radius = 999.0.into();
+                        style
+                    }),
+                    pressed: Box::new(|focused, theme| {
+                        let cosmic = theme.cosmic();
+                        let mut style =
+                            button::Catalog::pressed(theme, focused, focused, &Button::Text);
+                        style.border_radius = 999.0.into();
+                        style
+                    }),
+                    disabled: Box::new(|theme| button::Catalog::disabled(theme, &Button::Text)),
+                }),
         ]
         .align_y(Alignment::Center)
         .spacing(8);
@@ -645,9 +896,19 @@ impl YuOsLauncher {
         let body_text = text::body(body)
             .align_x(Horizontal::Left)
             .align_y(Vertical::Top)
-            .class(theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                color: Some(t.cosmic().on_bg_color().into()),
-            }));
+            .class(if is_error {
+                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
+                    color: Some(t.cosmic().destructive_color().into()),
+                })
+            } else if is_loading {
+                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
+                    color: Some(t.cosmic().on_bg_color().with_alpha(0.55).into()),
+                })
+            } else {
+                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
+                    color: Some(t.cosmic().on_bg_color().into()),
+                })
+            });
 
         let body_area = container(
             scrollable(body_text)
@@ -657,466 +918,1028 @@ impl YuOsLauncher {
         .width(Length::Fill)
         .height(Length::Fill);
 
-        let card = column![header, body_area]
-            .spacing(6)
+        Some(
+            container(
+                column![header, body_area]
+                    .spacing(12)
+                    .width(Length::Fill)
+                    .height(Length::Fill),
+            )
+            .padding([16, 20])
             .width(Length::Fill)
             .height(Length::Fill)
-            .max_width(PALETTE_WIDTH);
-
-        let clickable = cosmic::widget::button::custom(card)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .on_press(Message::AskAi)
-            .padding([8, 24])
-            .class(Button::Text);
-
-        Some(clickable.into())
+            .into(),
+        )
     }
 
     fn filter_chip(&self, filter: ResultFilter) -> Element<'_, Message> {
         let selected = self.selected_filter == filter;
-        button::custom(text::caption(filter.label()).align_y(Vertical::Center))
-            .on_press(Message::FilterSelected(filter))
-            .padding([6, 12])
-            .class(Button::Custom {
-                active: Box::new(move |focused, theme| {
-                    let cosmic = theme.cosmic();
-                    let mut style = button::Catalog::active(
-                        theme,
-                        focused,
-                        focused,
-                        if selected {
-                            &Button::Suggested
-                        } else {
-                            &Button::Text
-                        },
-                    );
-                    style.border_radius = cosmic.corner_radii.radius_xl.into();
-                    if !selected {
-                        style.background = Some(cosmic.on_bg_color().with_alpha(0.05).into());
-                    }
-                    style
+        button::custom(
+            text::caption(filter.label())
+                .align_y(Vertical::Center)
+                .class(if selected {
+                    theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+                        color: Some(theme.cosmic().on_accent_color().into()),
+                    })
+                } else {
+                    theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+                        color: Some(theme.cosmic().on_bg_color().with_alpha(0.72).into()),
+                    })
                 }),
-                hovered: Box::new(move |focused, theme| {
-                    let cosmic = theme.cosmic();
-                    let mut style = button::Catalog::hovered(
-                        theme,
-                        focused,
-                        focused,
-                        if selected {
-                            &Button::Suggested
-                        } else {
-                            &Button::Text
-                        },
-                    );
-                    style.border_radius = cosmic.corner_radii.radius_xl.into();
-                    if !selected {
-                        style.background = Some(cosmic.on_bg_color().with_alpha(0.09).into());
-                    }
-                    style
-                }),
-                pressed: Box::new(move |focused, theme| {
-                    let cosmic = theme.cosmic();
-                    let mut style = button::Catalog::pressed(
-                        theme,
-                        focused,
-                        focused,
-                        if selected {
-                            &Button::Suggested
-                        } else {
-                            &Button::Text
-                        },
-                    );
-                    style.border_radius = cosmic.corner_radii.radius_xl.into();
-                    style
-                }),
-                disabled: Box::new(|theme| {
-                    let cosmic = theme.cosmic();
-                    let mut style = button::Catalog::disabled(theme, &Button::Text);
-                    style.border_radius = cosmic.corner_radii.radius_xl.into();
-                    style
-                }),
-            })
-            .into()
-    }
-
-    fn empty_state(&self, message: String) -> Element<'_, Message> {
-        container(
-            column![
-                icon::from_name("system-search-symbolic")
-                    .size(24)
-                    .icon()
-                    .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
-                        cosmic::iced::widget::svg::Style {
-                            color: Some(theme.cosmic().on_bg_color().with_alpha(0.55).into()),
-                        }
-                    }))),
-                text::caption(message)
-                    .align_x(Horizontal::Center)
-                    .class(theme::Text::Custom(|theme| {
-                        cosmic::iced::widget::text::Style {
-                            color: Some(theme.cosmic().on_bg_color().with_alpha(0.65).into()),
-                        }
-                    })),
-            ]
-            .align_x(Alignment::Center)
-            .spacing(8),
         )
-        .width(Length::Fill)
-        .padding([24, 12])
-        .center_x(Length::Fill)
+        .on_press(Message::FilterSelected(filter))
+        .padding([5, 11])
+        .class(Button::Custom {
+            active: Box::new(move |focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style = button::Catalog::active(
+                    theme,
+                    focused,
+                    focused,
+                    if selected {
+                        &Button::Suggested
+                    } else {
+                        &Button::Text
+                    },
+                );
+                style.border_radius = 999.0.into();
+                style.outline_width = 0.0;
+                if selected {
+                    style.background = Some(cosmic.accent_color().into());
+                } else {
+                    style.background = None;
+                }
+                style
+            }),
+            hovered: Box::new(move |focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style = button::Catalog::hovered(
+                    theme,
+                    focused,
+                    focused,
+                    if selected {
+                        &Button::Suggested
+                    } else {
+                        &Button::Text
+                    },
+                );
+                style.border_radius = 999.0.into();
+                style.outline_width = 0.0;
+                if selected {
+                    style.background = Some(cosmic.accent_color().into());
+                } else {
+                    style.background = Some(cosmic.on_bg_color().with_alpha(0.07).into());
+                }
+                style
+            }),
+            pressed: Box::new(move |focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style = button::Catalog::pressed(
+                    theme,
+                    focused,
+                    focused,
+                    if selected {
+                        &Button::Suggested
+                    } else {
+                        &Button::Text
+                    },
+                );
+                style.border_radius = 999.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            disabled: Box::new(|theme| {
+                let mut style = button::Catalog::disabled(theme, &Button::Text);
+                style.border_radius = 999.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+        })
         .into()
     }
 
-    fn result_button(&self, source_index: usize, visible_index: usize) -> Element<'_, Message> {
-        let item = &self.launcher_items[source_index];
+    fn section_header<'a>(&self, title: String) -> Element<'a, Message> {
+        container(
+            text::caption(title).class(theme::Text::Custom(|theme| {
+                cosmic::iced::widget::text::Style {
+                    color: Some(theme.cosmic().on_bg_color().with_alpha(0.48).into()),
+                }
+            })),
+        )
+        .padding(Padding {
+            top: 8.0,
+            right: 10.0,
+            bottom: 3.0,
+            left: 10.0,
+        })
+        .into()
+    }
+
+    fn list_row_button<'a>(
+        &self,
+        visible_index: usize,
+        leading: Element<'a, Message>,
+        title: String,
+        subtitle: String,
+        allow_context: bool,
+    ) -> Element<'a, Message> {
         let is_focused = visible_index == self.focused;
         let active_theme = cosmic::theme::active();
         let cosmic_theme = active_theme.cosmic();
-        let name_color: Color = if is_focused {
+        let title_color: Color = if is_focused {
             cosmic_theme.on_accent_color().into()
         } else {
             cosmic_theme.on_bg_color().into()
         };
-        let desc_color: Color = if is_focused {
-            cosmic_theme.on_accent_color().with_alpha(0.82).into()
+        let subtitle_color: Color = if is_focused {
+            cosmic_theme.on_accent_color().with_alpha(0.80).into()
         } else {
-            cosmic_theme.on_bg_color().with_alpha(0.66).into()
-        };
-        let shortcut_color: Color = if is_focused {
-            cosmic_theme.on_accent_color().with_alpha(0.82).into()
-        } else {
-            cosmic_theme.on_bg_color().with_alpha(0.55).into()
-        };
-        let (name, desc) = if item.window.is_some() {
-            (&item.description, &item.name)
-        } else {
-            (&item.name, &item.description)
+            cosmic_theme.on_bg_color().with_alpha(0.56).into()
         };
 
-        let name = Column::with_children(name.lines().map(|line| {
-            text::body(line.to_string())
+        let mut text_col = Column::new().width(Length::Fill).spacing(1);
+        text_col = text_col.push(
+            text::body(title)
+                .size(14.0)
                 .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
-                .align_x(Horizontal::Left)
-                .align_y(Vertical::Center)
-                .class(theme::Text::Color(name_color))
-                .into()
-        }));
-        let desc = Column::with_children(desc.lines().map(|line| {
-            text::caption(line.to_string())
-                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
-                .align_x(Horizontal::Left)
-                .align_y(Vertical::Center)
-                .class(theme::Text::Color(desc_color))
-                .into()
-        }));
-
-        let mut content = Vec::new();
-        if !self.alt_tab
-            && let Some(source) = item.category_icon.as_ref()
-        {
-            let icon_handle = match source {
-                IconSource::Name(name) if Path::new(name.as_ref()).exists() => {
-                    icon::from_path(Path::new(name.as_ref()).into())
-                }
-                IconSource::Name(name) => icon::from_name(name.as_ref()).handle(),
-                IconSource::Mime(mime) => icon::from_name(mime.as_ref().replace('/', "-")).handle(),
-            };
-            content.push(
-                icon(icon_handle)
-                    .width(Length::Fixed(16.0))
-                    .height(Length::Fixed(16.0))
-                    .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
-                        cosmic::iced::widget::svg::Style {
-                            color: Some(if is_focused {
-                                theme.cosmic().on_accent_color().into()
-                            } else {
-                                theme.cosmic().on_bg_color().with_alpha(0.70).into()
-                            }),
-                        }
-                    })))
-                    .into(),
-            );
-        }
-        if let Some(Some(icon_handle)) = self.launcher_item_icon_handles.get(source_index) {
-            content.push(
-                icon(icon_handle.clone())
-                    .width(Length::Fixed(32.0))
-                    .height(Length::Fixed(32.0))
-                    .into(),
-            );
-        }
-        content.push(column![name, desc].width(Length::Fill).spacing(2).into());
-        if visible_index < 10 {
-            content.push(
-                text::caption(format!("Ctrl + {}", (visible_index + 1) % 10))
-                    .align_x(Horizontal::Right)
-                    .class(theme::Text::Color(shortcut_color))
-                    .into(),
+                .class(theme::Text::Color(title_color)),
+        );
+        if !subtitle.trim().is_empty() {
+            text_col = text_col.push(
+                text::caption(subtitle)
+                    .size(11.5)
+                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
+                    .class(theme::Text::Color(subtitle_color)),
             );
         }
 
-        mouse_area(
-            button::custom(row(content).spacing(8).align_y(Alignment::Center))
-                .id(self.result_ids[visible_index].clone())
-                .width(Length::Fill)
-                .on_press(Message::Activate(Some(visible_index)))
-                .padding([8, 10])
-                .class(Button::Custom {
-                    active: Box::new(move |focused, theme| {
-                        let focused = is_focused || focused;
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::active(theme, focused, focused, &Button::Text);
-                        if focused {
-                            style.background = Some(cosmic.accent_color().into());
-                            style.text_color = Some(cosmic.on_accent_color().into());
-                        }
-                        style.border_radius = cosmic.corner_radii.radius_m.into();
-                        style.outline_width = 0.0;
-                        style
-                    }),
-                    hovered: Box::new(move |focused, theme| {
-                        let focused = is_focused || focused;
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::hovered(theme, focused, focused, &Button::Text);
-                        style.background = Some(if focused {
-                            cosmic.accent_color().into()
-                        } else {
-                            cosmic.accent_color().with_alpha(0.12).into()
-                        });
-                        if focused {
-                            style.text_color = Some(cosmic.on_accent_color().into());
-                        }
-                        style.border_radius = cosmic.corner_radii.radius_m.into();
-                        style.outline_width = 0.0;
-                        style
-                    }),
-                    pressed: Box::new(move |focused, theme| {
-                        let focused = is_focused || focused;
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::pressed(theme, focused, focused, &Button::Text);
-                        if focused {
-                            style.background = Some(cosmic.accent_color().into());
-                            style.text_color = Some(cosmic.on_accent_color().into());
-                        }
-                        style.border_radius = cosmic.corner_radii.radius_m.into();
-                        style.outline_width = 0.0;
-                        style
-                    }),
-                    disabled: Box::new(|theme| {
-                        let cosmic = theme.cosmic();
-                        let mut style = button::Catalog::disabled(theme, &Button::Text);
-                        style.border_radius = cosmic.corner_radii.radius_m.into();
-                        style.outline_width = 0.0;
-                        style
-                    }),
+        let btn_content = row![leading, text_col]
+            .spacing(10)
+            .align_y(Alignment::Center);
+
+        let mut btn = button::custom(btn_content)
+            .width(Length::Fill)
+            .on_press(Message::Activate(Some(visible_index)))
+            .padding([7, 10])
+            .class(Button::Custom {
+                active: Box::new(move |focused, theme| {
+                    let selected = is_focused || focused;
+                    let cosmic = theme.cosmic();
+                    let mut style =
+                        button::Catalog::active(theme, selected, selected, &Button::Text);
+                    if selected {
+                        style.background = Some(cosmic.accent_color().into());
+                        style.text_color = Some(cosmic.on_accent_color().into());
+                    }
+                    style.border_radius = 10.0.into();
+                    style.outline_width = 0.0;
+                    style
                 }),
+                hovered: Box::new(move |focused, theme| {
+                    let selected = is_focused || focused;
+                    let cosmic = theme.cosmic();
+                    let mut style =
+                        button::Catalog::hovered(theme, selected, selected, &Button::Text);
+                    style.background = Some(if selected {
+                        cosmic.accent_color().into()
+                    } else {
+                        cosmic.on_bg_color().with_alpha(0.06).into()
+                    });
+                    if selected {
+                        style.text_color = Some(cosmic.on_accent_color().into());
+                    }
+                    style.border_radius = 10.0.into();
+                    style.outline_width = 0.0;
+                    style
+                }),
+                pressed: Box::new(move |focused, theme| {
+                    let selected = is_focused || focused;
+                    let cosmic = theme.cosmic();
+                    let mut style =
+                        button::Catalog::pressed(theme, selected, selected, &Button::Text);
+                    if selected {
+                        style.background = Some(cosmic.accent_color().into());
+                        style.text_color = Some(cosmic.on_accent_color().into());
+                    }
+                    style.border_radius = 10.0.into();
+                    style.outline_width = 0.0;
+                    style
+                }),
+                disabled: Box::new(|theme| {
+                    let mut style = button::Catalog::disabled(theme, &Button::Text);
+                    style.border_radius = 10.0.into();
+                    style.outline_width = 0.0;
+                    style
+                }),
+            });
+
+        if let Some(id) = self.result_ids.get(visible_index) {
+            btn = btn.id(id.clone());
+        }
+
+        let area = mouse_area(btn).on_enter(Message::FocusItem(visible_index));
+        if allow_context {
+            area.on_right_release(Message::Context(visible_index)).into()
+        } else {
+            area.into()
+        }
+    }
+
+    fn render_display_row(&self, item: DisplayItem, visible_index: usize) -> Element<'_, Message> {
+        let is_focused = visible_index == self.focused;
+        match item {
+            DisplayItem::Launcher(source_index) => {
+                let entry = &self.launcher_items[source_index];
+                let (name, desc) = if entry.window.is_some() {
+                    (&entry.description, &entry.name)
+                } else {
+                    (&entry.name, &entry.description)
+                };
+                let title = name.lines().next().unwrap_or("").to_string();
+                let subtitle = desc.lines().next().unwrap_or("").to_string();
+                let leading: Element<'_, Message> =
+                    if let Some(Some(handle)) = self.launcher_item_icon_handles.get(source_index) {
+                        icon(handle.clone())
+                            .width(Length::Fixed(26.0))
+                            .height(Length::Fixed(26.0))
+                            .into()
+                    } else {
+                        let name = if entry.category == SearchResultCategory::Settings {
+                            "preferences-system-symbolic"
+                        } else {
+                            "application-x-executable"
+                        };
+                        icon::from_name(name)
+                            .size(22)
+                            .icon()
+                            .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
+                                cosmic::iced::widget::svg::Style {
+                                    color: Some(if is_focused {
+                                        theme.cosmic().on_accent_color().into()
+                                    } else {
+                                        theme.cosmic().on_bg_color().with_alpha(0.70).into()
+                                    }),
+                                }
+                            })))
+                            .into()
+                    };
+                self.list_row_button(visible_index, leading, title, subtitle, true)
+            }
+            DisplayItem::File(file_index) => {
+                let hit = &self.file_results[file_index];
+                let icon_name = if hit.is_dir {
+                    "folder-symbolic"
+                } else {
+                    "text-x-generic-symbolic"
+                };
+                let leading: Element<'_, Message> = container(
+                    icon::from_name(icon_name)
+                        .size(18)
+                        .icon()
+                        .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
+                            cosmic::iced::widget::svg::Style {
+                                color: Some(if is_focused {
+                                    theme.cosmic().on_accent_color().into()
+                                } else {
+                                    theme.cosmic().on_bg_color().with_alpha(0.70).into()
+                                }),
+                            }
+                        }))),
+                )
+                .width(Length::Fixed(26.0))
+                .height(Length::Fixed(26.0))
+                .center_x(Length::Fixed(26.0))
+                .center_y(Length::Fixed(26.0))
+                .into();
+                self.list_row_button(
+                    visible_index,
+                    leading,
+                    hit.name.clone(),
+                    hit.parent_display.clone(),
+                    false,
+                )
+            }
+            DisplayItem::Content(content_index) => {
+                let hit = &self.content_results[content_index];
+                let leading: Element<'_, Message> = container(
+                    icon::from_name("text-x-generic-symbolic")
+                        .size(18)
+                        .icon()
+                        .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
+                            cosmic::iced::widget::svg::Style {
+                                color: Some(if is_focused {
+                                    theme.cosmic().on_accent_color().into()
+                                } else {
+                                    theme.cosmic().accent_color().into()
+                                }),
+                            }
+                        }))),
+                )
+                .width(Length::Fixed(26.0))
+                .height(Length::Fixed(26.0))
+                .center_x(Length::Fixed(26.0))
+                .center_y(Length::Fixed(26.0))
+                .into();
+                let subtitle = if !hit.snippet.is_empty() {
+                    hit.snippet.clone()
+                } else {
+                    hit.parent_display.clone()
+                };
+                self.list_row_button(visible_index, leading, hit.name.clone(), subtitle, false)
+            }
+            DisplayItem::AskAi => {
+                let query = clean_query_for_ai(&self.input_value);
+                let leading: Element<'_, Message> = container(
+                    icon::from_name("starred-symbolic")
+                        .size(18)
+                        .icon()
+                        .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
+                            cosmic::iced::widget::svg::Style {
+                                color: Some(if is_focused {
+                                    theme.cosmic().on_accent_color().into()
+                                } else {
+                                    theme.cosmic().accent_color().into()
+                                }),
+                            }
+                        }))),
+                )
+                .width(Length::Fixed(26.0))
+                .height(Length::Fixed(26.0))
+                .center_x(Length::Fixed(26.0))
+                .center_y(Length::Fixed(26.0))
+                .into();
+                self.list_row_button(
+                    visible_index,
+                    leading,
+                    fl!("ask-yu-ai", query = query),
+                    String::new(),
+                    false,
+                )
+            }
+        }
+    }
+
+    fn primary_action_button<'a>(
+        &self,
+        label: String,
+        message: Message,
+    ) -> Element<'a, Message> {
+        button::custom(
+            text::caption(label)
+                .align_x(Horizontal::Center)
+                .align_y(Vertical::Center)
+                .width(Length::Fill)
+                .class(theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+                    color: Some(theme.cosmic().on_accent_color().into()),
+                })),
         )
-        .on_right_release(Message::Context(visible_index))
+        .width(Length::Fill)
+        .on_press(message)
+        .padding([8, 12])
+        .class(Button::Custom {
+            active: Box::new(|focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style =
+                    button::Catalog::active(theme, focused, focused, &Button::Suggested);
+                style.background = Some(cosmic.accent_color().into());
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            hovered: Box::new(|focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style =
+                    button::Catalog::hovered(theme, focused, focused, &Button::Suggested);
+                style.background = Some(cosmic.accent_color().with_alpha(0.90).into());
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            pressed: Box::new(|focused, theme| {
+                let mut style =
+                    button::Catalog::pressed(theme, focused, focused, &Button::Suggested);
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            disabled: Box::new(|theme| button::Catalog::disabled(theme, &Button::Suggested)),
+        })
         .into()
     }
 
-    fn result_list(&self, indices: &[usize], visible_offset: usize) -> Element<'_, Message> {
-        let children = indices
-            .iter()
-            .enumerate()
-            .flat_map(|(position, source_index)| {
-                let button = self.result_button(*source_index, visible_offset + position);
-                if position + 1 == indices.len() {
-                    vec![button]
-                } else {
-                    vec![button, divider::horizontal::light().into()]
-                }
-            });
-        components::list::column(children).into()
+    fn secondary_action_button<'a>(
+        &self,
+        label: String,
+        message: Message,
+    ) -> Element<'a, Message> {
+        button::custom(
+            text::caption(label)
+                .align_x(Horizontal::Center)
+                .align_y(Vertical::Center)
+                .width(Length::Fill),
+        )
+        .width(Length::Fill)
+        .on_press(message)
+        .padding([8, 12])
+        .class(Button::Custom {
+            active: Box::new(|focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style = button::Catalog::active(theme, focused, focused, &Button::Text);
+                style.background = Some(cosmic.on_bg_color().with_alpha(0.06).into());
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            hovered: Box::new(|focused, theme| {
+                let cosmic = theme.cosmic();
+                let mut style = button::Catalog::hovered(theme, focused, focused, &Button::Text);
+                style.background = Some(cosmic.on_bg_color().with_alpha(0.11).into());
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            pressed: Box::new(|focused, theme| {
+                let mut style = button::Catalog::pressed(theme, focused, focused, &Button::Text);
+                style.border_radius = 10.0.into();
+                style.outline_width = 0.0;
+                style
+            }),
+            disabled: Box::new(|theme| button::Catalog::disabled(theme, &Button::Text)),
+        })
+        .into()
     }
 
-    fn result_section(
-        &self,
-        title: String,
-        indices: &[usize],
-        visible_offset: usize,
-        empty_message: String,
-        fill_height: bool,
-    ) -> Element<'_, Message> {
-        let body = if indices.is_empty() {
-            self.empty_state(empty_message)
-        } else {
-            self.result_list(indices, visible_offset)
+    fn preview_pane(&self, items: &[DisplayItem]) -> Element<'_, Message> {
+        let Some(&selected) = items.get(self.focused) else {
+            return container(vertical_space().height(Length::Fill))
+                .width(Length::FillPortion(9))
+                .height(Length::Fill)
+                .into();
         };
-        container(column![text::heading(title), body].spacing(8))
-            .width(Length::Fill)
-            // The card itself has to fill, not a wrapper around it, or the
-            // card keeps its shrink height and only an invisible box stretches.
-            .height(if fill_height {
-                Length::Fill
-            } else {
-                Length::Shrink
-            })
-            .padding(12)
-            .class(Container::custom(section_appearance))
+
+        let content: Element<'_, Message> = match selected {
+            DisplayItem::Launcher(source_index) => {
+                let entry = &self.launcher_items[source_index];
+                let (name, desc) = if entry.window.is_some() {
+                    (&entry.description, &entry.name)
+                } else {
+                    (&entry.name, &entry.description)
+                };
+                let hero_icon: Element<'_, Message> =
+                    if let Some(Some(handle)) = self.launcher_item_icon_handles.get(source_index) {
+                        icon(handle.clone())
+                            .width(Length::Fixed(54.0))
+                            .height(Length::Fixed(54.0))
+                            .into()
+                    } else {
+                        let name = if entry.category == SearchResultCategory::Settings {
+                            "preferences-system-symbolic"
+                        } else {
+                            "application-x-executable"
+                        };
+                        icon::from_name(name)
+                            .size(44)
+                            .icon()
+                            .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                                cosmic::iced::widget::svg::Style {
+                                    color: Some(theme.cosmic().on_bg_color().with_alpha(0.75).into()),
+                                }
+                            })))
+                            .into()
+                    };
+
+                let mut col = column![
+                    container(hero_icon).center_x(Length::Fill),
+                    text::title4(name.lines().next().unwrap_or("").to_string())
+                        .align_x(Horizontal::Center)
+                        .width(Length::Fill),
+                ]
+                .spacing(10)
+                .align_x(Alignment::Center)
+                .width(Length::Fill);
+
+                let desc_clean = desc.trim();
+                if !desc_clean.is_empty() && desc_clean != name.trim() {
+                    col = col.push(
+                        text::caption(desc_clean.to_string())
+                            .align_x(Horizontal::Center)
+                            .width(Length::Fill)
+                            .class(theme::Text::Custom(|theme| {
+                                cosmic::iced::widget::text::Style {
+                                    color: Some(
+                                        theme.cosmic().on_bg_color().with_alpha(0.62).into(),
+                                    ),
+                                }
+                            })),
+                    );
+                }
+
+                column![
+                    vertical_space().height(Length::Fixed(18.0)),
+                    col,
+                    vertical_space().height(Length::Fill),
+                    self.primary_action_button(fl!("action-open"), Message::Activate(Some(self.focused))),
+                ]
+                .spacing(12)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+            }
+            DisplayItem::File(file_index) => {
+                let hit = &self.file_results[file_index];
+                let icon_name = if hit.is_dir {
+                    "folder-symbolic"
+                } else {
+                    "text-x-generic-symbolic"
+                };
+                let mut col = column![
+                    row![
+                        icon::from_name(icon_name)
+                            .size(28)
+                            .icon()
+                            .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                                cosmic::iced::widget::svg::Style {
+                                    color: Some(theme.cosmic().accent_color().into()),
+                                }
+                            }))),
+                        column![
+                            text::body(hit.name.clone())
+                                .size(15.0)
+                                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(2))),
+                            text::caption(hit.parent_display.clone())
+                                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
+                                .class(theme::Text::Custom(|theme| {
+                                    cosmic::iced::widget::text::Style {
+                                        color: Some(
+                                            theme.cosmic().on_bg_color().with_alpha(0.55).into(),
+                                        ),
+                                    }
+                                })),
+                        ]
+                        .spacing(2)
+                        .width(Length::Fill),
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .width(Length::Fill),
+                ]
+                .spacing(10)
+                .width(Length::Fill);
+
+                if let Some(preview) = &self.focused_preview {
+                    let meta = if preview.modified_label.is_empty() {
+                        preview.size_label.clone()
+                    } else {
+                        format!("{} · {}", preview.size_label, preview.modified_label)
+                    };
+                    col = col.push(text::caption(meta).class(theme::Text::Custom(|theme| {
+                        cosmic::iced::widget::text::Style {
+                            color: Some(theme.cosmic().on_bg_color().with_alpha(0.52).into()),
+                        }
+                    })));
+
+                    if let Some(excerpt) = &preview.excerpt {
+                        col = col.push(
+                            container(
+                                scrollable(text::caption(excerpt.clone()).size(11.5))
+                                    .width(Length::Fill)
+                                    .height(Length::Fill),
+                            )
+                            .padding(10)
+                            .width(Length::Fill)
+                            .height(Length::Fill)
+                            .class(Container::custom(snippet_card_appearance)),
+                        );
+                    } else {
+                        col = col.push(vertical_space().height(Length::Fill));
+                    }
+                } else {
+                    col = col.push(vertical_space().height(Length::Fill));
+                }
+
+                let mut actions = column![
+                    self.primary_action_button(fl!("action-open"), Message::OpenPath(hit.path.clone())),
+                ]
+                .spacing(6)
+                .width(Length::Fill);
+                if let Some(parent) = hit.path.parent()
+                    && !hit.is_dir
+                {
+                    actions = actions.push(self.secondary_action_button(
+                        fl!("action-open-folder"),
+                        Message::OpenPath(parent.to_path_buf()),
+                    ));
+                }
+
+                col.push(actions).height(Length::Fill).into()
+            }
+            DisplayItem::Content(content_index) => {
+                let hit = &self.content_results[content_index];
+                let location = match hit.line_number {
+                    Some(line) => format!("{}  :{}", hit.parent_display, line),
+                    None => hit.parent_display.clone(),
+                };
+                let mut col = column![
+                    row![
+                        icon::from_name("text-x-generic-symbolic")
+                            .size(26)
+                            .icon()
+                            .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                                cosmic::iced::widget::svg::Style {
+                                    color: Some(theme.cosmic().accent_color().into()),
+                                }
+                            }))),
+                        column![
+                            text::body(hit.name.clone())
+                                .size(15.0)
+                                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(2))),
+                            text::caption(location)
+                                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
+                                .class(theme::Text::Custom(|theme| {
+                                    cosmic::iced::widget::text::Style {
+                                        color: Some(
+                                            theme.cosmic().on_bg_color().with_alpha(0.55).into(),
+                                        ),
+                                    }
+                                })),
+                        ]
+                        .spacing(2)
+                        .width(Length::Fill),
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .width(Length::Fill),
+                ]
+                .spacing(10)
+                .width(Length::Fill);
+
+                let snippet_text = if !hit.snippet.is_empty() {
+                    Some(hit.snippet.clone())
+                } else {
+                    self.focused_preview
+                        .as_ref()
+                        .and_then(|p| p.excerpt.clone())
+                };
+                if let Some(snippet) = snippet_text {
+                    col = col.push(
+                        container(
+                            scrollable(text::body(snippet).size(12.5))
+                                .width(Length::Fill)
+                                .height(Length::Fill),
+                        )
+                        .padding(12)
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .class(Container::custom(snippet_card_appearance)),
+                    );
+                } else {
+                    col = col.push(vertical_space().height(Length::Fill));
+                }
+
+                let mut actions = column![
+                    self.primary_action_button(fl!("action-open"), Message::OpenPath(hit.path.clone())),
+                ]
+                .spacing(6)
+                .width(Length::Fill);
+                if let Some(parent) = hit.path.parent() {
+                    actions = actions.push(self.secondary_action_button(
+                        fl!("action-open-folder"),
+                        Message::OpenPath(parent.to_path_buf()),
+                    ));
+                }
+
+                col.push(actions).height(Length::Fill).into()
+            }
+            DisplayItem::AskAi => {
+                let query = clean_query_for_ai(&self.input_value);
+                column![
+                    vertical_space().height(Length::Fixed(24.0)),
+                    container(
+                        icon::from_name("starred-symbolic")
+                            .size(36)
+                            .icon()
+                            .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                                cosmic::iced::widget::svg::Style {
+                                    color: Some(theme.cosmic().accent_color().into()),
+                                }
+                            }))),
+                    )
+                    .center_x(Length::Fill),
+                    text::title4(fl!("ai-card-title"))
+                        .align_x(Horizontal::Center)
+                        .width(Length::Fill),
+                    text::body(query)
+                        .align_x(Horizontal::Center)
+                        .width(Length::Fill)
+                        .class(theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+                            color: Some(theme.cosmic().on_bg_color().with_alpha(0.66).into()),
+                        })),
+                    vertical_space().height(Length::Fill),
+                    self.primary_action_button(
+                        fl!("category-ai"),
+                        Message::FilterSelected(ResultFilter::Ai),
+                    ),
+                ]
+                .spacing(10)
+                .align_x(Alignment::Center)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into()
+            }
+        };
+
+        container(content)
+            .width(Length::FillPortion(9))
+            .height(Length::Fill)
+            .padding([14, 16])
             .into()
     }
 
     fn launcher_palette(&self) -> Element<'_, Message> {
-        let search = text_input::search_input(fl!("type-to-search"), &self.input_value)
+        let has_query = !self.input_value.trim().is_empty();
+
+        let search_icon = container(
+            icon::from_name("system-search-symbolic")
+                .size(20)
+                .icon()
+                .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                    cosmic::iced::widget::svg::Style {
+                        color: Some(theme.cosmic().on_bg_color().with_alpha(0.55).into()),
+                    }
+                }))),
+        )
+        .padding(Padding {
+            top: 0.0,
+            right: 4.0,
+            bottom: 0.0,
+            left: 16.0,
+        });
+
+        let mut search = text_input::text_input(fl!("type-to-search"), &self.input_value)
             .on_input(Message::InputChanged)
             .on_paste(Message::InputChanged)
-            .on_submit(|value| {
-                let trimmed = value.trim_start();
-                if trimmed.starts_with('?') || trimmed.starts_with('？') {
-                    Message::AskAi
-                } else {
-                    Message::Activate(None)
-                }
+            .on_submit(|_| Message::Activate(None))
+            .on_tab(Message::Noop)
+            .size(19.0)
+            .padding(Padding {
+                top: 14.0,
+                right: 12.0,
+                bottom: 14.0,
+                left: 6.0,
             })
-            .on_tab(Message::TabPress)
+            .leading_icon(search_icon.into())
             .style(cosmic::theme::TextInput::Custom {
-                active: Box::new(spotlight_pill_appearance),
-                error: Box::new(spotlight_pill_appearance),
-                hovered: Box::new(spotlight_pill_appearance),
-                focused: Box::new(spotlight_pill_appearance),
-                disabled: Box::new(spotlight_pill_appearance),
+                active: Box::new(seamless_search_appearance),
+                error: Box::new(seamless_search_appearance),
+                hovered: Box::new(seamless_search_appearance),
+                focused: Box::new(seamless_search_appearance),
+                disabled: Box::new(seamless_search_appearance),
             })
             .width(Length::Fill)
             .id(INPUT_ID.clone())
             .always_active();
 
-        let chips = row(ResultFilter::ALL.map(|filter| self.filter_chip(filter)))
-            .spacing(8)
-            .align_y(Alignment::Center);
-        let mut content = column![search, chips]
+        if has_query {
+            let clear_btn = container(
+                button::custom(
+                    icon::from_name("window-close-symbolic")
+                        .size(14)
+                        .icon()
+                        .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
+                            cosmic::iced::widget::svg::Style {
+                                color: Some(theme.cosmic().on_bg_color().with_alpha(0.50).into()),
+                            }
+                        }))),
+                )
+                .on_press(Message::ClearInput)
+                .padding(6)
+                .class(Button::Custom {
+                    active: Box::new(|focused, theme| {
+                        let mut style =
+                            button::Catalog::active(theme, focused, focused, &Button::Text);
+                        style.border_radius = 999.0.into();
+                        style.outline_width = 0.0;
+                        style
+                    }),
+                    hovered: Box::new(|focused, theme| {
+                        let cosmic = theme.cosmic();
+                        let mut style =
+                            button::Catalog::hovered(theme, focused, focused, &Button::Text);
+                        style.background = Some(cosmic.on_bg_color().with_alpha(0.08).into());
+                        style.border_radius = 999.0.into();
+                        style.outline_width = 0.0;
+                        style
+                    }),
+                    pressed: Box::new(|focused, theme| {
+                        let mut style =
+                            button::Catalog::pressed(theme, focused, focused, &Button::Text);
+                        style.border_radius = 999.0.into();
+                        style.outline_width = 0.0;
+                        style
+                    }),
+                    disabled: Box::new(|theme| button::Catalog::disabled(theme, &Button::Text)),
+                }),
+            )
+            .padding(Padding {
+                top: 0.0,
+                right: 10.0,
+                bottom: 0.0,
+                left: 0.0,
+            });
+
+            search = search.trailing_icon(clear_btn.into());
+        }
+
+        let search_row = container(search)
             .width(Length::Fill)
-            .height(Length::Fill)
-            .spacing(12);
+            .height(Length::Fixed(SEARCH_BAR_HEIGHT))
+            .center_y(Length::Fixed(SEARCH_BAR_HEIGHT));
 
-        if let Some(card) = self.ai_inline_card() {
-            content = content.push(card);
+        let card: Element<'_, Message> = if !has_query {
+            // Idle state: show ONLY the sleek floating search bar.
+            container(id_container(search_row, MAIN_ID.clone()))
+                .width(Length::Fixed(PALETTE_WIDTH))
+                .height(Length::Fixed(SEARCH_BAR_HEIGHT))
+                .class(Container::custom(surface_card_appearance))
+                .into()
         } else {
-            let visible = self.visible_result_indices();
-            let query = self.input_value.trim();
-            let results: Element<'_, Message> = if self.selected_filter == ResultFilter::All
-                && visible.is_empty()
-                && !self.is_loading
-                && !query.is_empty()
-            {
-                self.empty_state(fl!("state-no-matches", query = query.to_string()))
-            } else if self.selected_filter == ResultFilter::All {
-                let suggestion_count = visible
-                    .iter()
-                    .take_while(|index| {
-                        self.launcher_items[**index].category != SearchResultCategory::Recent
-                    })
-                    .count();
-                let (suggestions, recents) = visible.split_at(suggestion_count);
-                let loading = self.is_loading && visible.is_empty();
-                let two_columns = self.width >= PALETTE_NARROW_BREAKPOINT;
-                let suggestions = self.result_section(
-                    fl!("section-suggestions"),
-                    suggestions,
-                    0,
-                    if loading {
-                        fl!("state-searching")
-                    } else {
-                        fl!("state-no-suggestions")
-                    },
-                    false,
-                );
-                let recents = self.result_section(
-                    fl!("section-recent"),
-                    recents,
-                    suggestion_count,
-                    if loading {
-                        fl!("state-loading-recent")
-                    } else {
-                        fl!("state-no-recent")
-                    },
-                    // Match the taller Suggestions card when they sit side by
-                    // side. Stacked, each card keeps its own height.
-                    two_columns,
-                );
+            let tabs = container(
+                row(ResultFilter::TABS.map(|filter| self.filter_chip(filter)))
+                    .spacing(4)
+                    .align_y(Alignment::Center),
+            )
+            .padding([7, 14])
+            .width(Length::Fill);
 
-                if two_columns {
-                    // Only the second column fills: the row measures itself
-                    // against Suggestions, which it could not do if both did.
-                    row![suggestions, recents]
-                        .spacing(12)
+            let h_rule = || {
+                container(horizontal_space().width(Length::Fill))
+                    .width(Length::Fill)
+                    .height(Length::Fixed(1.0))
+                    .class(Container::custom(hairline_rule_appearance))
+            };
+
+            let body: Element<'_, Message> = if self.selected_filter == ResultFilter::Ai {
+                self.ai_inline_card().unwrap_or_else(|| {
+                    container(vertical_space().height(Length::Fill))
                         .width(Length::Fill)
+                        .height(Length::Fill)
                         .into()
-                } else {
-                    column![suggestions, recents]
-                        .spacing(12)
-                        .width(Length::Fill)
-                        .into()
-                }
+                })
             } else {
-                self.result_section(
-                    self.selected_filter.label(),
-                    &visible,
-                    0,
-                    if self.is_loading {
+                let items = self.display_items();
+                let mut list_col = Column::new().spacing(2).width(Length::Fill);
+
+                if self.selected_filter == ResultFilter::All {
+                    let mut idx = 0usize;
+                    let apps = self.app_result_indices();
+                    let apps_take = apps.len().min(ALL_APPS_LIMIT);
+                    if apps_take > 0 {
+                        list_col = list_col.push(self.section_header(fl!("section-apps")));
+                        for _ in 0..apps_take {
+                            list_col = list_col.push(self.render_display_row(items[idx], idx));
+                            idx += 1;
+                        }
+                    }
+
+                    let settings = self.settings_result_indices();
+                    let settings_take = settings.len().min(ALL_SETTINGS_LIMIT);
+                    if settings_take > 0 {
+                        list_col = list_col.push(self.section_header(fl!("section-settings")));
+                        for _ in 0..settings_take {
+                            list_col = list_col.push(self.render_display_row(items[idx], idx));
+                            idx += 1;
+                        }
+                    }
+
+                    let files_take = self.file_results.len().min(ALL_FILES_LIMIT);
+                    if files_take > 0 {
+                        list_col = list_col.push(self.section_header(fl!("section-files")));
+                        for _ in 0..files_take {
+                            list_col = list_col.push(self.render_display_row(items[idx], idx));
+                            idx += 1;
+                        }
+                    }
+
+                    let content_take = self.content_results.len().min(ALL_CONTENT_LIMIT);
+                    if content_take > 0 {
+                        list_col = list_col.push(self.section_header(fl!("section-content")));
+                        for _ in 0..content_take {
+                            list_col = list_col.push(self.render_display_row(items[idx], idx));
+                            idx += 1;
+                        }
+                    }
+
+                    if idx == 0 && (self.is_loading || self.is_content_loading) {
+                        list_col = list_col.push(
+                            container(text::caption(fl!("state-searching")).class(
+                                theme::Text::Custom(|theme| cosmic::iced::widget::text::Style {
+                                    color: Some(
+                                        theme.cosmic().on_bg_color().with_alpha(0.50).into(),
+                                    ),
+                                }),
+                            ))
+                            .padding([10, 10]),
+                        );
+                    }
+
+                    if idx < items.len() {
+                        if idx > 0 {
+                            list_col = list_col.push(vertical_space().height(Length::Fixed(4.0)));
+                        }
+                        list_col = list_col.push(self.render_display_row(items[idx], idx));
+                    }
+                } else if items.is_empty() {
+                    let msg = if (self.selected_filter == ResultFilter::Content
+                        && self.is_content_loading)
+                        || (matches!(
+                            self.selected_filter,
+                            ResultFilter::Apps | ResultFilter::Settings
+                        ) && self.is_loading)
+                    {
                         fl!("state-searching")
                     } else {
                         fl!("state-no-results")
-                    },
-                    false,
-                )
-            };
+                    };
+                    list_col = list_col.push(
+                        container(text::caption(msg).class(theme::Text::Custom(|theme| {
+                            cosmic::iced::widget::text::Style {
+                                color: Some(theme.cosmic().on_bg_color().with_alpha(0.50).into()),
+                            }
+                        })))
+                        .padding([24, 12])
+                        .center_x(Length::Fill),
+                    );
+                } else {
+                    for (idx, item) in items.iter().copied().enumerate() {
+                        list_col = list_col.push(self.render_display_row(item, idx));
+                    }
+                }
 
-            content = content.push(
-                container(
-                    scrollable(results)
+                let left_pane = container(
+                    scrollable(container(list_col).padding([6, 8]).width(Length::Fill))
                         .id(SCROLLABLE.clone())
                         .width(Length::Fill)
                         .height(Length::Fill),
                 )
-                .width(Length::Fill)
-                .height(Length::Fill),
-            );
-        }
+                .width(Length::FillPortion(11))
+                .height(Length::Fill);
 
-        if !self.input_value.trim().is_empty() && matches!(self.ai_inline, AiInlineState::Idle) {
-            let query = self.input_value.trim().to_string();
-            let ai_row = row![
-                text::body(fl!("ask-yu-ai", query = query))
-                    .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
-                    .width(Length::Fill),
-                text::caption(fl!("ask-yu-ai-hint")),
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center);
-            content = content.push(divider::horizontal::light()).push(
-                button::custom(ai_row)
+                let v_rule = container(vertical_space().height(Length::Fill))
+                    .width(Length::Fixed(1.0))
+                    .height(Length::Fill)
+                    .class(Container::custom(hairline_rule_appearance));
+
+                let right_pane = self.preview_pane(&items);
+
+                row![left_pane, v_rule, right_pane]
                     .width(Length::Fill)
-                    .on_press(Message::AskAi)
-                    .padding([9, 12])
-                    .class(Button::Suggested),
+                    .height(Length::Fill)
+                    .into()
+            };
+
+            let expanded = column![search_row, h_rule(), tabs, h_rule(), body]
+                .width(Length::Fill)
+                .height(Length::Fill);
+
+            container(id_container(expanded, MAIN_ID.clone()))
+                .width(Length::Fixed(PALETTE_WIDTH))
+                .height(Length::Fill)
+                .class(Container::custom(surface_card_appearance))
+                .into()
+        };
+
+        let mut root_col = Column::new()
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(Alignment::Center)
+            .padding(Padding {
+                top: 12.0,
+                right: 24.0,
+                bottom: 36.0,
+                left: 24.0,
+            })
+            .push(card);
+
+        if !has_query {
+            // Clicking the invisible transparent space below the collapsed bar dismisses it.
+            root_col = root_col.push(
+                mouse_area(
+                    vertical_space()
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                )
+                .on_press(Message::Hide),
             );
         }
-
-        let palette = container(id_container(content, MAIN_ID.clone()))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .max_width(PALETTE_WIDTH)
-            .padding(16)
-            .class(Container::custom(palette_appearance));
-        let window = Column::new()
-            .push(palette)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .max_width(PALETTE_WIDTH);
 
         if self.menu.is_some() {
             Element::from(
-                mouse_area(window)
+                mouse_area(root_col)
                     .on_release(Message::CloseContextMenu)
                     .on_right_release(Message::CloseContextMenu),
             )
         } else {
-            window.into()
+            root_col.into()
         }
     }
 }
@@ -1165,12 +1988,34 @@ impl cosmic::Application for YuOsLauncher {
         let dummy_id = window::Id::unique();
 
         core.set_keyboard_nav(false);
+        let home_dir = search::owner_home();
+        let index_task = match home_dir.clone() {
+            Some(home) => cosmic::Task::perform(
+                async move {
+                    let entries = tokio::task::spawn_blocking(move || search::build_file_index(&home))
+                        .await
+                        .unwrap_or_default();
+                    Arc::new(entries)
+                },
+                |index| cosmic::action::app(Message::FileIndexReady(index)),
+            ),
+            None => Task::none(),
+        };
+
         let mut app = YuOsLauncher {
             core,
             input_value: String::new(),
             surface_state: SurfaceState::Hidden,
             launcher_items: Vec::new(),
             launcher_item_icon_handles: Vec::new(),
+            home_dir,
+            file_index: Arc::new(Vec::new()),
+            file_results: Vec::new(),
+            content_results: Vec::new(),
+            content_token: 0,
+            is_content_loading: false,
+            preview_path: None,
+            focused_preview: None,
             tx: None,
             menu: None,
             cursor_position: None,
@@ -1179,12 +2024,12 @@ impl cosmic::Application for YuOsLauncher {
             alt_tab: false,
             window_id: SurfaceId::unique(),
             queue: VecDeque::new(),
-            result_ids: (0..10)
+            result_ids: (0..24)
                 .map(|id| Id::new(id.to_string()))
                 .collect::<Vec<_>>(),
             margin: 0.,
             overlap: HashMap::new(),
-            height: PALETTE_HEIGHT,
+            height: SURFACE_HEIGHT,
             needs_clear: false,
             hand_over: String::default(),
             dummy_id,
@@ -1192,7 +2037,7 @@ impl cosmic::Application for YuOsLauncher {
             ai_token: 0,
             selected_filter: ResultFilter::All,
             is_loading: false,
-            width: PALETTE_WIDTH,
+            width: SURFACE_WIDTH,
         };
         let task = if yuos_sdk::gui::is_gui_launch() {
             if matches!(flags.subcommand, Some(LauncherTasks::Close)) {
@@ -1200,21 +2045,28 @@ impl cosmic::Application for YuOsLauncher {
             }
             let activation = flags.subcommand.map(|command| app.activate_task(command));
             let show = app.show();
-            Task::batch(activation.into_iter().chain(std::iter::once(show)))
+            Task::batch(
+                activation
+                    .into_iter()
+                    .chain([show, index_task]),
+            )
         } else {
-            get_layer_surface(SctkLayerSurfaceSettings {
-                id: dummy_id,
-                layer: wlr_layer::Layer::Bottom,
-                keyboard_interactivity: wlr_layer::KeyboardInteractivity::None,
-                input_zone: Some(Vec::new()),
-                anchor: wlr_layer::Anchor::empty(),
-                output: cosmic::iced::runtime::platform_specific::wayland::layer_surface::IcedOutput::Active,
-                namespace: "yuos_launcher_dummy".into(),
-                margin: IcedMargin::default(),
-                size: Some((Some(6), Some(6))),
-                exclusive_zone: -1,
-                size_limits: Limits::NONE,
-            })
+            Task::batch([
+                get_layer_surface(SctkLayerSurfaceSettings {
+                    id: dummy_id,
+                    layer: wlr_layer::Layer::Bottom,
+                    keyboard_interactivity: wlr_layer::KeyboardInteractivity::None,
+                    input_zone: Some(Vec::new()),
+                    anchor: wlr_layer::Anchor::empty(),
+                    output: cosmic::iced::runtime::platform_specific::wayland::layer_surface::IcedOutput::Active,
+                    namespace: "yuos_launcher_dummy".into(),
+                    margin: IcedMargin::default(),
+                    size: Some((Some(6), Some(6))),
+                    exclusive_zone: -1,
+                    size_limits: Limits::NONE,
+                }),
+                index_task,
+            ])
         };
         (app, task)
     }
@@ -1230,68 +2082,177 @@ impl cosmic::Application for YuOsLauncher {
     #[allow(clippy::too_many_lines)]
     fn update(&mut self, message: Message) -> Task<Self::Message> {
         match message {
+            Message::Noop => {}
+            Message::ClearInput => {
+                return self.update(Message::InputChanged(String::new()));
+            }
             Message::InputChanged(value) => {
                 self.input_value.clone_from(&value);
-                if let Some(prompt) = ai_prompt(&value) {
-                    // AI mode: blow away regular launcher results so the
-                    // result list doesn't compete with the inline answer
-                    // card. Also push an empty Search request so pop-launcher
-                    // doesn't keep dripping stale results in.
-                    self.launcher_items.clear();
-                    self.launcher_item_icon_handles.clear();
-                    self.focused = 0;
-                    self.is_loading = false;
-                    self.request(launcher::Request::Search(String::new()));
+                let trimmed = self.input_value.trim().to_string();
 
-                    // Each keystroke invalidates any in-flight stream by
-                    // bumping the token; the debounced StartAiInline below
-                    // only fires the latest token.
-                    self.ai_token = self.ai_token.wrapping_add(1);
-                    let token = self.ai_token;
-                    let prompt = prompt.to_string();
-                    self.ai_inline = AiInlineState::Pending {
-                        token,
-                        query: prompt.clone(),
-                    };
-                    return cosmic::Task::perform(
-                        async move {
-                            tokio::time::sleep(Duration::from_millis(350)).await;
-                            (token, prompt)
-                        },
-                        |(t, q)| cosmic::action::app(Message::StartAiInline(t, q)),
-                    );
-                } else {
-                    if !matches!(self.ai_inline, AiInlineState::Idle) {
-                        self.ai_inline = AiInlineState::Idle;
-                        self.ai_token = self.ai_token.wrapping_add(1);
-                    }
+                if trimmed.is_empty() {
+                    self.selected_filter = ResultFilter::All;
+                    self.file_results.clear();
+                    self.content_results.clear();
                     self.focused = 0;
-                    self.is_loading = true;
-                    self.request_search(value);
+                    self.preview_path = None;
+                    self.focused_preview = None;
+                    self.is_loading = false;
+                    self.is_content_loading = false;
+                    self.content_token = self.content_token.wrapping_add(1);
+                    self.ai_token = self.ai_token.wrapping_add(1);
+                    self.ai_inline = AiInlineState::Idle;
+                    return Task::none();
                 }
+
+                if trimmed == "?" || trimmed == "？" {
+                    self.selected_filter = ResultFilter::Ai;
+                    self.is_loading = false;
+                    self.is_content_loading = false;
+                    self.content_token = self.content_token.wrapping_add(1);
+                    self.ai_token = self.ai_token.wrapping_add(1);
+                    self.ai_inline = AiInlineState::Idle;
+                    self.file_results.clear();
+                    self.content_results.clear();
+                    self.focused = 0;
+                    return Task::none();
+                }
+
+                if let Some(prompt) = ai_prompt(&value) {
+                    let prompt = prompt.to_string();
+                    self.selected_filter = ResultFilter::Ai;
+                    self.is_loading = false;
+                    self.is_content_loading = false;
+                    self.content_token = self.content_token.wrapping_add(1);
+                    self.file_results.clear();
+                    self.content_results.clear();
+                    self.focused = 0;
+                    return self.schedule_ai_query(prompt, 500);
+                }
+
+                if self.selected_filter == ResultFilter::Ai {
+                    self.file_results = search::search_files(
+                        &self.file_index,
+                        self.home_dir.as_deref(),
+                        &trimmed,
+                        20,
+                    );
+                    self.request(launcher::Request::Search(trimmed.clone()));
+                    return self.schedule_ai_query(trimmed, 500);
+                }
+
+                if !matches!(self.ai_inline, AiInlineState::Idle) {
+                    self.ai_inline = AiInlineState::Idle;
+                    self.ai_token = self.ai_token.wrapping_add(1);
+                }
+
+                // Instant in-memory filename search.
+                self.file_results = search::search_files(
+                    &self.file_index,
+                    self.home_dir.as_deref(),
+                    &trimmed,
+                    20,
+                );
+
+                // Keep prior app/settings results until pop-launcher responds.
+                self.is_loading = true;
+                self.request(launcher::Request::Search(trimmed.clone()));
+
+                // Debounced async file-content search (Recoll + text grep).
+                self.content_token = self.content_token.wrapping_add(1);
+                let content_task = if trimmed.chars().count() >= 2 {
+                    let token = self.content_token;
+                    let query = trimmed;
+                    self.is_content_loading = true;
+                    cosmic::Task::perform(
+                        async move {
+                            tokio::time::sleep(Duration::from_millis(140)).await;
+                            (token, query)
+                        },
+                        |(t, q)| cosmic::action::app(Message::StartContentSearch(t, q)),
+                    )
+                } else {
+                    self.content_results.clear();
+                    self.is_content_loading = false;
+                    Task::none()
+                };
+
+                self.focused = 0;
+                self.clamp_focus_and_preview();
+                return content_task;
+            }
+            Message::FileIndexReady(index) => {
+                self.file_index = index;
+                let trimmed = self.input_value.trim().to_string();
+                if !trimmed.is_empty() && ai_prompt(&self.input_value).is_none() {
+                    self.file_results = search::search_files(
+                        &self.file_index,
+                        self.home_dir.as_deref(),
+                        &trimmed,
+                        20,
+                    );
+                    self.clamp_focus_and_preview();
+                    if self.content_results.is_empty() && trimmed.chars().count() >= 2 {
+                        self.content_token = self.content_token.wrapping_add(1);
+                        let token = self.content_token;
+                        self.is_content_loading = true;
+                        return cosmic::task::message(cosmic::Action::App(
+                            Message::StartContentSearch(token, trimmed),
+                        ));
+                    }
+                }
+            }
+            Message::StartContentSearch(token, query) => {
+                if token != self.content_token {
+                    return Task::none();
+                }
+                let home = self.home_dir.clone();
+                let index = self.file_index.clone();
+                return cosmic::Task::perform(
+                    async move {
+                        let hits = search::search_file_contents(home, index, query, 15).await;
+                        (token, hits)
+                    },
+                    |(t, hits)| cosmic::action::app(Message::ContentSearchDone(t, hits)),
+                );
+            }
+            Message::ContentSearchDone(token, hits) => {
+                if token != self.content_token {
+                    return Task::none();
+                }
+                self.content_results = hits;
+                self.is_content_loading = false;
+                self.clamp_focus_and_preview();
             }
             Message::FilterSelected(filter) => {
                 self.selected_filter = filter;
                 self.focused = 0;
-                self.is_loading = true;
-                self.request_search(self.input_value.clone());
-            }
-            Message::Backspace => {
-                self.input_value.pop();
-                self.focused = 0;
-                self.is_loading = true;
-                self.request_search(self.input_value.clone());
-            }
-            Message::TabPress if !self.alt_tab => {
-                let focused = self.focused;
-                self.focused = 0;
-                if let Some(id) = self.result_ids.get(focused) {
-                    return cosmic::task::message(cosmic::Action::App(
-                        Self::Message::CompleteFocusedId(id.clone()),
-                    ));
+                self.clamp_focus_and_preview();
+                if filter == ResultFilter::Ai {
+                    let query = clean_query_for_ai(&self.input_value);
+                    if !query.is_empty() {
+                        return self.schedule_ai_query(query, 0);
+                    }
                 }
             }
-            Message::TabPress => {}
+            Message::Backspace => {
+                let mut next = self.input_value.clone();
+                next.pop();
+                return self.update(Message::InputChanged(next));
+            }
+            Message::TabPress if !self.alt_tab => {
+                if !self.input_value.trim().is_empty() {
+                    let next = self.selected_filter.next_tab();
+                    return self.update(Message::FilterSelected(next));
+                }
+            }
+            Message::ShiftTabPress if !self.alt_tab => {
+                if !self.input_value.trim().is_empty() {
+                    let prev = self.selected_filter.prev_tab();
+                    return self.update(Message::FilterSelected(prev));
+                }
+            }
+            Message::TabPress | Message::ShiftTabPress => {}
             Message::CompleteFocusedId(id) => {
                 let i = self
                     .result_ids
@@ -1307,28 +2268,69 @@ impl cosmic::Application for YuOsLauncher {
                     self.request(launcher::Request::Complete(id));
                 }
             }
+            Message::FocusItem(index) => {
+                if self.focused != index {
+                    self.focused = index;
+                    self.clamp_focus_and_preview();
+                }
+            }
+            Message::OpenPath(path) => {
+                search::open_path(&path);
+                return self.hide();
+            }
             Message::Activate(i) => {
                 let visible_index = i.unwrap_or(self.focused);
-                if let Some(item) = self
-                    .source_index_for_visible(visible_index)
-                    .and_then(|index| self.launcher_items.get(index))
-                {
-                    self.request(launcher::Request::Activate(item.id));
-                } else if i.is_none() {
-                    return self.hide();
+                if self.alt_tab {
+                    if let Some(item) = self.launcher_items.get(visible_index) {
+                        self.request(launcher::Request::Activate(item.id));
+                    } else if i.is_none() {
+                        return self.hide();
+                    }
+                    return Task::none();
+                }
+
+                if self.input_value.trim().is_empty() {
+                    return Task::none();
+                }
+
+                if self.selected_filter == ResultFilter::Ai {
+                    if let AiInlineState::Pending { token, query } = self.ai_inline.clone() {
+                        return self.update(Message::StartAiInline(token, query));
+                    }
+                    return self.update(Message::AskAi);
+                }
+
+                let items = self.display_items();
+                match items.get(visible_index).copied() {
+                    Some(DisplayItem::Launcher(src)) => {
+                        if let Some(item) = self.launcher_items.get(src) {
+                            self.request(launcher::Request::Activate(item.id));
+                        }
+                    }
+                    Some(DisplayItem::File(idx)) => {
+                        if let Some(hit) = self.file_results.get(idx) {
+                            search::open_path(&hit.path);
+                            return self.hide();
+                        }
+                    }
+                    Some(DisplayItem::Content(idx)) => {
+                        if let Some(hit) = self.content_results.get(idx) {
+                            search::open_path(&hit.path);
+                            return self.hide();
+                        }
+                    }
+                    Some(DisplayItem::AskAi) => {
+                        return self.update(Message::FilterSelected(ResultFilter::Ai));
+                    }
+                    None => {
+                        if i.is_none() {
+                            return self.update(Message::FilterSelected(ResultFilter::Ai));
+                        }
+                    }
                 }
             }
             Message::AskAi => {
-                // Strip `?` / `？` prefix so the overlay starts the
-                // conversation with the actual question, not the
-                // launcher-mode trigger character.
-                let raw = self.input_value.trim();
-                let query = raw
-                    .strip_prefix('?')
-                    .or_else(|| raw.strip_prefix('？'))
-                    .unwrap_or(raw)
-                    .trim()
-                    .to_string();
+                let query = clean_query_for_ai(&self.input_value);
                 if !query.is_empty()
                     && let Err(err) = crate::yuos_glue::ask_yu(&query)
                 {
@@ -1341,10 +2343,15 @@ impl cosmic::Application for YuOsLauncher {
                     return commands::popup::destroy_popup(*MENU_ID);
                 }
 
-                if let Some(item) = self
-                    .source_index_for_visible(i)
-                    .and_then(|index| self.launcher_items.get(index))
-                {
+                let src = if self.alt_tab {
+                    Some(i)
+                } else {
+                    match self.display_items().get(i).copied() {
+                        Some(DisplayItem::Launcher(src)) => Some(src),
+                        _ => None,
+                    }
+                };
+                if let Some(item) = src.and_then(|index| self.launcher_items.get(index)) {
                     self.request(launcher::Request::Context(item.id));
                 }
             }
@@ -1373,8 +2380,13 @@ impl cosmic::Application for YuOsLauncher {
             Message::LauncherEvent(e) => match e {
                 launcher::Event::Started(tx) => {
                     self.tx.replace(tx);
-                    self.is_loading = true;
-                    self.request_search(self.input_value.clone());
+                    if !self.input_value.trim().is_empty() || self.alt_tab {
+                        self.is_loading = true;
+                        self.request_search(self.input_value.clone());
+                    } else {
+                        // Warm up pop-launcher plugins silently in the background.
+                        self.request(launcher::Request::Search(String::new()));
+                    }
                 }
                 launcher::Event::ServiceIsClosed => {
                     self.request(launcher::Request::ServiceIsClosed);
@@ -1467,15 +2479,7 @@ impl cosmic::Application for YuOsLauncher {
                             a.cmp(&b)
                         });
                         self.launcher_items.splice(.., list);
-                        let visible_len = self.visible_result_indices().len();
-                        self.focused = self.focused.min(visible_len.saturating_sub(1));
-                        if self.result_ids.len() < self.launcher_items.len() {
-                            self.result_ids.extend(
-                                (self.result_ids.len()..self.launcher_items.len())
-                                    .map(|id| Id::new((id).to_string()))
-                                    .collect::<Vec<_>>(),
-                            );
-                        }
+                        self.clamp_focus_and_preview();
 
                         self.launcher_item_icon_handles.clear();
                         self.launcher_item_icon_handles = self
@@ -1581,19 +2585,21 @@ impl cosmic::Application for YuOsLauncher {
                 return self.hide();
             }
             Message::KeyboardNav(e) => {
+                let visible_len = if self.alt_tab {
+                    self.launcher_items.len()
+                } else {
+                    self.display_items().len()
+                };
                 match e {
                     keyboard_nav::Action::FocusNext => {
                         self.focus_next();
-                        // TODO ideally we could use an operation to scroll exactly to a specific widget.
                         return operation::snap_to(
                             SCROLLABLE.clone(),
                             RelativeOffset {
                                 x: None,
                                 y: Some(
-                                    (self.focused as f32
-                                        / (self.visible_result_indices().len() as f32 - 1.)
-                                            .max(1.))
-                                    .max(0.0),
+                                    (self.focused as f32 / (visible_len as f32 - 1.).max(1.))
+                                        .max(0.0),
                                 ),
                             },
                         );
@@ -1605,18 +2611,14 @@ impl cosmic::Application for YuOsLauncher {
                             RelativeOffset {
                                 x: None,
                                 y: Some(
-                                    (self.focused as f32
-                                        / (self.visible_result_indices().len() as f32 - 1.)
-                                            .max(1.))
-                                    .max(0.0),
+                                    (self.focused as f32 / (visible_len as f32 - 1.).max(1.))
+                                        .max(0.0),
                                 ),
                             },
                         );
                     }
                     keyboard_nav::Action::Escape => {
-                        self.input_value.clear();
-                        self.is_loading = true;
-                        self.request_search(String::new());
+                        return self.update(Message::InputChanged(String::new()));
                     }
                     _ => {}
                 };
@@ -1634,7 +2636,7 @@ impl cosmic::Application for YuOsLauncher {
                         x: None,
                         y: Some(
                             (self.focused as f32
-                                / (self.visible_result_indices().len() as f32 - 1.).max(1.))
+                                / (self.launcher_items.len() as f32 - 1.).max(1.))
                             .max(0.0),
                         ),
                     },
@@ -1648,7 +2650,7 @@ impl cosmic::Application for YuOsLauncher {
                         x: None,
                         y: Some(
                             (self.focused as f32
-                                / (self.visible_result_indices().len() as f32 - 1.).max(1.))
+                                / (self.launcher_items.len() as f32 - 1.).max(1.))
                             .max(0.0),
                         ),
                     },
@@ -1666,130 +2668,30 @@ impl cosmic::Application for YuOsLauncher {
             }
             Message::StartAiInline(token, prompt) => {
                 if token != self.ai_token {
-                    // A newer keystroke obsoleted this debounce.
                     return Task::none();
                 }
-                // Only proceed if we're still in Pending for this token
-                // (defensive: another transition could have happened).
                 if !matches!(&self.ai_inline, AiInlineState::Pending { token: t, .. } if *t == token)
                 {
                     return Task::none();
                 }
-                self.ai_inline = AiInlineState::Streaming {
+                self.ai_inline = AiInlineState::Running {
                     token,
                     query: prompt.clone(),
-                    partial: String::new(),
                 };
-                return cosmic::Task::stream(cosmic::iced::stream::channel(
-                    16,
-                    move |mut tx: cosmic::iced::futures::channel::mpsc::Sender<Message>| {
-                        let prompt = prompt.clone();
-                        async move {
-                            use cosmic::iced::futures::SinkExt;
-                            use std::process::Stdio;
-                            use tokio::io::AsyncReadExt;
-                            use tokio::process::Command;
-                            let mut child = match Command::new("yu")
-                                .args(["agent", "ask", "--stream", &prompt])
-                                .stdin(Stdio::null())
-                                .stdout(Stdio::piped())
-                                .stderr(Stdio::piped())
-                                .kill_on_drop(true)
-                                .spawn()
-                            {
-                                Ok(c) => c,
-                                Err(e) => {
-                                    let _ = tx
-                                        .send(Message::AiInlineError(
-                                            token,
-                                            format!("failed to spawn yu: {e}"),
-                                        ))
-                                        .await;
-                                    return;
-                                }
-                            };
-                            let mut stdout = match child.stdout.take() {
-                                Some(s) => s,
-                                None => return,
-                            };
-                            let mut stderr = match child.stderr.take() {
-                                Some(s) => s,
-                                None => return,
-                            };
-                            // Forward stderr bytes as deltas. Hold a queue of
-                            // pending UTF-8 bytes so we don't split a
-                            // codepoint between chunks.
-                            let mut tx_stderr = tx.clone();
-                            let stderr_task = tokio::spawn(async move {
-                                let mut buf = [0u8; 1024];
-                                let mut leftover: Vec<u8> = Vec::new();
-                                loop {
-                                    match stderr.read(&mut buf).await {
-                                        Ok(0) => break,
-                                        Ok(n) => {
-                                            leftover.extend_from_slice(&buf[..n]);
-                                            let valid_end = match std::str::from_utf8(&leftover) {
-                                                Ok(s) => s.len(),
-                                                Err(e) => e.valid_up_to(),
-                                            };
-                                            if valid_end == 0 {
-                                                continue;
-                                            }
-                                            let bytes: Vec<u8> =
-                                                leftover.drain(..valid_end).collect();
-                                            if let Ok(chunk) = String::from_utf8(bytes)
-                                                && tx_stderr
-                                                    .send(Message::AiInlineDelta(token, chunk))
-                                                    .await
-                                                    .is_err()
-                                            {
-                                                return;
-                                            }
-                                        }
-                                        Err(_) => break,
-                                    }
-                                }
-                            });
-                            let stdout_task = tokio::spawn(async move {
-                                let mut buf = Vec::new();
-                                let _ = stdout.read_to_end(&mut buf).await;
-                                String::from_utf8_lossy(&buf).trim().to_string()
-                            });
-                            let _ = stderr_task.await;
-                            let answer = stdout_task.await.unwrap_or_default();
-                            let status = child.wait().await;
-                            match status {
-                                Ok(s) if s.success() => {
-                                    let _ = tx.send(Message::AiInlineDone(token, answer)).await;
-                                }
-                                _ => {
-                                    let _ = tx
-                                        .send(Message::AiInlineError(
-                                            token,
-                                            "agent returned non-zero".into(),
-                                        ))
-                                        .await;
-                                }
-                            }
-                        }
+                return cosmic::Task::perform(
+                    async move { (token, search::ask_yu_inline(prompt).await) },
+                    |(t, result)| match result {
+                        Ok(answer) => cosmic::action::app(Message::AiInlineDone(t, answer)),
+                        Err(err) => cosmic::action::app(Message::AiInlineError(t, err)),
                     },
-                ))
-                .map(cosmic::Action::App);
-            }
-            Message::AiInlineDelta(token, text) => {
-                if token != self.ai_token {
-                    return Task::none();
-                }
-                if let AiInlineState::Streaming { partial, .. } = &mut self.ai_inline {
-                    partial.push_str(&text);
-                }
+                );
             }
             Message::AiInlineDone(token, answer) => {
                 if token != self.ai_token {
                     return Task::none();
                 }
                 let query = match &self.ai_inline {
-                    AiInlineState::Streaming { query, .. }
+                    AiInlineState::Running { query, .. }
                     | AiInlineState::Pending { query, .. } => query.clone(),
                     _ => String::new(),
                 };
@@ -1800,7 +2702,7 @@ impl cosmic::Application for YuOsLauncher {
                     return Task::none();
                 }
                 let query = match &self.ai_inline {
-                    AiInlineState::Streaming { query, .. }
+                    AiInlineState::Running { query, .. }
                     | AiInlineState::Pending { query, .. } => query.clone(),
                     _ => String::new(),
                 };
@@ -2243,7 +3145,13 @@ impl cosmic::Application for YuOsLauncher {
                         Some(Message::KeyboardNav(keyboard_nav::Action::FocusNext))
                     }
                     Key::Named(Named::Escape) => Some(Message::Hide),
-                    Key::Named(Named::Tab) => Some(Message::TabPress),
+                    Key::Named(Named::Tab) => {
+                        if modifiers.shift() {
+                            Some(Message::ShiftTabPress)
+                        } else {
+                            Some(Message::TabPress)
+                        }
+                    }
                     Key::Named(Named::Backspace)
                         if matches!(status, Status::Ignored) && modifiers.is_empty() =>
                     {

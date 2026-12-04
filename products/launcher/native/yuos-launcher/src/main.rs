@@ -8,6 +8,7 @@ mod app;
 mod argparse;
 mod localize;
 mod mcp;
+mod search;
 mod subscriptions;
 use tracing::info;
 
