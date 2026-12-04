@@ -351,6 +351,11 @@ impl Terminal {
 
         let window_id = 0;
         let hold_on_exit = options.drain_on_exit;
+        let mut options = options;
+        if options.shell.is_none() {
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
+            options.shell = Some(user_shell(shell, Vec::new()));
+        }
         let pty = tty::new(&options, size.into(), window_id)?;
         #[cfg(not(windows))]
         let shell_pid = Some(pty.child().id());
@@ -1178,6 +1183,32 @@ impl Terminal {
         }
     }
 }
+/// Interactive shells run as the user, not as the terminal App, so `yu`
+/// started from them gets a direct CLI session like on other desktops.
+const APP_IDENTITY_ENV: &[&str] = &[
+    "YUOS_APP_ID",
+    "YUOS_SESSION",
+    "YUOS_DATA_DIR",
+    "YUOS_APP_GUI",
+    "YUOS_DISPLAY_CONTROL_FD",
+    "YUOS_COMMAND",
+    "YUOS_ARGS_JSON",
+    "YUOS_APP_RESOURCE_DIR",
+    "YUOS_APP_OPTIONAL_NEEDS_UNGRANTED_JSON",
+    "YUOS_PERMS_MODE",
+];
+
+pub fn user_shell(program: String, args: Vec<String>) -> tty::Shell {
+    let mut env_args = Vec::new();
+    for name in APP_IDENTITY_ENV {
+        env_args.push("-u".to_string());
+        env_args.push(name.to_string());
+    }
+    env_args.push(program);
+    env_args.extend(args);
+    tty::Shell::new("/usr/bin/env".into(), env_args)
+}
+
 /// Iterate over all visible regex matches.
 /// This includes the screen +- 100 lines (MAX_SEARCH_LINES).
 /// display/hint.rs

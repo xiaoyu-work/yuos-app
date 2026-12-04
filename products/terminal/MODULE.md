@@ -34,6 +34,9 @@ checks the existing `proc.spawn:yuos-term` grant.
 Ask Yu OS's bounded anonymous context transport, existing configurable
 shell Copilot integration, PTY startup, renderer fallback and password-manager
 integration are retained. No credentials, histories or user state are moved.
+PTY shells start through `env -u` without the Terminal App identity
+(`YUOS_APP_ID`, `YUOS_SESSION`, `YUOS_DATA_DIR`, ...), so `yu` typed by the
+user runs as a direct user CLI session, as in macOS/Windows terminals.
 
 ```bash
 python3 tools/test.py terminal

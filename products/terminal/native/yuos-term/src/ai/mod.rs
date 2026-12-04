@@ -192,6 +192,6 @@ pub fn apply_options(
     // options.shell alone (env-only injection).
     if !wrapped_args.is_empty() {
         wrapped_args.extend(user_args);
-        options.shell = Some(tty::Shell::new(program, wrapped_args));
+        options.shell = Some(crate::terminal::user_shell(program, wrapped_args));
     }
 }

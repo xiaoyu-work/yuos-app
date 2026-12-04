@@ -162,7 +162,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let shortcuts_config = shortcuts::ShortcutsConfig::new(config.shortcuts_custom.clone());
 
-    let shell = shell_program_opt.map(|shell_program| tty::Shell::new(shell_program, shell_args));
+    let shell = shell_program_opt.map(|shell_program| terminal::user_shell(shell_program, shell_args));
     let startup_options = Some(tty::Options {
         shell,
         working_directory,
@@ -1679,7 +1679,7 @@ impl App {
                                     shell: startup_options.shell.or_else(|| {
                                         profile_shell
                                             .clone()
-                                            .map(|(c, a)| tty::Shell::new(c, a))
+                                            .map(|(c, a)| terminal::user_shell(c, a))
                                     }),
                                     working_directory: startup_options
                                         .working_directory
