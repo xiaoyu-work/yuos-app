@@ -1,8 +1,17 @@
 {
-  "apps": ["apps/gridcraft"],
+  "apps": [
+    "apps/gridcraft"
+  ],
   "tests": [],
-  "native": {"gridcraft": "native/gridcraft"},
+  "native": {
+    "gridcraft": "native/gridcraft"
+  },
   "native_kind": "binary",
-  "native_payload": {"app": "gridcraft", "program": "gridcraft", "auxiliary_programs": ["gridcraft-cli"]},
-  "native_packages": ["gridcraft", "gridcraft-cli"]
+  "native_payload": {
+    "app": "gridcraft",
+    "program": "gridcraft"
+  },
+  "native_packages": [
+    "gridcraft"
+  ]
 }
