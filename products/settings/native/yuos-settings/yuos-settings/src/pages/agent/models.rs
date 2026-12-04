@@ -32,6 +32,8 @@ pub struct CatalogModel {
     pub size_bytes: u64,
     #[serde(default)]
     pub installed: bool,
+    #[serde(default)]
+    pub managed: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -361,17 +363,23 @@ impl State {
                 .push(cancel_btn)
                 .into()
         } else if entry.installed {
-            let remove_btn = compact_button(
-                fl!("agent-models-remove"),
-                crate::theme::danger_soft_button(),
-                (!any_busy).then(|| Message::Remove(entry.id.clone())),
-            );
-            row::with_capacity(2)
-                .spacing(10)
-                .align_y(Alignment::Center)
-                .push(text::caption(fl!("agent-models-installed")).class(crate::theme::secondary_text()))
-                .push(remove_btn)
-                .into()
+            let installed =
+                text::caption(fl!("agent-models-installed")).class(crate::theme::secondary_text());
+            if entry.managed {
+                let remove_btn = compact_button(
+                    fl!("agent-models-remove"),
+                    crate::theme::danger_soft_button(),
+                    (!any_busy).then(|| Message::Remove(entry.id.clone())),
+                );
+                row::with_capacity(2)
+                    .spacing(10)
+                    .align_y(Alignment::Center)
+                    .push(installed)
+                    .push(remove_btn)
+                    .into()
+            } else {
+                installed.into()
+            }
         } else {
             let label = if err_msg.is_some() {
                 fl!("agent-models-retry")

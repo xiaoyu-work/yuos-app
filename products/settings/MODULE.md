@@ -59,6 +59,10 @@ Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's
 configuration file or run inference inside the sandbox.
 
+**Agent → Speech to text** uses the OS model catalog. Its installed state
+includes model files in the active owner's default user model directory, while
+the system-level Remove action is shown only for system-managed models.
+
 | Path | Responsibility |
 | --- | --- |
 | `apps/accessibility-manager/app.json` | Separate observation/control scopes and closed toggle/filter choices |
