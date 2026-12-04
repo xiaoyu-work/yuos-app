@@ -909,7 +909,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "cdfa478ea9bd29cb8240f2e8cdc059506e38846f99966ee8f18d1bb62b7dbed2"
+        "package_sha256": "f28a0a7e50249ab06362d5c343ac64a4fd694f13a40da96c15694600a71d92f8"
       },
       "display": {
         "description": "Local document full-text search across your files (PDF, Office, mail, source code, ...) using Recoll / Xapian.",
@@ -928,8 +928,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "cdfc17681994d93f745b58cd094691f4803498515cf2b2829cb4bdaafca505ad"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -948,7 +948,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "458c20fc3a66653d05c70fa53f43b856718c5237350e887b18a6470eac0db193"
+        "package_sha256": "7225b87bd8a829f9e48a58277e02be62edc6ea8c5a752ed22920d44337bcfe5c"
       },
       "display": {
         "description": "Local document full-text search across your files (PDF, Office, mail, source code, ...) using Recoll / Xapian.",
@@ -967,8 +967,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "cdfc17681994d93f745b58cd094691f4803498515cf2b2829cb4bdaafca505ad"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1221,7 +1221,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "cdfa478ea9bd29cb8240f2e8cdc059506e38846f99966ee8f18d1bb62b7dbed2"
+        "package_sha256": "f28a0a7e50249ab06362d5c343ac64a4fd694f13a40da96c15694600a71d92f8"
       },
       "display": {
         "description": "Agent-native file system with metadata and search.",
@@ -1240,8 +1240,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b12a8de5bdc3aa5dbc5ed567227b7b50d5703a8e827a77aff085aab0b48276a2"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1260,7 +1260,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "458c20fc3a66653d05c70fa53f43b856718c5237350e887b18a6470eac0db193"
+        "package_sha256": "7225b87bd8a829f9e48a58277e02be62edc6ea8c5a752ed22920d44337bcfe5c"
       },
       "display": {
         "description": "Agent-native file system with metadata and search.",
@@ -1279,8 +1279,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b12a8de5bdc3aa5dbc5ed567227b7b50d5703a8e827a77aff085aab0b48276a2"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2969,14 +2969,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-466e3cc4d45c81032ddb993203b4c7cc76d4ef7d3acb02ba481e848335b89fba.tar.gz",
+        "file": "yuos-app-snapshot-00c734f32459c49e7638d55649a1bccdc8b7deba3fde51810eb8d3de67ddb86c.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "466e3cc4d45c81032ddb993203b4c7cc76d4ef7d3acb02ba481e848335b89fba",
-        "size": 32553577
+        "sha256": "00c734f32459c49e7638d55649a1bccdc8b7deba3fde51810eb8d3de67ddb86c",
+        "size": 32595954
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "cdfa478ea9bd29cb8240f2e8cdc059506e38846f99966ee8f18d1bb62b7dbed2"
+        "package_sha256": "f28a0a7e50249ab06362d5c343ac64a4fd694f13a40da96c15694600a71d92f8"
       },
       "display": {
         "description": "Inspect, search, reveal, and understand files through the native file manager.",
@@ -2990,13 +2990,13 @@
         "size": 7017
       },
       "provenance": {
-        "content_digest": "sha256:e664abc4b4ce63bd07b41003c072f2c55099214a6e14903b77169ca6b4fa488b",
+        "content_digest": "sha256:a2ecfc2c139803425bb5eba11677a9343b6ee8d0ea6b3a6a7691d867cf6a300c",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "7eb6a33c4ef96d55251cb377ef6cfd1b4b2d2d89efc978a0f178fbd5d18977d6"
+        "sha256": "ec7be624f76ab03369cf373ea19fbb1af13f854fcdf718670d9a9f61b722ca1a"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3008,14 +3008,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-618ab2d5f3feed04503850ee02fe61cc74b2bf76d66346896290b2e1949edc2c.tar.gz",
+        "file": "yuos-app-snapshot-d5e49bac58b209ff2eebd0ef82fdcd633a28d21304535d95893c3734a0b5982f.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "618ab2d5f3feed04503850ee02fe61cc74b2bf76d66346896290b2e1949edc2c",
-        "size": 30619189
+        "sha256": "d5e49bac58b209ff2eebd0ef82fdcd633a28d21304535d95893c3734a0b5982f",
+        "size": 30661441
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "458c20fc3a66653d05c70fa53f43b856718c5237350e887b18a6470eac0db193"
+        "package_sha256": "7225b87bd8a829f9e48a58277e02be62edc6ea8c5a752ed22920d44337bcfe5c"
       },
       "display": {
         "description": "Inspect, search, reveal, and understand files through the native file manager.",
@@ -3029,13 +3029,13 @@
         "size": 7017
       },
       "provenance": {
-        "content_digest": "sha256:9a77512cef339f491a39ae5f19965b7259e7889d40b9130da1c37e9881fbb6a3",
+        "content_digest": "sha256:38a8cbefd613150c4c6881e11ee4bbf95fd58485aa248eb1fde1f40aced9e05f",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "e5bfe995d336fb58dfb0544b49f611b39fb587eeb991a25b4eeea9e6a2655812"
+        "sha256": "8782de5722af948b9ed163b2de013cf40d946fb90621118d80442807dfc5868c"
       },
-      "release_tag": "yuos-app-files-v0.1.0.dev2026120408",
-      "release_version": "0.1.0.dev2026120408",
+      "release_tag": "yuos-app-files-v0.1.0.dev2026120409",
+      "release_version": "0.1.0.dev2026120409",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3667,9 +3667,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-18T23:20:06Z",
-  "generation": "1796426406",
-  "issued_at": "2026-12-04T23:20:06Z",
+  "expires_at": "2026-12-18T23:44:56Z",
+  "generation": "1796427896",
+  "issued_at": "2026-12-04T23:44:56Z",
   "packages": [
     {
       "apps": [
@@ -3865,6 +3865,30 @@
       "sha256": "458c20fc3a66653d05c70fa53f43b856718c5237350e887b18a6470eac0db193",
       "size": 13719216,
       "version": "0.1.0.dev2026120408"
+    },
+    {
+      "apps": [
+        "docs",
+        "fs",
+        "yuos-files"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-files",
+      "sha256": "f28a0a7e50249ab06362d5c343ac64a4fd694f13a40da96c15694600a71d92f8",
+      "size": 15251372,
+      "version": "0.1.0.dev2026120409"
+    },
+    {
+      "apps": [
+        "docs",
+        "fs",
+        "yuos-files"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-files",
+      "sha256": "7225b87bd8a829f9e48a58277e02be62edc6ea8c5a752ed22920d44337bcfe5c",
+      "size": 13714228,
+      "version": "0.1.0.dev2026120409"
     },
     {
       "apps": [
