@@ -1,8 +1,23 @@
 {
-  "apps": ["apps/wordcraft"],
+  "web_ui": {
+    "source": "web",
+    "apps": [
+      "wordcraft"
+    ]
+  },
+  "apps": [
+    "apps/wordcraft"
+  ],
   "tests": [],
-  "native": {"wordcraft": "native/wordcraft"},
+  "native": {
+    "wordcraft": "native/wordcraft"
+  },
   "native_kind": "binary",
-  "native_payload": {"app": "wordcraft", "program": "wordcraft"},
-  "native_packages": ["wordcraft"]
+  "native_payload": {
+    "app": "wordcraft",
+    "program": "wordcraft"
+  },
+  "native_packages": [
+    "wordcraft"
+  ]
 }

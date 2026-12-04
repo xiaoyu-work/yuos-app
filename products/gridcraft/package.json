@@ -1,8 +1,23 @@
 {
-  "apps": ["apps/gridcraft"],
+  "web_ui": {
+    "source": "web",
+    "apps": [
+      "gridcraft"
+    ]
+  },
+  "apps": [
+    "apps/gridcraft"
+  ],
   "tests": [],
-  "native": {"gridcraft": "native/gridcraft"},
+  "native": {
+    "gridcraft": "native/gridcraft"
+  },
   "native_kind": "binary",
-  "native_payload": {"app": "gridcraft", "program": "gridcraft"},
-  "native_packages": ["gridcraft"]
+  "native_payload": {
+    "app": "gridcraft",
+    "program": "gridcraft"
+  },
+  "native_packages": [
+    "gridcraft"
+  ]
 }

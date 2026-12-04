@@ -1,8 +1,23 @@
 {
-  "apps": ["apps/deckcraft"],
+  "web_ui": {
+    "source": "web",
+    "apps": [
+      "deckcraft"
+    ]
+  },
+  "apps": [
+    "apps/deckcraft"
+  ],
   "tests": [],
-  "native": {"deckcraft": "native/deckcraft"},
+  "native": {
+    "deckcraft": "native/deckcraft"
+  },
   "native_kind": "binary",
-  "native_payload": {"app": "deckcraft", "program": "deckcraft"},
-  "native_packages": ["deckcraft"]
+  "native_payload": {
+    "app": "deckcraft",
+    "program": "deckcraft"
+  },
+  "native_packages": [
+    "deckcraft"
+  ]
 }
