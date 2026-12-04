@@ -76,6 +76,7 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Lock Screen",
         "Lock before sleep, audio inhibit, lock now.",
     ),
+    ("storage", "Storage", "Disk usage and emptying the Trash."),
     (
         "night-light",
         "Night Light",

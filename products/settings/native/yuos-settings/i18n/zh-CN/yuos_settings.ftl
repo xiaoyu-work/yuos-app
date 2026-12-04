@@ -1190,3 +1190,13 @@ night-light-warmth = 色温
 night-light-warmth-low = 低
 night-light-warmth-high = 高
 night-light-warmth-max = 最暖
+
+## Storage page
+storage = 存储
+storage-description = 磁盘用量和回收站。
+storage-disks = 磁盘
+storage-usage = 已用 { $used } / { $size }（{ $percent }），可用 { $avail }
+storage-trash = 回收站
+storage-trash-size = 大小
+storage-empty-trash = 清空回收站
+storage-trash-emptied = 回收站已清空。

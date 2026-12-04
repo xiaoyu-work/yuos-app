@@ -75,6 +75,8 @@ brightness indicator and the shell's status alerts.
 
 **Displays → Night light** writes `~/.config/hypr/yuos-night-light.{json,frag,lua}`, adds one `-- yuos-night-light` loader line to the user `hyprland.lua`, and applies it live with Hyprland IPC `eval`. The Lua script sets `decoration.screen_shader` and checks the 19:00–07:00 schedule every minute.
 
+**System → Storage** lists real disk mounts from `df` (one row per device) and the Trash size, and empties the Trash with `gio trash --empty`.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

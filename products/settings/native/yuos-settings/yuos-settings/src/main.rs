@@ -125,6 +125,8 @@ pub enum PageCommands {
     NightLight,
     /// Lock screen settings page
     LockScreen,
+    /// Storage page
+    Storage,
     /// Notification and focus settings page
     Notifications,
     /// Panel settings page

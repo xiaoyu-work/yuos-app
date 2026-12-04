@@ -1355,3 +1355,13 @@ night-light-warmth = Warmth
 night-light-warmth-low = Low
 night-light-warmth-high = High
 night-light-warmth-max = Maximum
+
+## Storage page
+storage = Storage
+storage-description = Disk usage and Trash.
+storage-disks = Disks
+storage-usage = { $used } of { $size } used ({ $percent }), { $avail } free
+storage-trash = Trash
+storage-trash-size = Size
+storage-empty-trash = Empty Trash
+storage-trash-emptied = Trash emptied.
