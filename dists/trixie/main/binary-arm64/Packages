@@ -196,6 +196,28 @@ Size: 16684
 SHA256: c8b2b20783d891e0125e20aff9b74a595f97f8485ed62289646fab37a228aba7
 SHA512: cfabb74eb804717426dcdacf341b7e088cb7774d86f4acef54124b3918c2bc970762c5b89de50330cb9417d857a0fa911a789bfe5309ace23424bc2006f6327a
 
+Package: yuos-app-deckcraft
+Version: 0.1.0.dev2026120402
+Architecture: arm64
+Depends: libasound2t64 (>= 1.0.29), libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - deckcraft (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: deckcraft
+X-YuOS-Product: deckcraft
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 6acdf658853980bac72c3c5b46aaaa2f62e3ad69
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-deckcraft/yuos-app-deckcraft_0.1.0.dev2026120402_arm64.deb
+Size: 26929300
+SHA256: 459a565911f99f3351f3939e079f3720a8bb2184868ecbed1589c431a528a5cc
+SHA512: 5b7922fc6f4c7cdf9f7b094557cf52c0f1e9e5190ca0a0ed6d02e1f6ca4b19c31784f20bca83b7ce2620fb7a235fd81a3aa96d6fba45eae03f583ae77c15c806
+
 Package: yuos-app-diagnostics
 Version: 0.1.0.dev2026120209
 Architecture: all
@@ -327,6 +349,28 @@ Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120401_arm64.deb
 Size: 13714840
 SHA256: 2005d42ce174618f9266fda7e2712324d35dc9380dd0066502c5f017c3281ada
 SHA512: 7cf227fd799ceb60ca76d36db51a8b5881cf5588a83ebc030bf0b405ebc1776db5080560f97a0de529c0fe71ef9ea1295cff7d5d5672583308c722d16aadd305
+
+Package: yuos-app-gridcraft
+Version: 0.1.0.dev2026120402
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - gridcraft (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: gridcraft
+X-YuOS-Product: gridcraft
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 6acdf658853980bac72c3c5b46aaaa2f62e3ad69
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-gridcraft/yuos-app-gridcraft_0.1.0.dev2026120402_arm64.deb
+Size: 16112984
+SHA256: 2db15bb0549cf7547cd3d1f5cde1b7dd57ec8461bd5b53531ebeb07d5a26f52e
+SHA512: 3b8f58e0e79baaedce2ab339c7cf1afe2361a65be54f0e2926e1e1a6a5424f279f5f94fe9c3e5272b38b5313b6bf466d60f426e3d7361682470f3c03e7e590b7
 
 Package: yuos-app-home-integration
 Version: 0.1.0.dev2026120209
@@ -855,6 +899,28 @@ Filename: pool/main/yuos-app-terminal/yuos-app-terminal_0.1.0.dev2026120209_arm6
 Size: 9523712
 SHA256: bbd795dbfa4c5d752a0d249b543d1c9e61850a7728c3984d5f4bfab76690b158
 SHA512: d641be14143fd09961dcf427efeef628a810e70375045cc7994f70ba646d1b57dfdfd52cbd7c302e2d5b64e8d76e98f8b156a7049fc42ea475f3137294eab1f3
+
+Package: yuos-app-wordcraft
+Version: 0.1.0.dev2026120402
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - wordcraft (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: wordcraft
+X-YuOS-Product: wordcraft
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 6acdf658853980bac72c3c5b46aaaa2f62e3ad69
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-wordcraft/yuos-app-wordcraft_0.1.0.dev2026120402_arm64.deb
+Size: 36680492
+SHA256: b4d94285645612152ad3a154977eca1ded68f14cc1cead575624d3651db85547
+SHA512: 901c7e549f9494e2fef18e1a797997025576ff5c2b3efe9d8c2c28a193f9a8f4ba8f06edf1c04dce7597ec7378433e1bed716d41cd3f6d8d2664071e51f1ffaf
 
 Package: yuos-apps-agent
 Version: 0.1.0.dev2026120209
