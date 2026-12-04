@@ -57,11 +57,9 @@ static SCROLLABLE: LazyLock<Id> = LazyLock::new(|| Id::new("scrollable"));
 
 pub(crate) static MENU_ID: LazyLock<SurfaceId> = LazyLock::new(SurfaceId::unique);
 const SCROLL_MIN: usize = 8;
-const SURFACE_WIDTH: f32 = 768.0;
-const SURFACE_HEIGHT: f32 = 576.0;
-const SURFACE_TOP_MARGIN: i32 = 168;
-const PALETTE_WIDTH: f32 = 720.0;
-const SEARCH_BAR_HEIGHT: f32 = 60.0;
+const PALETTE_WIDTH: f32 = 560.0;
+const SEARCH_BAR_HEIGHT: f32 = 48.0;
+const EXPANDED_HEIGHT: f32 = 380.0;
 const ALL_APPS_LIMIT: usize = 4;
 const ALL_SETTINGS_LIMIT: usize = 3;
 const ALL_FILES_LIMIT: usize = 4;
@@ -204,14 +202,14 @@ fn surface_card_appearance(theme: &cosmic::Theme) -> container::Style {
         text_color: Some(cosmic.on_bg_color().into()),
         background: Some(background.into()),
         border: Border {
-            radius: 20.0.into(),
+            radius: 16.0.into(),
             width: 1.0,
             color: border_color,
         },
         shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark { 0.44 } else { 0.16 }),
-            offset: Vector::new(0.0, 12.0),
-            blur_radius: 32.0,
+            color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark { 0.42 } else { 0.16 }),
+            offset: Vector::new(0.0, 10.0),
+            blur_radius: 28.0,
         },
         icon_color: Some(cosmic.on_bg_color().into()),
         snap: true,
@@ -510,32 +508,23 @@ impl YuOsLauncher {
         self.surface_state = SurfaceState::Visible;
         self.needs_clear = true;
 
-        let (anchor, margin, size, size_limits) = if self.alt_tab {
+        let (anchor, exclusive_zone, size_limits) = if self.alt_tab {
             (
                 Anchor::empty(),
-                IcedMargin::default(),
-                None,
+                0,
                 Limits::NONE
                     .min_width(1.0)
                     .min_height(1.0)
                     .max_width(PALETTE_WIDTH),
             )
         } else {
-            // Fixed upper-center transparent layer surface: the search bar
-            // stays pinned at the exact same position from idle to expanded
-            // results with zero resize jitter.
+            // Full-screen transparent overlay so clicking anywhere outside the
+            // floating card (desktop, panel, dock, or other windows) dismisses
+            // the launcher, while the search bar stays fixed in place.
             (
-                Anchor::TOP,
-                IcedMargin {
-                    top: SURFACE_TOP_MARGIN,
-                    ..Default::default()
-                },
-                Some((Some(SURFACE_WIDTH as u32), Some(SURFACE_HEIGHT as u32))),
-                Limits::NONE
-                    .min_width(SURFACE_WIDTH)
-                    .max_width(SURFACE_WIDTH)
-                    .min_height(SURFACE_HEIGHT)
-                    .max_height(SURFACE_HEIGHT),
+                Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
+                -1,
+                Limits::NONE,
             )
         };
 
@@ -545,10 +534,10 @@ impl YuOsLauncher {
                 keyboard_interactivity: KeyboardInteractivity::Exclusive,
                 anchor,
                 namespace: "launcher".into(),
-                size,
+                size: None,
                 size_limits,
-                exclusive_zone: 0,
-                margin,
+                exclusive_zone,
+                margin: IcedMargin::default(),
                 ..Default::default()
             }),
             overlap_notify(self.window_id, true),
@@ -948,7 +937,7 @@ impl YuOsLauncher {
                 }),
         )
         .on_press(Message::FilterSelected(filter))
-        .padding([5, 11])
+        .padding([4, 9])
         .class(Button::Custom {
             active: Box::new(move |focused, theme| {
                 let cosmic = theme.cosmic();
@@ -1060,27 +1049,27 @@ impl YuOsLauncher {
         let mut text_col = Column::new().width(Length::Fill).spacing(1);
         text_col = text_col.push(
             text::body(title)
-                .size(14.0)
+                .size(13.5)
                 .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
                 .class(theme::Text::Color(title_color)),
         );
         if !subtitle.trim().is_empty() {
             text_col = text_col.push(
                 text::caption(subtitle)
-                    .size(11.5)
+                    .size(11.0)
                     .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
                     .class(theme::Text::Color(subtitle_color)),
             );
         }
 
         let btn_content = row![leading, text_col]
-            .spacing(10)
+            .spacing(8)
             .align_y(Alignment::Center);
 
         let mut btn = button::custom(btn_content)
             .width(Length::Fill)
             .on_press(Message::Activate(Some(visible_index)))
-            .padding([7, 10])
+            .padding([5, 8])
             .class(Button::Custom {
                 active: Box::new(move |focused, theme| {
                     let selected = is_focused || focused;
@@ -1160,8 +1149,8 @@ impl YuOsLauncher {
                 let leading: Element<'_, Message> =
                     if let Some(Some(handle)) = self.launcher_item_icon_handles.get(source_index) {
                         icon(handle.clone())
-                            .width(Length::Fixed(26.0))
-                            .height(Length::Fixed(26.0))
+                            .width(Length::Fixed(22.0))
+                            .height(Length::Fixed(22.0))
                             .into()
                     } else {
                         let name = if entry.category == SearchResultCategory::Settings {
@@ -1170,7 +1159,7 @@ impl YuOsLauncher {
                             "application-x-executable"
                         };
                         icon::from_name(name)
-                            .size(22)
+                            .size(18)
                             .icon()
                             .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
                                 cosmic::iced::widget::svg::Style {
@@ -1206,10 +1195,10 @@ impl YuOsLauncher {
                             }
                         }))),
                 )
-                .width(Length::Fixed(26.0))
-                .height(Length::Fixed(26.0))
-                .center_x(Length::Fixed(26.0))
-                .center_y(Length::Fixed(26.0))
+                .width(Length::Fixed(22.0))
+                .height(Length::Fixed(22.0))
+                .center_x(Length::Fixed(22.0))
+                .center_y(Length::Fixed(22.0))
                 .into();
                 self.list_row_button(
                     visible_index,
@@ -1223,7 +1212,7 @@ impl YuOsLauncher {
                 let hit = &self.content_results[content_index];
                 let leading: Element<'_, Message> = container(
                     icon::from_name("text-x-generic-symbolic")
-                        .size(18)
+                        .size(16)
                         .icon()
                         .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
                             cosmic::iced::widget::svg::Style {
@@ -1235,10 +1224,10 @@ impl YuOsLauncher {
                             }
                         }))),
                 )
-                .width(Length::Fixed(26.0))
-                .height(Length::Fixed(26.0))
-                .center_x(Length::Fixed(26.0))
-                .center_y(Length::Fixed(26.0))
+                .width(Length::Fixed(22.0))
+                .height(Length::Fixed(22.0))
+                .center_x(Length::Fixed(22.0))
+                .center_y(Length::Fixed(22.0))
                 .into();
                 let subtitle = if !hit.snippet.is_empty() {
                     hit.snippet.clone()
@@ -1251,7 +1240,7 @@ impl YuOsLauncher {
                 let query = clean_query_for_ai(&self.input_value);
                 let leading: Element<'_, Message> = container(
                     icon::from_name("starred-symbolic")
-                        .size(18)
+                        .size(16)
                         .icon()
                         .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
                             cosmic::iced::widget::svg::Style {
@@ -1263,10 +1252,10 @@ impl YuOsLauncher {
                             }
                         }))),
                 )
-                .width(Length::Fixed(26.0))
-                .height(Length::Fixed(26.0))
-                .center_x(Length::Fixed(26.0))
-                .center_y(Length::Fixed(26.0))
+                .width(Length::Fixed(22.0))
+                .height(Length::Fixed(22.0))
+                .center_x(Length::Fixed(22.0))
+                .center_y(Length::Fixed(22.0))
                 .into();
                 self.list_row_button(
                     visible_index,
@@ -1388,8 +1377,8 @@ impl YuOsLauncher {
                 let hero_icon: Element<'_, Message> =
                     if let Some(Some(handle)) = self.launcher_item_icon_handles.get(source_index) {
                         icon(handle.clone())
-                            .width(Length::Fixed(54.0))
-                            .height(Length::Fixed(54.0))
+                            .width(Length::Fixed(42.0))
+                            .height(Length::Fixed(42.0))
                             .into()
                     } else {
                         let name = if entry.category == SearchResultCategory::Settings {
@@ -1398,7 +1387,7 @@ impl YuOsLauncher {
                             "application-x-executable"
                         };
                         icon::from_name(name)
-                            .size(44)
+                            .size(36)
                             .icon()
                             .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
                                 cosmic::iced::widget::svg::Style {
@@ -1410,11 +1399,12 @@ impl YuOsLauncher {
 
                 let mut col = column![
                     container(hero_icon).center_x(Length::Fill),
-                    text::title4(name.lines().next().unwrap_or("").to_string())
+                    text::body(name.lines().next().unwrap_or("").to_string())
+                        .size(15.0)
                         .align_x(Horizontal::Center)
                         .width(Length::Fill),
                 ]
-                .spacing(10)
+                .spacing(8)
                 .align_x(Alignment::Center)
                 .width(Length::Fill);
 
@@ -1435,12 +1425,12 @@ impl YuOsLauncher {
                 }
 
                 column![
-                    vertical_space().height(Length::Fixed(18.0)),
+                    vertical_space().height(Length::Fixed(10.0)),
                     col,
                     vertical_space().height(Length::Fill),
                     self.primary_action_button(fl!("action-open"), Message::Activate(Some(self.focused))),
                 ]
-                .spacing(12)
+                .spacing(10)
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .into()
@@ -1651,7 +1641,7 @@ impl YuOsLauncher {
         container(content)
             .width(Length::FillPortion(9))
             .height(Length::Fill)
-            .padding([14, 16])
+            .padding([12, 12])
             .into()
     }
 
@@ -1660,7 +1650,7 @@ impl YuOsLauncher {
 
         let search_icon = container(
             icon::from_name("system-search-symbolic")
-                .size(20)
+                .size(17)
                 .icon()
                 .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
                     cosmic::iced::widget::svg::Style {
@@ -1670,9 +1660,9 @@ impl YuOsLauncher {
         )
         .padding(Padding {
             top: 0.0,
-            right: 4.0,
+            right: 2.0,
             bottom: 0.0,
-            left: 16.0,
+            left: 14.0,
         });
 
         let mut search = text_input::text_input(fl!("type-to-search"), &self.input_value)
@@ -1680,11 +1670,11 @@ impl YuOsLauncher {
             .on_paste(Message::InputChanged)
             .on_submit(|_| Message::Activate(None))
             .on_tab(Message::Noop)
-            .size(19.0)
+            .size(16.0)
             .padding(Padding {
-                top: 14.0,
-                right: 12.0,
-                bottom: 14.0,
+                top: 11.0,
+                right: 10.0,
+                bottom: 11.0,
                 left: 6.0,
             })
             .leading_icon(search_icon.into())
@@ -1703,7 +1693,7 @@ impl YuOsLauncher {
             let clear_btn = container(
                 button::custom(
                     icon::from_name("window-close-symbolic")
-                        .size(14)
+                        .size(13)
                         .icon()
                         .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
                             cosmic::iced::widget::svg::Style {
@@ -1712,7 +1702,7 @@ impl YuOsLauncher {
                         }))),
                 )
                 .on_press(Message::ClearInput)
-                .padding(6)
+                .padding(5)
                 .class(Button::Custom {
                     active: Box::new(|focused, theme| {
                         let mut style =
@@ -1742,7 +1732,7 @@ impl YuOsLauncher {
             )
             .padding(Padding {
                 top: 0.0,
-                right: 10.0,
+                right: 8.0,
                 bottom: 0.0,
                 left: 0.0,
             });
@@ -1755,8 +1745,15 @@ impl YuOsLauncher {
             .height(Length::Fixed(SEARCH_BAR_HEIGHT))
             .center_y(Length::Fixed(SEARCH_BAR_HEIGHT));
 
+        let top_offset = (self.height * 0.22).clamp(96.0, 220.0);
+        let expanded_height = EXPANDED_HEIGHT.min((self.height - top_offset - 24.0).max(200.0));
+        let card_height = if has_query {
+            expanded_height
+        } else {
+            SEARCH_BAR_HEIGHT
+        };
+
         let card: Element<'_, Message> = if !has_query {
-            // Idle state: show ONLY the sleek floating search bar.
             container(id_container(search_row, MAIN_ID.clone()))
                 .width(Length::Fixed(PALETTE_WIDTH))
                 .height(Length::Fixed(SEARCH_BAR_HEIGHT))
@@ -1765,10 +1762,10 @@ impl YuOsLauncher {
         } else {
             let tabs = container(
                 row(ResultFilter::TABS.map(|filter| self.filter_chip(filter)))
-                    .spacing(4)
+                    .spacing(3)
                     .align_y(Alignment::Center),
             )
-            .padding([7, 14])
+            .padding([6, 12])
             .width(Length::Fill);
 
             let h_rule = || {
@@ -1866,7 +1863,7 @@ impl YuOsLauncher {
                                 color: Some(theme.cosmic().on_bg_color().with_alpha(0.50).into()),
                             }
                         })))
-                        .padding([24, 12])
+                        .padding([20, 10])
                         .center_x(Length::Fill),
                     );
                 } else {
@@ -1876,12 +1873,12 @@ impl YuOsLauncher {
                 }
 
                 let left_pane = container(
-                    scrollable(container(list_col).padding([6, 8]).width(Length::Fill))
+                    scrollable(container(list_col).padding([4, 6]).width(Length::Fill))
                         .id(SCROLLABLE.clone())
                         .width(Length::Fill)
                         .height(Length::Fill),
                 )
-                .width(Length::FillPortion(11))
+                .width(Length::FillPortion(12))
                 .height(Length::Fill);
 
                 let v_rule = container(vertical_space().height(Length::Fill))
@@ -1903,43 +1900,49 @@ impl YuOsLauncher {
 
             container(id_container(expanded, MAIN_ID.clone()))
                 .width(Length::Fixed(PALETTE_WIDTH))
-                .height(Length::Fill)
+                .height(Length::Fixed(expanded_height))
                 .class(Container::custom(surface_card_appearance))
                 .into()
         };
 
-        let mut root_col = Column::new()
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(Alignment::Center)
-            .padding(Padding {
-                top: 12.0,
-                right: 24.0,
-                bottom: 36.0,
-                left: 24.0,
-            })
-            .push(card);
+        let dismiss_zone = || {
+            mouse_area(
+                vertical_space()
+                    .width(Length::Fill)
+                    .height(Length::Fill),
+            )
+            .on_press(Message::Hide)
+            .on_right_press(Message::Hide)
+        };
 
-        if !has_query {
-            // Clicking the invisible transparent space below the collapsed bar dismisses it.
-            root_col = root_col.push(
-                mouse_area(
-                    vertical_space()
-                        .width(Length::Fill)
-                        .height(Length::Fill),
-                )
-                .on_press(Message::Hide),
-            );
-        }
+        let top_backdrop = container(dismiss_zone())
+            .width(Length::Fill)
+            .height(Length::Fixed(top_offset));
+        let left_backdrop = container(dismiss_zone())
+            .width(Length::Fill)
+            .height(Length::Fixed(card_height));
+        let right_backdrop = container(dismiss_zone())
+            .width(Length::Fill)
+            .height(Length::Fixed(card_height));
+        let middle_row = row![left_backdrop, card, right_backdrop]
+            .width(Length::Fill)
+            .height(Length::Fixed(card_height));
+        let bottom_backdrop = container(dismiss_zone())
+            .width(Length::Fill)
+            .height(Length::Fill);
+
+        let overlay = column![top_backdrop, middle_row, bottom_backdrop]
+            .width(Length::Fill)
+            .height(Length::Fill);
 
         if self.menu.is_some() {
             Element::from(
-                mouse_area(root_col)
+                mouse_area(overlay)
                     .on_release(Message::CloseContextMenu)
                     .on_right_release(Message::CloseContextMenu),
             )
         } else {
-            root_col.into()
+            overlay.into()
         }
     }
 }
@@ -2029,7 +2032,7 @@ impl cosmic::Application for YuOsLauncher {
                 .collect::<Vec<_>>(),
             margin: 0.,
             overlap: HashMap::new(),
-            height: SURFACE_HEIGHT,
+            height: 900.,
             needs_clear: false,
             hand_over: String::default(),
             dummy_id,
@@ -2037,7 +2040,7 @@ impl cosmic::Application for YuOsLauncher {
             ai_token: 0,
             selected_filter: ResultFilter::All,
             is_loading: false,
-            width: SURFACE_WIDTH,
+            width: 1440.,
         };
         let task = if yuos_sdk::gui::is_gui_launch() {
             if matches!(flags.subcommand, Some(LauncherTasks::Close)) {
