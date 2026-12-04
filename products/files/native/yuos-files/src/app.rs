@@ -342,6 +342,25 @@ impl MenuAction for NavMenuAction {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+enum FinderSidebarActionKind {
+    Open,
+    OpenWith,
+    OpenInNewTab,
+    OpenInNewWindow,
+    RunContextAction(usize),
+    Preview,
+    RemoveFromSidebar,
+    ClearRecents,
+    EmptyTrash,
+}
+
+#[derive(Clone, Debug)]
+struct FinderSidebarAction {
+    location: Location,
+    kind: FinderSidebarActionKind,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplitterKind {
     Sidebar,
@@ -429,6 +448,7 @@ pub enum Message {
     NavBarClose(Entity),
     NavBarContext(Entity),
     NavMenuAction(NavMenuAction),
+    FinderSidebarAction(FinderSidebarAction),
     NetworkAuth(MounterKey, String, MounterAuth, mpsc::Sender<MounterAuth>),
     NetworkDriveInput(String),
     NetworkDriveOpenEntityAfterMount {
@@ -2784,6 +2804,109 @@ impl App {
         icon::icon(icon::from_svg_bytes(bytes)).size(size)
     }
 
+    fn finder_sidebar_context_menu(
+        &self,
+        location: &Location,
+    ) -> Option<Vec<widget::menu::Tree<Message>>> {
+        let make_item = |label: String, kind| {
+            let button = widget::button::text(label)
+                .font_size(13)
+                .line_height(18)
+                .height(Length::Shrink)
+                .padding([4, 8])
+                .width(Length::Fill)
+                .class(crate::glass::menu_item_button())
+                .on_press(Message::FinderSidebarAction(FinderSidebarAction {
+                    location: location.clone(),
+                    kind,
+                }));
+            widget::menu::Tree::new(Element::from(button))
+        };
+        let divider = || {
+            let rule = widget::container(
+                cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule()),
+            )
+            .padding([3, 6]);
+            widget::menu::Tree::new(Element::from(rule))
+        };
+        let mut items = Vec::with_capacity(8);
+
+        if location.path_opt().is_some_and(|path| path.is_file()) {
+            items.push(make_item(fl!("open"), FinderSidebarActionKind::Open));
+            items.push(make_item(
+                fl!("menu-open-with"),
+                FinderSidebarActionKind::OpenWith,
+            ));
+        } else {
+            items.push(make_item(
+                fl!("open-in-new-tab"),
+                FinderSidebarActionKind::OpenInNewTab,
+            ));
+            items.push(make_item(
+                fl!("open-in-new-window"),
+                FinderSidebarActionKind::OpenInNewWindow,
+            ));
+        }
+
+        if let Some(path) = location.path_opt() {
+            let selected_dir = usize::from(path.is_dir());
+            let actions: Vec<_> = self
+                .config
+                .context_actions
+                .iter()
+                .enumerate()
+                .filter(|(_, action)| action.matches_selection(1, selected_dir))
+                .map(|(index, action)| {
+                    make_item(
+                        action.name.clone(),
+                        FinderSidebarActionKind::RunContextAction(index),
+                    )
+                })
+                .collect();
+            if !actions.is_empty() {
+                items.push(divider());
+                items.extend(actions);
+            }
+        }
+
+        if matches!(location, Location::Path(..)) {
+            items.push(divider());
+            items.push(make_item(
+                fl!("show-details"),
+                FinderSidebarActionKind::Preview,
+            ));
+        }
+
+        let is_favorite = self.nav_model.iter().any(|entity| {
+            self.nav_model
+                .data::<Location>(entity)
+                .is_some_and(|favorite| favorite == location)
+                && self.nav_model.data::<FavoriteIndex>(entity).is_some()
+        });
+        if is_favorite {
+            items.push(divider());
+            items.push(make_item(
+                fl!("remove-from-sidebar"),
+                FinderSidebarActionKind::RemoveFromSidebar,
+            ));
+        }
+
+        if matches!(location, Location::Recents) && tab::has_recents() {
+            items.push(make_item(
+                fl!("clear-recents-history"),
+                FinderSidebarActionKind::ClearRecents,
+            ));
+        }
+        if matches!(location, Location::Trash) && !Trash::is_empty() {
+            items.push(make_item(
+                fl!("empty-trash"),
+                FinderSidebarActionKind::EmptyTrash,
+            ));
+        }
+
+        Some(items)
+    }
+
     fn finder_sidebar(&self) -> Element<'_, Message> {
         let active_loc = self
             .tab_model
@@ -2895,13 +3018,20 @@ impl App {
                     .on_press(Message::SidebarToggleExpand(p)),
                 );
             }
-            widget::button::custom(row)
+            let button = widget::button::custom(row)
                 .width(Length::Fill)
                 .height(Length::Fixed(26.0))
                 .padding([0, 6])
                 .class(crate::glass::sidebar_item_button(active))
-                .on_press(Message::TabMessage(None, tab::Message::Location(target)))
-                .into()
+                .on_press(Message::TabMessage(
+                    None,
+                    tab::Message::Location(target.clone()),
+                ));
+            cosmic::widget::context_menu::context_menu(
+                button,
+                self.finder_sidebar_context_menu(&target),
+            )
+            .into()
         };
 
         // Recents
@@ -7353,6 +7483,155 @@ impl Application for App {
                     )));
                 }
             }
+            Message::FinderSidebarAction(action) => match action.kind {
+                FinderSidebarActionKind::ClearRecents => {
+                    if let Err(err) = recently_used_xbel::clear_recently_used() {
+                        log::warn!("failed to clear recents history: {}", err);
+                    }
+                }
+                FinderSidebarActionKind::EmptyTrash => {
+                    return self
+                        .push_dialog(DialogPage::EmptyTrash, Some(EMPTY_TRASH_BUTTON_ID.clone()));
+                }
+                FinderSidebarActionKind::Open => {
+                    if let Some(path) = action.location.path_opt().cloned() {
+                        return self.open_file(&[path]);
+                    }
+                }
+                FinderSidebarActionKind::OpenWith => {
+                    if let Some(path) = action.location.path_opt().cloned() {
+                        match tab::item_from_path(&path, IconSizes::default()) {
+                            Ok(item) => {
+                                return self.push_dialog(
+                                    DialogPage::OpenWith {
+                                        path,
+                                        mime: item.mime,
+                                        selected: 0,
+                                        store_opt: "x-scheme-handler/mime"
+                                            .parse::<mime_guess::Mime>()
+                                            .ok()
+                                            .and_then(|mime| {
+                                                self.mime_app_cache.get(&mime).first().cloned()
+                                            }),
+                                    },
+                                    None,
+                                );
+                            }
+                            Err(err) => {
+                                log::warn!(
+                                    "failed to get item for path {}: {}",
+                                    path.display(),
+                                    err
+                                );
+                            }
+                        }
+                    }
+                }
+                FinderSidebarActionKind::OpenInNewTab => {
+                    let open_task = match &action.location {
+                        Location::Network(uri, display_name, path) => self.open_tab(
+                            Location::Network(uri.clone(), display_name.clone(), path.clone()),
+                            false,
+                            None,
+                        ),
+                        Location::Path(path) => {
+                            self.open_tab(Location::Path(path.clone()), false, None)
+                        }
+                        Location::Recents => self.open_tab(Location::Recents, false, None),
+                        Location::Trash => self.open_tab(Location::Trash, false, None),
+                        _ => Task::none(),
+                    };
+                    return Task::batch([self.close_context_menus(), open_task]);
+                }
+                FinderSidebarActionKind::OpenInNewWindow => match env::current_exe() {
+                    Ok(exe) => {
+                        let mut command = process::Command::new(&exe);
+                        match &action.location {
+                            Location::Path(path) => {
+                                command.arg(path);
+                            }
+                            Location::Trash => {
+                                command.arg("--trash");
+                            }
+                            Location::Network(uri, _, Some(_)) => {
+                                command.arg(uri);
+                            }
+                            Location::Network(..) => {
+                                command.arg("--network");
+                            }
+                            Location::Recents => {
+                                command.arg("--recents");
+                            }
+                            _ => {
+                                log::error!(
+                                    "unsupported location for open in new window: {:?}",
+                                    action.location
+                                );
+                                return Task::none();
+                            }
+                        }
+                        if let Err(err) = command.spawn() {
+                            log::error!("failed to execute {}: {}", exe.display(), err);
+                        }
+                    }
+                    Err(err) => {
+                        log::error!("failed to get current executable path: {err}");
+                    }
+                },
+                FinderSidebarActionKind::RunContextAction(index) => {
+                    if let Some(path) = action.location.path_opt().cloned() {
+                        let paths = vec![path];
+                        if let Some(preset) = self.config.context_actions.get(index) {
+                            if preset.confirm {
+                                return self.push_dialog(
+                                    DialogPage::RunContextAction {
+                                        action: index,
+                                        paths: paths.into_boxed_slice(),
+                                    },
+                                    Some(CONFIRM_CONTEXT_ACTION_BUTTON_ID.clone()),
+                                );
+                            }
+                            context_action::run(&self.config.context_actions, index, &paths);
+                        } else {
+                            log::warn!("invalid context action index `{index}`");
+                        }
+                    }
+                }
+                FinderSidebarActionKind::Preview => {
+                    if let Some(path) = action.location.path_opt() {
+                        match tab::item_from_path(path, IconSizes::default()) {
+                            Ok(item) => {
+                                self.context_page = ContextPage::Preview(
+                                    None,
+                                    PreviewKind::Custom(PreviewItem(Box::new(item))),
+                                );
+                                self.set_show_context(true);
+                            }
+                            Err(err) => {
+                                log::warn!(
+                                    "failed to get item from path {}: {}",
+                                    path.display(),
+                                    err
+                                );
+                            }
+                        }
+                    }
+                }
+                FinderSidebarActionKind::RemoveFromSidebar => {
+                    let favorite_index = self.nav_model.iter().find_map(|entity| {
+                        (self.nav_model.data::<Location>(entity) == Some(&action.location))
+                            .then(|| self.nav_model.data::<FavoriteIndex>(entity))
+                            .flatten()
+                            .map(|index| index.0)
+                    });
+                    if let Some(favorite_i) = favorite_index {
+                        let mut favorites = self.config.favorites.clone();
+                        favorites.remove(favorite_i);
+                        config_set!(favorites, favorites);
+                        return self.update_config();
+                    }
+                }
+            },
             Message::NavMenuAction(action) => match action {
                 NavMenuAction::ClearRecents => match recently_used_xbel::clear_recently_used() {
                     Ok(()) => {}
