@@ -660,9 +660,106 @@ pub enum AiSummaryStatus {
 
 enum AgentEntry {
     User(String),
-    Reply(Vec<markdown::Item>),
+    Reply(String, Vec<markdown::Item>),
     Step(String, bool),
     Note(String),
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+enum SavedEntry {
+    User(String),
+    Reply(String),
+    Step(String, bool),
+    Note(String),
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedChat {
+    entries: Vec<SavedEntry>,
+    history: Vec<(bool, String)>,
+}
+
+fn agent_chat_path() -> Option<PathBuf> {
+    Some(dirs::state_dir()?.join("yuos-files").join("agent-chat.json"))
+}
+
+impl AgentChat {
+    fn load() -> Self {
+        let Some(saved) = agent_chat_path()
+            .and_then(|path| fs::read(path).ok())
+            .and_then(|data| serde_json::from_slice::<SavedChat>(&data).ok())
+        else {
+            return Self::default();
+        };
+        let entries = saved
+            .entries
+            .into_iter()
+            .map(|entry| match entry {
+                SavedEntry::User(text) => AgentEntry::User(text),
+                SavedEntry::Reply(text) => {
+                    let items = markdown::parse(&text).collect();
+                    AgentEntry::Reply(text, items)
+                }
+                SavedEntry::Step(label, ok) => AgentEntry::Step(label, ok),
+                SavedEntry::Note(text) => AgentEntry::Note(text),
+            })
+            .collect();
+        let history = saved
+            .history
+            .into_iter()
+            .map(|(user, text)| {
+                let role = if user {
+                    crate::yuos_glue::agent::Role::User
+                } else {
+                    crate::yuos_glue::agent::Role::Assistant
+                };
+                (role, text)
+            })
+            .collect();
+        Self {
+            entries,
+            history,
+            ..Self::default()
+        }
+    }
+
+    fn save(&self) {
+        let Some(path) = agent_chat_path() else {
+            return;
+        };
+        if self.entries.is_empty() {
+            let _ = fs::remove_file(path);
+            return;
+        }
+        let saved = SavedChat {
+            entries: self
+                .entries
+                .iter()
+                .map(|entry| match entry {
+                    AgentEntry::User(text) => SavedEntry::User(text.clone()),
+                    AgentEntry::Reply(text, _) => SavedEntry::Reply(text.clone()),
+                    AgentEntry::Step(label, ok) => SavedEntry::Step(label.clone(), *ok),
+                    AgentEntry::Note(text) => SavedEntry::Note(text.clone()),
+                })
+                .collect(),
+            history: self
+                .history
+                .iter()
+                .map(|(role, text)| (*role == crate::yuos_glue::agent::Role::User, text.clone()))
+                .collect(),
+        };
+        let result = path
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| {
+                let tmp = path.with_extension("json.tmp");
+                fs::write(&tmp, serde_json::to_vec(&saved).unwrap_or_default())?;
+                fs::rename(tmp, &path)
+            });
+        if let Err(err) = result {
+            log::warn!("failed to save agent chat: {err}");
+        }
+    }
 }
 
 #[derive(Default)]
@@ -3542,6 +3639,7 @@ impl App {
         self.agent.turns.clear();
         self.agent.run += 1;
         self.agent.busy = true;
+        self.agent.save();
         self.agent_step()
     }
 
@@ -3670,7 +3768,7 @@ impl App {
                     .into(),
                 ])
                 .into(),
-                AgentEntry::Reply(items) => widget::container(
+                AgentEntry::Reply(_, items) => widget::container(
                     markdown::view(items, markdown::Settings::with_text_size(12, md_style))
                         .map(|_| Message::None),
                 )
@@ -4551,7 +4649,7 @@ impl Application for App {
             sidebar_width: 180.0,
             ai_drawer_width: 292.0,
             active_splitter: None,
-            agent: AgentChat::default(),
+            agent: AgentChat::load(),
             sidebar_expanded: {
                 let mut set = FxHashSet::default();
                 let h = home_dir();
@@ -5164,6 +5262,7 @@ impl Application for App {
                     Err(err) => {
                         self.agent.busy = false;
                         self.agent.entries.push(AgentEntry::Note(err));
+                        self.agent.save();
                         return Task::none();
                     }
                 };
@@ -5173,12 +5272,14 @@ impl Application for App {
                         self.agent.entries.push(AgentEntry::Note("No reply.".to_string()));
                     } else {
                         self.agent.entries.push(AgentEntry::Reply(
+                            output.text.clone(),
                             markdown::parse(&output.text).collect(),
                         ));
                         self.agent
                             .history
                             .push((crate::yuos_glue::agent::Role::Assistant, output.text));
                     }
+                    self.agent.save();
                     return Task::none();
                 }
                 if self.agent.turns.len() >= crate::yuos_glue::agent::MAX_ROUNDS {
@@ -5186,12 +5287,17 @@ impl Application for App {
                     self.agent.entries.push(AgentEntry::Note(
                         "Stopped: the step limit was reached.".to_string(),
                     ));
+                    self.agent.save();
                     return Task::none();
                 }
                 if !output.text.trim().is_empty() {
                     self.agent
                         .entries
-                        .push(AgentEntry::Reply(markdown::parse(&output.text).collect()));
+                        .push(AgentEntry::Reply(
+                            output.text.clone(),
+                            markdown::parse(&output.text).collect(),
+                        ));
+                    self.agent.save();
                 }
                 let cwd = self.agent.cwd.clone();
                 return cosmic::Task::future(async move {
@@ -5210,6 +5316,7 @@ impl Application for App {
                     .entries
                     .extend(steps.into_iter().map(|(label, ok)| AgentEntry::Step(label, ok)));
                 self.agent.turns.push(turn);
+                self.agent.save();
                 return self.agent_step();
             }
             Message::AgentNewChat => {
@@ -5217,12 +5324,14 @@ impl Application for App {
                     run: self.agent.run + 1,
                     ..AgentChat::default()
                 };
+                self.agent.save();
             }
             Message::AgentStop => {
                 if self.agent.busy {
                     self.agent.run += 1;
                     self.agent.busy = false;
                     self.agent.entries.push(AgentEntry::Note("Stopped.".to_string()));
+                    self.agent.save();
                 }
             }
             Message::AiAssistInput(value) => {
