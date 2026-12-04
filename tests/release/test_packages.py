@@ -30,7 +30,7 @@ def test_release_versions_cannot_inject_tags_paths_or_shell(value):
 @pytest.mark.parametrize("architecture", ["amd64", "arm64"])
 def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(architecture):
     plan = release.make_plan("all", "1.0.0")
-    assert len([item for item in plan["selections"] if item not in ("support", "sets")]) == 27
+    assert len([item for item in plan["selections"] if item not in ("support", "sets")]) == 30
     assert "desktop-widgets" not in plan["selections"]
     assert not any(entry["package"].endswith("-desktop") for entry in plan["packages"])
     owned = {}
