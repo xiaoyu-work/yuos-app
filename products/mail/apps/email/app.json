@@ -11,6 +11,9 @@
   },
   "icon": "✉️",
   "runtime": "python",
+  "desktop": {
+    "exec": "--gui"
+  },
   "permissions": [
     "ai",
     "files",

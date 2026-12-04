@@ -1491,6 +1491,11 @@ def _request_guard(command: str, args: list[str], handler) -> dict:
 
 
 def run(command: str, args: list[str]) -> dict:
+    if command == "--gui":
+        import gui as mail_gui
+
+        return mail_gui.launch(args, run_fn=run)
+
     from yuos_sdk.canonical_argv import normalize_argparse_booleans
 
     args = normalize_argparse_booleans(
@@ -1600,11 +1605,12 @@ from yuos_sdk.app import desktop as _sdk_desktop  # noqa: E402
 
 
 @_sdk_desktop
-def _open_desktop_gui():
-    result = subprocess.run(
-        ["gio", "launch", "/usr/share/applications/com.yuos.Mail.desktop"],
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
-    return {"launched": True, "app_id": "com.yuos.Mail"}
+def _open_desktop_gui(args=None):
+    import gui as mail_gui
+
+    return mail_gui.launch(list(args or []), run_fn=run)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--gui":
+        run("--gui", sys.argv[2:])
