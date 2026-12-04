@@ -1417,3 +1417,15 @@ privacy-clear-recent = Clear recent files
 privacy-clear-thumbnails = Clear thumbnail cache
 privacy-cleared = Cleared.
 privacy-permissions-note = Camera, microphone, files and other app access is managed in Applications.
+
+## Backup page
+backup = Backup
+backup-description = Copy your home folder to an external drive.
+backup-connect = Connect an external drive to back up your home folder.
+backup-destination = Backup drive
+backup-no-drive = Choose a backup drive first.
+backup-last = Last backup
+backup-never = Never
+backup-daily = Back up automatically every day
+backup-now = Back up now
+backup-done = Backup complete.

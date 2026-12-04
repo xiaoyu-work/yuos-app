@@ -87,6 +87,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Privacy** sets GTK file history (`org.gnome.desktop.privacy` `remember-recent-files` and `recent-files-max-age`) and clears `recently-used.xbel` and the thumbnail cache.
 
+**System → Backup** rsyncs the home folder (excluding cache and Trash) to `Yu OS Backup/<user>` on a mounted external drive, shows the last backup time, runs on demand, and can enable a daily `yuos-backup.timer` systemd user timer.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

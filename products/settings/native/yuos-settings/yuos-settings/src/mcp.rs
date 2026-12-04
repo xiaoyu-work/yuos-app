@@ -76,6 +76,7 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Lock Screen",
         "Lock before sleep, audio inhibit, lock now.",
     ),
+    ("backup", "Backup", "Back up the home folder to an external drive, daily or now."),
     ("privacy", "Privacy", "File history and clearing recent files and thumbnails."),
     ("sharing", "Sharing", "Remote login (SSH) and how to connect."),
     ("firewall", "Firewall", "Block incoming connections; allow SSH or AirDrop."),

@@ -12,6 +12,7 @@ pub mod ai_budget;
 #[cfg(feature = "page-users")]
 pub mod machine;
 pub mod lock_screen;
+pub mod backup;
 pub mod privacy;
 pub mod sharing;
 pub mod firewall;
@@ -50,6 +51,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
         page = page.sub_page::<ai_budget::Page>();
         page = page.sub_page::<notifications::Page>();
         page = page.sub_page::<lock_screen::Page>();
+        page = page.sub_page::<backup::Page>();
         page = page.sub_page::<privacy::Page>();
         page = page.sub_page::<sharing::Page>();
         page = page.sub_page::<firewall::Page>();

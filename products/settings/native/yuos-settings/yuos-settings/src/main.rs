@@ -125,6 +125,8 @@ pub enum PageCommands {
     NightLight,
     /// Lock screen settings page
     LockScreen,
+    /// Backup page
+    Backup,
     /// Privacy page
     Privacy,
     /// Sharing page

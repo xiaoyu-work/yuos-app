@@ -1252,3 +1252,15 @@ privacy-clear-recent = 清除最近使用的文件
 privacy-clear-thumbnails = 清除缩略图缓存
 privacy-cleared = 已清除。
 privacy-permissions-note = 相机、麦克风、文件等应用访问权限在“应用程序”中管理。
+
+## Backup page
+backup = 备份
+backup-description = 把主文件夹复制到外接磁盘。
+backup-connect = 连接外接磁盘以备份主文件夹。
+backup-destination = 备份磁盘
+backup-no-drive = 请先选择备份磁盘。
+backup-last = 上次备份
+backup-never = 从未
+backup-daily = 每天自动备份
+backup-now = 立即备份
+backup-done = 备份完成。
