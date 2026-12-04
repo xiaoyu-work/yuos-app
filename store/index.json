@@ -2157,7 +2157,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "2931e47533a07980cab9910f598b70a65872995c601b0dbc03175b2e8b056477"
+        "package_sha256": "e9f912e4aec88eef257be548c7311aaa69dd201850274a60ab5549db2f4dfb3e"
       },
       "display": {
         "description": "Declarative capability management — say what you need, not how to install it",
@@ -2176,8 +2176,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "4893dd86ac99a3d7d8e073d567eaf7d5d2fa59c302714e9dbb90c9ed5596d638"
       },
-      "release_tag": "yuos-app-store-v0.1.0.dev2026120403",
-      "release_version": "0.1.0.dev2026120403",
+      "release_tag": "yuos-app-store-v0.1.0.dev2026120404",
+      "release_version": "0.1.0.dev2026120404",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2196,7 +2196,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "c6f3000ce6cc821a1dcd244b886c78c0dc92134361be2284a38e797686afb2cb"
+        "package_sha256": "4965436e6441c365dbae36f8a3b3715d3490160c8ce56ffe41d1ec77e1156ccb"
       },
       "display": {
         "description": "Declarative capability management — say what you need, not how to install it",
@@ -2215,8 +2215,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "4893dd86ac99a3d7d8e073d567eaf7d5d2fa59c302714e9dbb90c9ed5596d638"
       },
-      "release_tag": "yuos-app-store-v0.1.0.dev2026120403",
-      "release_version": "0.1.0.dev2026120403",
+      "release_tag": "yuos-app-store-v0.1.0.dev2026120404",
+      "release_version": "0.1.0.dev2026120404",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3398,14 +3398,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-095d241be39aa41769ebee314816534808f9c96bd176d620ab4c5556664d6dfa.tar.gz",
+        "file": "yuos-app-snapshot-daeefd6bb6dff1c272f148fb83255040d44bcf185e8f8442e348dc5fcdcaf362.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "095d241be39aa41769ebee314816534808f9c96bd176d620ab4c5556664d6dfa",
-        "size": 17990914
+        "sha256": "daeefd6bb6dff1c272f148fb83255040d44bcf185e8f8442e348dc5fcdcaf362",
+        "size": 17992429
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "2931e47533a07980cab9910f598b70a65872995c601b0dbc03175b2e8b056477"
+        "package_sha256": "e9f912e4aec88eef257be548c7311aaa69dd201850274a60ab5549db2f4dfb3e"
       },
       "display": {
         "description": "Search installed and available packages and open the native Yu OS Store.",
@@ -3419,13 +3419,13 @@
         "size": 3159
       },
       "provenance": {
-        "content_digest": "sha256:155d3f42952c4ca96c6f06eb311c9e78d704b50529a1bab11f95bf8e92c626fa",
+        "content_digest": "sha256:971a5ec979f568400dd98d2c66120bebca9aab5baa7336aceb9a0bc687c3883e",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "14ddc2ffc4daa70320f01f3c4cdce80ae50841c6a46a1bc49aaf9b65ec9c0a8d"
+        "sha256": "ed4f28f9087c91ddfe29b20daebb501cc0b0cb2999eed74383c5aa5f060735c1"
       },
-      "release_tag": "yuos-app-store-v0.1.0.dev2026120403",
-      "release_version": "0.1.0.dev2026120403",
+      "release_tag": "yuos-app-store-v0.1.0.dev2026120404",
+      "release_version": "0.1.0.dev2026120404",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3437,14 +3437,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-dd96deefc3b12d66dbaef93ff0e4db16376fd222d5e33576737f4acdaa9b48b1.tar.gz",
+        "file": "yuos-app-snapshot-237db89c8566315c33f91a257dbcf11289e527e79002b2e9791e0642f291ee47.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "dd96deefc3b12d66dbaef93ff0e4db16376fd222d5e33576737f4acdaa9b48b1",
-        "size": 16960342
+        "sha256": "237db89c8566315c33f91a257dbcf11289e527e79002b2e9791e0642f291ee47",
+        "size": 16967085
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "c6f3000ce6cc821a1dcd244b886c78c0dc92134361be2284a38e797686afb2cb"
+        "package_sha256": "4965436e6441c365dbae36f8a3b3715d3490160c8ce56ffe41d1ec77e1156ccb"
       },
       "display": {
         "description": "Search installed and available packages and open the native Yu OS Store.",
@@ -3458,13 +3458,13 @@
         "size": 3159
       },
       "provenance": {
-        "content_digest": "sha256:25e51a4950e03f2038f0c7d3ff360f10b0b217cad3ab2e95f7db4e20d5f87b4c",
+        "content_digest": "sha256:f3e1df73ec2607b5ad240d7fdd7f303e6b3272cd753b97ddc64eb722085349f9",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "4f93ef9598fc75bc551974be9ce0172c61aa6bfad6e1e575d51470d01879f46a"
+        "sha256": "ba6a416ff433f48652bfa5c79f9c7415f91116fb1f862db395f52a751a822c08"
       },
-      "release_tag": "yuos-app-store-v0.1.0.dev2026120403",
-      "release_version": "0.1.0.dev2026120403",
+      "release_tag": "yuos-app-store-v0.1.0.dev2026120404",
+      "release_version": "0.1.0.dev2026120404",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3550,9 +3550,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-18T20:15:32Z",
-  "generation": "1796415332",
-  "issued_at": "2026-12-04T20:15:32Z",
+  "expires_at": "2026-12-18T20:31:02Z",
+  "generation": "1796416262",
+  "issued_at": "2026-12-04T20:31:02Z",
   "packages": [
     {
       "apps": [
@@ -4022,6 +4022,28 @@
       "sha256": "c6f3000ce6cc821a1dcd244b886c78c0dc92134361be2284a38e797686afb2cb",
       "size": 10410568,
       "version": "0.1.0.dev2026120403"
+    },
+    {
+      "apps": [
+        "pkg",
+        "yuos-store"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-store",
+      "sha256": "e9f912e4aec88eef257be548c7311aaa69dd201850274a60ab5549db2f4dfb3e",
+      "size": 11622156,
+      "version": "0.1.0.dev2026120404"
+    },
+    {
+      "apps": [
+        "pkg",
+        "yuos-store"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-store",
+      "sha256": "4965436e6441c365dbae36f8a3b3715d3490160c8ce56ffe41d1ec77e1156ccb",
+      "size": 10414444,
+      "version": "0.1.0.dev2026120404"
     },
     {
       "apps": [
