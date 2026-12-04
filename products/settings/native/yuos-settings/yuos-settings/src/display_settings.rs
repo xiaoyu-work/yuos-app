@@ -2,20 +2,81 @@
 
 use std::path::PathBuf;
 
-/// Reads the outputs from Hyprland (`hyprctl -j monitors all`).
-pub async fn list() -> Result<cosmic_randr_shell::List, String> {
-    let output = tokio::process::Command::new("hyprctl")
-        .args(["-j", "monitors", "all"])
-        .output()
-        .await
-        .map_err(|why| format!("hyprctl: {why}"))?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+fn hyprland_socket_path() -> std::io::Result<PathBuf> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let bases: Vec<PathBuf> = runtime
+        .into_iter()
+        .map(|r| PathBuf::from(r).join("hypr"))
+        .chain(std::iter::once(PathBuf::from("/tmp/hypr")))
+        .collect();
+    if let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
+        && !sig.is_empty()
+    {
+        for base in &bases {
+            let sock = base.join(&sig).join(".socket.sock");
+            if sock.exists() {
+                return Ok(sock);
+            }
+        }
     }
-    let monitors: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|_| {
-            String::from_utf8_lossy(&output.stdout).trim().to_string()
-        })?;
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    for base in bases {
+        let Ok(entries) = std::fs::read_dir(&base) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let sock = entry.path().join(".socket.sock");
+            let Ok(meta) = std::fs::metadata(&sock) else {
+                continue;
+            };
+            let mtime = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+            if newest.as_ref().is_none_or(|(best, _)| mtime > *best) {
+                newest = Some((mtime, sock));
+            }
+        }
+    }
+    newest.map(|(_, path)| path).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "Hyprland IPC socket not found",
+        )
+    })
+}
+
+async fn hypr_ipc(request: String) -> std::io::Result<String> {
+    tokio::task::spawn_blocking(move || {
+        use std::io::{Read, Write};
+        use std::os::unix::net::UnixStream;
+        let path = hyprland_socket_path()?;
+        let mut stream = UnixStream::connect(&path)?;
+        let timeout = Some(std::time::Duration::from_secs(3));
+        let _ = stream.set_read_timeout(timeout);
+        let _ = stream.set_write_timeout(timeout);
+        stream.write_all(request.as_bytes())?;
+        let _ = stream.shutdown(std::net::Shutdown::Write);
+        let mut response = String::new();
+        stream.read_to_string(&mut response)?;
+        Ok(response)
+    })
+    .await
+    .map_err(std::io::Error::other)?
+}
+
+/// Reads the outputs from Hyprland over its IPC socket (`j/monitors all`).
+pub async fn list() -> Result<cosmic_randr_shell::List, String> {
+    let raw = hypr_ipc("j/monitors all".to_string())
+        .await
+        .map_err(|why| format!("hyprland ipc: {why}"))?;
+    let monitors: serde_json::Value = serde_json::from_str(&raw).map_err(|why| {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            format!("hyprland ipc: {why}")
+        } else {
+            trimmed.to_string()
+        }
+    })?;
     let mut randr = cosmic_randr_shell::List::default();
     for monitor in monitors.as_array().into_iter().flatten() {
         let number = |key: &str| monitor[key].as_f64().unwrap_or_default();
@@ -114,20 +175,18 @@ pub fn transform_to_hyprland(transform: cosmic_randr_shell::Transform) -> u8 {
     }
 }
 
-/// Applies a Hyprland monitor rule (`hyprctl keyword monitor <rule>`).
+/// Applies a Hyprland monitor rule (`/keyword monitor <rule>`).
 pub async fn apply_monitor_rule(rule: String) -> std::io::Result<()> {
-    let output = tokio::process::Command::new("hyprctl")
-        .args(["keyword", "monitor", &rule])
-        .output()
-        .await?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    if output.status.success() && stdout.trim() == "ok" {
+    let response = hypr_ipc(format!("/keyword monitor {rule}")).await?;
+    let trimmed = response.trim();
+    if trimmed == "ok" {
         return Ok(());
     }
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(std::io::Error::other(
-        format!("{} {}", stdout.trim(), stderr.trim()).trim().to_string(),
-    ))
+    Err(std::io::Error::other(if trimmed.is_empty() {
+        "empty response from Hyprland IPC".to_string()
+    } else {
+        trimmed.to_string()
+    }))
 }
 
 pub fn owner_home() -> Option<PathBuf> {
