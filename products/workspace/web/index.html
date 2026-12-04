@@ -4,155 +4,161 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Workspace</title>
-  <link rel="stylesheet" href="shared/ui.css">
   <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
-  <div class="workspace-app">
-    <aside class="sidebar">
-      <div class="brand">
+  <div class="app">
+    <header class="titlebar">
+      <div class="titlebar-start">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="brand-name">Workspace</span>
-      </div>
-      <div class="space-select">
-        <select id="space-select" aria-label="Select workspace"></select>
-        <button id="new-space" class="icon-button" title="New workspace" aria-label="New workspace">＋</button>
-      </div>
-      <nav class="tabs" aria-label="Workspace sections">
-        <button class="tab active" data-tab="chat">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75h14v10.5H10l-5 3v-13.5Z"></path><path d="M8.5 9.5h7M8.5 12.5h4"></path></svg>
-          <span>Chats</span><span id="chat-count" class="tab-count">0</span>
-        </button>
-        <button class="tab" data-tab="content">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 4.75h13v14.5h-13z"></path><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
-          <span>Library</span><span id="library-count" class="tab-count">0</span>
-        </button>
-        <button class="tab" data-tab="notes">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75h12v14.5H6z"></path><path d="M9 8.5h6M9 12h6M9 15.5h3"></path></svg>
-          <span>Notes</span><span id="note-count" class="tab-count">0</span>
-        </button>
-      </nav>
-      <section id="chat-list" class="side-list"></section>
-      <section id="side-content" class="side-list" hidden>
-        <div class="side-label">Workspace library</div>
-        <div class="content-toolbar">
-          <input id="content-search" type="search" placeholder="Search library">
-          <select id="content-sort" aria-label="Sort library">
-            <option value="recent">Recent</option>
-            <option value="name">Name</option>
-          </select>
+        <div class="space-switch">
+          <button id="space-button" class="space-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="space-menu">
+            <span id="space-label">Workspace</span>
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg>
+          </button>
+          <div id="space-menu" class="menu" role="menu" hidden></div>
         </div>
-        <div id="tag-filters" class="tag-filters"></div>
+      </div>
+      <h1 id="view-title" class="titlebar-title">New chat</h1>
+      <div class="titlebar-end">
+        <button id="add-content" class="btn primary" type="button">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          Add to workspace
+        </button>
+      </div>
+    </header>
+
+    <aside class="layers" aria-label="Workspace navigator">
+      <div class="panel-tabs" role="tablist">
+        <button class="ptab active" type="button" role="tab" aria-selected="true" data-tab="chat">Chats <span id="chat-count" class="ptab-count">0</span></button>
+        <button class="ptab" type="button" role="tab" aria-selected="false" data-tab="content">Library <span id="library-count" class="ptab-count">0</span></button>
+        <button class="ptab" type="button" role="tab" aria-selected="false" data-tab="notes">Notes <span id="note-count" class="ptab-count">0</span></button>
+      </div>
+      <section id="chat-list" class="panel-body" role="tabpanel"></section>
+      <section id="side-content" class="panel-body" role="tabpanel" hidden>
+        <div class="search-row">
+          <label class="search">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M16 16l4.5 4.5"></path></svg>
+            <input id="content-search" type="search" placeholder="Search library" aria-label="Search library" autocomplete="off">
+          </label>
+          <button id="content-sort" class="sort-button" type="button" title="Change sort order">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"></path></svg>
+            <span id="sort-label">Recent</span>
+          </button>
+        </div>
+        <div id="tag-filters" class="tag-bar"></div>
         <div id="content-list" class="content-list"></div>
       </section>
-      <section id="side-notes" class="side-list" hidden></section>
-      <div class="sidebar-bottom">
-        <button id="delete-space" class="subtle-button">Delete workspace</button>
-      </div>
+      <section id="side-notes" class="panel-body" role="tabpanel" hidden></section>
     </aside>
 
-    <main class="main">
-      <header class="topbar">
-        <div class="chat-heading">
-          <div id="view-title" class="view-title">New conversation</div>
-          <div id="view-subtitle" class="view-subtitle">Workspace</div>
+    <main class="canvas">
+      <div id="thread" class="thread"></div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" rows="1" placeholder="Ask about this workspace" aria-label="Message" required></textarea>
+        <div class="composer-row">
+          <span class="scope"><i aria-hidden="true"></i><span id="scope-count"></span></span>
+          <button id="send" class="send" type="submit" aria-label="Send message">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"></path></svg>
+          </button>
         </div>
-        <div class="scope-pill"><span></span>Workspace only</div>
-        <div class="top-actions">
-          <button id="add-content" class="button secondary">＋ Add to workspace</button>
-          <button id="new-note" class="button secondary" hidden>＋ New note</button>
-        </div>
-      </header>
-
-      <section id="chat-view" class="chat-view">
-        <div id="thread" class="thread"></div>
-        <form id="composer" class="composer">
-          <textarea id="prompt" rows="2" placeholder="Ask about files, emails, and events in this workspace…" required></textarea>
-          <div class="composer-footer">
-            <span id="scope-count" class="scope-count"></span>
-            <button id="send" class="button send-button" type="submit">Send <span aria-hidden="true">↗</span></button>
-          </div>
-        </form>
-      </section>
-
+      </form>
       <div id="notice" class="notice" role="status" aria-live="polite"></div>
     </main>
 
-    <aside class="overview">
-      <div class="overview-heading">Overview</div>
-      <div id="metrics" class="metrics"></div>
-      <div class="overview-section source-section">
-        <h2>Workspace sources</h2>
-        <div id="source-mix" class="source-mix"></div>
+    <aside class="inspector" aria-label="Workspace overview">
+      <div class="inspector-head">
+        <span id="inspector-title">Overview</span>
+        <button id="inspector-close" class="icon-btn" type="button" aria-label="Close selection" hidden>
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
       </div>
-      <div class="overview-section">
-        <h2>Upcoming</h2>
-        <div id="upcoming" class="upcoming"></div>
+      <div id="overview-view">
+        <section class="isec">
+          <h2>Contents</h2>
+          <div id="source-mix"></div>
+        </section>
+        <section class="isec">
+          <h2>Upcoming</h2>
+          <div id="upcoming"></div>
+        </section>
+        <section class="isec">
+          <h2>Tags</h2>
+          <div id="overview-tags" class="tag-cloud"></div>
+        </section>
       </div>
-      <div class="overview-section">
-        <h2>Workspace tags</h2>
-        <div id="overview-tags" class="overview-tags"></div>
-      </div>
+      <div id="selection-view" hidden></div>
     </aside>
   </div>
 
   <dialog id="add-dialog" class="dialog">
     <form id="add-form" method="dialog">
-      <div class="dialog-head"><h2>Add to workspace</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
-      <label>Content type
-        <select id="candidate-kind">
-          <option value="file">Files</option>
-          <option value="mail">Emails</option>
-          <option value="event">Events</option>
-        </select>
-      </label>
-      <div id="file-location-wrap"><label>Folder
-        <div class="inline-field"><input id="file-location" value="." autocomplete="off"><button id="browse-files" type="button" class="button secondary">Browse</button></div>
-      </label></div>
-      <label>Search<input id="candidate-query" type="search" placeholder="Filter by name"></label>
-      <label>Tags<input id="new-item-tags" placeholder="Add tags, separated by commas"></label>
-      <div id="candidate-results" class="candidate-results"></div>
-      <p class="form-help">Select an item to add it to this workspace.</p>
+      <div class="dialog-head"><h2>Add to workspace</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-body">
+        <label class="field">Content type
+          <select id="candidate-kind">
+            <option value="file">Files</option>
+            <option value="mail">Emails</option>
+            <option value="event">Events</option>
+          </select>
+        </label>
+        <div id="file-location-wrap"><label class="field">Folder
+          <span class="inline-field"><input id="file-location" value="." autocomplete="off"><button id="browse-files" type="button" class="btn">Browse</button></span>
+        </label></div>
+        <label class="field">Search<input id="candidate-query" type="search" placeholder="Filter by name" autocomplete="off"></label>
+        <label class="field">Tags<input id="new-item-tags" placeholder="Separate tags with commas" autocomplete="off"></label>
+        <div id="candidate-results" class="candidate-results"></div>
+      </div>
     </form>
   </dialog>
 
   <dialog id="note-dialog" class="dialog">
     <form id="note-form">
-      <div class="dialog-head"><h2 id="note-dialog-title">New note</h2><button id="close-note" type="button" class="close-button" aria-label="Close">×</button></div>
-      <input id="note-id" type="hidden">
-      <label>Title<input id="note-title" maxlength="160" required></label>
-      <label>Note<textarea id="note-body" rows="10"></textarea></label>
-      <label>Tags<input id="note-tags" placeholder="Add tags, separated by commas"></label>
-      <div class="dialog-actions"><button id="delete-note" type="button" class="button danger-button" hidden>Delete note</button><span class="action-spacer"></span><button id="cancel-note" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save note</button></div>
+      <div class="dialog-head"><h2 id="note-dialog-title">New note</h2><button id="close-note" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-body">
+        <input id="note-id" type="hidden">
+        <label class="field">Title<input id="note-title" maxlength="160" required></label>
+        <label class="field">Note<textarea id="note-body" rows="9"></textarea></label>
+        <label class="field">Tags<input id="note-tags" placeholder="Separate tags with commas" autocomplete="off"></label>
+      </div>
+      <div class="dialog-actions"><button id="delete-note" type="button" class="btn danger" hidden>Delete note</button><span class="action-spacer"></span><button id="cancel-note" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Save note</button></div>
     </form>
   </dialog>
 
   <dialog id="space-dialog" class="dialog compact">
     <form id="space-form">
-      <div class="dialog-head"><h2>New workspace</h2><button id="close-space" type="button" class="close-button" aria-label="Close">×</button></div>
-      <label>Name<input id="space-name" maxlength="80" required></label>
-      <div class="dialog-actions"><button id="cancel-space" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Create</button></div>
+      <div class="dialog-head"><h2>New workspace</h2><button id="close-space" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-body">
+        <label class="field">Name<input id="space-name" maxlength="80" required autocomplete="off"></label>
+      </div>
+      <div class="dialog-actions"><button id="cancel-space" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Create</button></div>
     </form>
   </dialog>
 
   <dialog id="document-dialog" class="dialog">
     <form id="document-form">
-      <div class="dialog-head"><h2>Save as document</h2><button id="close-document" type="button" class="close-button" aria-label="Close">×</button></div>
-      <input id="document-chat" type="hidden">
-      <input id="document-message" type="hidden">
-      <label>Title<input id="document-title" maxlength="160" required></label>
-      <label>Save location<input id="document-path" required></label>
-      <div class="dialog-actions"><button id="cancel-document" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save document</button></div>
+      <div class="dialog-head"><h2>Save as document</h2><button id="close-document" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-body">
+        <input id="document-chat" type="hidden">
+        <input id="document-message" type="hidden">
+        <label class="field">Title<input id="document-title" maxlength="160" required></label>
+        <label class="field">Save location<input id="document-path" required></label>
+      </div>
+      <div class="dialog-actions"><button id="cancel-document" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Save document</button></div>
     </form>
   </dialog>
+
   <dialog id="tags-dialog" class="dialog compact">
     <form id="tags-form">
-      <div class="dialog-head"><h2>Edit tags</h2><button id="close-tags" type="button" class="close-button" aria-label="Close">×</button></div>
-      <input id="tags-id" type="hidden">
-      <label>Tags<input id="tags-value" placeholder="Add tags, separated by commas"></label>
-      <div class="dialog-actions"><button id="cancel-tags" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save tags</button></div>
+      <div class="dialog-head"><h2>Edit tags</h2><button id="close-tags" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-body">
+        <input id="tags-id" type="hidden">
+        <label class="field">Tags<input id="tags-value" placeholder="Separate tags with commas" autocomplete="off"></label>
+      </div>
+      <div class="dialog-actions"><button id="cancel-tags" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Save tags</button></div>
     </form>
   </dialog>
+
   <script src="shared/client.js"></script>
   <script src="app.js"></script>
 </body>

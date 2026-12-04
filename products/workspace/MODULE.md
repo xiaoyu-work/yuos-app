@@ -8,7 +8,7 @@ tools, Web UI and desktop launcher.
 | `apps/workspace/app.json` | App identity, AI policy, App Gateway calls and MCP effects |
 | `apps/workspace/main.py` | Owner-partitioned SQLite collections and source-item handling |
 | `apps/workspace/server.py` | Authenticated MCP bindings |
-| `web/` | Light three-column Workspace UI |
+| `web/` | Navigator, canvas and inspector Web UI |
 | `desktop/` | Launcher, desktop entry and icon |
 | `package.json` | Product staging and installed assets |
 

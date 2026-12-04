@@ -1,41 +1,50 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { app: null, spaces: [], space: "", overview: null, tab: "chat", chat: "", messages: [], tag: "" };
-  const iconPaths = {
-    file: "M6 3.75h8l4 4v12.5H6z M14 3.75v4h4 M9 12h6 M9 15h6",
-    mail: "M4 6.25h16v11.5H4z M4.5 7l7.5 5.75L19.5 7",
-    event: "M5 6.5h14v13H5z M8 4.5v4M16 4.5v4M5 10h14",
-    folder: "M3.75 7h6l1.75 2h8.75v9.5H3.75z M3.75 9h16.5",
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const state = {
+    app: null, spaces: [], space: "", overview: null,
+    tab: "chat", chat: "", messages: [], tag: "", sort: "recent", collapsed: {}, selected: "",
   };
+  const iconPaths = {
+    file: "M7 3.5h6.5L18 8v12.5H7z M13.5 3.5V8H18",
+    mail: "M4 6.5h16v11H4z M4.5 7.5l7.5 6 7.5-6",
+    event: "M5 6h14v13.5H5z M5 10h14 M9 4v4 M15 4v4",
+    folder: "M3.5 7h6l2 2.2H20.5V19H3.5z",
+    chat: "M5 5.5h14v10H10l-4.5 3.5v-3.5H5z",
+    note: "M6 4h12v16H6z M9 9h6 M9 13h6 M9 17h3",
+    plus: "M12 5v14M5 12h14",
+    check: "M5 12.5l4.5 4.5L19 7.5",
+    chevron: "M7 10l5 5 5-5",
+    trash: "M5 7h14 M9 7V4.5h6V7 M7 7l1 12.5h8L17 7",
+    tag: "M4 4h8l8 8-8 8-8-8z M8.5 8.5h.01",
+  };
+  const kinds = ["file", "mail", "event"];
   const kindLabels = { file: "Files", mail: "Emails", event: "Events" };
+  const kindNames = { file: "File", mail: "Email", event: "Event" };
+  const promptIdeas = ["Summarize this workspace", "Find tasks and dates", "Draft an email"];
   let noticeTimer;
+  let searchTimer;
 
-  function notice(text, error) {
-    const node = $("notice");
-    node.textContent = text;
-    node.className = `notice show${error ? " error" : ""}`;
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { node.className = "notice"; }, 3200);
-  }
-  async function call(name, args) {
-    return YuOsApp.call(`workspace.${name}`, args || {});
-  }
   function node(tag, text, className) {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
     if (className) el.className = className;
     return el;
   }
-  function itemIcon(kind, className) {
-    const wrap = node("span", undefined, `kind-icon ${kind} ${className || ""}`.trim());
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  function icon(name, className) {
+    const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", iconPaths[kind] || iconPaths.file);
+    svg.setAttribute("class", `ic${className ? ` ${className}` : ""}`);
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", iconPaths[name] || iconPaths.file);
     svg.append(path);
-    wrap.append(svg);
+    return svg;
+  }
+  function kindIcon(kind) {
+    const wrap = node("span", undefined, `kind-icon ${kind}`);
+    wrap.append(icon(kind));
     return wrap;
   }
   function button(text, className, action) {
@@ -44,26 +53,25 @@
     el.addEventListener("click", action);
     return el;
   }
+  function iconButton(name, label, action) {
+    const el = button("", "icon-btn", action);
+    el.title = label;
+    el.setAttribute("aria-label", label);
+    el.append(icon(name));
+    return el;
+  }
+  function notice(text, error) {
+    const el = $("notice");
+    el.textContent = text;
+    el.className = `notice show${error ? " error" : ""}`;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { el.className = "notice"; }, 3200);
+  }
   function showError(error) {
     notice(error && error.message ? error.message : String(error), true);
   }
-  function selectedSpace() {
-    return state.space;
-  }
-  function setTab(tab) {
-    state.tab = tab;
-    document.querySelectorAll(".tab").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
-    $("chat-list").hidden = tab !== "chat";
-    $("side-content").hidden = tab !== "content";
-    $("side-notes").hidden = tab !== "notes";
-    renderHeader();
-    $("new-note").hidden = tab !== "notes";
-    renderSide();
-  }
-  function renderHeader() {
-    const activeChat = state.overview?.chats.find((chat) => chat.id === state.chat);
-    $("view-title").textContent = activeChat?.title || "New conversation";
-    $("view-subtitle").textContent = state.overview?.space.name || "Workspace";
+  async function call(name, args) {
+    return YuOsApp.call(`workspace.${name}`, args || {});
   }
   function empty(text) {
     return node("div", text, "empty-state");
@@ -72,34 +80,124 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-US", options || { dateStyle: "medium" });
   }
-  function countLabel(value, singular) {
-    return `${value} ${singular}${value === 1 ? "" : "s"}`;
+  function fileSize(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / 1048576).toFixed(1)} MB`;
+  }
+  function itemMeta(item) {
+    if (item.kind === "mail") return item.meta.from || "";
+    if (item.kind === "event") {
+      return formatDate(item.meta.start, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+    const folder = item.ref.split("/").slice(-2, -1)[0] || "";
+    return [fileSize(item.meta.size), folder].filter(Boolean).join(" in ");
+  }
+  function byRecent(a, b) { return b.added.localeCompare(a.added); }
+  function tagList(tags, className) {
+    const wrap = node("span", undefined, className);
+    tags.forEach((tag) => wrap.append(node("span", tag, "tag")));
+    return wrap;
+  }
+  function autosize() {
+    const el = $("prompt");
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }
+  function askAbout(text) {
+    $("prompt").value = text;
+    autosize();
+    $("prompt").focus();
+  }
+
+  function setMenu(open) {
+    $("space-menu").hidden = !open;
+    $("space-button").setAttribute("aria-expanded", String(open));
   }
   function renderSpaces() {
-    const select = $("space-select");
-    select.replaceChildren(...state.spaces.map((space) => {
-      const option = node("option", space.name);
-      option.value = space.id;
-      return option;
-    }));
-    select.value = state.space;
+    const current = state.spaces.find((space) => space.id === state.space);
+    $("space-label").textContent = current ? current.name : "Workspace";
+    const menu = $("space-menu");
+    menu.replaceChildren();
+    state.spaces.forEach((space) => {
+      const item = button("", `menu-item${space.id === state.space ? " current" : ""}`, async () => {
+        setMenu(false);
+        if (space.id === state.space) return;
+        state.space = space.id;
+        state.chat = "";
+        state.messages = [];
+        try { await refresh(); } catch (error) { showError(error); }
+      });
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(space.id === state.space));
+      item.append(node("span", space.name, "menu-label"), icon("check", "menu-check"));
+      menu.append(item);
+    });
+    menu.append(node("div", undefined, "menu-sep"));
+    const create = button("", "menu-item", () => {
+      setMenu(false);
+      $("space-name").value = "";
+      $("space-dialog").showModal();
+    });
+    create.setAttribute("role", "menuitem");
+    create.append(icon("plus"), node("span", "New workspace", "menu-label"));
+    const remove = button("", "menu-item danger", async () => {
+      setMenu(false);
+      if (!window.confirm("Delete this workspace and its contents? This can't be undone.")) return;
+      try {
+        await call("space_delete", { id: state.space });
+        state.space = "";
+        state.chat = "";
+        state.messages = [];
+        await refresh();
+      } catch (error) { showError(error); }
+    });
+    remove.setAttribute("role", "menuitem");
+    remove.disabled = state.spaces.length < 2;
+    remove.append(icon("trash"), node("span", "Delete workspace", "menu-label"));
+    menu.append(create, remove);
   }
+
+  function setTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll(".ptab").forEach((el) => {
+      const active = el.dataset.tab === tab;
+      el.classList.toggle("active", active);
+      el.setAttribute("aria-selected", String(active));
+    });
+    $("chat-list").hidden = tab !== "chat";
+    $("side-content").hidden = tab !== "content";
+    $("side-notes").hidden = tab !== "notes";
+  }
+  function renderHeader() {
+    const activeChat = state.overview?.chats.find((chat) => chat.id === state.chat);
+    $("view-title").textContent = activeChat?.title || "New chat";
+  }
+
   function renderSide() {
     if (!state.overview) return;
     $("chat-count").textContent = String(state.overview.chats.length);
     $("library-count").textContent = String(state.overview.items.length);
     $("note-count").textContent = String(state.overview.notes.length);
-    const chatList = $("chat-list");
-    chatList.replaceChildren(node("div", "Recent chats", "side-label"));
-    chatList.append(button("＋ New chat", "side-row", () => {
+    const list = $("chat-list");
+    list.replaceChildren();
+    const create = node("div", undefined, "row action");
+    const createMain = button("", "row-main", () => {
       state.chat = "";
       state.messages = [];
       renderHeader();
       renderSide();
       renderThread();
-    }));
+      $("prompt").focus();
+    });
+    createMain.append(icon("plus"), node("span", "New chat"));
+    create.append(createMain);
+    list.append(create);
+    if (!state.overview.chats.length) list.append(empty("Conversations about this workspace appear here."));
     state.overview.chats.forEach((chat) => {
-      const row = button("", `side-row${state.chat === chat.id ? " active" : ""}`, async () => {
+      const row = node("div", undefined, `row${state.chat === chat.id ? " selected" : ""}`);
+      const main = button("", "row-main", async () => {
         state.chat = chat.id;
         try {
           state.messages = (await call("messages", { chat: chat.id })).messages;
@@ -108,214 +206,317 @@
           renderSide();
         } catch (error) { showError(error); }
       });
-      row.append(node("span", "", "side-dot"), node("span", chat.title));
-      const entry = node("div", undefined, "chat-entry");
-      const remove = button("×", "chat-delete", async () => {
+      main.append(icon("chat"), node("span", chat.title));
+      const actions = node("span", undefined, "row-actions");
+      actions.append(iconButton("trash", `Delete chat: ${chat.title}`, async () => {
         if (!window.confirm("Delete this conversation and its messages?")) return;
         try {
           await call("chat_delete", { id: chat.id });
           if (state.chat === chat.id) { state.chat = ""; state.messages = []; }
           await refresh();
         } catch (error) { showError(error); }
-      });
-      remove.title = "Delete chat";
-      remove.setAttribute("aria-label", `Delete chat: ${chat.title}`);
-      entry.append(row, remove);
-      chatList.append(entry);
+      }));
+      row.append(main, actions);
+      list.append(row);
     });
+  }
 
-  }
-  function renderThread() {
-    const thread = $("thread");
-    thread.replaceChildren();
-    if (!state.messages.length) {
-      const welcome = node("div", undefined, "welcome");
-      welcome.append(node("div", state.overview?.space.name || "Workspace", "welcome-eyebrow"));
-      welcome.append(node("h1", "What are we working on?"));
-      const prompts = node("div", undefined, "welcome-prompts");
-      ["Summarize this workspace", "Find tasks and dates", "Draft an email"].forEach((text) => {
-        prompts.append(button(text, "prompt-chip", () => {
-          $("prompt").value = text;
-          $("prompt").focus();
-        }));
-      });
-      welcome.append(prompts);
-      const recent = state.overview?.items.slice().sort((a, b) => b.added.localeCompare(a.added)).slice(0, 3) || [];
-      if (recent.length) {
-        const section = node("section", undefined, "recent-sources");
-        const heading = node("div", undefined, "recent-sources-heading");
-        heading.append(node("span", "Recently added"), node("span", String(recent.length)));
-        const cards = node("div", undefined, "recent-source-grid");
-        recent.forEach((item) => {
-          const card = button("", "recent-source-card", () => {
-            $("prompt").value = `Summarize ${item.title}`;
-            $("prompt").focus();
-          });
-          card.append(itemIcon(item.kind, "recent-source-icon"));
-          const details = node("span", undefined, "recent-source-details");
-          details.append(node("span", kindLabels[item.kind] || "Item", "recent-source-kind"));
-          details.append(node("strong", item.title, "recent-source-title"));
-          if (item.tags.length) details.append(node("span", item.tags.slice(0, 2).join(" · "), "recent-source-tags"));
-          card.append(details);
-          cards.append(card);
-        });
-        section.append(heading, cards);
-        welcome.append(section);
-      }
-      thread.append(welcome);
-    } else {
-      state.messages.forEach((message) => {
-        const row = node("article", undefined, `message ${message.role}`);
-        row.append(node("div", message.content, "message-body"));
-        if (message.role === "assistant") {
-          const actions = node("div", undefined, "message-actions");
-          actions.append(button("Save as note", "text-button", () => saveAnswerAsNote(message.content)));
-          actions.append(button("Save as document", "text-button", () => openDocument(message.content)));
-          row.append(actions);
-        }
-        thread.append(row);
-      });
-      thread.scrollTop = thread.scrollHeight;
-    }
-    const counts = state.overview?.counts;
-    $("scope-count").textContent = counts
-      ? `Workspace sources · ${countLabel(counts.files, "file")} · ${countLabel(counts.mail, "email")} · ${countLabel(counts.events, "event")}`
-      : "";
-  }
   function renderContent() {
     if (!state.overview) return;
     const query = $("content-search").value.trim().toLocaleLowerCase();
-    const sort = $("content-sort").value;
     const filters = $("tag-filters");
     filters.replaceChildren();
-    filters.append(button("All items", `tag-chip${state.tag ? "" : " selected"}`, () => { state.tag = ""; renderContent(); }));
+    filters.hidden = !state.overview.tags.length;
+    filters.append(button("All", `chip${state.tag ? "" : " selected"}`, () => { state.tag = ""; renderContent(); }));
     state.overview.tags.forEach((tag) => {
-      filters.append(button(tag, `tag-chip${state.tag === tag ? " selected" : ""}`, () => {
+      filters.append(button(tag, `chip${state.tag === tag ? " selected" : ""}`, () => {
         state.tag = state.tag === tag ? "" : tag;
         renderContent();
       }));
     });
+    $("sort-label").textContent = state.sort === "name" ? "Name" : "Recent";
     const list = $("content-list");
     list.replaceChildren();
-    const kindNames = ["file", "mail", "event"];
-    kindNames.forEach((kind) => {
-      let items = state.overview.items.filter((item) => item.kind === kind
-        && (!query || `${item.title} ${item.ref}`.toLocaleLowerCase().includes(query))
-        && (!state.tag || item.tags.includes(state.tag)));
-      items = items.slice().sort((a, b) => sort === "name"
-        ? a.title.localeCompare(b.title, "en")
-        : b.added.localeCompare(a.added));
+    kinds.forEach((kind) => {
+      const items = state.overview.items
+        .filter((item) => item.kind === kind
+          && (!query || `${item.title} ${item.ref}`.toLocaleLowerCase().includes(query))
+          && (!state.tag || item.tags.includes(state.tag)))
+        .sort((a, b) => state.sort === "name" ? a.title.localeCompare(b.title, "en") : byRecent(a, b));
       if (!items.length) return;
-      const group = node("section");
-      const heading = node("div", undefined, "group-heading");
-      heading.append(node("span", kindLabels[kind]),
-        node("span", String(items.length)));
-      group.append(heading);
+      const open = !state.collapsed[kind];
+      const head = button("", "group-head", () => { state.collapsed[kind] = open; renderContent(); });
+      head.setAttribute("aria-expanded", String(open));
+      head.append(icon("chevron"), node("span", kindLabels[kind]), node("span", String(items.length), "group-count"));
+      list.append(head);
+      if (!open) return;
       items.forEach((item) => {
-        const row = node("article", undefined, "content-row");
-        row.append(itemIcon(kind, "content-icon"));
-        const info = node("div", undefined, "content-info");
-        info.append(node("div", item.title, "content-title"));
-        info.append(node("div", item.ref, "content-meta"));
-        if (item.tags.length) {
-          const tags = node("div", undefined, "row-tags");
-          item.tags.forEach((tag) => tags.append(node("span", tag, "row-tag")));
-          info.append(tags);
-        }
-        const actions = node("div", undefined, "row-actions");
-        actions.append(button("Tags", "small-action", () => openTags(item.id, item.tags)));
-        actions.append(button("Remove", "small-action", () => removeItem(item.id)));
-        row.append(info, actions);
-        group.append(row);
+        const row = node("div", undefined, `item${state.selected === item.id ? " selected" : ""}`);
+        const main = button("", "item-main", () => selectItem(item.id));
+        const text = node("span", undefined, "item-text");
+        text.append(node("div", item.title, "item-title"), node("div", itemMeta(item), "item-meta"));
+        main.append(kindIcon(kind), text);
+        const actions = node("span", undefined, "row-actions");
+        actions.append(
+          iconButton("tag", `Edit tags: ${item.title}`, () => openTags(item.id, item.tags)),
+          iconButton("trash", `Remove from workspace: ${item.title}`, () => removeItem(item.id)),
+        );
+        row.append(main, actions);
+        list.append(row);
       });
-      list.append(group);
     });
-    if (!list.childElementCount) list.append(empty(state.overview.items.length ? "No items match these filters." : "Your library is empty."));
+    if (!list.childElementCount) {
+      list.append(empty(state.overview.items.length ? "Nothing matches these filters." : "Add files, emails, or events to build your library."));
+    }
   }
+
   function renderNotes() {
+    if (!state.overview) return;
     const list = $("side-notes");
     list.replaceChildren();
-    list.append(node("div", "Workspace notes", "side-label"));
+    const create = node("div", undefined, "row action");
+    const createMain = button("", "row-main", () => editNote(null));
+    createMain.append(icon("plus"), node("span", "New note"));
+    create.append(createMain);
+    list.append(create);
     state.overview.notes.forEach((note) => {
-      const row = button("", "note-row", () => editNote(note));
-      row.append(node("span", note.title, "note-title"), node("span", note.body, "note-preview"));
-      if (note.tags.length) row.append(node("span", note.tags.join(" · "), "note-tags"));
+      const row = node("div", undefined, "item");
+      const main = button("", "item-main", () => editNote(note));
+      const text = node("span", undefined, "item-text");
+      text.append(node("div", note.title, "note-title"), node("div", note.body, "note-preview"));
+      main.append(kindIcon("note"), text);
+      row.append(main);
       list.append(row);
     });
-    if (state.overview.notes.length === 0) list.append(empty("No notes yet."));
+    if (!state.overview.notes.length) list.append(empty("Notes you write or save from chats appear here."));
   }
+
+  function renderThread() {
+    const thread = $("thread");
+    thread.replaceChildren();
+    if (!state.messages.length) {
+      thread.append(renderBoard());
+    } else {
+      const conversation = node("div", undefined, "conversation");
+      state.messages.forEach((message) => conversation.append(renderMessage(message)));
+      thread.append(conversation);
+      thread.scrollTop = thread.scrollHeight;
+    }
+    renderScope();
+  }
+  function renderMessage(message) {
+    const row = node("article", undefined, `message ${message.role}`);
+    const frame = node("div", undefined, "frame message-frame");
+    if (message.pending) {
+      frame.setAttribute("role", "status");
+      frame.setAttribute("aria-label", "Working on a reply");
+      frame.append(node("span", undefined, "dots"));
+      frame.firstChild.append(node("i"), node("i"), node("i"));
+    } else {
+      frame.textContent = message.content;
+    }
+    row.append(frame);
+    if (message.role === "assistant" && !message.pending) {
+      const actions = node("div", undefined, "message-actions");
+      const note = button("", "ghost", () => saveAnswerAsNote(message.content));
+      note.append(icon("note"), document.createTextNode("Save as note"));
+      const doc = button("", "ghost", () => openDocument(message.content));
+      doc.append(icon("file"), document.createTextNode("Save as document"));
+      actions.append(note, doc);
+      row.append(actions);
+    }
+    return row;
+  }
+  function tileBadge(item) {
+    if (item.kind === "file") return item.title.includes(".") ? item.title.split(".").pop().toUpperCase() : "";
+    const value = item.kind === "mail" ? item.meta.date : item.meta.start;
+    return formatDate(value, { month: "short", day: "numeric" });
+  }
+  function boardTile(item) {
+    const selected = state.selected === item.id;
+    const tile = button("", `frame tile${selected ? " selected" : ""}`, () => selectItem(item.id));
+    tile.setAttribute("aria-pressed", String(selected));
+    const top = node("span", undefined, "tile-top");
+    top.append(kindIcon(item.kind), node("span", tileBadge(item), "tile-badge"));
+    tile.append(top, node("div", item.title, "tile-title"));
+    const meta = itemMeta(item);
+    if (meta) tile.append(node("div", meta, "tile-meta"));
+    if (item.tags.length) tile.append(tagList(item.tags, "tile-tags"));
+    return tile;
+  }
+  function noteTile(note) {
+    const tile = button("", "frame tile", () => editNote(note));
+    const top = node("span", undefined, "tile-top");
+    top.append(kindIcon("note"));
+    tile.append(top, node("div", note.title, "tile-title"));
+    if (note.body) tile.append(node("div", note.body, "tile-preview"));
+    if (note.tags.length) tile.append(tagList(note.tags, "tile-tags"));
+    return tile;
+  }
+  function boardSection(label, tiles) {
+    const section = node("section");
+    const head = node("div", label, "board-section-head");
+    head.append(node("span", String(tiles.length)));
+    const stack = node("div", undefined, "board-stack");
+    stack.append(...tiles);
+    section.append(head, stack);
+    return section;
+  }
+  function renderBoard() {
+    const overview = state.overview;
+    const board = node("div", undefined, "board");
+    board.append(node("h2", overview?.space.name || "Workspace", "board-title"));
+    const prompts = node("div", undefined, "board-prompts");
+    promptIdeas.forEach((text) => prompts.append(button(text, "chip", () => askAbout(text))));
+    board.append(prompts);
+    if (!overview) return board;
+    const sections = [];
+    kinds.forEach((kind) => {
+      const items = overview.items.filter((item) => item.kind === kind).sort(byRecent);
+      if (items.length) sections.push(boardSection(kindLabels[kind], items.map(boardTile)));
+    });
+    if (overview.notes.length) sections.push(boardSection("Notes", overview.notes.map(noteTile)));
+    if (!sections.length) {
+      const blank = node("div", undefined, "board-empty");
+      blank.append(node("strong", "Nothing here yet"),
+        node("p", "Add files, emails, and events so the assistant can work with them."));
+      const add = button("Add to workspace", "btn primary", openAdd);
+      blank.append(add);
+      board.append(blank);
+      return board;
+    }
+    const grid = node("div", undefined, "board-grid");
+    grid.append(...sections);
+    board.append(grid);
+    return board;
+  }
+  function renderScope() {
+    const counts = state.overview?.counts;
+    if (!counts) { $("scope-count").textContent = ""; return; }
+    const parts = [
+      [counts.files, "file"], [counts.mail, "email"], [counts.events, "event"], [counts.notes, "note"],
+    ].filter(([value]) => value).map(([value, label]) => `${value} ${label}${value === 1 ? "" : "s"}`);
+    $("scope-count").textContent = parts.length ? `Reads only ${parts.join(", ")}` : "Add items to give it context";
+  }
+
   function renderOverview() {
     if (!state.overview) return;
     const counts = state.overview.counts;
-    $("metrics").replaceChildren(
-      metric(counts.files, "Files"), metric(counts.mail, "Emails"),
-      metric(counts.events, "Events"), metric(counts.notes, "Notes"),
-    );
-    renderSourceMix(counts);
+    renderSources([
+      { kind: "file", label: "Files", value: counts.files },
+      { kind: "mail", label: "Emails", value: counts.mail },
+      { kind: "event", label: "Events", value: counts.events },
+      { kind: "note", label: "Notes", value: counts.notes },
+    ]);
     const now = Date.now();
     const events = state.overview.items
       .filter((item) => item.kind === "event" && item.meta.start && new Date(item.meta.start).getTime() >= now)
       .sort((a, b) => new Date(a.meta.start) - new Date(b.meta.start)).slice(0, 4);
     const upcoming = $("upcoming");
     upcoming.replaceChildren();
-    if (!events.length) upcoming.append(node("p", "No upcoming events in this workspace.", "form-help"));
+    if (!events.length) upcoming.append(node("p", "No upcoming events", "hint"));
     events.forEach((item) => {
-      const row = node("div", undefined, "event-row");
+      const row = button("", "event-row", () => selectItem(item.id));
       const date = new Date(item.meta.start);
-      const dateCard = node("div", undefined, "event-date");
-      if (!Number.isNaN(date.getTime())) {
-        dateCard.append(node("span", date.toLocaleDateString("en-US", { month: "short" })),
-          node("b", date.toLocaleDateString("en-US", { day: "numeric" })));
-      }
-      const detail = node("div");
-      detail.append(node("div", item.title, "event-title"), node("div", formatDate(item.meta.start, { hour: "2-digit", minute: "2-digit" }), "event-time"));
-      row.append(dateCard, detail);
+      const tile = node("div", undefined, "date-tile");
+      tile.append(node("span", date.toLocaleDateString("en-US", { month: "short" })),
+        node("b", date.toLocaleDateString("en-US", { day: "numeric" })));
+      const text = node("div", undefined, "event-text");
+      text.append(node("div", item.title, "event-title"),
+        node("div", formatDate(item.meta.start, { hour: "numeric", minute: "2-digit" }), "event-time"));
+      row.append(tile, text);
       upcoming.append(row);
     });
     const tags = $("overview-tags");
     tags.replaceChildren();
-    state.overview.tags.forEach((tag) => tags.append(node("span", tag, "tag-chip")));
-    if (!tags.childElementCount) tags.append(node("span", "Add tags as you collect items.", "form-help"));
+    state.overview.tags.forEach((tag) => tags.append(node("span", tag, "tag")));
+    if (!state.overview.tags.length) tags.append(node("p", "Tags you add appear here", "hint"));
   }
-  function renderSourceMix(counts) {
-    const sources = [
-      { kind: "file", label: "Files", value: counts.files },
-      { kind: "mail", label: "Emails", value: counts.mail },
-      { kind: "event", label: "Events", value: counts.events },
-    ];
-    const total = sources.reduce((sum, source) => sum + source.value, 0);
+  function detailRows(item) {
+    const long = { dateStyle: "medium", timeStyle: "short" };
+    const rows = item.kind === "mail"
+      ? [["From", item.meta.from], ["Date", formatDate(item.meta.date, long) || item.meta.date], ["Preview", item.meta.snippet]]
+      : item.kind === "event"
+        ? [["Starts", formatDate(item.meta.start, long)], ["Ends", formatDate(item.meta.end, long)],
+          ["Location", item.meta.location], ["Details", item.meta.description]]
+        : [["Size", fileSize(item.meta.size)], ["Location", item.ref]];
+    return rows.filter(([, value]) => value);
+  }
+  function renderSelection() {
+    const item = state.overview?.items.find((entry) => entry.id === state.selected);
+    if (!item) state.selected = "";
+    $("overview-view").hidden = Boolean(item);
+    $("selection-view").hidden = !item;
+    $("inspector-close").hidden = !item;
+    $("inspector-title").textContent = item ? kindNames[item.kind] : "Overview";
+    const view = $("selection-view");
+    view.replaceChildren();
+    if (!item) return;
+    const head = node("section", undefined, "isec selection-head");
+    head.append(kindIcon(item.kind), node("div", item.title, "selection-title"));
+    const details = node("section", undefined, "isec");
+    detailRows(item).forEach(([label, value]) => {
+      const row = node("div", undefined, "prop");
+      row.append(node("span", label, "prop-label"), node("span", value, "prop-value"));
+      details.append(row);
+    });
+    const tags = node("section", undefined, "isec");
+    tags.append(node("h2", "Tags"));
+    if (item.tags.length) tags.append(tagList(item.tags, "tag-cloud"));
+    else tags.append(node("p", "No tags yet", "hint"));
+    const edit = button("Edit tags", "btn", () => openTags(item.id, item.tags));
+    edit.prepend(icon("tag"));
+    tags.append(edit);
+    const actions = node("section", undefined, "isec actions");
+    const ask = button("Ask about this", "btn primary", () => askAbout(`Summarize ${item.title}`));
+    const remove = button("Remove from workspace", "btn danger", () => removeItem(item.id));
+    actions.append(ask, remove);
+    view.append(head, ...(details.childElementCount ? [details] : []), tags, actions);
+  }
+  function reflectSelection() {
+    renderContent();
+    if (!state.messages.length) renderThread();
+    renderSelection();
+  }
+  function selectItem(id) {
+    state.selected = state.selected === id ? "" : id;
+    reflectSelection();
+  }
+  function renderSources(sources) {
     const mix = $("source-mix");
     mix.replaceChildren();
-    if (!total) {
-      mix.append(empty("Your saved files, emails, and events will appear here."));
+    if (!sources.some((source) => source.value)) {
+      mix.append(node("p", "Nothing collected yet", "hint"));
       return;
     }
     const bar = node("div", undefined, "source-bar");
-    bar.setAttribute("role", "img");
-    bar.setAttribute("aria-label", sources.map(({ label, value }) => `${value} ${label.toLowerCase()}`).join(", "));
-    sources.forEach(({ kind, label, value }) => {
+    bar.setAttribute("aria-hidden", "true");
+    sources.forEach(({ kind, value }) => {
       if (!value) return;
-      const segment = node("span", undefined, `source-segment ${kind}`);
+      const segment = node("span", undefined, kind);
       segment.style.flexGrow = String(value);
-      segment.title = `${value} ${label}`;
       bar.append(segment);
     });
-    const legend = node("div", undefined, "source-legend");
+    mix.append(bar);
     sources.forEach(({ kind, label, value }) => {
-      const row = node("div", undefined, "source-legend-row");
-      row.append(node("span", undefined, `source-key ${kind}`), node("span", label), node("strong", String(value)));
-      legend.append(row);
+      const row = node("div", undefined, "source-row");
+      row.append(node("span", undefined, `key ${kind}`), node("span", label), node("b", String(value)));
+      mix.append(row);
     });
-    mix.append(bar, legend);
   }
-  function metric(value, label) {
-    const box = node("div", undefined, "metric");
-    box.append(node("strong", String(value)), node("span", label));
-    return box;
+
+  function renderAll() {
+    renderSide();
+    renderContent();
+    renderNotes();
+    renderHeader();
+    renderThread();
+    renderOverview();
+    renderSelection();
+    setTab(state.tab);
   }
   async function refresh() {
-    const [spacesResult] = await Promise.all([call("spaces")]);
-    state.spaces = spacesResult.spaces;
+    state.spaces = (await call("spaces")).spaces;
     if (!state.space || !state.spaces.some((space) => space.id === state.space)) {
       state.space = state.spaces[0]?.id || "";
     }
@@ -326,19 +527,14 @@
       state.chat = "";
       state.messages = [];
     }
-    renderSide();
-    renderHeader();
-    renderThread();
-    renderContent();
-    renderNotes();
-    renderOverview();
-    setTab(state.tab);
+    renderAll();
   }
+
   async function loadCandidates() {
     const kind = $("candidate-kind").value;
     $("file-location-wrap").hidden = kind !== "file";
     const results = $("candidate-results");
-    results.replaceChildren(node("div", "Loading…", "empty-state"));
+    results.replaceChildren(empty("Loading…"));
     const values = await call("candidates", {
       kind,
       query: $("candidate-query").value,
@@ -347,7 +543,7 @@
     results.replaceChildren();
     const items = values.items || [];
     if (!items.length) {
-      results.append(node("div", kind === "file" ? "No matching items in this folder." : "No matching items.", "empty-state"));
+      results.append(empty(kind === "file" ? "No matching items in this folder." : "No matching items."));
       return;
     }
     items.forEach((item) => {
@@ -359,26 +555,29 @@
           return;
         }
         try {
-          await call("add", {
-            space: selectedSpace(), kind, ref: item.ref || item.id,
-            tags: $("new-item-tags").value,
-          });
+          await call("add", { space: state.space, kind, ref: item.ref || item.id, tags: $("new-item-tags").value });
           $("add-dialog").close();
           $("new-item-tags").value = "";
           await refresh();
           notice("Added to workspace");
         } catch (error) { showError(error); }
       });
-      const icon = itemIcon(isDirectory ? "folder" : kind, "candidate-kind");
-      const text = node("span");
+      const text = node("span", undefined, "candidate-text");
       const title = kind === "file" ? item.name : item.subject || item.title || "Untitled";
       const detail = kind === "file" ? item.ref : kind === "mail"
-        ? `${item.from || item.sender || ""}${item.date ? ` · ${item.date}` : ""}`
-        : `${item.start || ""}${item.location ? ` · ${item.location}` : ""}`;
-      text.append(node("b", `${isDirectory ? "Open folder · " : ""}${title}`), node("small", detail));
-      row.append(icon, text);
+        ? [item.from || item.sender, item.date].filter(Boolean).join(" · ")
+        : [item.start, item.location].filter(Boolean).join(" · ");
+      text.append(node("b", isDirectory ? `${title}/` : title), node("small", detail));
+      row.append(kindIcon(isDirectory ? "folder" : kind), text);
       results.append(row);
     });
+  }
+  async function openAdd() {
+    $("candidate-query").value = "";
+    $("new-item-tags").value = "";
+    $("file-location").value = ".";
+    $("add-dialog").showModal();
+    try { await loadCandidates(); } catch (error) { showError(error); }
   }
   function editNote(note) {
     $("note-dialog-title").textContent = note ? "Edit note" : "New note";
@@ -415,34 +614,55 @@
     try { await call("remove", { id }); await refresh(); notice("Removed from workspace"); }
     catch (error) { showError(error); }
   }
-  document.querySelectorAll(".tab").forEach((el) => el.addEventListener("click", () => setTab(el.dataset.tab)));
-  $("space-select").addEventListener("change", async (event) => {
-    state.space = event.target.value;
-    state.chat = "";
-    state.messages = [];
-    try { await refresh(); } catch (error) { showError(error); }
+  function closeOn(buttonId, dialogId) {
+    $(buttonId).addEventListener("click", () => $(dialogId).close());
+  }
+
+  document.querySelectorAll(".ptab").forEach((el) => el.addEventListener("click", () => setTab(el.dataset.tab)));
+  $("space-button").addEventListener("click", (event) => {
+    event.stopPropagation();
+    setMenu($("space-menu").hidden);
   });
-  $("add-content").addEventListener("click", async () => {
-    $("candidate-query").value = "";
-    $("new-item-tags").value = "";
-    $("file-location").value = ".";
-    $("add-dialog").showModal();
-    try { await loadCandidates(); } catch (error) { showError(error); }
+  document.addEventListener("click", (event) => {
+    if (!$("space-menu").hidden && !event.target.closest(".space-switch")) setMenu(false);
   });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    setMenu(false);
+    if (state.selected && !document.querySelector("dialog[open]")) { state.selected = ""; reflectSelection(); }
+  });
+  $("inspector-close").addEventListener("click", () => { state.selected = ""; reflectSelection(); });
+  $("thread").addEventListener("click", (event) => {
+    if (state.selected && !event.target.closest("button")) { state.selected = ""; reflectSelection(); }
+  });
+  $("add-content").addEventListener("click", openAdd);
   $("candidate-kind").addEventListener("change", () => loadCandidates().catch(showError));
   $("browse-files").addEventListener("click", () => loadCandidates().catch(showError));
   $("candidate-query").addEventListener("input", () => {
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => loadCandidates().catch(showError), 250);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadCandidates().catch(showError), 250);
   });
   $("file-location").addEventListener("change", () => loadCandidates().catch(showError));
+  $("content-search").addEventListener("input", renderContent);
+  $("content-sort").addEventListener("click", () => {
+    state.sort = state.sort === "recent" ? "name" : "recent";
+    renderContent();
+  });
+  $("prompt").addEventListener("input", autosize);
+  $("prompt").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $("composer").requestSubmit();
+    }
+  });
   $("composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const prompt = $("prompt").value.trim();
-    if (!prompt) return;
+    if (!prompt || $("send").disabled) return;
     $("prompt").value = "";
+    autosize();
     $("send").disabled = true;
-    state.messages.push({ role: "user", content: prompt });
+    state.messages.push({ role: "user", content: prompt }, { role: "assistant", pending: true });
     renderThread();
     try {
       const result = await call("ask", { space: state.space, prompt, chat: state.chat || undefined });
@@ -451,14 +671,12 @@
       state.messages = (await call("messages", { chat: state.chat })).messages;
       renderThread();
     } catch (error) {
+      state.messages = state.messages.filter((message) => !message.pending);
       state.messages.push({ role: "assistant", content: `Couldn't complete the response: ${error.message}` });
       renderThread();
       showError(error);
     } finally { $("send").disabled = false; $("prompt").focus(); }
   });
-  $("content-search").addEventListener("input", renderContent);
-  $("content-sort").addEventListener("change", renderContent);
-  $("new-note").addEventListener("click", () => editNote(null));
   $("note-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -471,8 +689,6 @@
       notice("Note saved");
     } catch (error) { showError(error); }
   });
-  $("close-note").addEventListener("click", () => $("note-dialog").close());
-  $("cancel-note").addEventListener("click", () => $("note-dialog").close());
   $("delete-note").addEventListener("click", async () => {
     if (!window.confirm("Delete this note?")) return;
     try {
@@ -490,27 +706,12 @@
       await refresh();
     } catch (error) { showError(error); }
   });
-  $("close-tags").addEventListener("click", () => $("tags-dialog").close());
-  $("cancel-tags").addEventListener("click", () => $("tags-dialog").close());
-  $("new-space").addEventListener("click", () => { $("space-name").value = ""; $("space-dialog").showModal(); });
   $("space-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
       const created = await call("space_save", { name: $("space-name").value });
       $("space-dialog").close();
       state.space = created.id;
-      state.chat = "";
-      state.messages = [];
-      await refresh();
-    } catch (error) { showError(error); }
-  });
-  $("close-space").addEventListener("click", () => $("space-dialog").close());
-  $("cancel-space").addEventListener("click", () => $("space-dialog").close());
-  $("delete-space").addEventListener("click", async () => {
-    if (state.spaces.length < 2 || !window.confirm("Delete this workspace and its contents? This can't be undone.")) return;
-    try {
-      await call("space_delete", { id: state.space });
-      state.space = "";
       state.chat = "";
       state.messages = [];
       await refresh();
@@ -530,8 +731,14 @@
       notice("Document saved");
     } catch (error) { showError(error); }
   });
-  $("close-document").addEventListener("click", () => $("document-dialog").close());
-  $("cancel-document").addEventListener("click", () => $("document-dialog").close());
+  closeOn("close-note", "note-dialog");
+  closeOn("cancel-note", "note-dialog");
+  closeOn("close-tags", "tags-dialog");
+  closeOn("cancel-tags", "tags-dialog");
+  closeOn("close-space", "space-dialog");
+  closeOn("cancel-space", "space-dialog");
+  closeOn("close-document", "document-dialog");
+  closeOn("cancel-document", "document-dialog");
 
   YuOsApp.ready.then(async (app) => {
     state.app = app;
