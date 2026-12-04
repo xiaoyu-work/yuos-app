@@ -10,8 +10,8 @@ const BRIDGE: &str = include_str!("../product_bridge.py");
 /// The Yu App catalog is Yu OS's own service; package queries run the
 /// compiled-in `pkg` backend, which reads APT directly as the user.
 pub fn query(operation: &str, arguments: Value) -> io::Result<Value> {
-    if operation == "store" {
-        return yuos_sdk::yu_call_json("package", "query", ["__package_query", "store"])
+    if operation == "store" || operation == "refresh" {
+        return yuos_sdk::yu_call_json("package", "query", ["__package_query", operation])
             .map_err(|error| io::Error::other(error.to_string()));
     }
     let backend = serde_json::to_string(BACKEND)?;

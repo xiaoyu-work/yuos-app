@@ -30,6 +30,14 @@ pub(crate) fn load() -> Result<Catalog, String> {
     serde_json::from_value(value).map_err(|error| error.to_string())
 }
 
+/// Refresh APT indexes and the Yu App catalog through Root, then reload.
+pub(crate) fn refresh_and_load() -> Result<Catalog, String> {
+    if let Err(error) = crate::product::query("refresh", json!({})) {
+        log::warn!("Yu OS source refresh failed: {error}");
+    }
+    load()
+}
+
 impl App {
     pub(crate) fn source_check_button(&self) -> Element<'_, Message> {
         crate::glass::pill_button(

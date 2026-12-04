@@ -1230,10 +1230,17 @@ impl App {
                 })),
         );
         if matches!(self.mode, Mode::Normal) {
-            Task::batch([backends, Task::perform(
-                async { tokio::task::spawn_blocking(yuos_apps::load).await.unwrap_or_else(|error| Err(error.to_string())) },
-                |value| action::app(Message::YuOsCatalog(value)),
-            )])
+            Task::batch([
+                backends,
+                Task::perform(
+                    async { tokio::task::spawn_blocking(yuos_apps::load).await.unwrap_or_else(|error| Err(error.to_string())) },
+                    |value| action::app(Message::YuOsCatalog(value)),
+                ),
+                Task::perform(
+                    async { tokio::task::spawn_blocking(yuos_apps::refresh_and_load).await.unwrap_or_else(|error| Err(error.to_string())) },
+                    |value| action::app(Message::YuOsCatalog(value)),
+                ),
+            ])
         } else {
             backends
         }

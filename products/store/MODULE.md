@@ -15,7 +15,7 @@ translations, assets, original Cargo graph and `flathub-stats` workspace member.
 | `native/yuos-store/src/mcp.rs` | Three package queries (via the embedded `pkg` backend) and Store activation via `gtk4-launch` |
 | `native/yuos-store/src/argparse.rs`, `native/yuos-store/test/unit/argparse.rs` | Native search/helper arguments, bounded Host GUI selector adaptation and parser regressions |
 | `native/yuos-store/src/product.rs`, `product_bridge.py` | Embedded `pkg` search/show/list (APT read directly as the user), Yu App catalog query and desktop-entry activation |
-| `native/yuos-store/src/yuos_apps.rs` | Yu Apps navigation, official release versions and exact install/update actions |
+| `native/yuos-store/src/yuos_apps.rs` | Yu Apps navigation, official release versions, Root source refresh on open/check and exact install/update actions |
 | `native/yuos-store/src/ask_yu.rs` | In-app chat and bounded read-only catalog search through the SDK; no system Agent tasks |
 | `native/yuos-store/src/backend/{packagekit,flatpak}.rs` | Upstream COSMIC Store backends: PackageKit D-Bus and libflatpak, run as the user |
 | `native/yuos-store/src/package.rs` | Yu App install/update handoff to Yu OS, status and read-only recovery |
