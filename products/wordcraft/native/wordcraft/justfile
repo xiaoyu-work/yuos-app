@@ -9,7 +9,6 @@ bin-src := env('CARGO_TARGET_DIR', 'target') / 'release'
 install:
     install -Dm755 {{bin-src}}/{{name}} {{base-dir}}/bin/{{name}}
     install -Dm644 packaging/linux/{{appid}}.desktop {{base-dir}}/share/applications/{{appid}}.desktop
-    install -Dm644 packaging/linux/{{appid}}.mime.xml {{base-dir}}/share/mime/packages/{{appid}}.xml
     mkdir -p {{base-dir}}/share/icons
     cp -R assets/app-icon/hicolor {{base-dir}}/share/icons/
     chmod -R a-x+X {{base-dir}}/share/icons/hicolor
