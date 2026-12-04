@@ -61,6 +61,7 @@ const SCROLL_MIN: usize = 8;
 const PALETTE_WIDTH: f32 = 560.0;
 const SEARCH_BAR_HEIGHT: f32 = 48.0;
 const EXPANDED_HEIGHT: f32 = 380.0;
+const TOP_OFFSET: f32 = 216.0;
 const ALL_APPS_LIMIT: usize = 4;
 const ALL_SETTINGS_LIMIT: usize = 3;
 const ALL_FILES_LIMIT: usize = 4;
@@ -525,6 +526,7 @@ pub struct YuOsLauncher {
     core: Core,
     input_value: String,
     surface_state: SurfaceState,
+    surface_ready: bool,
     launcher_items: Vec<SearchResult>,
     launcher_item_icon_handles: Vec<Option<cosmic::widget::icon::Handle>>,
     home_dir: Option<PathBuf>,
@@ -659,6 +661,7 @@ impl YuOsLauncher {
 
     fn show(&mut self) -> Task<Message> {
         self.surface_state = SurfaceState::Visible;
+        self.surface_ready = false;
         self.needs_clear = true;
 
         let (anchor, exclusive_zone, size_limits) = if self.alt_tab {
@@ -726,6 +729,7 @@ impl YuOsLauncher {
         }
 
         self.surface_state = SurfaceState::Hidden;
+        self.surface_ready = false;
 
         if yuos_sdk::gui::is_gui_launch() {
             tasks.push(cosmic::iced::exit());
@@ -1846,7 +1850,11 @@ impl YuOsLauncher {
             .height(Length::Fixed(SEARCH_BAR_HEIGHT))
             .center_y(Length::Fixed(SEARCH_BAR_HEIGHT));
 
-        let top_offset = (self.height * 0.22).clamp(96.0, 220.0);
+        let top_offset = if self.height < 640.0 {
+            (self.height * 0.22).clamp(64.0, TOP_OFFSET)
+        } else {
+            TOP_OFFSET
+        };
         let expanded_height = EXPANDED_HEIGHT.min((self.height - top_offset - 24.0).max(200.0));
         let card_height = if has_query {
             expanded_height
@@ -2110,6 +2118,7 @@ impl cosmic::Application for YuOsLauncher {
             core,
             input_value: String::new(),
             surface_state: SurfaceState::Hidden,
+            surface_ready: false,
             launcher_items: Vec::new(),
             launcher_item_icon_handles: Vec::new(),
             home_dir,
@@ -2657,7 +2666,11 @@ impl cosmic::Application for YuOsLauncher {
                 },
             },
             Message::Layer(e) => match e {
-                LayerEvent::Focused | LayerEvent::Done => {}
+                LayerEvent::Focused => {
+                    self.surface_ready = true;
+                    return text_input::focus(INPUT_ID.clone());
+                }
+                LayerEvent::Done => {}
                 LayerEvent::Unfocused => {
                     self.last_hide = Instant::now();
                     return self.hide();
@@ -2864,6 +2877,12 @@ impl cosmic::Application for YuOsLauncher {
     #[allow(clippy::too_many_lines)]
     fn view_window(&self, id: SurfaceId) -> Element<'_, Self::Message> {
         if id == self.window_id && !self.alt_tab {
+            if !self.surface_ready {
+                return vertical_space()
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into();
+            }
             return self.launcher_palette();
         }
         if id == self.window_id {
