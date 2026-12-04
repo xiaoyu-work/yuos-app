@@ -5,8 +5,8 @@ Origin: Yu OS Applications
 Label: Yu OS Applications
 Suite: trixie
 Codename: trixie
-Date: Fri, 04 Dec 2026 06:17:59 GMT
-Valid-Until: Fri, 18 Dec 2026 06:17:59 GMT
+Date: Fri, 04 Dec 2026 06:43:36 GMT
+Valid-Until: Fri, 18 Dec 2026 06:43:36 GMT
 Architectures: amd64 arm64
 Components: main
 Acquire-By-Hash: yes
@@ -29,8 +29,8 @@ SHA512:
  6ac76d206f06f9eaf27cf846140d21639b8a4d83b5e45232438b3b6de59c2a91650fc9699b427cd2485407d79158edc1ad32c471661a6c2229e9056ab8875bd0 7656 main/binary-arm64/Packages.xz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQpiUfdEPeqe4JstelV9mgdu0IXZQUCaxJbGgAKCRBV9mgdu0IX
-ZcYBAQDgAOY8rbhoT2Mjm0H4/RHpOS9RXZy6rXxlLgorZ+0SuQD/X8tZVW5QCUfF
-CPwZwNgOuhWFG6QR+YcKQp22kr19Wgc=
-=lsHf
+iHUEARYKAB0WIQQpiUfdEPeqe4JstelV9mgdu0IXZQUCaxJhGAAKCRBV9mgdu0IX
+ZU/FAP9o9uQTzY+IWksgbCCDcjH2KkbGrEj+pAGh5BILq/EWswEA3L5GoZwXolC1
+S4EyHuPMdTOpQ0dwcjn40nloPhYUTws=
+=VoZX
 -----END PGP SIGNATURE-----
