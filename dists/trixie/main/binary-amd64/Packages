@@ -372,6 +372,28 @@ Size: 46756
 SHA256: 41bc0292fed64bacfe483b913bcaf9395336e9ee6bc7adecc9c0820941b8a8ca
 SHA512: ec76d4719b70b821eb3d70ef48a4b68787fe8054aa1b7f4cd5fc3f83499e71260e9b3bdf813792da465b15bc40ac4712c2495f540cde91eabcdde4bbca3320be
 
+Package: yuos-app-mail
+Version: 0.1.0.dev2026120407
+Architecture: amd64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core
+Description: Yu OS Applications - mail (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: email, yuos-mail
+X-YuOS-Product: mail
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: e625abd39695579cff2dfe426acca9ef6d8c141f
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-mail/yuos-app-mail_0.1.0.dev2026120407_amd64.deb
+Size: 6972968
+SHA256: fb609a1267c46494105f0b8b24c5240d7552f6a86f8b5007fdcc0c93786528b9
+SHA512: c418cf07757e5a3eb4e2bd0c3febdf55f36e2910470c0dcb8de580cd571fb7db390c2dff60039ca536893958ab630b79005b90ab5ee89dee1017e9df8265ac1b
+
 Package: yuos-app-maintenance
 Version: 0.1.0.dev2026120209
 Architecture: all
