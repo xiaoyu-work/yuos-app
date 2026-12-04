@@ -1374,3 +1374,18 @@ printers-default = Default printer
 printers-test-page = Print test page
 printers-no-default = No default printer.
 printers-add = Add printer…
+
+## Device security page
+security = Device security
+security-description = Secure Boot, TPM, disk encryption and firmware.
+security-on = On
+security-off = Off
+security-none = Not present
+security-secure-boot = Secure Boot
+security-tpm = Security chip
+security-encryption = Disk encryption
+security-apparmor = AppArmor
+security-lockdown = Kernel lockdown
+security-firmware-check = Check for firmware updates
+security-firmware-current = Firmware is up to date.
+security-firmware-updates = Updates available for: { $devices }. Run `fwupdmgr update` to install.

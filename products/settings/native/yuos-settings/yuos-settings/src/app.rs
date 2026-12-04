@@ -482,6 +482,7 @@ impl SettingsApp {
             #[cfg(feature = "page-display")]
             PageCommands::NightLight => self.pages.page_id::<display::night_light::Page>(),
             PageCommands::LockScreen => self.pages.page_id::<system::lock_screen::Page>(),
+            PageCommands::DeviceSecurity => self.pages.page_id::<system::security::Page>(),
             PageCommands::Printers => self.pages.page_id::<system::printers::Page>(),
             PageCommands::Storage => self.pages.page_id::<system::storage::Page>(),
             PageCommands::Battery => self.pages.page_id::<power::battery::Page>(),
@@ -1617,6 +1618,7 @@ impl SettingsApp {
         #[cfg(feature = "page-power")]
         route!(power::battery::Battery);
         route!(system::lock_screen::LockScreen, desktop::widgets::Widgets);
+        route!(system::security::Security);
         route!(system::printers::Printers);
         route!(system::storage::Storage);
         #[cfg(feature = "page-display")]

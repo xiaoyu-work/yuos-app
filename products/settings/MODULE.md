@@ -79,6 +79,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Printers** lists CUPS queues from `lpstat`, sets the user default printer with `lpoptions -d`, prints the CUPS test page with `lp`, and opens `system-config-printer` to add printers.
 
+**System → Device security** reports Secure Boot (`mokutil --sb-state`), TPM (`/sys/class/tpm`), root disk encryption (`lsblk` crypt layer), AppArmor and kernel lockdown, and checks firmware updates with `fwupdmgr get-updates --json`.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

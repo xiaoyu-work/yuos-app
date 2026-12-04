@@ -1209,3 +1209,18 @@ printers-default = 默认打印机
 printers-test-page = 打印测试页
 printers-no-default = 没有默认打印机。
 printers-add = 添加打印机…
+
+## Device security page
+security = 设备安全
+security-description = 安全启动、TPM、磁盘加密和固件。
+security-on = 开启
+security-off = 关闭
+security-none = 未检测到
+security-secure-boot = 安全启动
+security-tpm = 安全芯片
+security-encryption = 磁盘加密
+security-apparmor = AppArmor
+security-lockdown = 内核锁定
+security-firmware-check = 检查固件更新
+security-firmware-current = 固件已是最新。
+security-firmware-updates = 以下设备有可用更新：{ $devices }。运行 `fwupdmgr update` 安装。
