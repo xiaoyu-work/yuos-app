@@ -1869,6 +1869,8 @@ pub enum Message {
     TabComplete(PathBuf, Vec<(String, PathBuf)>),
     Thumbnail(PathBuf, ItemThumbnail),
     ToggleSort(HeadingOptions),
+    ToggleDesktopAutoArrange,
+    DndDropAt(f64, f64),
     Drop(Option<(Location, ClipboardPaste)>),
     DndHover(Location),
     DndEnter(Location),
@@ -2777,6 +2779,46 @@ impl fmt::Debug for SearchContextWrapper {
 
 // TODO when creating items, pass <Arc<SelectedItems>> to each item
 // as a drag data, so that when dnd is initiated, they are all included
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct DesktopLayout {
+    pub auto_arrange: bool,
+    pub positions: FxHashMap<String, (usize, usize)>,
+}
+
+impl DesktopLayout {
+    fn path() -> Option<PathBuf> {
+        Some(dirs::data_local_dir()?.join("yuos-files/desktop-layout.json"))
+    }
+
+    fn load() -> Self {
+        Self::path()
+            .and_then(|path| fs::read(path).ok())
+            .and_then(|data| serde_json::from_slice(&data).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self) {
+        let Some(path) = Self::path() else { return };
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Ok(data) = serde_json::to_vec(self)
+            && let Err(err) = fs::write(&path, data)
+        {
+            log::warn!("failed to save desktop layout {}: {}", path.display(), err);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct DesktopGrid {
+    cell_width: f64,
+    cell_height: f64,
+    padding: f64,
+    rows: usize,
+    cols: usize,
+}
+
 pub struct Tab {
     //TODO: make more items private
     pub location: Location,
@@ -2816,6 +2858,9 @@ pub struct Tab {
     watch_drag: bool,
     window_id: Option<window::Id>,
     large_image_manager: LargeImageManager,
+    desktop_layout: DesktopLayout,
+    desktop_grid: Cell<Option<DesktopGrid>>,
+    desktop_drop: Option<(f64, f64)>,
 }
 
 async fn calculate_dir_size(path: &Path, controller: Controller) -> Result<u64, OperationError> {
@@ -2938,6 +2983,9 @@ impl Tab {
             watch_drag: true,
             window_id,
             large_image_manager: LargeImageManager::new(),
+            desktop_layout: DesktopLayout::load(),
+            desktop_grid: Cell::new(None),
+            desktop_drop: None,
         }
     }
 
@@ -4566,7 +4614,10 @@ impl Tab {
                         heading_option != HeadingOptions::Modified
                     };
 
-                    if !matches!(self.location, Location::Desktop(..)) {
+                    if matches!(self.location, Location::Desktop(..)) {
+                        self.desktop_layout.positions.clear();
+                        self.desktop_layout.save();
+                    } else {
                         commands.push(Command::SetSort(
                             self.location.normalize().to_string(),
                             heading_option,
@@ -4578,8 +4629,21 @@ impl Tab {
                     self.sort_name = heading_option;
                 }
             }
+            Message::ToggleDesktopAutoArrange => {
+                self.desktop_layout.auto_arrange = !self.desktop_layout.auto_arrange;
+                self.desktop_layout.positions.clear();
+                self.desktop_layout.save();
+            }
+            Message::DndDropAt(x, y) => {
+                self.desktop_drop = Some((x, y));
+            }
             Message::Drop(Some((to, mut from))) => {
                 self.dnd_hovered = None;
+                if let Some(point) = self.desktop_drop.take()
+                    && matches!(to, Location::Desktop(..))
+                {
+                    self.place_desktop_items(point, &from.paths);
+                }
                 match to {
                     Location::Desktop(to, ..)
                     | Location::Path(to)
@@ -4606,6 +4670,7 @@ impl Tab {
             }
             Message::Drop(None) => {
                 self.dnd_hovered = None;
+                self.desktop_drop = None;
             }
             Message::DndHover(loc) => {
                 if self
@@ -5534,6 +5599,64 @@ impl Tab {
         .into()
     }
 
+    pub fn desktop_auto_arrange(&self) -> bool {
+        self.desktop_layout.auto_arrange
+    }
+
+    fn place_desktop_items(&mut self, (x, y): (f64, f64), paths: &[PathBuf]) {
+        let Some(grid) = self.desktop_grid.get() else { return };
+        if self.desktop_layout.auto_arrange {
+            return;
+        }
+        let Some(items) = self.items_opt.as_ref() else { return };
+        let col = ((x - grid.padding).max(0.0) / grid.cell_width) as usize;
+        let row = (((y - grid.padding).max(0.0) / grid.cell_height) as usize).min(grid.rows - 1);
+        let col = col.min(grid.cols - 1);
+
+        // Freeze the current layout so other icons keep their places.
+        for item in items {
+            if let Some(pos) = item.pos_opt.get() {
+                self.desktop_layout
+                    .positions
+                    .entry(item.name.clone())
+                    .or_insert(pos);
+            }
+        }
+
+        let moved: Vec<(String, Option<(usize, usize)>)> = paths
+            .iter()
+            .filter_map(|path| {
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                let pos = items
+                    .iter()
+                    .find(|item| item.path_opt() == Some(path))
+                    .and_then(|item| item.pos_opt.get());
+                Some((name, pos))
+            })
+            .collect();
+        let anchor = moved
+            .iter()
+            .filter_map(|(_, pos)| *pos)
+            .fold(None, |acc: Option<(usize, usize)>, (r, c)| {
+                Some(acc.map_or((r, c), |(ar, ac)| (ar.min(r), ac.min(c))))
+            });
+        let mut next_row = row;
+        for (name, pos) in moved {
+            let cell = match (pos, anchor) {
+                (Some((r, c)), Some((ar, ac))) => (row + r - ar, col + c - ac),
+                _ => {
+                    next_row += 1;
+                    (next_row - 1, col)
+                }
+            };
+            self.desktop_layout
+                .positions
+                .retain(|other, pos| *pos != cell || *other == name);
+            self.desktop_layout.positions.insert(name, cell);
+        }
+        self.desktop_layout.save();
+    }
+
     pub fn grid_view(
         &self,
     ) -> (
@@ -5618,8 +5741,46 @@ impl Tab {
         let mut drag_e_i = 0;
         let mut drag_s_i = 0;
 
+        let is_desktop = matches!(self.mode, Mode::Desktop);
+        if is_desktop {
+            self.desktop_grid.set(Some(DesktopGrid {
+                cell_width: (item_width + column_spacing as usize) as f64,
+                cell_height: (item_height + grid_spacing as usize) as f64,
+                padding: space_xxs as f64,
+                rows,
+                cols,
+            }));
+        }
+
         let mut column = widget::column::with_capacity(2);
         if let Some(items) = self.column_sort() {
+            let desktop_cells = is_desktop.then(|| {
+                let layout = &self.desktop_layout;
+                let mut taken = BTreeSet::new();
+                let mut cells = FxHashMap::default();
+                if !layout.auto_arrange {
+                    for &(i, item) in &items {
+                        if (show_hidden || !item.hidden)
+                            && let Some(&(r, c)) = layout.positions.get(&item.name)
+                            && r < rows
+                            && c < cols
+                            && taken.insert((r, c))
+                        {
+                            cells.insert(i, (r, c));
+                        }
+                    }
+                }
+                let mut free = (0..).flat_map(move |page| {
+                    (0..cols).flat_map(move |c| (0..rows).map(move |r| (page * rows + r, c)))
+                });
+                for &(i, item) in &items {
+                    if (show_hidden || !item.hidden) && !cells.contains_key(&i) {
+                        let cell = free.find(|cell| !taken.contains(cell)).unwrap();
+                        cells.insert(i, cell);
+                    }
+                }
+                cells
+            });
             let mut count = 0;
             let mut col = 0;
             let mut row = 0;
@@ -5632,6 +5793,10 @@ impl Tab {
                     item.rect_opt.set(None);
                     hidden += 1;
                     continue;
+                }
+                if let Some(&(r, c)) = desktop_cells.as_ref().and_then(|cells| cells.get(&i)) {
+                    row = r;
+                    col = c;
                 }
                 item.pos_opt.set(Some((row, col)));
                 let item_rect = Rectangle::new(
@@ -5725,15 +5890,15 @@ impl Tab {
                         .on_middle_press(move |_| Message::MiddleClick(i))
                         .on_enter(move || Message::HighlightActivate(i))
                         .on_exit(move || Message::HighlightDeactivate(i));
-                    grid_elements[row].push(Element::from(mouse_area));
+                    grid_elements[row].push((col, Element::from(mouse_area)));
                 } else {
                     // Add a spacer if the row is empty, so scroll works
                     if grid_elements[row].is_empty() {
-                        grid_elements[row].push(Element::from(
+                        grid_elements[row].push((col, Element::from(
                             widget::column::with_capacity(0)
                                 .width(Length::Fill)
                                 .height(Length::Fixed(item_height as f32)),
-                        ));
+                        )));
                     }
                 }
 
@@ -5758,9 +5923,30 @@ impl Tab {
                 }
             }
 
-            for row_elements in grid_elements {
-                for element in row_elements {
+            for mut row_elements in grid_elements {
+                row_elements.sort_by_key(|(col, _)| *col);
+                let mut next_col = 0;
+                if row_elements.is_empty() {
+                    row_elements.push((
+                        0,
+                        Element::from(
+                            widget::column::with_capacity(0)
+                                .width(Length::Fixed(item_width as f32))
+                                .height(Length::Fixed(item_height as f32)),
+                        ),
+                    ));
+                }
+                for (col, element) in row_elements {
+                    while next_col < col {
+                        grid = grid.push(
+                            widget::column::with_capacity(0)
+                                .width(Length::Fixed(item_width as f32))
+                                .height(Length::Fixed(item_height as f32)),
+                        );
+                        next_col += 1;
+                    }
                     grid = grid.push(element);
+                    next_col = col + 1;
                 }
                 grid = grid.insert_row();
             }
@@ -5803,6 +5989,7 @@ impl Tab {
             }
         }
 
+        dnd_items.sort_by_key(|(_, pos, _)| *pos);
         let drag_list = (!dnd_items.is_empty()).then(|| {
             let mut dnd_grid = widget::grid()
                 .column_spacing(column_spacing)
@@ -6565,7 +6752,8 @@ impl Tab {
             }
         })
         .on_enter(move |_, _, _| Message::DndEnter(tab_location_2.clone()))
-        .on_leave(move || Message::DndLeave(tab_location_3.clone()));
+        .on_leave(move || Message::DndLeave(tab_location_3.clone()))
+        .on_drop(Message::DndDropAt);
 
         dnd_dest.into()
     }

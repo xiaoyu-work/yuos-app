@@ -44,6 +44,7 @@ home-dashboard-loading = Gathering Home details…
 home-dashboard-unavailable = Storage information unavailable
 
 # Desktop view options
+auto-arrange-icons = Auto arrange icons
 desktop-view-options = Desktop view options...
 show-on-desktop = Show on Desktop
 desktop-folder-content = Desktop folder content

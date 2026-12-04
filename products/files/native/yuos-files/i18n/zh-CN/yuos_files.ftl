@@ -14,6 +14,7 @@ recents = 最近访问
 undo = 撤销
 today = 今天
 # Desktop view options
+auto-arrange-icons = 自动排列图标
 desktop-view-options = 桌面视图选项…
 show-on-desktop = 在桌面显示
 desktop-folder-content = 桌面文件夹内容

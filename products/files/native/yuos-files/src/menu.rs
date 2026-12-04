@@ -318,6 +318,14 @@ pub fn context_menu<'a>(
                 children.push(sort_item(fl!("sort-by-modified"), HeadingOptions::Modified));
                 children.push(sort_item(fl!("sort-by-size"), HeadingOptions::Size));
                 if matches!(tab.location, Location::Desktop(..)) {
+                    children.push(context_item(
+                        format!(
+                            "{}{}",
+                            fl!("auto-arrange-icons"),
+                            if tab.desktop_auto_arrange() { " \u{2713}" } else { "" }
+                        ),
+                        Some(tab::Message::ToggleDesktopAutoArrange),
+                    ));
                     children.push(context_divider());
                     children.push(menu_item(
                         fl!("desktop-view-options"),
