@@ -382,7 +382,6 @@ pub enum Message {
         turn: yuos_sdk::ai::AiToolTurn,
         steps: Vec<(String, bool)>,
     },
-    AgentNewChat,
     AgentStop,
     AiAssistInput(String),
     AiAssistSubmit,
@@ -727,10 +726,6 @@ impl AgentChat {
         let Some(path) = agent_chat_path() else {
             return;
         };
-        if self.entries.is_empty() {
-            let _ = fs::remove_file(path);
-            return;
-        }
         let saved = SavedChat {
             entries: self
                 .entries
@@ -3671,13 +3666,6 @@ impl App {
                     .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(0x18, 0x22, 0x32)))
                     .width(Length::Fill)
                     .into(),
-                widget::button::custom(Self::toolbar_svg_icon("rename", 12))
-                    .padding([4, 5])
-                    .class(crate::glass::toolbar_icon_button(false))
-                    .on_press_maybe(
-                        (!self.agent.entries.is_empty()).then_some(Message::AgentNewChat),
-                    )
-                    .into(),
                 widget::button::custom(Self::toolbar_svg_icon("win-close", 12))
                     .padding([4, 5])
                     .class(crate::glass::toolbar_icon_button(false))
@@ -5318,13 +5306,6 @@ impl Application for App {
                 self.agent.turns.push(turn);
                 self.agent.save();
                 return self.agent_step();
-            }
-            Message::AgentNewChat => {
-                self.agent = AgentChat {
-                    run: self.agent.run + 1,
-                    ..AgentChat::default()
-                };
-                self.agent.save();
             }
             Message::AgentStop => {
                 if self.agent.busy {
