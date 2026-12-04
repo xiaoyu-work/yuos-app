@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use cosmic::{
-    cosmic_config::{self, CosmicConfigEntry, cosmic_config_derive::CosmicConfigEntry},
+    cosmic_config::{self, ConfigGet, CosmicConfigEntry, cosmic_config_derive::CosmicConfigEntry},
     theme,
 };
 use serde::{Deserialize, Serialize};
 
 pub const CONFIG_VERSION: u64 = 1;
+pub const YUOS_THEME_MODE_ID: &str = "com.yuos.Theme.Mode";
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum AppTheme {
@@ -20,7 +21,12 @@ impl AppTheme {
         match self {
             Self::Dark => theme::Theme::dark(),
             Self::Light => theme::Theme::light(),
-            Self::System => theme::system_preference(),
+            Self::System => {
+                let dark = cosmic_config::Config::new(YUOS_THEME_MODE_ID, 1)
+                    .and_then(|config| config.get::<bool>("is_dark"))
+                    .unwrap_or(false);
+                if dark { theme::Theme::dark() } else { theme::Theme::light() }
+            }
         }
     }
 }

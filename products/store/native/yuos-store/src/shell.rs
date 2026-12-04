@@ -61,7 +61,20 @@ impl App {
             .on_input(Message::SearchInput)
             .on_submit(Message::SearchSubmit);
         if !self.search_input.is_empty() {
-            search = search.on_clear(Message::SearchClear);
+            search = search.trailing_icon(
+                widget::icon::icon(
+                    widget::icon::from_svg_bytes(include_bytes!(
+                        "../res/icons/window-close-symbolic.svg"
+                    ) as &[u8])
+                    .symbolic(true),
+                )
+                .size(14)
+                .apply(widget::button::custom)
+                .class(theme::Button::Icon)
+                .on_press(Message::SearchClear)
+                .padding(6)
+                .into(),
+            );
         }
         let mut column = widget::column::with_capacity(20)
             .push(

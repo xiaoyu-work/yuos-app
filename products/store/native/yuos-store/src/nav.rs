@@ -120,7 +120,7 @@ impl NavPage {
 
     pub fn icon(&self) -> widget::icon::Icon {
         match self {
-            Self::YuOsApps => icon_cache_icon("store-home-symbolic", 16),
+            Self::YuOsApps => icon_cache_icon("store-yuos-symbolic", 16),
             Self::Explore => icon_cache_icon("store-home-symbolic", 16),
             Self::Create => icon_cache_icon("store-create-symbolic", 16),
             Self::Work => icon_cache_icon("store-work-symbolic", 16),

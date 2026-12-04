@@ -38,6 +38,7 @@ impl IconCache {
         bundle!("store-develop-symbolic", 16);
         bundle!("store-game-symbolic", 16);
         bundle!("store-home-symbolic", 16);
+        bundle!("store-yuos-symbolic", 16);
         bundle!("store-installed-symbolic", 16);
         bundle!("store-learn-symbolic", 16);
         bundle!("store-relax-symbolic", 16);

@@ -2702,7 +2702,7 @@ impl Application for App {
             }),
             cosmic_config::config_subscription::<_, cosmic_theme::ThemeMode>(
                 TypeId::of::<ThemeSubscription>(),
-                cosmic_theme::THEME_MODE_ID.into(),
+                config::YUOS_THEME_MODE_ID.into(),
                 cosmic_theme::ThemeMode::version(),
             )
             .map(|update| {
