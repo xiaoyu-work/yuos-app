@@ -166,29 +166,60 @@ impl App {
                                         .class(crate::glass::tertiary_text()),
                                 ),
                         );
-                        if let Some((request_status, _)) = request_status {
+                        let requests: Vec<_> = self
+                            .root_operations
+                            .values()
+                            .filter(|request| {
+                                request.intent.flatpak.is_none()
+                                    && request.intent.packages.contains(&app.package)
+                            })
+                            .collect();
+                        if let Some(progress) = requests
+                            .iter()
+                            .find(|request| !request.terminal())
+                            .and_then(|request| progress_indicator(&request.state))
+                        {
+                            row = row.push(progress);
+                        } else if let Some((request_status, _)) = request_status {
                             row = row.push(
                                 widget::text::body(request_status)
                                     .size(12)
                                     .class(crate::glass::secondary_text()),
                             );
                         }
-                        if !busy && (app.installed.is_none() || app.update) {
-                            let (label, kind) = if app.update {
-                                (fl!("update"), OperationKind::Update)
+                        let installed = app.installed.is_some()
+                            || requests.iter().any(|request| request.confirmed_applied());
+                        if !busy {
+                            let (label, pill, message) = if app.update {
+                                (
+                                    fl!("update"),
+                                    crate::glass::Pill::Accent,
+                                    Message::Operation(
+                                        OperationKind::Update,
+                                        BackendName::Packagekit,
+                                        app_id,
+                                        info,
+                                    ),
+                                )
+                            } else if installed {
+                                (
+                                    fl!("open"),
+                                    crate::glass::Pill::Solid,
+                                    Message::OpenYuApp(app.id.clone()),
+                                )
                             } else {
-                                (fl!("install"), OperationKind::Install)
+                                (
+                                    fl!("install"),
+                                    crate::glass::Pill::Accent,
+                                    Message::Operation(
+                                        OperationKind::Install,
+                                        BackendName::Packagekit,
+                                        app_id,
+                                        info,
+                                    ),
+                                )
                             };
-                            row = row.push(crate::glass::pill_button(
-                                label,
-                                crate::glass::Pill::Accent,
-                                Some(Message::Operation(
-                                    kind,
-                                    BackendName::Packagekit,
-                                    app_id,
-                                    info,
-                                )),
-                            ));
+                            row = row.push(crate::glass::pill_button(label, pill, Some(message)));
                         }
                         if col >= metrics.cols {
                             grid = grid.insert_row();
@@ -216,5 +247,36 @@ impl App {
             column = column.push(widget::text::body(fl!("yuos-catalog-loading")));
         }
         column.into()
+    }
+}
+
+/// Download bar while Root fetches archives, spinner while it installs.
+fn progress_indicator(state: &crate::package::State) -> Option<Element<'static, Message>> {
+    use crate::package::State;
+    use cosmic::widget::progress_bar;
+    let bar = |progress: Option<f32>| -> Element<'static, Message> {
+        match progress {
+            Some(progress) => progress_bar::determinate_linear(progress),
+            None => progress_bar::indeterminate_linear(),
+        }
+        .width(Length::Fixed(120.0))
+        .girth(Length::Fixed(4.0))
+        .into()
+    };
+    match state {
+        State::Accepted(_) => Some(bar(None)),
+        State::Transaction(record) | State::RecoveryRequested(record) => {
+            match record["phase"].as_str() {
+                Some("accepted") => Some(bar(None)),
+                Some("planning") => {
+                    let download = &record["download"];
+                    Some(bar(download["done"].as_f64().zip(download["total"].as_f64())
+                        .filter(|(_, total)| *total > 0.0)
+                        .map(|(done, total)| (done / total) as f32)))
+                }
+                _ => Some(progress_bar::indeterminate_circular().size(22.0).into()),
+            }
+        }
+        _ => None,
     }
 }

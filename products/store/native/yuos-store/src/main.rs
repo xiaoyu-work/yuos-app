@@ -323,6 +323,8 @@ pub enum Message {
     #[cfg(feature = "notify")]
     Notification(Arc<Mutex<notify_rust::NotificationHandle>>),
     OpenDesktopId(String),
+    OpenYuApp(String),
+    PackageIntentPoll,
     Operation(OperationKind, BackendName, AppId, Arc<AppInfo>),
     PeriodicUpdateCheck,
     PendingComplete(u64),
@@ -2718,6 +2720,13 @@ impl Application for App {
                 std::time::Duration::from_secs(self.config.update_check_interval_minutes * 60);
             subscriptions
                 .push(cosmic::iced::time::every(duration).map(|_| Message::PeriodicUpdateCheck));
+        }
+
+        if self.root_operations.values().any(|request| !request.terminal()) {
+            subscriptions.push(
+                cosmic::iced::time::every(std::time::Duration::from_secs(1))
+                    .map(|_| Message::PackageIntentPoll),
+            );
         }
 
         if !self.pending_operations.is_empty() {

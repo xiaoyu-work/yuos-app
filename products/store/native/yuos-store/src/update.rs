@@ -431,6 +431,25 @@ impl App {
             Message::Notification(notification) => {
                 self.notification_opt = Some(notification);
             }
+            Message::OpenYuApp(app_id) => {
+                if let Err(error) = std::process::Command::new("/usr/local/bin/yu")
+                    .args(["app", &app_id, "--gui"])
+                    .spawn()
+                {
+                    log::warn!("could not open {app_id}: {error}");
+                }
+            }
+            Message::PackageIntentPoll => {
+                let ids: Vec<_> = self
+                    .root_operations
+                    .iter()
+                    .filter(|(_, request)| !request.terminal())
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                return Task::batch(ids.into_iter().map(|id| {
+                    self.handle_update(Message::PackageIntent(id, crate::package::Mode::Status))
+                }));
+            }
             Message::OpenDesktopId(desktop_id) => {
                 #[cfg(feature = "desktop")]
                 {
