@@ -1,0 +1,10 @@
+{
+  "web_ui": {"source": "web", "apps": ["workspace"]},
+  "apps": ["apps/workspace"],
+  "installed_assets": [
+    {"source": "desktop/yuos-workspace", "destination": "usr/bin/yuos-workspace", "apps": ["workspace"]},
+    {"source": "desktop/com.yuos.Workspace.desktop", "destination": "usr/share/applications/com.yuos.Workspace.desktop", "apps": ["workspace"]},
+    {"source": "desktop/icons/com.yuos.Workspace.svg", "destination": "usr/share/icons/hicolor/scalable/apps/com.yuos.Workspace.svg", "apps": ["workspace"]}
+  ],
+  "tests": []
+}

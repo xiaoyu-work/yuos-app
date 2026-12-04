@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workspace</title>
+  <link rel="stylesheet" href="shared/ui.css">
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+  <div class="workspace-app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-name">Workspace</span>
+      </div>
+      <div class="space-select">
+        <select id="space-select" aria-label="Select workspace"></select>
+        <button id="new-space" class="icon-button" title="New workspace" aria-label="New workspace">＋</button>
+      </div>
+      <nav class="tabs" aria-label="Workspace sections">
+        <button class="tab active" data-tab="chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75h14v10.5H10l-5 3v-13.5Z"></path><path d="M8.5 9.5h7M8.5 12.5h4"></path></svg>
+          <span>Chats</span><span id="chat-count" class="tab-count">0</span>
+        </button>
+        <button class="tab" data-tab="content">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 4.75h13v14.5h-13z"></path><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"></path></svg>
+          <span>Library</span><span id="library-count" class="tab-count">0</span>
+        </button>
+        <button class="tab" data-tab="notes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.75h12v14.5H6z"></path><path d="M9 8.5h6M9 12h6M9 15.5h3"></path></svg>
+          <span>Notes</span><span id="note-count" class="tab-count">0</span>
+        </button>
+      </nav>
+      <section id="chat-list" class="side-list"></section>
+      <section id="side-content" class="side-list" hidden>
+        <div class="side-label">Workspace library</div>
+        <div class="content-toolbar">
+          <input id="content-search" type="search" placeholder="Search library">
+          <select id="content-sort" aria-label="Sort library">
+            <option value="recent">Recent</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+        <div id="tag-filters" class="tag-filters"></div>
+        <div id="content-list" class="content-list"></div>
+      </section>
+      <section id="side-notes" class="side-list" hidden></section>
+      <div class="sidebar-bottom">
+        <button id="delete-space" class="subtle-button">Delete workspace</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="chat-heading">
+          <div id="view-title" class="view-title">New conversation</div>
+          <div id="view-subtitle" class="view-subtitle">Workspace</div>
+        </div>
+        <div class="scope-pill"><span></span>Workspace only</div>
+        <div class="top-actions">
+          <button id="add-content" class="button secondary">＋ Add to workspace</button>
+          <button id="new-note" class="button secondary" hidden>＋ New note</button>
+        </div>
+      </header>
+
+      <section id="chat-view" class="chat-view">
+        <div id="thread" class="thread"></div>
+        <form id="composer" class="composer">
+          <textarea id="prompt" rows="2" placeholder="Ask about files, emails, and events in this workspace…" required></textarea>
+          <div class="composer-footer">
+            <span id="scope-count" class="scope-count"></span>
+            <button id="send" class="button send-button" type="submit">Send <span aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+      </section>
+
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    </main>
+
+    <aside class="overview">
+      <div class="overview-heading">Overview</div>
+      <div id="metrics" class="metrics"></div>
+      <div class="overview-section source-section">
+        <h2>Workspace sources</h2>
+        <div id="source-mix" class="source-mix"></div>
+      </div>
+      <div class="overview-section">
+        <h2>Upcoming</h2>
+        <div id="upcoming" class="upcoming"></div>
+      </div>
+      <div class="overview-section">
+        <h2>Workspace tags</h2>
+        <div id="overview-tags" class="overview-tags"></div>
+      </div>
+    </aside>
+  </div>
+
+  <dialog id="add-dialog" class="dialog">
+    <form id="add-form" method="dialog">
+      <div class="dialog-head"><h2>Add to workspace</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+      <label>Content type
+        <select id="candidate-kind">
+          <option value="file">Files</option>
+          <option value="mail">Emails</option>
+          <option value="event">Events</option>
+        </select>
+      </label>
+      <div id="file-location-wrap"><label>Folder
+        <div class="inline-field"><input id="file-location" value="." autocomplete="off"><button id="browse-files" type="button" class="button secondary">Browse</button></div>
+      </label></div>
+      <label>Search<input id="candidate-query" type="search" placeholder="Filter by name"></label>
+      <label>Tags<input id="new-item-tags" placeholder="Add tags, separated by commas"></label>
+      <div id="candidate-results" class="candidate-results"></div>
+      <p class="form-help">Select an item to add it to this workspace.</p>
+    </form>
+  </dialog>
+
+  <dialog id="note-dialog" class="dialog">
+    <form id="note-form">
+      <div class="dialog-head"><h2 id="note-dialog-title">New note</h2><button id="close-note" type="button" class="close-button" aria-label="Close">×</button></div>
+      <input id="note-id" type="hidden">
+      <label>Title<input id="note-title" maxlength="160" required></label>
+      <label>Note<textarea id="note-body" rows="10"></textarea></label>
+      <label>Tags<input id="note-tags" placeholder="Add tags, separated by commas"></label>
+      <div class="dialog-actions"><button id="delete-note" type="button" class="button danger-button" hidden>Delete note</button><span class="action-spacer"></span><button id="cancel-note" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save note</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="space-dialog" class="dialog compact">
+    <form id="space-form">
+      <div class="dialog-head"><h2>New workspace</h2><button id="close-space" type="button" class="close-button" aria-label="Close">×</button></div>
+      <label>Name<input id="space-name" maxlength="80" required></label>
+      <div class="dialog-actions"><button id="cancel-space" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Create</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="document-dialog" class="dialog">
+    <form id="document-form">
+      <div class="dialog-head"><h2>Save as document</h2><button id="close-document" type="button" class="close-button" aria-label="Close">×</button></div>
+      <input id="document-chat" type="hidden">
+      <input id="document-message" type="hidden">
+      <label>Title<input id="document-title" maxlength="160" required></label>
+      <label>Save location<input id="document-path" required></label>
+      <div class="dialog-actions"><button id="cancel-document" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save document</button></div>
+    </form>
+  </dialog>
+  <dialog id="tags-dialog" class="dialog compact">
+    <form id="tags-form">
+      <div class="dialog-head"><h2>Edit tags</h2><button id="close-tags" type="button" class="close-button" aria-label="Close">×</button></div>
+      <input id="tags-id" type="hidden">
+      <label>Tags<input id="tags-value" placeholder="Add tags, separated by commas"></label>
+      <div class="dialog-actions"><button id="cancel-tags" type="button" class="button secondary">Cancel</button><button class="button primary" type="submit">Save tags</button></div>
+    </form>
+  </dialog>
+  <script src="shared/client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -239,7 +239,10 @@
             "recovery": "not_applicable",
             "target_arg": "path"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "fs.read",
@@ -291,7 +294,10 @@
             "recovery": "not_applicable",
             "target_arg": "path"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "fs.write",
@@ -305,6 +311,9 @@
             "recovery": "unknown"
           }
         ],
+        "app_access": {
+          "callers": ["workspace"]
+        },
         "summary": {
           "en": "Write explicit text content to a file. Empty content creates or truncates a file.",
           "zh-CN": "写入文件"
@@ -373,7 +382,10 @@
             "recovery": "unknown",
             "target_arg": "path"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "fs.stat",
@@ -387,6 +399,9 @@
             "recovery": "not_applicable"
           }
         ],
+        "app_access": {
+          "callers": ["workspace"]
+        },
         "summary": {
           "en": "Show file info and tags from its sibling metadata sidecar",
           "zh-CN": "显示文件信息"

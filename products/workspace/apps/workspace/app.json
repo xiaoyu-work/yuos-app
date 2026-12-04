@@ -1,0 +1,169 @@
+{
+  "id": "workspace",
+  "version": "0.1.0",
+  "name": {
+    "en": "Workspace",
+    "zh-CN": "Workspace"
+  },
+  "summary": {
+    "en": "Collect and organize files, mail and calendar events with scoped AI conversations.",
+    "zh-CN": "Collect and organize files, mail and calendar events with scoped AI conversations."
+  },
+  "icon": "▦",
+  "runtime": "python",
+  "permissions": [
+    "ai"
+  ],
+  "ai": {
+    "safety": "strict",
+    "origins": [
+      "external-content"
+    ]
+  },
+  "app_calls": [
+    "email/email.accounts",
+    "email/email.list",
+    "email/email.search",
+    "email/email.native_message",
+    "calendar/calendar.list",
+    "calendar/calendar.local_event",
+    "fs/fs.ls",
+    "fs/fs.stat",
+    "fs/fs.read",
+    "fs/fs.mkdir",
+    "fs/fs.write"
+  ],
+  "schema_version": 2,
+  "mcp": {
+    "entry": "server.py",
+    "transport": "stdio",
+    "lifecycle": "lazy",
+    "tools": [
+      {
+        "name": "workspace.spaces",
+        "summary": {"en": "List the owner's Workspace collections."},
+        "args": [],
+        "effects": [{"kind": "read", "label": {"en": "Read Workspace collections."}, "recovery": "not_applicable"}]
+      },
+      {
+        "name": "workspace.space_save",
+        "summary": {"en": "Create or rename a Workspace collection."},
+        "args": [
+          {"name": "name", "kind": "text", "required": true},
+          {"name": "id", "kind": "name", "required": false}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Create or rename a Workspace collection."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.space_delete",
+        "summary": {"en": "Delete a Workspace collection and its saved references, notes and conversations."},
+        "args": [{"name": "id", "kind": "name", "required": true}],
+        "effects": [{"kind": "delete", "label": {"en": "Delete the selected Workspace collection and its data."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.overview",
+        "summary": {"en": "Read the saved content, notes, conversations and tags in a Workspace."},
+        "args": [{"name": "space", "kind": "name", "required": true}],
+        "effects": [{"kind": "read", "label": {"en": "Read the selected Workspace collection."}, "recovery": "not_applicable", "target_arg": "space"}]
+      },
+      {
+        "name": "workspace.add",
+        "summary": {"en": "Add a file, email or local calendar event to a Workspace."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "kind", "kind": "name", "required": true, "choices": ["file", "mail", "event"]},
+          {"name": "ref", "kind": "text", "required": true},
+          {"name": "tags", "kind": "text", "required": false, "default": ""}
+        ],
+        "effects": [
+          {"kind": "read", "label": {"en": "Resolve the selected source item through its owning App."}, "recovery": "unknown"},
+          {"kind": "create", "label": {"en": "Save a reference and tags in the selected Workspace."}, "recovery": "unknown"}
+        ]
+      },
+      {
+        "name": "workspace.remove",
+        "summary": {"en": "Remove a saved reference from a Workspace without deleting the source item."},
+        "args": [{"name": "id", "kind": "name", "required": true}],
+        "effects": [{"kind": "delete", "label": {"en": "Remove a Workspace reference; the original item is unchanged."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.tag",
+        "summary": {"en": "Replace the user-defined tags on a saved item or note."},
+        "args": [
+          {"name": "id", "kind": "name", "required": true},
+          {"name": "tags", "kind": "text", "required": true}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Update tags on a Workspace item or note."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.candidates",
+        "summary": {"en": "Browse available files, emails or local calendar events to add."},
+        "args": [
+          {"name": "kind", "kind": "name", "required": true, "choices": ["file", "mail", "event"]},
+          {"name": "query", "kind": "text", "required": false, "default": ""},
+          {"name": "location", "kind": "path", "required": false, "default": "."}
+        ],
+        "effects": [{"kind": "read", "label": {"en": "List candidate items through their owning App."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.note_save",
+        "summary": {"en": "Create or update a note in a Workspace."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "title", "kind": "text", "required": true},
+          {"name": "body", "kind": "text", "required": true},
+          {"name": "id", "kind": "name", "required": false},
+          {"name": "tags", "kind": "text", "required": false, "default": ""}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Save a note and its tags in the selected Workspace."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.note_delete",
+        "summary": {"en": "Delete a Workspace note."},
+        "args": [{"name": "id", "kind": "name", "required": true}],
+        "effects": [{"kind": "delete", "label": {"en": "Delete the selected Workspace note."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.messages",
+        "summary": {"en": "Read messages in a Workspace conversation."},
+        "args": [{"name": "chat", "kind": "name", "required": true}],
+        "effects": [{"kind": "read", "label": {"en": "Read the selected Workspace conversation."}, "recovery": "not_applicable", "target_arg": "chat"}]
+      },
+      {
+        "name": "workspace.chat_delete",
+        "summary": {"en": "Delete a Workspace conversation and its messages."},
+        "args": [{"name": "id", "kind": "name", "required": true}],
+        "effects": [{"kind": "delete", "label": {"en": "Delete the selected conversation and its messages."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.ask",
+        "summary": {"en": "Ask a question using the saved items in the selected Workspace."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "prompt", "kind": "text", "required": true},
+          {"name": "chat", "kind": "name", "required": false},
+          {"name": "items", "kind": "text", "required": false, "default": ""}
+        ],
+        "effects": [
+          {"kind": "read", "label": {"en": "Read selected Workspace context and conversation history."}, "recovery": "unknown"},
+          {"kind": "external", "label": {"en": "Send the question and selected context to the configured AI service."}, "recovery": "unknown"},
+          {"kind": "create", "label": {"en": "Save the user question and AI response in a Workspace conversation."}, "recovery": "unknown"}
+        ]
+      },
+      {
+        "name": "workspace.save_document",
+        "summary": {"en": "Save explicit document text through the Files App."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "title", "kind": "text", "required": true},
+          {"name": "body", "kind": "text", "required": true},
+          {"name": "path", "kind": "path", "required": true}
+        ],
+        "effects": [
+          {"kind": "create", "label": {"en": "Create the destination folder through the Files App."}, "recovery": "unknown"},
+          {"kind": "update", "label": {"en": "Write the requested document through the Files App."}, "recovery": "unknown", "target_arg": "path"}
+        ]
+      }
+    ]
+  }
+}
