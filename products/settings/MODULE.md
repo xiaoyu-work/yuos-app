@@ -54,6 +54,11 @@ limit in whole units (0 is unlimited). Usage storage, alerts and enforcement
 stay in the OS; this page does not change Activity or system Agent budgets
 and is not an MCP operation.
 
+**System → Notifications & Focus** uses the protected Settings transport to
+edit the owner's notification channels and scheduled quiet hours. Quiet-hour
+times are stored and displayed in UTC; durable DND remains separate from
+temporary popup mute.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's
@@ -105,6 +110,7 @@ the system-level Remove action is shown only for system-managed models.
 | `native/yuos-settings/yuos-settings/src/permissions.rs`, `src/pages/applications/permissions.rs` | OS permission client and Applications UI for lasting owner choices |
 | `native/yuos-settings/yuos-settings/src/pages/time/`, `src/pages/system/about.rs` | timedated, localed, AccountsService language and hostnamed |
 | `native/yuos-settings/yuos-settings/src/pages/system/users/`, `src/pages/system/machine.rs` | AccountsService users and automatic login; PackageKit updates |
+| `native/yuos-settings/yuos-settings/src/pages/system/notifications.rs` | Owner-scoped notification channels and scheduled quiet hours |
 | `native/yuos-settings/subscriptions/network-manager/`, `yuos-settings/src/pages/networking/` | NetworkManager D-Bus, secret agent, `nm-connection-editor` and `nmcli` |
 | `native/yuos-settings/subscriptions/bluetooth/`, `yuos-settings/src/pages/bluetooth/` | BlueZ D-Bus and `bluetooth.service` |
 | `native/yuos-settings/yuos-settings/src/pages/power/backend/`, `src/subscription/daytime.rs` | UPower, power-profiles-daemon/system76-power and the location portal |

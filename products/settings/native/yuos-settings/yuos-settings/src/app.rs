@@ -465,6 +465,9 @@ impl SettingsApp {
             PageCommands::Mouse => self.pages.page_id::<input::mouse::Page>(),
             #[cfg(feature = "page-networking")]
             PageCommands::Network => self.pages.page_id::<networking::Page>(),
+            PageCommands::Notifications => {
+                self.pages.page_id::<system::notifications::Page>()
+            }
             #[cfg(feature = "wayland")]
             PageCommands::Panel => self.pages.page_id::<desktop::panel::Page>(),
             #[cfg(feature = "wayland")]
@@ -806,6 +809,13 @@ impl cosmic::Application for SettingsApp {
                 crate::pages::Message::CloseContextDrawer => return self.close_context_drawer(),
                 crate::pages::Message::AiBudget(message) => {
                     if let Some(page) = self.pages.page_mut::<system::ai_budget::Page>() {
+                        return page
+                            .update(message)
+                            .map(|message| Message::PageMessage(message).into());
+                    }
+                }
+                crate::pages::Message::Notifications(message) => {
+                    if let Some(page) = self.pages.page_mut::<system::notifications::Page>() {
                         return page
                             .update(message)
                             .map(|message| Message::PageMessage(message).into());

@@ -117,6 +117,8 @@ pub enum PageCommands {
     /// Network settings page
     #[cfg(feature = "page-networking")]
     Network,
+    /// Notification and focus settings page
+    Notifications,
     /// Panel settings page
     #[cfg(feature = "wayland")]
     Panel,

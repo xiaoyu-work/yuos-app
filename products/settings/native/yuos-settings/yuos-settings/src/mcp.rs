@@ -54,7 +54,6 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Displays",
         "Resolution, refresh rate, scaling, night light.",
     ),
-    ("dock", "Dock", "Position, autohide, size."),
     ("input", "Input", "Keyboard, mouse, touchpad master switch."),
     ("keyboard", "Keyboard", "Layouts, repeat rate, shortcuts."),
     (
@@ -68,6 +67,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Pointer speed, acceleration, scroll direction.",
     ),
     ("network", "Network", "Connections overview."),
+    (
+        "notifications",
+        "Notifications",
+        "Delivery channels and scheduled quiet hours.",
+    ),
     ("panel", "Panel", "Top bar size, position, applets."),
     (
         "passwords",
