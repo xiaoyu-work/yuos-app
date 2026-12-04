@@ -8,9 +8,24 @@ use iced_futures::futures::future::pending;
 use iced_futures::futures::{self, StreamExt};
 use iced_futures::{Subscription, stream};
 
-pub async fn settings_daemon_proxy() -> zbus::Result<CosmicSettingsDaemonProxy<'static>> {
+pub async fn settings_daemon_proxy() -> zbus::Result<Option<CosmicSettingsDaemonProxy<'static>>> {
     let conn = zbus::Connection::session().await?;
-    CosmicSettingsDaemonProxy::new(&conn).await
+    let proxy = CosmicSettingsDaemonProxy::new(&conn).await?;
+    let destination = proxy.inner().destination();
+    let bus = zbus::fdo::DBusProxy::new(&conn).await?;
+
+    // Building a proxy does not require the destination to exist.
+    if bus.name_has_owner(destination.clone()).await?
+        || bus
+            .list_activatable_names()
+            .await?
+            .iter()
+            .any(|name| name.as_str() == destination.as_str())
+    {
+        Ok(Some(proxy))
+    } else {
+        Ok(None)
+    }
 }
 
 #[derive(Debug)]

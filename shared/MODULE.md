@@ -13,3 +13,6 @@ Product-specific dependencies live inside their owning product (for example,
 `products/launcher/native/launcher-backend/`), and each native App handles its
 own `--gui` argv stripping inline.
 
+The GUI toolkit watches local configuration and state files when the session
+bus does not provide a running or activatable COSMIC settings daemon.
+

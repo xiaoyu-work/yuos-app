@@ -106,7 +106,12 @@ where
         #[cfg(all(feature = "dbus-config", target_os = "linux"))]
         {
             use iced_futures::futures::executor::block_on;
-            core.settings_daemon = block_on(cosmic_config::dbus::settings_daemon_proxy()).ok();
+            match block_on(cosmic_config::dbus::settings_daemon_proxy()) {
+                Ok(settings_daemon) => core.settings_daemon = settings_daemon,
+                Err(error) => {
+                    tracing::debug!(%error, "Settings daemon unavailable; using local config");
+                }
+            }
         }
         let id = core.main_window_id().unwrap_or(window::Id::RESERVED);
 
