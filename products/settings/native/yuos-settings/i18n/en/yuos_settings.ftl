@@ -1404,6 +1404,17 @@ sharing-ssh = Remote login (SSH)
 sharing-connect = Connect with
 sharing-note = Lets other computers on the network sign in to this device with your password. Changes ask for the administrator password.
 
+online-accounts = Online Accounts
+online-accounts-description = Google, Microsoft and mail accounts.
+online-accounts-status = Status
+online-accounts-connected = Connected
+online-accounts-not-connected = Not connected
+online-accounts-sign-in = Sign in
+online-accounts-sign-out = Sign out
+online-accounts-mail = Mail accounts
+online-accounts-mail-open = Open Mail
+online-accounts-note = Signing in opens a terminal that completes the Google or Microsoft authorization. Calendar and other apps use these accounts.
+
 ## Privacy page
 privacy = Privacy
 privacy-description = File history and cached previews.

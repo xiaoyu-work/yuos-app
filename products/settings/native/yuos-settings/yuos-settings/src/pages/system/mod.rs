@@ -15,6 +15,7 @@ pub mod lock_screen;
 pub mod backup;
 pub mod privacy;
 pub mod sharing;
+pub mod online_accounts;
 pub mod firewall;
 pub mod security;
 pub mod printers;
@@ -54,6 +55,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
         page = page.sub_page::<backup::Page>();
         page = page.sub_page::<privacy::Page>();
         page = page.sub_page::<sharing::Page>();
+        page = page.sub_page::<online_accounts::Page>();
         page = page.sub_page::<firewall::Page>();
         page = page.sub_page::<security::Page>();
         page = page.sub_page::<printers::Page>();

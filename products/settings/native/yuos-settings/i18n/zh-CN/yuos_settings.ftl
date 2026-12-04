@@ -1239,6 +1239,17 @@ sharing-ssh = 远程登录（SSH）
 sharing-connect = 连接方式
 sharing-note = 允许网络上的其他电脑用你的密码登录本设备。修改时需要输入管理员密码。
 
+online-accounts = 互联网账户
+online-accounts-description = Google、Microsoft 和邮件账户。
+online-accounts-status = 状态
+online-accounts-connected = 已连接
+online-accounts-not-connected = 未连接
+online-accounts-sign-in = 登录
+online-accounts-sign-out = 退出登录
+online-accounts-mail = 邮件账户
+online-accounts-mail-open = 打开邮件
+online-accounts-note = 登录时会打开终端完成 Google 或 Microsoft 授权。日历等应用会使用这些账户。
+
 ## Privacy page
 privacy = 隐私
 privacy-description = 文件历史和缓存的预览图。

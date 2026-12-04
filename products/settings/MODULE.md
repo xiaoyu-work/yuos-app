@@ -83,6 +83,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Firewall** generates an inbound-blocking nftables ruleset (optionally allowing SSH and AirDrop on `awdl0`), installs it as `/etc/nftables.conf` with `pkexec`, and enables or disables `nftables.service`. Rows of every generic page now apply off the UI thread, so password prompts do not freeze Settings.
 
+**System → Online Accounts** shows whether Google and Microsoft are connected (`GOOGLE_REFRESH_TOKEN`/`MICROSOFT_REFRESH_TOKEN` in credential namespace `default`). Sign in opens `yuos-term -e yu credential oauth-login <provider>` through Hyprland; Sign out revokes the access and refresh tokens. Open Mail launches Yu Mail for IMAP/SMTP accounts.
+
 **System → Sharing** turns remote login on or off with `pkexec systemctl enable|disable --now ssh` and shows the `ssh user@address` command for each IPv4 address.
 
 **System → Privacy** sets GTK file history (`org.gnome.desktop.privacy` `remember-recent-files` and `recent-files-max-age`) and clears `recently-used.xbel` and the thumbnail cache.

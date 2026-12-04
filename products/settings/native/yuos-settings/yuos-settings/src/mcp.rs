@@ -82,6 +82,7 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("backup", "Backup", "Back up the home folder to an external drive, daily or now."),
     ("privacy", "Privacy", "File history and clearing recent files and thumbnails."),
     ("sharing", "Sharing", "Remote login (SSH) and how to connect."),
+    ("online-accounts", "Online Accounts", "Google and Microsoft sign-in and mail accounts."),
     ("firewall", "Firewall", "Block incoming connections; allow SSH or AirDrop."),
     ("device-security", "Device Security", "Secure Boot, TPM, disk encryption, AppArmor, firmware updates."),
     ("printers", "Printers", "Printer list, default printer, test page, add printer."),

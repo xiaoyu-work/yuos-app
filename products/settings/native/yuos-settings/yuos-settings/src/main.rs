@@ -137,6 +137,8 @@ pub enum PageCommands {
     Privacy,
     /// Sharing page
     Sharing,
+    /// Online Accounts page
+    OnlineAccounts,
     /// Firewall page
     Firewall,
     /// Device Security page

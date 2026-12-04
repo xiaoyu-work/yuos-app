@@ -488,6 +488,7 @@ impl SettingsApp {
             PageCommands::Backup => self.pages.page_id::<system::backup::Page>(),
             PageCommands::Privacy => self.pages.page_id::<system::privacy::Page>(),
             PageCommands::Sharing => self.pages.page_id::<system::sharing::Page>(),
+            PageCommands::OnlineAccounts => self.pages.page_id::<system::online_accounts::Page>(),
             PageCommands::Firewall => self.pages.page_id::<system::firewall::Page>(),
             PageCommands::DeviceSecurity => self.pages.page_id::<system::security::Page>(),
             PageCommands::Printers => self.pages.page_id::<system::printers::Page>(),
@@ -1630,6 +1631,7 @@ impl SettingsApp {
         route!(system::backup::Backup);
         route!(system::privacy::Privacy);
         route!(system::sharing::Sharing);
+        route!(system::online_accounts::OnlineAccounts);
         route!(system::firewall::Firewall);
         route!(system::security::Security);
         route!(system::printers::Printers);
