@@ -16,7 +16,7 @@ def test_extension_identity_permissions_and_resources_are_preserved():
     assert manifest["manifest_version"] == 3
     assert manifest["version"] == app["version"]
     assert manifest["permissions"] == [
-        "tabs", "scripting", "activeTab", "nativeMessaging", "sidePanel", "storage",
+        "tabs", "scripting", "activeTab", "nativeMessaging", "sidePanel", "storage", "tabGroups",
     ]
     assert manifest["host_permissions"] == ["<all_urls>"]
     assert (ROOT / manifest["background"]["service_worker"]).is_file()

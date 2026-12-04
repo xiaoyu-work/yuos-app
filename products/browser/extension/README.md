@@ -8,20 +8,22 @@ the user's logged-in browser tabs.
 
 | File | Purpose |
 |------|---------|
-| `manifest.json` | MV3 manifest; the side panel is unavailable in private windows. |
+| `manifest.json` | MV3 manifest; the side panel is unavailable in private windows and uses Chromium tab groups. |
 | `background.js` | Service worker. Owns the native messaging port to `com.yuos.browser`. Translates verbs into `chrome.tabs.*` / `chrome.scripting.*` and forwards to `content.js`. |
 | `content.js`    | Per-frame DOM helper. Owns the per-page element ref table, executes `query` / `click` / `fill` / `snapshot`. |
-| `popup.html` + `popup.js` | Chat side panel with streamed replies and Stop. |
+| `popup.html` + `popup.js` | Chat and task side panel with streamed replies, page/tab-group/all-tab context, local conversation history, and Stop. |
 
 Click the toolbar button to open the side panel alongside the current page.
 The panel talks to the separate `com.yuos.browser_chat` host installed by
-Yu OS Desktop. It uses the existing system Agent and Job state; stopping
-a reply cancels its Job. Closing the panel does not cancel the Job; reopening
-it in the same window reconnects.
+Yu OS Desktop. The host streams model output through the Yu OS AI gate. The
+panel stores conversations and task history in the extension's local storage.
+Tasks execute while the panel remains open; stopping or closing the panel
+interrupts an active browser task.
 
-Each message shares the current tab's ID and site origin rather than
-its full URL or contents. Read and write permissions still come from `yuosd`,
-not from opening the panel.
+The panel can scope a conversation to one tab, a tab group, or all web tabs in
+the current window. It sends selected page text to the AI gate; `@` references
+attach additional tabs. Browser control actions still run through the
+extension's origin-checked content helpers.
 
 DOM messages are sent only to frame `0`, and the content script exits if it is
 ever injected into a child frame. Element refs therefore cannot collide across

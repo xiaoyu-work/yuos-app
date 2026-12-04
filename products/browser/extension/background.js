@@ -449,26 +449,67 @@ async function tabContext(tab, withElements) {
 
 async function handleInternalBrowserAction(action, args = {}) {
   const windowId = args.windowId;
-  const [activeTab] = await chrome.tabs.query(
-    windowId !== undefined ? { active: true, windowId } : { active: true, currentWindow: true }
-  );
+  const activeTab = Number.isInteger(Number(args.tab_id)) && args.tab_id !== undefined
+    ? await chrome.tabs.get(Number(args.tab_id)).catch(() => null)
+    : (await chrome.tabs.query(
+      windowId !== undefined ? { active: true, windowId } : { active: true, currentWindow: true }
+    ))[0];
+  if (activeTab && windowId !== undefined && activeTab.windowId !== windowId) {
+    throw new Error("tab is outside the current browser window");
+  }
 
   if (action === "get_context") {
-    const allTabs = (await chrome.tabs.query(windowId !== undefined ? { windowId } : {}))
+    const targetWindowId = activeTab?.windowId ?? windowId;
+    const allTabs = (await chrome.tabs.query(targetWindowId !== undefined ? { windowId: targetWindowId } : {}))
       .filter((t) => !t.incognito)
       .map((t) => ({
-        id: t.id, title: t.title || "", url: t.url || "", active: !!t.active, favicon: t.favIconUrl || "",
+        id: t.id, title: t.title || "", url: t.url || "", active: !!t.active,
+        favicon: t.favIconUrl || "", groupId: t.groupId,
       }));
+    const groups = await chrome.tabGroups.query(targetWindowId !== undefined ? { windowId: targetWindowId } : {});
     if (!activeTab?.id || !activeTab.url || activeTab.incognito) {
-      return { active_tab: null, tabs: allTabs };
+      return { active_tab: null, tabs: allTabs, groups };
     }
-    return { active_tab: await tabContext(activeTab, true), tabs: allTabs };
+    return {
+      active_tab: { ...(await tabContext(activeTab, true)), groupId: activeTab.groupId },
+      tabs: allTabs,
+      groups,
+    };
   }
 
   if (action === "read_tab") {
     const target = await chrome.tabs.get(Number(args.tab_id));
     if (target.incognito) throw new Error("private tabs are not readable");
     return tabContext(target, false);
+  }
+
+  if (action === "group_tabs") {
+    const tabIds = [...new Set((args.tab_ids || []).map(Number).filter(Number.isInteger))];
+    if (!tabIds.length) throw new Error("at least one tab_id is required");
+    const targetTabs = await Promise.all(tabIds.map((id) => chrome.tabs.get(id)));
+    if (targetTabs.some((tab) => tab.incognito || (windowId !== undefined && tab.windowId !== windowId))) {
+      throw new Error("tabs must be in the current non-private window");
+    }
+    const groupId = await chrome.tabs.group({ tabIds });
+    const title = String(args.title || "").trim();
+    const update = {};
+    if (title) update.title = title.slice(0, 100);
+    if (["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"].includes(args.color)) {
+      update.color = args.color;
+    }
+    if (Object.keys(update).length) await chrome.tabGroups.update(groupId, update);
+    return { group_id: groupId, tab_ids: tabIds, title: title || "" };
+  }
+
+  if (action === "ungroup_tabs") {
+    const tabIds = [...new Set((args.tab_ids || []).map(Number).filter(Number.isInteger))];
+    if (!tabIds.length) throw new Error("at least one tab_id is required");
+    const targetTabs = await Promise.all(tabIds.map((id) => chrome.tabs.get(id)));
+    if (targetTabs.some((tab) => tab.incognito || (windowId !== undefined && tab.windowId !== windowId))) {
+      throw new Error("tabs must be in the current non-private window");
+    }
+    await chrome.tabs.ungroup(tabIds);
+    return { tab_ids: tabIds, ungrouped: true };
   }
 
   if (action === "navigate_tab") {
@@ -491,6 +532,7 @@ async function handleInternalBrowserAction(action, args = {}) {
     if (!url) throw new Error("url is required");
     if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
     const created = await chrome.tabs.create({ url, active: true, windowId });
+    if (Number.isInteger(args.group_id)) await chrome.tabs.group({ tabIds: [created.id], groupId: args.group_id });
     await waitForLoad(created.id);
     return { opened_tab_id: created.id, url };
   }
@@ -573,7 +615,7 @@ async function handleInternalBrowserAction(action, args = {}) {
   }
 
   if (action === "read_page") {
-    return handleInternalBrowserAction("get_context", { windowId });
+    return handleInternalBrowserAction("get_context", { windowId, tab_id: args.tab_id });
   }
 
   throw new Error(`unknown browser action: ${action}`);

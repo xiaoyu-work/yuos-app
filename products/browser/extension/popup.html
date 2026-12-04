@@ -39,7 +39,7 @@
     [hidden] { display: none !important; }
     body {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
       height: 100dvh;
       margin: 0;
       background: var(--surface);
@@ -77,6 +77,34 @@
       color: var(--muted);
     }
     #page-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #scope {
+      max-width: 130px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 6px;
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+    }
+
+    nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 7px 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    nav button {
+      border: 0;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px;
+    }
+    nav button[aria-selected="true"] {
+      color: var(--ink);
+      box-shadow: inset 0 -2px var(--accent);
+    }
 
     main { min-width: 0; overflow-y: auto; padding: 16px; }
     #empty { display: grid; gap: 14px; padding-top: 12vh; }
@@ -85,6 +113,21 @@
     #suggestions button { text-align: left; padding: 9px 12px; border-radius: 12px; }
 
     #messages { display: flex; flex-direction: column; gap: 18px; }
+    #task-view { display: grid; align-content: start; gap: 12px; }
+    #task-view h2 { margin: 0; font-size: 17px; }
+    #task-list { display: grid; gap: 8px; }
+    .task-card {
+      display: grid;
+      gap: 4px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      text-align: left;
+    }
+    .task-card strong { font-weight: 550; }
+    .task-card small { color: var(--muted); }
+    .task-empty { color: var(--muted); }
     .message { min-width: 0; overflow-wrap: anywhere; }
     .message.user {
       align-self: flex-end;
@@ -198,14 +241,26 @@
 <body>
   <header>
     <div id="page"><img id="page-icon" class="favicon" alt="" hidden><span id="page-title"></span></div>
+    <select id="scope" aria-label="Conversation scope"></select>
     <button id="new-chat" class="ghost" type="button"></button>
   </header>
+  <nav role="tablist" aria-label="AI workspace">
+    <button id="chat-tab" type="button" role="tab" aria-selected="true"></button>
+    <button id="tasks-tab" type="button" role="tab" aria-selected="false"></button>
+  </nav>
   <main id="transcript">
-    <section id="empty" hidden>
-      <h1 id="greeting"></h1>
-      <div id="suggestions"></div>
+    <section id="chat-view">
+      <section id="empty" hidden>
+        <h1 id="greeting"></h1>
+        <div id="suggestions"></div>
+      </section>
+      <div id="messages" role="log" aria-live="polite"></div>
     </section>
-    <div id="messages" role="log" aria-live="polite"></div>
+    <section id="task-view" hidden>
+      <h2 id="tasks-heading"></h2>
+      <button id="new-task" type="button"></button>
+      <div id="task-list"></div>
+    </section>
   </main>
   <footer>
     <div id="tab-menu" role="listbox" hidden></div>
