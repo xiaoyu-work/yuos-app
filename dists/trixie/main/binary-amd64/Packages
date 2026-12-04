@@ -241,50 +241,6 @@ SHA256: 51506bcb9cac2e00043afc4202a6f3e45ca136f0fd74a061cc66fc0a336874b7
 SHA512: 0c658ccac030ec533fd85fa4b00e0ff60581457b023b260787f856104094ad6de72931656d2591095903524def01b9de5113827cecf298a8065722ababc7c5f2
 
 Package: yuos-app-files
-Version: 0.1.0.dev2026120405
-Architecture: amd64
-Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core
-Description: Yu OS Applications - files (unified)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-App-Ids: fs, docs, yuos-files
-X-YuOS-Product: files
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: bf0e30e525b56eab6bf37bbd06b20ffcfdd42a04
-X-YuOS-Variant: unified
-Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120405_amd64.deb
-Size: 15270292
-SHA256: 2fd757373a23382aef0d02feaa3f9612f10e427133aea3707cff2f32cdfeb437
-SHA512: 36dd63eb97f4fdf6007114d3b8783b656c2cdfcc1a8067736a8351b117cf8061ec8aa5471b8f2e09797685bf6b766547ad3d9f1c62f32c7b4945a9ec6d20f867
-
-Package: yuos-app-files
-Version: 0.1.0.dev2026120408
-Architecture: amd64
-Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core
-Description: Yu OS Applications - files (unified)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-App-Ids: fs, docs, yuos-files
-X-YuOS-Product: files
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: 0ca16112a3c36204ed5f86ed845b23697160a1d2
-X-YuOS-Variant: unified
-Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120408_amd64.deb
-Size: 15252488
-SHA256: cdfa478ea9bd29cb8240f2e8cdc059506e38846f99966ee8f18d1bb62b7dbed2
-SHA512: 144d64ce1a27f2679e7e1a5b1b310bf09425c7d7c5b5cd72bb2a09f6d404724bb1b4e903699a0026472573971d54b7076c14a296874f3f024897263d9645ac06
-
-Package: yuos-app-files
 Version: 0.1.0.dev2026120409
 Architecture: amd64
 Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core
@@ -305,6 +261,28 @@ Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120409_amd64.deb
 Size: 15251372
 SHA256: f28a0a7e50249ab06362d5c343ac64a4fd694f13a40da96c15694600a71d92f8
 SHA512: 0968b71a2cff0a67f65b2437ed68524a70ad7ee5c7e4492949f63be6a5e38aac097027b9c9592e92bbdc2b84b7cca4ffea0c2fdc65c7ef09f54316aee00136db
+
+Package: yuos-app-files
+Version: 0.1.0.dev2026120410
+Architecture: amd64
+Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core
+Description: Yu OS Applications - files (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: fs, docs, yuos-files
+X-YuOS-Product: files
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 96acd881b51f144a5d1cb334f215c8cf8414704a
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120410_amd64.deb
+Size: 15253908
+SHA256: 9a3bf3a3a8b37e6c2a797958c38758ed436d639942c01d41fd2178ccdfc090e5
+SHA512: a2b93b8469623b53a8dbbf82cb54ca72fc0d174c6bd8e47631dc0b25251e19f471c8330656824177bac2ec6a89c94e8cf9b654ba358ea82346eef1dc77267f8c
 
 Package: yuos-app-gridcraft
 Version: 0.1.0.dev2026120402
@@ -679,28 +657,6 @@ Filename: pool/main/yuos-app-store/yuos-app-store_0.1.0.dev2026112902_all.deb
 Size: 20472
 SHA256: 1f7b658a2ddbdbaf10beaa4e18fd68d5a8295096c0e87d2c6814e44b738714a3
 SHA512: 8529caba5e50a694dd070fc88f232d5fa1989d81fba7457a8d2b91fe7d6b1c4685bd6c6048873396ae5753c1ef9fab0eb629a72d2bb7588c1cc9c619e6494bad
-
-Package: yuos-app-store
-Version: 0.1.0.dev2026120404
-Architecture: amd64
-Depends: appstream, flatpak, gir1.2-flatpak-1.0, libc6 (>= 2.39), libflatpak0 (>= 1.4), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.32.0), libxkbcommon0 (>= 0.5.0), packagekit, python3 (>= 3.11), yuos-core
-Description: Yu OS Applications - store (unified)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-App-Ids: pkg, yuos-store
-X-YuOS-Product: store
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: b6900344ac75146c880dd34a213825592d977fde
-X-YuOS-Variant: unified
-Filename: pool/main/yuos-app-store/yuos-app-store_0.1.0.dev2026120404_amd64.deb
-Size: 11622156
-SHA256: e9f912e4aec88eef257be548c7311aaa69dd201850274a60ab5549db2f4dfb3e
-SHA512: f2cd88137b3db8408b4c3b247ddb0d15295b84051bd64fc2a3f11f24fcd9d309ffb5828b073bc738bbcef96591939dcca17f0e12e6159629c69de773fc424cbe
 
 Package: yuos-app-store
 Version: 0.1.0.dev2026120406
