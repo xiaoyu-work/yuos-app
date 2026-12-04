@@ -1436,3 +1436,8 @@ system-sounds-description = Sounds for notifications, screenshots, volume, and p
 system-sounds-enable = Play system sounds
 system-sounds-test = Play test sound
 system-sounds-startup = Play sound at startup
+
+## Motion page
+motion = Motion
+motion-description = Window and desktop animations.
+motion-reduce = Reduce motion

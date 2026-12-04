@@ -91,6 +91,8 @@ brightness indicator and the shell's status alerts.
 
 **Sound → System sounds** turns desktop event sounds and the startup sound on or off; the shell (`services/Sounds.qml`) skips playback while `~/.config/yuos/sounds-off` or `startup-sound-off` exists.
 
+**Accessibility → Motion** has Reduce motion: it writes `~/.config/hypr/yuos-reduce-motion.lua` (`animations.enabled`), loads it from the user `hyprland.lua`, applies it live through Hyprland eval, and sets shell `appearance.anim.durations.scale` to 0.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

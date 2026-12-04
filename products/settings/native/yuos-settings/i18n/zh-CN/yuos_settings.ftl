@@ -1271,3 +1271,8 @@ system-sounds-description = 通知、截图、音量和电源的提示音。
 system-sounds-enable = 播放系统声音
 system-sounds-test = 播放测试声音
 system-sounds-startup = 开机时播放声音
+
+## Motion page
+motion = 动态效果
+motion-description = 窗口和桌面动画。
+motion-reduce = 减弱动态效果

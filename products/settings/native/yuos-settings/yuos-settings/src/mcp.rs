@@ -76,6 +76,7 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Lock Screen",
         "Lock before sleep, audio inhibit, lock now.",
     ),
+    ("motion", "Reduce motion", "Turn off window and shell animations."),
     ("system-sounds", "System sounds", "Desktop event sounds and the startup sound."),
     ("backup", "Backup", "Back up the home folder to an external drive, daily or now."),
     ("privacy", "Privacy", "File history and clearing recent files and thumbnails."),
