@@ -6,7 +6,7 @@ YuOsApp.ready.then((app) => {
 
   const I18N = {
     "zh-CN": {
-      brand: "Yu 邮件",
+      brand: "Email",
       write: "写信",
       searchPlaceholder: "搜索邮件",
       searchBtn: "搜索",
@@ -82,7 +82,7 @@ YuOsApp.ready.then((app) => {
       bytes: "字节",
     },
     en: {
-      brand: "Yu Mail",
+      brand: "Email",
       write: "Write",
       searchPlaceholder: "Search mail",
       searchBtn: "Search",

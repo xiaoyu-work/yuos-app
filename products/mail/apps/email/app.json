@@ -3,11 +3,11 @@
   "version": "0.3.0",
   "name": {
     "en": "Email",
-    "zh-CN": "Yu 邮件"
+    "zh-CN": "Email"
   },
   "summary": {
-    "en": "Standalone headless-capable Yu Mail engine with Web UI, CLI, MCP, and AI tools.",
-    "zh-CN": "独立无头可运行的 Yu 邮件客户端，统一支持云端 CLI、Agent MCP、Web 与桌面端。"
+    "en": "Standalone headless-capable Email engine with Web UI, CLI, MCP, and AI tools.",
+    "zh-CN": "独立无头可运行的 Email 客户端，统一支持云端 CLI、Agent MCP、Web 与桌面端。"
   },
   "icon": "✉️",
   "runtime": "python",
