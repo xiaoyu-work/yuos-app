@@ -4,6 +4,7 @@ use cosmic::app::Core;
 use cosmic::iced::Length;
 use cosmic::iced::keyboard::Modifiers;
 use cosmic::iced::widget::rule;
+use cosmic::iced::widget::text::LineHeight;
 use cosmic::widget::menu::key_bind::KeyBind;
 use cosmic::widget::menu::{self, ItemHeight, ItemWidth, MenuBar};
 use cosmic::widget::{self, button, column, container, responsive_menu_bar};
@@ -23,15 +24,16 @@ static MENU_ID: LazyLock<cosmic::widget::Id> =
     LazyLock::new(|| cosmic::widget::Id::new("responsive-menu"));
 
 fn context_item<'a>(label: String, on_press: Option<tab::Message>) -> Element<'a, tab::Message> {
-    button::text(label)
-        .font_size(13)
-        .line_height(18)
-        .height(Length::Shrink)
-        .padding([4, 8])
-        .width(Length::Fill)
-        .class(crate::glass::menu_item_button())
-        .on_press_maybe(on_press)
-        .into()
+    button::custom(
+        widget::text(label)
+            .size(13)
+            .line_height(LineHeight::Absolute(18.0.into())),
+    )
+    .width(Length::Fill)
+    .padding([4, 8])
+    .class(crate::glass::menu_item_button())
+    .on_press_maybe(on_press)
+    .into()
 }
 
 fn context_divider<'a>() -> Element<'a, tab::Message> {
