@@ -90,7 +90,9 @@
           "choices": [
             "local",
             "imap",
-            "himalaya"
+            "himalaya",
+            "gmail",
+            "outlook"
           ],
           "binding": "flag"
         },
@@ -740,7 +742,9 @@
             "choices": [
               "local",
               "imap",
-              "himalaya"
+              "himalaya",
+              "gmail",
+              "outlook"
             ]
           },
           {

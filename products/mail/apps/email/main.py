@@ -600,7 +600,7 @@ def cmd_accounts(args: list[str]) -> dict:
     parser = _parser("accounts")
     parser.add_argument("--email")
     parser.add_argument("--name")
-    parser.add_argument("--backend", choices=["local", "imap", "himalaya"])
+    parser.add_argument("--backend", choices=["local", "imap", "himalaya", "gmail", "outlook"])
     parser.add_argument("--imap-endpoint")
     parser.add_argument("--smtp-endpoint")
     parser.add_argument("--username")
@@ -697,7 +697,10 @@ def cmd_folders(args: list[str]) -> dict:
             }
             for row in rows
         ]
-        if account["backend"] == "imap" and account["imap_endpoint"]:
+        if (account["backend"] == "imap" and account["imap_endpoint"]) or account["backend"] in (
+            "gmail",
+            "outlook",
+        ):
             known = {item["id"] for item in folders}
             for remote in transport.fetch_remote_folders(account):
                 if remote["id"] not in known:
@@ -1261,8 +1264,8 @@ def cmd_sync(args: list[str]) -> dict:
 
         with _mailbox_rw() as conn:
             account = _account_row_or_raise(conn, options.account)
-            if account["backend"] in ("imap", "himalaya") and (
-                account["imap_endpoint"] or account["backend"] == "himalaya"
+            if account["backend"] in ("imap", "himalaya", "gmail", "outlook") and (
+                account["imap_endpoint"] or account["backend"] != "imap"
             ):
                 for incoming in reversed(transport.fetch_remote_messages(account, "INBOX", 50)):
                     existing = conn.execute(

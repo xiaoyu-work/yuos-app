@@ -12,5 +12,5 @@ Icon=com.yuos.Mail
 Terminal=false
 Categories=YuOS;Network;Email;Office;
 MimeType=x-scheme-handler/mailto;message/rfc822;
-StartupWMClass=chrome-127.0.0.1__email_-Default
+StartupWMClass=com.yuos.Mail
 StartupNotify=true
