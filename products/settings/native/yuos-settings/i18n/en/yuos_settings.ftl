@@ -685,6 +685,13 @@ power-saving = Power saving options
     .auto-suspend-ac = Automatic suspend when plugged in
     .auto-suspend-battery = Automatic suspend on battery power
 
+lid-close = When the lid is closed
+    .battery = On battery power
+    .ac = When plugged in
+    .suspend = Sleep
+    .lock = Lock screen
+    .nothing = Do nothing
+
 ## Input
 
 acceleration-desc = Automatically adjusts tracking sensitivity based on speed
