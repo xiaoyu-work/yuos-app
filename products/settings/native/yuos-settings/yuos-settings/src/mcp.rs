@@ -79,6 +79,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Saved website logins, API keys, and keyring encryption.",
     ),
     (
+        "battery",
+        "Battery",
+        "Battery health, low battery warnings, charger alerts.",
+    ),
+    (
         "power",
         "Power",
         "Battery, screen timeout, suspend behaviour.",

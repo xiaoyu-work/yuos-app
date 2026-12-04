@@ -11,6 +11,7 @@ pub mod applications;
 #[cfg(feature = "page-bluetooth")]
 pub mod bluetooth;
 pub mod desktop;
+pub mod extra;
 #[cfg(feature = "page-display")]
 pub mod display;
 #[cfg(feature = "page-input")]
@@ -61,6 +62,7 @@ pub enum Message {
     Dock(desktop::dock::Message),
     #[cfg(feature = "wayland")]
     DockApplet(desktop::dock::applets::Message),
+    Extra(&'static str, extra::Message),
     External {
         id: String,
         message: Vec<u8>,

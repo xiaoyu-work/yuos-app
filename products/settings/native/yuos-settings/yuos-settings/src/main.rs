@@ -22,6 +22,7 @@ pub mod file_dialog;
 pub mod display_settings;
 pub mod owner_config;
 pub mod pages;
+pub mod shell_config;
 pub mod subscription;
 pub mod theme;
 pub mod utils;
@@ -130,6 +131,9 @@ pub enum PageCommands {
     /// Power settings page
     #[cfg(feature = "page-power")]
     Power,
+    /// Battery health and warnings page
+    #[cfg(feature = "page-power")]
+    Battery,
     /// Region & Language settings page
     #[cfg(feature = "page-region")]
     RegionLanguage,

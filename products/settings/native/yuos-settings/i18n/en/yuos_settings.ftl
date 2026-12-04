@@ -1292,3 +1292,15 @@ passwords-delete = Delete
 passwords-site-required = Enter a website URL
 passwords-site-invalid = Invalid website URL
 passwords-password-required = Enter a password
+
+## Battery
+battery-page = Battery
+battery-page-description = Battery health, low battery warnings and charger alerts.
+battery-health = Maximum capacity
+battery-cycles = Charge cycles
+battery-status = Status
+battery-model = Battery
+battery-none = No battery detected.
+battery-warning = Low battery warning
+battery-warning-off = Off
+battery-charger-toasts = Notify when charger is connected or removed

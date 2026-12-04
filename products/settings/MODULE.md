@@ -59,6 +59,14 @@ edit the owner's notification channels and scheduled quiet hours. Quiet-hour
 times are stored and displayed in UTC; durable DND remains separate from
 temporary popup mute.
 
+Pages declared through `pages/extra.rs` read live state on entry and apply
+each change immediately. Desktop behaviour is written to the shell's
+`~/.config/caelestia/shell.json`, which the shell watches.
+
+**Power & battery → Battery** shows capacity health, cycle count and status
+from `/sys/class/power_supply`, and sets the shell's low-battery warning level
+and charger toasts.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

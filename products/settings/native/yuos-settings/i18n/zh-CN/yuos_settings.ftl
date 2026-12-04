@@ -1127,3 +1127,15 @@ passwords-delete = 删除
 passwords-site-required = 请输入网站地址
 passwords-site-invalid = 网站地址无效
 passwords-password-required = 请输入密码
+
+## Battery
+battery-page = 电池
+battery-page-description = 电池健康、低电量提醒与充电提示。
+battery-health = 最大容量
+battery-cycles = 循环次数
+battery-status = 状态
+battery-model = 电池
+battery-none = 未检测到电池。
+battery-warning = 低电量提醒
+battery-warning-off = 关闭
+battery-charger-toasts = 接入或拔出充电器时提示

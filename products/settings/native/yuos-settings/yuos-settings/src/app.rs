@@ -477,6 +477,8 @@ impl SettingsApp {
             PageCommands::Passwords => self.pages.page_id::<passwords::Page>(),
             #[cfg(feature = "page-power")]
             PageCommands::Power => self.pages.page_id::<power::Page>(),
+            #[cfg(feature = "page-power")]
+            PageCommands::Battery => self.pages.page_id::<power::battery::Page>(),
             #[cfg(feature = "page-region")]
             PageCommands::RegionLanguage => self.pages.page_id::<time::region::Page>(),
             #[cfg(feature = "page-sound")]
@@ -813,6 +815,11 @@ impl cosmic::Application for SettingsApp {
                             .update(message)
                             .map(|message| Message::PageMessage(message).into());
                     }
+                }
+                crate::pages::Message::Extra(id, message) => {
+                    return self
+                        .update_extra(id, message)
+                        .map(|message| Message::PageMessage(message).into());
                 }
                 crate::pages::Message::Notifications(message) => {
                     if let Some(page) = self.pages.page_mut::<system::notifications::Page>() {
@@ -1581,6 +1588,29 @@ impl SettingsApp {
         if self.core.is_condensed() && self.core.nav_bar_active() {
             self.core.nav_bar_toggle_condensed();
         }
+    }
+
+    fn update_extra(
+        &mut self,
+        id: &str,
+        message: crate::pages::extra::Message,
+    ) -> cosmic::Task<crate::pages::Message> {
+        use crate::pages::extra::{Page, Spec};
+        macro_rules! route {
+            ($($spec:ty),* $(,)?) => {
+                $(
+                    if id == <$spec as Spec>::ID {
+                        return self
+                            .pages
+                            .page_mut::<Page<$spec>>()
+                            .map_or_else(cosmic::Task::none, |page| page.update(message));
+                    }
+                )*
+            };
+        }
+        #[cfg(feature = "page-power")]
+        route!(power::battery::Battery);
+        cosmic::Task::none()
     }
 
     fn close_context_drawer(&mut self) -> Task<Message> {
