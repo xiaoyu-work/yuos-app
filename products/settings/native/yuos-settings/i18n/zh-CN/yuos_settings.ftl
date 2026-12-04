@@ -94,6 +94,7 @@ identity = 标识
 auth-dialog = 需要认证
     .vpn-description = 请输入 VPN 服务要求的用户名和密码。
     .wifi-description = 输入密码或加密密钥。您也可以通过路由器上的“WPS”按钮来连接。
+    .wifi-failed = 密码错误或连接失败，请重试。
 forget-dialog = 忘记此 Wi-Fi 网络？
     .description = 未来使用此 Wi-Fi 网络时需要重新输入密码。
 network-device-state =

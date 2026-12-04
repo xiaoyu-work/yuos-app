@@ -333,7 +333,7 @@ async fn start_listening(
                 }) => {
                     let nm_state = NetworkManagerState::new(&conn).await.unwrap_or_default();
 
-                    let success = nm_state
+                    let success = match nm_state
                         .connect_wifi(
                             &conn,
                             &ssid,
@@ -347,11 +347,11 @@ async fn start_listening(
                             },
                             interface.clone(),
                         )
-                        .await;
-                    let success = match success {
+                        .await
+                    {
                         Ok(()) => true,
                         Err(why) => {
-                            _ = output.send(Event::Error(why.to_string())).await;
+                            tracing::error!("Wi-Fi authentication failed for {ssid}: {why:?}");
                             false
                         }
                     };
@@ -695,7 +695,9 @@ async fn attempt_wifi_connection(
         .await
     {
         tracing::error!("Failed to connect to access point: {:?}", err);
-        _ = output.send(Event::Error(err.to_string())).await;
+        if matches!(network_type, NetworkType::Open) {
+            _ = output.send(Event::Error(err.to_string())).await;
+        }
         false
     } else {
         true
@@ -979,22 +981,17 @@ impl NetworkManagerState {
         ]);
 
         if let Some(identity) = identity {
-            conn_settings.insert(
-                "802-1x",
-                HashMap::from([
-                    ("identity", Value::Str(identity.into())),
-                    // most common default
-                    ("eap", Value::Array(vec!["peap"].into())),
-                    // most common default
-                    ("phase2-auth", Value::Str("mschapv2".into())),
-                ]),
-            );
-            if secret_tx.is_none() {
-                conn_settings
-                    .get_mut("802-1x")
-                    .unwrap()
-                    .insert("password", Value::Str(password.unwrap_or("").into()));
+            let mut eap_settings = HashMap::from([
+                ("identity", Value::Str(identity.into())),
+                // most common default
+                ("eap", Value::Array(vec!["peap"].into())),
+                // most common default
+                ("phase2-auth", Value::Str("mschapv2".into())),
+            ]);
+            if let Some(pass) = password {
+                eap_settings.insert("password", Value::Str(pass.into()));
             }
+            conn_settings.insert("802-1x", eap_settings);
             let wireless = conn_settings.get_mut("802-11-wireless").unwrap();
             wireless.insert("security", Value::Str("802-11-wireless-security".into()));
             wireless.insert("mode", Value::Str("infrastructure".into()));
@@ -1005,9 +1002,7 @@ impl NetworkManagerState {
         } else if let Some(pass) = password {
             let entry = conn_settings.entry("802-11-wireless-security").or_default();
             _ = entry.insert("key-mgmt", Value::Str("wpa-psk".into()));
-            if secret_tx.is_none() {
-                _ = entry.insert("psk", Value::Str(pass.into()));
-            }
+            _ = entry.insert("psk", Value::Str(pass.into()));
         }
 
         let devices = nm.devices().await?;
@@ -1039,57 +1034,36 @@ impl NetworkManagerState {
                 }
             }
 
+            let created_new = known_conn.is_none();
             let known_conn = if let Some(known_conn) = known_conn {
-                if (secret_tx.is_none() && password.is_some()) || identity.is_some() {
-                    known_conn.update(conn_settings).await.unwrap();
+                if password.is_some() || identity.is_some() {
+                    let existing_uuid = known_conn
+                        .get_settings()
+                        .await
+                        .ok()
+                        .and_then(|settings| {
+                            settings
+                                .get("connection")?
+                                .get("uuid")
+                                .and_then(|v| String::try_from(v.clone()).ok())
+                        });
+                    if let Some(uuid) = existing_uuid {
+                        if let Some(conn_section) = conn_settings.get_mut("connection") {
+                            conn_section.insert("uuid", Value::from(uuid));
+                        }
+                    }
+                    known_conn.update(conn_settings).await?;
                 }
                 known_conn
             } else {
                 let settings = nm.settings().await?;
                 let object_path = settings.add_connection(conn_settings).await?;
-                let known_connection = Connection::from(
+                Connection::from(
                     ConnectionSettingsProxy::builder(settings.inner().connection())
                         .path(object_path)?
                         .build()
                         .await?,
-                );
-                let settings = known_connection.get_settings().await?;
-                let uuid = String::try_from(
-                    settings
-                        .get("connection")
-                        .ok_or_else(|| Error::MissingField("connection"))?
-                        .get("uuid")
-                        .ok_or_else(|| Error::MissingField("uuid"))?
-                        .clone(),
                 )
-                .map_err(zbus::Error::Variant)?;
-
-                if let Some((pass, secret_tx)) = password.zip(secret_tx.as_ref()) {
-                    let pass = SecureString::from(pass);
-                    let (applied_tx, applied_rx) = tokio::sync::oneshot::channel();
-
-                    let _ = secret_tx
-                        .send(nm_secret_agent::Request::SetSecrets {
-                            setting_name: if identity.is_some() {
-                                "802-1x".into()
-                            } else {
-                                "802-11-wireless-security".into()
-                            },
-                            uuid,
-                            secrets: if identity.is_some() {
-                                HashMap::from([("password".to_string(), pass)])
-                            } else {
-                                HashMap::from([("psk".to_string(), pass)])
-                            },
-                            applied_tx,
-                        })
-                        .await;
-                    if let Err(err) = applied_rx.await {
-                        tracing::error!("Failed to set secret. {err:?}");
-                    }
-                }
-
-                known_connection
             };
 
             if let Some(pass) = password {
@@ -1131,66 +1105,65 @@ impl NetworkManagerState {
 
             let active_conn = nm.activate_connection(&known_conn, &device).await?;
             let mut changes = active_conn.receive_state_changed().await;
-            _ = tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-            let mut count = 5;
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
             loop {
-                let state = active_conn.state().await;
-                if let Ok(enums::ActiveConnectionState::Activated) = state {
-                    return Ok(());
-                } else if let Ok(enums::ActiveConnectionState::Deactivated) = state {
-                    break;
+                match active_conn.state().await {
+                    Ok(enums::ActiveConnectionState::Activated) => return Ok(()),
+                    Ok(enums::ActiveConnectionState::Deactivated) | Err(_) => break,
+                    _ => {}
                 }
 
-                if let Ok(Some(s)) =
-                    tokio::time::timeout(Duration::from_secs(20), changes.next()).await
-                {
-                    let state = s.get().await.unwrap_or_default().into();
-                    if matches!(state, enums::ActiveConnectionState::Activated) {
-                        return Ok(());
+                match tokio::time::timeout_at(deadline, changes.next()).await {
+                    Ok(Some(s)) => {
+                        let state: enums::ActiveConnectionState =
+                            s.get().await.unwrap_or_default().into();
+                        match state {
+                            enums::ActiveConnectionState::Activated => return Ok(()),
+                            enums::ActiveConnectionState::Deactivated => break,
+                            _ => {}
+                        }
                     }
-                };
-
-                count -= 1;
-                if count <= 0 {
-                    break;
+                    Ok(None) | Err(_) => break,
                 }
             }
+
+            _ = nm.deactivate_connection(&active_conn).await;
             if let Some(secret_tx) = secret_tx
                 && !matches!(network_type, NetworkType::Open)
             {
-                let settings = known_conn.get_settings().await?;
-                let uuid = String::try_from(
-                    settings
+                if let Ok(settings) = known_conn.get_settings().await
+                    && let Some(uuid) = settings
                         .get("connection")
-                        .ok_or_else(|| Error::MissingField("connection"))?
-                        .get("uuid")
-                        .ok_or_else(|| Error::MissingField("uuid"))?
-                        .clone(),
-                )
-                .map_err(zbus::Error::Variant)?;
-                let (applied_tx, applied_rx) = tokio::sync::oneshot::channel();
-                let setting_name: String = if identity.is_some() {
-                    "802-1x".into()
-                } else {
-                    "802-11-wireless-security".into()
-                };
-                if let Err(err) = secret_tx
-                    .send(nm_secret_agent::Request::SetSecrets {
-                        setting_name,
-                        uuid,
-                        secrets: Default::default(),
-                        applied_tx,
-                    })
-                    .await
+                        .and_then(|c| c.get("uuid"))
+                        .and_then(|v| String::try_from(v.clone()).ok())
                 {
-                    tracing::error!(
-                        "Failed to reset access point secrets after failed activation: {err:?}"
-                    );
-                } else if let Err(err) = applied_rx.await {
-                    tracing::error!(
-                        "Failed to reset access point secrets after failed activation: {err:?}"
-                    );
+                    let (applied_tx, applied_rx) = tokio::sync::oneshot::channel();
+                    let setting_name: String = if identity.is_some() {
+                        "802-1x".into()
+                    } else {
+                        "802-11-wireless-security".into()
+                    };
+                    if let Err(err) = secret_tx
+                        .send(nm_secret_agent::Request::SetSecrets {
+                            setting_name,
+                            uuid,
+                            secrets: Default::default(),
+                            applied_tx,
+                        })
+                        .await
+                    {
+                        tracing::error!(
+                            "Failed to reset access point secrets after failed activation: {err:?}"
+                        );
+                    } else if let Err(err) = applied_rx.await {
+                        tracing::error!(
+                            "Failed to reset access point secrets after failed activation: {err:?}"
+                        );
+                    }
                 }
+            }
+            if created_new {
+                _ = known_conn.delete().await;
             }
             return Err(Error::ConnectionActivate);
         }

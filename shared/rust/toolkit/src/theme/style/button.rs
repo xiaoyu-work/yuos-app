@@ -175,7 +175,8 @@ pub fn appearance(
             appearance.background = Some(Background::Color(background));
             appearance.icon_color = icon;
             appearance.text_color = text;
-            corner_radii = &cosmic.corner_radii.radius_s;
+            appearance.border_radius = 5.0.into();
+            return appearance;
         }
         Button::MenuRoot => {
             appearance.background = None;
@@ -205,6 +206,14 @@ impl Catalog for crate::Theme {
         }
 
         appearance(self, focused, selected, false, style, move |component| {
+            if matches!(style, Button::MenuItem) {
+                return (
+                    Color::TRANSPARENT,
+                    Some(component.on.into()),
+                    Some(component.on.into()),
+                );
+            }
+
             let text_color = if matches!(
                 style,
                 Button::Icon | Button::IconVertical | Button::HeaderBar
@@ -251,6 +260,14 @@ impl Catalog for crate::Theme {
             false,
             style,
             |component| {
+                if matches!(style, Button::MenuItem) {
+                    return (
+                        self.cosmic().accent.base.into(),
+                        Some(Color::WHITE),
+                        Some(Color::WHITE),
+                    );
+                }
+
                 let text_color = if matches!(
                     style,
                     Button::Icon | Button::IconVertical | Button::HeaderBar
@@ -272,6 +289,14 @@ impl Catalog for crate::Theme {
         }
 
         appearance(self, focused, selected, false, style, |component| {
+            if matches!(style, Button::MenuItem) {
+                return (
+                    self.cosmic().accent.base.into(),
+                    Some(Color::WHITE),
+                    Some(Color::WHITE),
+                );
+            }
+
             let text_color = if matches!(
                 style,
                 Button::Icon | Button::IconVertical | Button::HeaderBar

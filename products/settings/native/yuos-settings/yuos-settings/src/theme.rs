@@ -802,6 +802,66 @@ pub fn danger_soft_button() -> theme::Button {
 }
 
 #[must_use]
+pub fn menu_item_button(destructive: bool) -> theme::Button {
+    let style = move |focused: bool, theme: &Theme, hovered: bool| {
+        let dark = is_dark(theme);
+        let red = if dark {
+            Color::from_rgb8(0xFF, 0x45, 0x3A)
+        } else {
+            Color::from_rgb8(0xFF, 0x3B, 0x30)
+        };
+        let highlight = if destructive { red } else { accent_color(theme) };
+        let fg = if hovered {
+            Color::WHITE
+        } else if destructive {
+            red
+        } else {
+            fg_primary(theme)
+        };
+        cosmic::widget::button::Style {
+            background: Some(Background::Color(if hovered {
+                highlight
+            } else {
+                Color::TRANSPARENT
+            })),
+            border_radius: 5.0.into(),
+            outline_color: highlight,
+            outline_width: if focused { 1.5 } else { 0.0 },
+            text_color: Some(fg),
+            icon_color: Some(fg),
+            ..Default::default()
+        }
+    };
+    theme::Button::Custom {
+        active: Box::new(move |focused, theme| style(focused, theme, false)),
+        hovered: Box::new(move |focused, theme| style(focused, theme, true)),
+        pressed: Box::new(move |focused, theme| style(focused, theme, true)),
+        disabled: Box::new(move |theme| style(false, theme, false)),
+    }
+}
+
+#[must_use]
+pub fn wifi_badge() -> theme::Container<'static> {
+    theme::Container::custom(|theme| cosmic::widget::container::Style {
+        text_color: Some(Color::WHITE),
+        icon_color: Some(Color::WHITE),
+        background: Some(Background::Color(accent_color(theme))),
+        border: Border {
+            radius: 7.0.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
+#[must_use]
+pub fn white_icon() -> theme::Svg {
+    theme::Svg::custom(|_| cosmic::iced::widget::svg::Style {
+        color: Some(Color::WHITE),
+    })
+}
+
+#[must_use]
 pub fn progress_bar_style() -> cosmic::theme::ProgressBar {
     cosmic::theme::ProgressBar::Custom(Box::new(|theme| {
         cosmic::iced::widget::progress_bar::Style {

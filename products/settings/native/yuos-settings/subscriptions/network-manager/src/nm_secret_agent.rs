@@ -440,10 +440,10 @@ impl SettingsSecretAgent {
         setting_name: String,
         hints: Vec<String>,
         flags: u32,
-    ) -> HashMap<String, HashMap<String, zbus::zvariant::OwnedValue>> {
+    ) -> fdo::Result<HashMap<String, HashMap<String, zbus::zvariant::OwnedValue>>> {
         self.get_secrets_inner(connection, connection_path, setting_name, hints, flags)
             .await
-            .unwrap_or_default()
+            .map_err(|err| fdo::Error::Failed(err.to_string()))
     }
 
     /// SaveSecrets method
@@ -511,6 +511,15 @@ impl SettingsSecretAgent {
         let mut result = HashMap::new();
         let mut setting = HashMap::new();
 
+        // When NetworkManager explicitly asks for new Wi-Fi secrets (e.g. after a
+        // failed 4-way handshake), never hand back the previously stored bad secret;
+        // fail the secret lookup so activation aborts cleanly and the UI prompts again.
+        if flags.contains(GetSecretsFlags::REQUEST_NEW)
+            && (hints.is_empty() || setting_name == "802-11-wireless-security")
+        {
+            return Err(Error::NoPasswordForIdentifier(setting_name));
+        }
+
         if hints.is_empty() {
             for item in &search_items {
                 let name = item
@@ -523,6 +532,9 @@ impl SettingsSecretAgent {
                 let secret = item.get_secret().await.map_err(Arc::new)?;
                 let secret: String = String::from_utf8(secret)?;
                 setting.insert(name, zbus::zvariant::OwnedValue::from(Str::from(secret)));
+            }
+            if setting.is_empty() {
+                return Err(Error::NoPasswordForIdentifier(setting_name));
             }
             result.insert(setting_name, setting);
             Ok(result)
@@ -654,6 +666,9 @@ impl SettingsSecretAgent {
                     // can't find the secret, and we can't request it, so we just skip it
                     continue;
                 }
+            }
+            if setting.is_empty() {
+                return Err(Error::NoPasswordForIdentifier(setting_name));
             }
             result.insert(setting_name, setting);
             Ok(result)

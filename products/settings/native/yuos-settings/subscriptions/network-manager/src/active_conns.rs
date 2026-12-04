@@ -54,15 +54,24 @@ async fn start_listening(
     };
 
     let mut active_conns_changed = network_manager.receive_active_connections_changed().await;
+    let mut state_changed = network_manager.receive_state_changed().await;
     active_conns_changed.next().await;
+    state_changed.next().await;
 
-    while let (Some(_change), _) = futures::future::join(
-        active_conns_changed.next(),
-        tokio::time::sleep(tokio::time::Duration::from_secs(1)),
-    )
-    .await
-    {
-        _ = output.send(Event::ActiveConns).await;
+    loop {
+        let changed = futures::future::select(
+            active_conns_changed.next(),
+            state_changed.next(),
+        )
+        .await;
+        match changed {
+            futures::future::Either::Left((None, _))
+            | futures::future::Either::Right((None, _)) => break,
+            _ => {
+                _ = output.send(Event::ActiveConns).await;
+                tokio::time::sleep(tokio::time::Duration::from_millis(300)).await;
+            }
+        }
     }
 
     State::Continue(conn)

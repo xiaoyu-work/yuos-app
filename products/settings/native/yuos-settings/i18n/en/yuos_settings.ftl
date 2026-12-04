@@ -167,6 +167,7 @@ identity = Identity
 auth-dialog = Authentication required
     .vpn-description = Enter the username and password required by the VPN service.
     .wifi-description = Enter the password or encryption key. You can also connect by pressing the “WPS” button on the router.
+    .wifi-failed = Incorrect password or connection failed. Please try again.
 
 forget-dialog = Forget this Wi-Fi network?
     .description = You'll need to enter a password again to use this Wi-Fi network in the future.
