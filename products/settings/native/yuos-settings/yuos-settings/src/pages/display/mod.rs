@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 pub mod arrangement;
-// pub mod night_light;
+pub mod night_light;
 
 use crate::{app, pages};
 use arrangement::Arrangement;
@@ -206,7 +206,13 @@ struct ViewCache {
     scale_selected: Option<usize>,
 }
 
-impl page::AutoBind<crate::pages::Message> for Page {}
+impl page::AutoBind<crate::pages::Message> for Page {
+    fn sub_pages(
+        page: page::Insert<crate::pages::Message>,
+    ) -> page::Insert<crate::pages::Message> {
+        page.sub_page::<night_light::Page>()
+    }
+}
 
 impl page::Page<crate::pages::Message> for Page {
     fn content(

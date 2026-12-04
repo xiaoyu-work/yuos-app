@@ -120,6 +120,9 @@ pub enum PageCommands {
     Network,
     /// Desktop widgets and status alerts page
     DesktopWidgets,
+    /// Night light page
+    #[cfg(feature = "page-display")]
+    NightLight,
     /// Lock screen settings page
     LockScreen,
     /// Notification and focus settings page

@@ -452,7 +452,7 @@ mirroring = 镜像
             [1] 显示器
            *[other] 显示器
         }
-night-light = 夜光
+night-light = 夜间模式
     .auto = 自动（日落到日出）
     .desc = 通过更暖的颜色减少蓝光
 orientation = 方向
@@ -1180,3 +1180,13 @@ widgets-alert-input = 麦克风切换
 widgets-alert-vpn = VPN 连接或断开
 widgets-alert-dnd = 勿扰模式切换
 widgets-alert-playing = 正在播放
+
+## Night light page
+night-light-page-description = 夜间使用更暖的屏幕色调，减轻眼睛疲劳。
+night-light-off = 关闭
+night-light-on = 开启
+night-light-schedule = 日落到日出（19:00–07:00）
+night-light-warmth = 色温
+night-light-warmth-low = 低
+night-light-warmth-high = 高
+night-light-warmth-max = 最暖

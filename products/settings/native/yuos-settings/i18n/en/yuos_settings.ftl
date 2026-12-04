@@ -1345,3 +1345,13 @@ widgets-alert-input = Microphone changed
 widgets-alert-vpn = VPN connected or disconnected
 widgets-alert-dnd = Do Not Disturb changed
 widgets-alert-playing = Now playing
+
+## Night light page
+night-light-page-description = Warmer screen colours to reduce eye strain at night.
+night-light-off = Off
+night-light-on = On
+night-light-schedule = Sunset to sunrise (19:00–07:00)
+night-light-warmth = Warmth
+night-light-warmth-low = Low
+night-light-warmth-high = High
+night-light-warmth-max = Maximum

@@ -76,6 +76,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Lock Screen",
         "Lock before sleep, audio inhibit, lock now.",
     ),
+    (
+        "night-light",
+        "Night Light",
+        "Warm screen colours always or from sunset to sunrise.",
+    ),
     ("network", "Network", "Connections overview."),
     (
         "notifications",

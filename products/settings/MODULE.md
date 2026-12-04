@@ -73,6 +73,8 @@ and the audio inhibitor in the shell configuration, and locks through logind.
 **Desktop → Widgets & Alerts** controls the desktop clock, the volume and
 brightness indicator and the shell's status alerts.
 
+**Displays → Night light** writes `~/.config/hypr/yuos-night-light.{json,frag,lua}`, adds one `-- yuos-night-light` loader line to the user `hyprland.lua`, and applies it live with Hyprland IPC `eval`. The Lua script sets `decoration.screen_shader` and checks the 19:00–07:00 schedule every minute.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

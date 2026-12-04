@@ -175,6 +175,20 @@ pub fn transform_to_hyprland(transform: cosmic_randr_shell::Transform) -> u8 {
     }
 }
 
+/// Evaluates Lua in the running Hyprland.
+pub fn hypr_eval(code: &str) -> Result<(), String> {
+    use std::io::{Read, Write};
+    let mut stream = std::os::unix::net::UnixStream::connect(hyprland_socket_path().map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    stream
+        .write_all(format!("eval {code}").as_bytes())
+        .map_err(|e| e.to_string())?;
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let mut response = String::new();
+    stream.read_to_string(&mut response).map_err(|e| e.to_string())?;
+    if response.trim() == "ok" { Ok(()) } else { Err(response.trim().to_owned()) }
+}
+
 /// Applies a Hyprland monitor rule (`/keyword monitor <rule>`).
 pub async fn apply_monitor_rule(rule: String) -> std::io::Result<()> {
     let response = hypr_ipc(format!("/keyword monitor {rule}")).await?;

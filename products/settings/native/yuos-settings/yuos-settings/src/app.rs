@@ -479,6 +479,8 @@ impl SettingsApp {
             PageCommands::Power => self.pages.page_id::<power::Page>(),
             #[cfg(feature = "page-power")]
             PageCommands::DesktopWidgets => self.pages.page_id::<desktop::widgets::Page>(),
+            #[cfg(feature = "page-display")]
+            PageCommands::NightLight => self.pages.page_id::<display::night_light::Page>(),
             PageCommands::LockScreen => self.pages.page_id::<system::lock_screen::Page>(),
             PageCommands::Battery => self.pages.page_id::<power::battery::Page>(),
             #[cfg(feature = "page-region")]
@@ -1613,6 +1615,8 @@ impl SettingsApp {
         #[cfg(feature = "page-power")]
         route!(power::battery::Battery);
         route!(system::lock_screen::LockScreen, desktop::widgets::Widgets);
+        #[cfg(feature = "page-display")]
+        route!(display::night_light::NightLight);
         cosmic::Task::none()
     }
 
