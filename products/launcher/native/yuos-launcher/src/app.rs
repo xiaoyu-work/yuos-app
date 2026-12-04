@@ -28,9 +28,10 @@ use cosmic::iced::runtime::core::layout::Limits;
 use cosmic::iced::runtime::core::window::{Event as WindowEvent, Id as SurfaceId};
 use cosmic::iced::runtime::platform_specific::wayland::layer_surface::IcedMargin;
 use cosmic::iced::widget::scrollable::RelativeOffset;
-use cosmic::iced::widget::{Column, column, container, operation, row};
+use cosmic::iced::widget::{Column, column, container, operation, rich_text, row, span};
 use cosmic::iced::{
-    self, Border, Length, Padding, Point, Rectangle, Shadow, Size, Subscription, Vector, window,
+    self, Border, Font, Length, Padding, Point, Rectangle, Shadow, Size, Subscription, Vector,
+    font, window,
 };
 use cosmic::theme::{self, Button, Container};
 use cosmic::widget::icon::IconFallback;
@@ -64,6 +65,158 @@ const ALL_APPS_LIMIT: usize = 4;
 const ALL_SETTINGS_LIMIT: usize = 3;
 const ALL_FILES_LIMIT: usize = 4;
 const ALL_CONTENT_LIMIT: usize = 4;
+
+// Official Yu OS brand symbol (three -28 deg strokes + signature #005CFE dot).
+const YU_LOGO_LIGHT: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <g stroke="#1e1e1e" stroke-linecap="round">
+    <line x1="30.873" y1="9.456" x2="7.524" y2="53.369" stroke-width="7.049"/>
+    <line x1="39.048" y1="25.016" x2="23.972" y2="53.369" stroke-width="6.657"/>
+    <line x1="49.197" y1="35.389" x2="39.636" y2="53.369" stroke-width="6.266"/>
+  </g>
+  <circle cx="56.084" cy="54.152" r="3.916" fill="#005CFE"/>
+</svg>"##;
+
+const YU_LOGO_DARK: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <g stroke="#ffffff" stroke-linecap="round">
+    <line x1="30.873" y1="9.456" x2="7.524" y2="53.369" stroke-width="7.049"/>
+    <line x1="39.048" y1="25.016" x2="23.972" y2="53.369" stroke-width="6.657"/>
+    <line x1="49.197" y1="35.389" x2="39.636" y2="53.369" stroke-width="6.266"/>
+  </g>
+  <circle cx="56.084" cy="54.152" r="3.916" fill="#005CFE"/>
+</svg>"##;
+
+const YU_LOGO_ON_ACCENT: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <g stroke="#ffffff" stroke-linecap="round">
+    <line x1="30.873" y1="9.456" x2="7.524" y2="53.369" stroke-width="7.049"/>
+    <line x1="39.048" y1="25.016" x2="23.972" y2="53.369" stroke-width="6.657"/>
+    <line x1="49.197" y1="35.389" x2="39.636" y2="53.369" stroke-width="6.266"/>
+  </g>
+  <circle cx="56.084" cy="54.152" r="3.916" fill="#ffffff"/>
+</svg>"##;
+
+fn yu_logo_icon(size: f32, on_accent: bool) -> Element<'static, Message> {
+    let bytes = if on_accent {
+        YU_LOGO_ON_ACCENT
+    } else if cosmic::theme::active().theme_type.is_dark() {
+        YU_LOGO_DARK
+    } else {
+        YU_LOGO_LIGHT
+    };
+    icon(icon::from_svg_bytes(bytes))
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
+        .into()
+}
+
+fn parse_inline_spans(line: &str, base_bold: bool) -> Vec<iced::widget::text::Span<'static, (), Font>> {
+    let bold_font = Font {
+        weight: font::Weight::Semibold,
+        ..Font::DEFAULT
+    };
+    let mono_font = Font::MONOSPACE;
+    let mut spans = Vec::new();
+    let mut rest = line;
+
+    while !rest.is_empty() {
+        let next_bold = rest.find("**");
+        let next_code = rest.find('`');
+        let next = match (next_bold, next_code) {
+            (Some(b), Some(c)) => Some((b.min(c), b <= c)),
+            (Some(b), None) => Some((b, true)),
+            (None, Some(c)) => Some((c, false)),
+            (None, None) => None,
+        };
+
+        let Some((pos, is_bold_delim)) = next else {
+            let mut s = span(rest.to_string());
+            if base_bold {
+                s = s.font(bold_font);
+            }
+            spans.push(s);
+            break;
+        };
+
+        if pos > 0 {
+            let mut s = span(rest[..pos].to_string());
+            if base_bold {
+                s = s.font(bold_font);
+            }
+            spans.push(s);
+        }
+
+        if is_bold_delim {
+            let after = &rest[pos + 2..];
+            if let Some(end) = after.find("**") {
+                spans.push(span(after[..end].to_string()).font(bold_font));
+                rest = &after[end + 2..];
+            } else {
+                spans.push(span(rest[pos..].to_string()));
+                break;
+            }
+        } else {
+            let after = &rest[pos + 1..];
+            if let Some(end) = after.find('`') {
+                spans.push(span(after[..end].to_string()).font(mono_font));
+                rest = &after[end + 1..];
+            } else {
+                spans.push(span(rest[pos..].to_string()));
+                break;
+            }
+        }
+    }
+
+    spans
+}
+
+fn render_ai_answer(answer: &str) -> Element<'static, Message> {
+    let mut col = Column::new().spacing(6).width(Length::Fill);
+    let mut in_code_fence = false;
+
+    for raw_line in answer.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.starts_with("```") {
+            in_code_fence = !in_code_fence;
+            continue;
+        }
+        if trimmed.is_empty() {
+            col = col.push(vertical_space().height(Length::Fixed(4.0)));
+            continue;
+        }
+        if in_code_fence {
+            col = col.push(
+                text::body(raw_line.to_string())
+                    .font(Font::MONOSPACE)
+                    .size(13.0)
+                    .width(Length::Fill),
+            );
+            continue;
+        }
+
+        let (text_line, is_heading) = if let Some(h) = trimmed
+            .strip_prefix("### ")
+            .or_else(|| trimmed.strip_prefix("## "))
+            .or_else(|| trimmed.strip_prefix("# "))
+        {
+            (h.to_string(), true)
+        } else if let Some(item) = trimmed
+            .strip_prefix("- ")
+            .or_else(|| trimmed.strip_prefix("* "))
+        {
+            (format!("• {item}"), false)
+        } else {
+            (trimmed.to_string(), false)
+        };
+
+        let spans = parse_inline_spans(&text_line, is_heading);
+        let line_widget = rich_text::<(), Message, cosmic::Theme, cosmic::Renderer>(spans)
+            .size(if is_heading { 15.0 } else { 14.0 })
+            .line_height(1.45)
+            .width(Length::Fill);
+        col = col.push(line_widget);
+    }
+
+    col.into()
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ResultFilter {
@@ -825,19 +978,13 @@ impl YuOsLauncher {
         };
 
         let header = row![
-            icon::from_name("starred-symbolic")
-                .size(16)
-                .icon()
-                .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
-                    cosmic::iced::widget::svg::Style {
-                        color: Some(if is_error {
-                            theme.cosmic().destructive_color().into()
-                        } else {
-                            theme.cosmic().accent_color().into()
-                        }),
-                    }
-                }))),
-            text::heading(fl!("ai-card-title"))
+            yu_logo_icon(18.0, false),
+            text::body(fl!("ai-card-title"))
+                .size(14.5)
+                .font(Font {
+                    weight: font::Weight::Semibold,
+                    ..Font::DEFAULT
+                })
                 .align_y(Vertical::Center)
                 .class(if is_error {
                     theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
@@ -845,62 +992,34 @@ impl YuOsLauncher {
                     })
                 } else {
                     theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                        color: Some(t.cosmic().accent_color().into()),
+                        color: Some(t.cosmic().on_bg_color().into()),
                     })
-                }),
-            horizontal_space().width(Length::Fill),
-            button::custom(text::caption(fl!("action-continue-ai")).align_y(Vertical::Center))
-                .on_press(Message::AskAi)
-                .padding([5, 11])
-                .class(Button::Custom {
-                    active: Box::new(|focused, theme| {
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::active(theme, focused, focused, &Button::Text);
-                        style.background = Some(cosmic.on_bg_color().with_alpha(0.06).into());
-                        style.border_radius = 999.0.into();
-                        style
-                    }),
-                    hovered: Box::new(|focused, theme| {
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::hovered(theme, focused, focused, &Button::Text);
-                        style.background = Some(cosmic.on_bg_color().with_alpha(0.11).into());
-                        style.border_radius = 999.0.into();
-                        style
-                    }),
-                    pressed: Box::new(|focused, theme| {
-                        let cosmic = theme.cosmic();
-                        let mut style =
-                            button::Catalog::pressed(theme, focused, focused, &Button::Text);
-                        style.border_radius = 999.0.into();
-                        style
-                    }),
-                    disabled: Box::new(|theme| button::Catalog::disabled(theme, &Button::Text)),
                 }),
         ]
         .align_y(Alignment::Center)
         .spacing(8);
 
-        let body_text = text::body(body)
-            .align_x(Horizontal::Left)
-            .align_y(Vertical::Top)
-            .class(if is_error {
-                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                    color: Some(t.cosmic().destructive_color().into()),
+        let content: Element<'_, Message> = if is_error || is_loading {
+            text::body(body)
+                .size(14.0)
+                .align_x(Horizontal::Left)
+                .align_y(Vertical::Top)
+                .class(if is_error {
+                    theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
+                        color: Some(t.cosmic().destructive_color().into()),
+                    })
+                } else {
+                    theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
+                        color: Some(t.cosmic().on_bg_color().with_alpha(0.55).into()),
+                    })
                 })
-            } else if is_loading {
-                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                    color: Some(t.cosmic().on_bg_color().with_alpha(0.55).into()),
-                })
-            } else {
-                theme::Text::Custom(|t| cosmic::iced::widget::text::Style {
-                    color: Some(t.cosmic().on_bg_color().into()),
-                })
-            });
+                .into()
+        } else {
+            render_ai_answer(&body)
+        };
 
         let body_area = container(
-            scrollable(body_text)
+            scrollable(content)
                 .width(Length::Fill)
                 .height(Length::Fill),
         )
@@ -914,7 +1033,7 @@ impl YuOsLauncher {
                     .width(Length::Fill)
                     .height(Length::Fill),
             )
-            .padding([16, 20])
+            .padding([16, 18])
             .width(Length::Fill)
             .height(Length::Fill)
             .into(),
@@ -1238,25 +1357,12 @@ impl YuOsLauncher {
             }
             DisplayItem::AskAi => {
                 let query = clean_query_for_ai(&self.input_value);
-                let leading: Element<'_, Message> = container(
-                    icon::from_name("starred-symbolic")
-                        .size(16)
-                        .icon()
-                        .class(cosmic::theme::Svg::Custom(Rc::new(move |theme| {
-                            cosmic::iced::widget::svg::Style {
-                                color: Some(if is_focused {
-                                    theme.cosmic().on_accent_color().into()
-                                } else {
-                                    theme.cosmic().accent_color().into()
-                                }),
-                            }
-                        }))),
-                )
-                .width(Length::Fixed(22.0))
-                .height(Length::Fixed(22.0))
-                .center_x(Length::Fixed(22.0))
-                .center_y(Length::Fixed(22.0))
-                .into();
+                let leading: Element<'_, Message> = container(yu_logo_icon(17.0, is_focused))
+                    .width(Length::Fixed(22.0))
+                    .height(Length::Fixed(22.0))
+                    .center_x(Length::Fixed(22.0))
+                    .center_y(Length::Fixed(22.0))
+                    .into();
                 self.list_row_button(
                     visible_index,
                     leading,
@@ -1603,19 +1709,14 @@ impl YuOsLauncher {
             DisplayItem::AskAi => {
                 let query = clean_query_for_ai(&self.input_value);
                 column![
-                    vertical_space().height(Length::Fixed(24.0)),
-                    container(
-                        icon::from_name("starred-symbolic")
-                            .size(36)
-                            .icon()
-                            .class(cosmic::theme::Svg::Custom(Rc::new(|theme| {
-                                cosmic::iced::widget::svg::Style {
-                                    color: Some(theme.cosmic().accent_color().into()),
-                                }
-                            }))),
-                    )
-                    .center_x(Length::Fill),
-                    text::title4(fl!("ai-card-title"))
+                    vertical_space().height(Length::Fixed(20.0)),
+                    container(yu_logo_icon(34.0, false)).center_x(Length::Fill),
+                    text::body(fl!("ai-card-title"))
+                        .size(15.0)
+                        .font(Font {
+                            weight: font::Weight::Semibold,
+                            ..Font::DEFAULT
+                        })
                         .align_x(Horizontal::Center)
                         .width(Length::Fill),
                     text::body(query)
@@ -2297,10 +2398,19 @@ impl cosmic::Application for YuOsLauncher {
                 }
 
                 if self.selected_filter == ResultFilter::Ai {
-                    if let AiInlineState::Pending { token, query } = self.ai_inline.clone() {
-                        return self.update(Message::StartAiInline(token, query));
+                    match self.ai_inline.clone() {
+                        AiInlineState::Pending { token, query } => {
+                            return self.update(Message::StartAiInline(token, query));
+                        }
+                        AiInlineState::Error { .. } | AiInlineState::Idle => {
+                            let query = clean_query_for_ai(&self.input_value);
+                            if !query.is_empty() {
+                                return self.schedule_ai_query(query, 0);
+                            }
+                        }
+                        AiInlineState::Running { .. } | AiInlineState::Done { .. } => {}
                     }
-                    return self.update(Message::AskAi);
+                    return Task::none();
                 }
 
                 let items = self.display_items();
