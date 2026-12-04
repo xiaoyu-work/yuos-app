@@ -3807,9 +3807,9 @@ impl Tab {
                 }
             }
             Message::EditLocationEnable => {
-                commands.push(Command::Iced(
-                    widget::text_input::focus(self.edit_location_id.clone()).into(),
-                ));
+                let id = self.edit_location_id.clone();
+                commands.push(Command::Iced(widget::text_input::focus(id.clone()).into()));
+                commands.push(Command::Iced(widget::text_input::select_all(id).into()));
                 self.edit_location = Some(self.location.clone().into());
             }
             Message::EditLocationSubmit => {
@@ -5159,16 +5159,22 @@ impl Tab {
             match (sort_name == msg, sort_direction) {
                 (true, true) => {
                     row = row.push(
-                        widget::text::text("▴")
-                            .size(11.0)
-                            .class(theme::Text::Color(Color::from_rgb8(0x7c, 0x89, 0x9c))),
+                        widget::icon::from_name("pan-up-symbolic")
+                            .size(12)
+                            .icon()
+                            .class(theme::Svg::custom(|_| cosmic::iced::widget::svg::Style {
+                                color: Some(Color::from_rgb8(0x7c, 0x89, 0x9c)),
+                            })),
                     );
                 }
                 (true, false) => {
                     row = row.push(
-                        widget::text::text("▾")
-                            .size(11.0)
-                            .class(theme::Text::Color(Color::from_rgb8(0x7c, 0x89, 0x9c))),
+                        widget::icon::from_name("pan-down-symbolic")
+                            .size(12)
+                            .icon()
+                            .class(theme::Svg::custom(|_| cosmic::iced::widget::svg::Style {
+                                color: Some(Color::from_rgb8(0x7c, 0x89, 0x9c)),
+                            })),
                     );
                 }
                 _ => {}
@@ -5239,7 +5245,7 @@ impl Tab {
         let heading_rule =
             rule::horizontal(1).class(crate::glass::divider_rule());
 
-        if matches!(self.mode, Mode::App) && self.edit_location.is_none() {
+        if matches!(self.mode, Mode::App) {
             if self.config.view == View::List && !condensed {
                 return widget::column::with_children([heading_row.into(), heading_rule.into()])
                     .width(Length::Fill)

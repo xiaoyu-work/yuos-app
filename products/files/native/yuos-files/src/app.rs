@@ -3119,14 +3119,15 @@ impl App {
                 } else {
                     cosmic::iced::Color::from_rgb8(0x7c, 0x89, 0x9c)
                 };
-                let chev_label = if expanded { "▾" } else { "›" };
+                let chev_icon = if expanded { "pan-down-symbolic" } else { "pan-end-symbolic" };
                 row = row.push(
                     widget::button::custom(
-                        widget::text::text(chev_label)
-                            .size(11.0)
-                            .line_height(cosmic::iced::widget::text::LineHeight::Absolute(14.0.into()))
-                            .font(cosmic::font::semibold())
-                            .class(theme::Text::Color(chev_fg)),
+                        widget::icon::from_name(chev_icon)
+                            .size(12)
+                            .icon()
+                            .class(theme::Svg::custom(move |_| cosmic::iced::widget::svg::Style {
+                                color: Some(chev_fg),
+                            })),
                     )
                     .padding([0, 2])
                     .class(crate::glass::sidebar_chevron_button(active))
@@ -3456,32 +3457,92 @@ impl App {
             up_btn = up_btn.on_press(Message::TabMessage(None, tab::Message::LocationUp));
         }
 
-        let title_drag = crate::mouse_area::MouseArea::new(
-            widget::container(
-                widget::text::text(folder_title)
-                    .size(14.0)
-                    .font(cosmic::font::semibold())
-                    .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(0x1b, 0x24, 0x32))),
-            )
-            .padding([0, 6])
+        let can_edit_location = tab_opt.is_some_and(|tab| {
+            tab.location.path_opt().is_some()
+                || matches!(&tab.location, tab::Location::Network(..))
+        });
+        let editing = tab_opt.is_some_and(|tab| tab.edit_location.is_some()) && can_edit_location;
+        let address_text = |text: String| {
+            widget::text::text(text)
+                .size(13.0)
+                .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(
+                    0x1b, 0x24, 0x32,
+                )))
+        };
+        let address_content: Element<'_, Message> = match tab_opt.filter(|_| editing) {
+            Some(tab) => {
+                let edit_location = tab.edit_location.as_ref().expect("checked above");
+                let input = match &edit_location.location {
+                    tab::Location::Network(uri, ..) => {
+                        let location = edit_location.location.clone();
+                        Some(widget::text_input("", uri.clone()).on_input(move |input| {
+                            Message::TabMessage(
+                                None,
+                                tab::Message::EditLocation(Some(location.with_uri(input).into())),
+                            )
+                        }))
+                    }
+                    _ => edit_location.resolve().and_then(|location| {
+                        location.path_opt().cloned().map(|path| {
+                            widget::text_input("", path.to_string_lossy().into_owned()).on_input(
+                                move |input| {
+                                    Message::TabMessage(
+                                        None,
+                                        tab::Message::EditLocation(Some(
+                                            location.with_path(PathBuf::from(input)).into(),
+                                        )),
+                                    )
+                                },
+                            )
+                        })
+                    }),
+                };
+                match input {
+                    Some(input) => input
+                        .id(tab.edit_location_id.clone())
+                        .size(13.0)
+                        .padding(0)
+                        .style(crate::glass::address_input())
+                        .width(Length::Fill)
+                        .on_submit(|_| Message::TabMessage(None, tab::Message::EditLocationSubmit))
+                        .on_unfocus(Message::TabMessage(None, tab::Message::EditLocation(None)))
+                        .into(),
+                    None => address_text(folder_title).into(),
+                }
+            }
+            None => address_text(folder_title).into(),
+        };
+        let address_box = widget::container(address_content)
             .width(Length::Fill)
-            .height(Length::Fill)
-            .align_y(Alignment::Center),
+            .max_width(560.0)
+            .height(Length::Fixed(28.0))
+            .align_y(Alignment::Center)
+            .padding([0, 10])
+            .class(theme::Container::custom(crate::glass::address_box_surface(
+                editing,
+            )));
+        let address: Element<'_, Message> = if can_edit_location && !editing {
+            crate::mouse_area::MouseArea::new(address_box)
+                .on_press(|_| Message::TabMessage(None, tab::Message::EditLocationEnable))
+                .into()
+        } else {
+            address_box.into()
+        };
+        let drag_space = crate::mouse_area::MouseArea::new(
+            widget::space::horizontal()
+                .width(Length::Fill)
+                .height(Length::Fixed(28.0)),
         )
         .on_drag(|_| Message::WindowDrag)
         .on_double_click(|_| Message::WindowToggleMaximize);
-
-        let mut edit_location_btn =
-            widget::button::custom(widget::icon::from_name("edit-symbolic").size(14))
-                .padding([5, 6])
-                .class(crate::glass::toolbar_icon_button(false));
-        if tab_opt.is_some_and(|tab| {
-            tab.location.path_opt().is_some()
-                || matches!(&tab.location, tab::Location::Network(..))
-        }) {
-            edit_location_btn = edit_location_btn
-                .on_press(Message::TabMessage(None, tab::Message::EditLocationEnable));
-        }
+        let title_drag: Element<'_, Message> = widget::row::with_children([
+            widget::space::horizontal().width(Length::Fixed(4.0)).into(),
+            address,
+            drag_space.into(),
+        ])
+        .width(Length::Fill)
+        .align_y(Alignment::Center)
+        .into();
 
         let new_folder = widget::button::custom(Self::toolbar_svg_icon("folder-new", 16))
             .padding([5, 6])
@@ -3595,7 +3656,6 @@ impl App {
             .push(back)
             .push(forward)
             .push(up_btn)
-            .push(edit_location_btn)
             .push(title_drag);
         // New folder and sort remain in the action strip, context menu and shortcuts.
         if !compact {

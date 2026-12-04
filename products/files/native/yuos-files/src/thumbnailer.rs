@@ -106,6 +106,7 @@ impl ThumbnailerCache {
                             .map(|entry| entry.path())
                     }));
                 }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
                 Err(err) => {
                     log::warn!("failed to read directory {}: {}", dir.display(), err);
                 }

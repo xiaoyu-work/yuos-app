@@ -41,6 +41,7 @@ pub struct DesktopEntryData {
     pub name: String,
     pub wm_class: Option<String>,
     pub exec: Option<String>,
+    pub no_display: bool,
     pub icon: fde::IconSource,
     pub path: Option<PathBuf>,
     pub categories: Vec<String>,
@@ -720,6 +721,7 @@ impl DesktopEntryData {
             id: de.appid.to_string(),
             wm_class: de.startup_wm_class().map(ToString::to_string),
             exec: de.exec().map(ToString::to_string),
+            no_display: de.no_display(),
             name,
             icon,
             categories: de

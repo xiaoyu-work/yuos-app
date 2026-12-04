@@ -221,10 +221,10 @@ impl MimeAppCache {
 
         // Load desktop applications by supported mime types
         //TODO: hashmap for all apps by id?
-        let all_apps: Box<[_]> = desktop::load_applications(locale, false, None).collect();
+        let all_apps: Box<[_]> = desktop::load_applications(locale, true, None).collect();
         for app in &all_apps {
             //TODO: just collect apps that can be executed with a file argument?
-            if !app.mime_types.is_empty() {
+            if !app.no_display && !app.mime_types.is_empty() {
                 self.apps.push(MimeApp::from(app));
             }
             for mime in &app.mime_types {

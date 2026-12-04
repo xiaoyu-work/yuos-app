@@ -773,3 +773,50 @@ fn dashboard_button_style(
     }
     style
 }
+
+pub fn address_box_surface(focused: bool) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let mut style = search_box_surface(theme);
+        if focused {
+            style.border.color = theme.cosmic().accent_color().into();
+        }
+        style
+    }
+}
+
+pub fn address_input() -> theme::TextInput {
+    fn appearance(theme: &Theme) -> cosmic::widget::text_input::Appearance {
+        let is_dark = theme.cosmic().is_dark;
+        let (text, selection) = if is_dark {
+            (
+                Color::from_rgb8(0xe6, 0xea, 0xf0),
+                Color::from_rgba8(0x3f, 0x78, 0xd8, 0.55),
+            )
+        } else {
+            (
+                Color::from_rgb8(0x1b, 0x24, 0x32),
+                Color::from_rgb8(0xb3, 0xd7, 0xff),
+            )
+        };
+        cosmic::widget::text_input::Appearance {
+            background: Color::TRANSPARENT.into(),
+            border_radius: 0.0.into(),
+            border_offset: None,
+            border_width: 0.0,
+            border_color: Color::TRANSPARENT,
+            label_color: text,
+            placeholder_color: text,
+            selected_text_color: text,
+            icon_color: None,
+            text_color: Some(text),
+            selected_fill: selection,
+        }
+    }
+    theme::TextInput::Custom {
+        active: Box::new(appearance),
+        error: Box::new(appearance),
+        hovered: Box::new(appearance),
+        focused: Box::new(appearance),
+        disabled: Box::new(appearance),
+    }
+}
