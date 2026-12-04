@@ -83,6 +83,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Firewall** generates an inbound-blocking nftables ruleset (optionally allowing SSH and AirDrop on `awdl0`), installs it as `/etc/nftables.conf` with `pkexec`, and enables or disables `nftables.service`. Rows of every generic page now apply off the UI thread, so password prompts do not freeze Settings.
 
+**System → Sharing** turns remote login on or off with `pkexec systemctl enable|disable --now ssh` and shows the `ssh user@address` command for each IPv4 address.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

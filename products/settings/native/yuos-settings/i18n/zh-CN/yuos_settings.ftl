@@ -1231,3 +1231,10 @@ firewall-description = 阻止传入的网络连接。
 firewall-note = 阻止不是由本机发起的传入连接。修改时需要输入管理员密码。
 firewall-ssh = 允许远程登录（SSH）
 firewall-airdrop = 允许 AirDrop
+
+## Sharing page
+sharing = 共享
+sharing-description = 远程登录到本设备。
+sharing-ssh = 远程登录（SSH）
+sharing-connect = 连接方式
+sharing-note = 允许网络上的其他电脑用你的密码登录本设备。修改时需要输入管理员密码。

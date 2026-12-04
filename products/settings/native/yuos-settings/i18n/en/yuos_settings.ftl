@@ -1396,3 +1396,10 @@ firewall-description = Block incoming network connections.
 firewall-note = Blocks incoming connections that this device did not start. Changes ask for the administrator password.
 firewall-ssh = Allow remote login (SSH)
 firewall-airdrop = Allow AirDrop
+
+## Sharing page
+sharing = Sharing
+sharing-description = Remote login to this device.
+sharing-ssh = Remote login (SSH)
+sharing-connect = Connect with
+sharing-note = Lets other computers on the network sign in to this device with your password. Changes ask for the administrator password.
