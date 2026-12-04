@@ -353,15 +353,18 @@ pub enum SplitterKind {
 pub enum Message {
     AddToSidebar(Option<Entity>),
     AiSummarize(Option<Entity>),
-    AiSummaryResult {
-        path: PathBuf,
-        outcome: Result<String, String>,
-    },
     AiExplain(Option<Entity>),
-    AiExplainResult {
-        path: PathBuf,
-        outcome: Result<String, String>,
+    AgentReply {
+        run: u64,
+        outcome: Result<yuos_sdk::ai::ChatOutput, String>,
     },
+    AgentStepDone {
+        run: u64,
+        turn: yuos_sdk::ai::AiToolTurn,
+        steps: Vec<(String, bool)>,
+    },
+    AgentNewChat,
+    AgentStop,
     AiAssistInput(String),
     AiAssistSubmit,
     AiAssistSearchResult(Result<Vec<crate::yuos_glue::ai::SearchHit>, String>),
@@ -635,6 +638,24 @@ pub enum AiSummaryStatus {
     Error(String),
 }
 
+enum AgentEntry {
+    User(String),
+    Reply(Vec<markdown::Item>),
+    Step(String, bool),
+    Note(String),
+}
+
+#[derive(Default)]
+struct AgentChat {
+    entries: Vec<AgentEntry>,
+    history: Vec<(crate::yuos_glue::agent::Role, String)>,
+    prompt: String,
+    cwd: PathBuf,
+    turns: Vec<yuos_sdk::ai::AiToolTurn>,
+    run: u64,
+    busy: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub enum AiAssistStatus {
     #[default]
@@ -861,11 +882,6 @@ impl Window {
     }
 }
 
-/// Share the Files document reader and SDK AI gate with the MCP surface.
-async fn run_ai_summarize(path: PathBuf) -> Result<String, String> {
-    crate::yuos_glue::ai::summarize(path).await
-}
-
 // The [`App`] stores application-specific state.
 pub struct App {
     core: Core,
@@ -897,8 +913,7 @@ pub struct App {
     sidebar_width: f32,
     ai_drawer_width: f32,
     active_splitter: Option<SplitterKind>,
-    ai_last_prompt: Option<String>,
-    ai_last_response: Option<Result<Vec<markdown::Item>, String>>,
+    agent: AgentChat,
     sidebar_expanded: FxHashSet<PathBuf>,
     #[cfg(feature = "notify")]
     notification_opt: Option<Arc<Mutex<notify_rust::NotificationHandle>>>,
@@ -3376,6 +3391,40 @@ impl App {
             .into()
     }
 
+    fn agent_send(&mut self, text: String, selected: Vec<PathBuf>) -> Task<Message> {
+        if self.agent.busy {
+            return Task::none();
+        }
+        let folder = self
+            .tab_model
+            .active_data::<Tab>()
+            .and_then(|t| t.location.path_opt().cloned())
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| PathBuf::from("/"));
+        self.ai_drawer_open = true;
+        self.agent.prompt =
+            crate::yuos_glue::agent::prompt(&self.agent.history, Some(&folder), &selected, &text);
+        self.agent
+            .history
+            .push((crate::yuos_glue::agent::Role::User, text.clone()));
+        self.agent.entries.push(AgentEntry::User(text));
+        self.agent.cwd = folder;
+        self.agent.turns.clear();
+        self.agent.run += 1;
+        self.agent.busy = true;
+        self.agent_step()
+    }
+
+    fn agent_step(&self) -> Task<Message> {
+        let run = self.agent.run;
+        let prompt = self.agent.prompt.clone();
+        let turns = self.agent.turns.clone();
+        cosmic::Task::future(async move {
+            let outcome = crate::yuos_glue::agent::step(prompt, turns).await;
+            cosmic::action::app(Message::AgentReply { run, outcome })
+        })
+    }
+
     fn finder_ai_drawer(&self) -> Element<'_, Message> {
         let tab_opt = self.tab_model.active_data::<Tab>();
         let folder_name = tab_opt.map(|t| t.title()).unwrap_or_else(|| fl!("home"));
@@ -3393,6 +3442,13 @@ impl App {
                     .font(cosmic::font::semibold())
                     .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(0x18, 0x22, 0x32)))
                     .width(Length::Fill)
+                    .into(),
+                widget::button::custom(Self::toolbar_svg_icon("rename", 12))
+                    .padding([4, 5])
+                    .class(crate::glass::toolbar_icon_button(false))
+                    .on_press_maybe(
+                        (!self.agent.entries.is_empty()).then_some(Message::AgentNewChat),
+                    )
                     .into(),
                 widget::button::custom(Self::toolbar_svg_icon("win-close", 12))
                     .padding([4, 5])
@@ -3438,61 +3494,80 @@ impl App {
                 .class(theme::Text::Color(iced::Color::from_rgb8(0x25, 0x30, 0x41)))
                 .into()
         };
-        let agent_content = match (&self.ai_last_response, &self.ai_assist_status) {
-            (_, AiAssistStatus::Loading) => plain_text("Thinking…".to_string()),
-            (Some(Ok(items)), _) => {
-                let palette = if theme::is_dark() {
-                    iced::Theme::Dark.palette()
-                } else {
-                    iced::Theme::Light.palette()
-                };
-                let style = markdown::Style {
-                    font: cosmic::font::default(),
-                    ..markdown::Style::from_palette(palette)
-                };
-                markdown::view(items, markdown::Settings::with_text_size(12, style))
-                    .map(|_| Message::None)
-            }
-            (Some(Err(err)), _) => plain_text(format!("Note: {err}")),
-            (_, AiAssistStatus::Error(err)) => plain_text(format!("Search note: {err}")),
-            (_, AiAssistStatus::Ready(hits)) if hits.is_empty() => {
-                plain_text("No matching files found.".to_string())
-            }
-            (_, AiAssistStatus::Ready(hits)) => {
-                let mut lines = vec![format!("Found {} matching files:", hits.len())];
-                for hit in hits.iter().take(6) {
-                    let name = hit
-                        .path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| hit.path.display().to_string());
-                    lines.push(format!("• {name}"));
-                }
-                plain_text(lines.join("\n"))
-            }
-            _ => plain_text(folder_summary),
+        let palette = if theme::is_dark() {
+            iced::Theme::Dark.palette()
+        } else {
+            iced::Theme::Light.palette()
+        };
+        let md_style = markdown::Style {
+            font: cosmic::font::default(),
+            ..markdown::Style::from_palette(palette)
+        };
+        let step_text = |text: String, color: iced::Color| -> Element<'_, Message> {
+            widget::text::text(text)
+                .size(11.0)
+                .font(cosmic::font::default())
+                .class(theme::Text::Color(color))
+                .into()
         };
 
-        let mut thread_items: Vec<Element<'_, Message>> = Vec::with_capacity(4);
+        let mut thread_items: Vec<Element<'_, Message>> =
+            Vec::with_capacity(self.agent.entries.len() + 2);
 
-        if let Some(ref prompt) = self.ai_last_prompt {
-            let user_bubble = widget::row::with_children([
-                widget::space::horizontal().width(Length::Fill).into(),
-                widget::container(
-                    widget::text::text(prompt.clone())
-                        .size(12.0)
-                        .font(cosmic::font::default())
-                        .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(0x17, 0x25, 0x3b))),
-                )
-                .padding([7, 12])
-                .width(Length::Shrink)
-                .class(theme::Container::custom(crate::glass::ai_user_bubble))
-                .into(),
-            ]);
-            thread_items.push(user_bubble.into());
+        if self.agent.entries.is_empty() {
+            thread_items.push(
+                widget::container(plain_text(folder_summary))
+                    .padding([4, 2])
+                    .into(),
+            );
         }
 
-        thread_items.push(widget::container(agent_content).padding([4, 2]).into());
+        for entry in &self.agent.entries {
+            let item: Element<'_, Message> = match entry {
+                AgentEntry::User(text) => widget::row::with_children([
+                    widget::space::horizontal().width(Length::Fill).into(),
+                    widget::container(
+                        widget::text::text(text.as_str())
+                            .size(12.0)
+                            .font(cosmic::font::default())
+                            .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(
+                                0x17, 0x25, 0x3b,
+                            ))),
+                    )
+                    .padding([7, 12])
+                    .width(Length::Shrink)
+                    .class(theme::Container::custom(crate::glass::ai_user_bubble))
+                    .into(),
+                ])
+                .into(),
+                AgentEntry::Reply(items) => widget::container(
+                    markdown::view(items, markdown::Settings::with_text_size(12, md_style))
+                        .map(|_| Message::None),
+                )
+                .padding([2, 2])
+                .into(),
+                AgentEntry::Step(label, ok) => step_text(
+                    format!("{} {label}", if *ok { "✓" } else { "✕" }),
+                    if *ok {
+                        iced::Color::from_rgb8(0x64, 0x74, 0x8b)
+                    } else {
+                        iced::Color::from_rgb8(0xc2, 0x41, 0x3b)
+                    },
+                ),
+                AgentEntry::Note(text) => step_text(
+                    text.clone(),
+                    iced::Color::from_rgb8(0x94, 0x3a, 0x2f),
+                ),
+            };
+            thread_items.push(item);
+        }
+
+        if self.agent.busy {
+            thread_items.push(step_text(
+                "Thinking…".to_string(),
+                iced::Color::from_rgb8(0x64, 0x74, 0x8b),
+            ));
+        }
 
         // Soft rounded pill suggestion chips
         let chip = |label: &'static str, msg: Message| -> Element<'_, Message> {
@@ -3558,7 +3633,9 @@ impl App {
             .padding([4, 0])
             .into()
         };
-        thread_items.push(chips);
+        if self.agent.entries.is_empty() {
+            thread_items.push(chips);
+        }
 
         let messages_col = widget::column::with_children(thread_items)
             .spacing(12)
@@ -3637,12 +3714,17 @@ impl App {
         .on_submit(|_| Message::AiAssistSubmit)
         .width(Length::Fill);
 
-        let send_btn = widget::button::custom(Self::toolbar_svg_icon("send-up", 13))
+        let (send_icon, send_msg) = if self.agent.busy {
+            ("win-close", Message::AgentStop)
+        } else {
+            ("send-up", Message::AiAssistSubmit)
+        };
+        let send_btn = widget::button::custom(Self::toolbar_svg_icon(send_icon, 13))
             .width(Length::Fixed(26.0))
             .height(Length::Fixed(26.0))
             .padding(6)
             .class(crate::glass::ai_send_button())
-            .on_press(Message::AiAssistSubmit);
+            .on_press(send_msg);
 
         let composer_card = widget::container(
             widget::column::with_children([
@@ -3665,6 +3747,7 @@ impl App {
         let drawer_col = widget::column::with_children([
             header.into(),
             cosmic::iced::widget::scrollable(messages_col)
+                .anchor_bottom()
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .into(),
@@ -4338,8 +4421,7 @@ impl Application for App {
             sidebar_width: 180.0,
             ai_drawer_width: 292.0,
             active_splitter: None,
-            ai_last_prompt: None,
-            ai_last_response: None,
+            agent: AgentChat::default(),
             sidebar_expanded: {
                 let mut set = FxHashSet::default();
                 let h = home_dir();
@@ -4833,50 +4915,12 @@ impl Application for App {
                 return self.update_config();
             }
             Message::AiSummarize(entity_opt) => {
-                let selected = self.selected_paths(entity_opt).next();
-                let folder = self
-                    .tab_model
-                    .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned())
-                    .or_else(dirs::home_dir);
-                let Some(target) = selected.clone().or_else(|| folder.clone()) else {
-                    return Task::none();
+                let selected: Vec<PathBuf> = self.selected_paths(entity_opt).collect();
+                let text = match selected.first() {
+                    Some(path) => format!("Summarize \"{}\"", path.display()),
+                    None => "Summarize this folder".to_string(),
                 };
-                let name = target
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| target.display().to_string());
-                self.ai_drawer_open = true;
-                self.ai_last_prompt = Some(format!("Summarize \"{name}\""));
-                self.ai_last_response = None;
-                self.ai_assist_status = AiAssistStatus::Loading;
-                let work_path = target.clone();
-                return cosmic::Task::future(async move {
-                    let outcome = if work_path.is_file() {
-                        match run_ai_summarize(work_path.clone()).await {
-                            Ok(text) => Ok(text),
-                            Err(_) => {
-                                crate::yuos_glue::ai::ask_context(
-                                    folder,
-                                    Some(work_path.clone()),
-                                    "Summarize this file".to_string(),
-                                )
-                                .await
-                            }
-                        }
-                    } else {
-                        crate::yuos_glue::ai::ask_context(
-                            Some(work_path.clone()),
-                            None,
-                            "Summarize the contents of this folder".to_string(),
-                        )
-                        .await
-                    };
-                    cosmic::action::app(Message::AiSummaryResult {
-                        path: work_path,
-                        outcome,
-                    })
-                });
+                return self.agent_send(text, selected);
             }
             Message::HomeDashboardLoaded(data) => {
                 self.home_dashboard = Some(data);
@@ -4973,147 +5017,103 @@ impl Application for App {
                     return window::toggle_maximize(window_id);
                 }
             }
-            Message::AiSummaryResult { path, outcome } => {
-                self.ai_assist_status = AiAssistStatus::Idle;
-                self.ai_last_response = Some(
-                    outcome
-                        .as_ref()
-                        .map(|text| markdown::parse(text).collect())
-                        .map_err(Clone::clone),
-                );
-                // Only mutate the dialog if it's still the one we kicked off
-                // (the user may have already closed it).
-                if let Some(DialogPage::AiSummary { path: cur_path, .. }) =
-                    self.dialog_pages.front()
-                    && cur_path == &path
-                {
-                    let status = match outcome {
-                        Ok(text) => AiSummaryStatus::Ready(text),
-                        Err(err) => AiSummaryStatus::Error(err),
-                    };
-                    self.dialog_pages
-                        .update_front(DialogPage::AiSummary { path, status });
-                }
-            }
             Message::AiExplain(entity_opt) => {
-                let selected = self.selected_paths(entity_opt).next();
-                let folder = self
-                    .tab_model
-                    .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned())
-                    .or_else(dirs::home_dir);
-                let Some(target) = selected.clone().or_else(|| folder.clone()) else {
-                    return Task::none();
+                let selected: Vec<PathBuf> = self.selected_paths(entity_opt).collect();
+                let text = match selected.first() {
+                    Some(path) => format!("Explain \"{}\"", path.display()),
+                    None => "Explain this folder".to_string(),
                 };
-                let name = target
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| target.display().to_string());
-                self.ai_drawer_open = true;
-                self.ai_last_prompt = Some(format!("Explain \"{name}\""));
-                self.ai_last_response = None;
-                self.ai_assist_status = AiAssistStatus::Loading;
-                let work_path = target.clone();
+                return self.agent_send(text, selected);
+            }
+            Message::AgentReply { run, outcome } => {
+                if run != self.agent.run {
+                    return Task::none();
+                }
+                let output = match outcome {
+                    Ok(output) => output,
+                    Err(err) => {
+                        self.agent.busy = false;
+                        self.agent.entries.push(AgentEntry::Note(err));
+                        return Task::none();
+                    }
+                };
+                if output.tool_calls.is_empty() {
+                    self.agent.busy = false;
+                    if output.text.trim().is_empty() {
+                        self.agent.entries.push(AgentEntry::Note("No reply.".to_string()));
+                    } else {
+                        self.agent.entries.push(AgentEntry::Reply(
+                            markdown::parse(&output.text).collect(),
+                        ));
+                        self.agent
+                            .history
+                            .push((crate::yuos_glue::agent::Role::Assistant, output.text));
+                    }
+                    return Task::none();
+                }
+                if self.agent.turns.len() >= crate::yuos_glue::agent::MAX_ROUNDS {
+                    self.agent.busy = false;
+                    self.agent.entries.push(AgentEntry::Note(
+                        "Stopped: the step limit was reached.".to_string(),
+                    ));
+                    return Task::none();
+                }
+                if !output.text.trim().is_empty() {
+                    self.agent
+                        .entries
+                        .push(AgentEntry::Reply(markdown::parse(&output.text).collect()));
+                }
+                let cwd = self.agent.cwd.clone();
                 return cosmic::Task::future(async move {
-                    let outcome = crate::yuos_glue::ai::ask_context(
-                        folder,
-                        selected,
-                        "Explain the purpose and structure of this item".to_string(),
-                    )
-                    .await;
-                    cosmic::action::app(Message::AiExplainResult {
-                        path: work_path,
-                        outcome,
-                    })
+                    let executed =
+                        crate::yuos_glue::agent::run(output.tool_calls.clone(), cwd).await;
+                    let steps = executed.iter().map(|e| (e.label.clone(), e.ok)).collect();
+                    let turn = crate::yuos_glue::agent::turn(output, &executed);
+                    cosmic::action::app(Message::AgentStepDone { run, turn, steps })
                 });
             }
-            Message::AiExplainResult { path, outcome } => {
-                self.ai_assist_status = AiAssistStatus::Idle;
-                self.ai_last_response = Some(
-                    outcome
-                        .as_ref()
-                        .map(|text| markdown::parse(text).collect())
-                        .map_err(Clone::clone),
-                );
-                // Same "is this still our dialog?" guard as AiSummaryResult.
-                if let Some(DialogPage::AiExplain { path: cur_path, .. }) =
-                    self.dialog_pages.front()
-                    && cur_path == &path
-                {
-                    let status = match outcome {
-                        Ok(text) => AiSummaryStatus::Ready(text),
-                        Err(err) => AiSummaryStatus::Error(err),
-                    };
-                    self.dialog_pages
-                        .update_front(DialogPage::AiExplain { path, status });
+            Message::AgentStepDone { run, turn, steps } => {
+                if run != self.agent.run {
+                    return Task::none();
+                }
+                self.agent
+                    .entries
+                    .extend(steps.into_iter().map(|(label, ok)| AgentEntry::Step(label, ok)));
+                self.agent.turns.push(turn);
+                return self.agent_step();
+            }
+            Message::AgentNewChat => {
+                self.agent = AgentChat {
+                    run: self.agent.run + 1,
+                    ..AgentChat::default()
+                };
+            }
+            Message::AgentStop => {
+                if self.agent.busy {
+                    self.agent.run += 1;
+                    self.agent.busy = false;
+                    self.agent.entries.push(AgentEntry::Note("Stopped.".to_string()));
                 }
             }
             Message::AiAssistInput(value) => {
                 self.ai_assist_input = value;
             }
             Message::AiAssistSubmit => {
-                let query = self.ai_assist_input.trim().to_string();
-                if query.is_empty() {
+                let text = self.ai_assist_input.trim().to_string();
+                if text.is_empty() || self.agent.busy {
                     return Task::none();
                 }
-                let selected = self.selected_paths(None).next();
-                let folder = self
-                    .tab_model
-                    .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned())
-                    .or_else(dirs::home_dir);
-                let target = selected
-                    .clone()
-                    .or_else(|| folder.clone())
-                    .unwrap_or_else(|| PathBuf::from("/"));
-                self.ai_drawer_open = true;
-                self.ai_last_prompt = Some(query.clone());
-                self.ai_last_response = None;
                 self.ai_assist_input.clear();
-                self.ai_assist_status = AiAssistStatus::Loading;
-                return cosmic::Task::future(async move {
-                    let outcome =
-                        crate::yuos_glue::ai::ask_context(folder, selected, query).await;
-                    cosmic::action::app(Message::AiExplainResult {
-                        path: target,
-                        outcome,
-                    })
-                });
+                let selected = self.selected_paths(None).collect();
+                return self.agent_send(text, selected);
             }
             Message::AiAssistFindSimilar => {
-                let selected = self.selected_paths(None).next();
-                let folder = self
-                    .tab_model
-                    .active_data::<Tab>()
-                    .and_then(|t| t.location.path_opt().cloned())
-                    .or_else(dirs::home_dir);
-                let Some(path) = selected.or(folder.clone()) else {
-                    return Task::none();
+                let selected: Vec<PathBuf> = self.selected_paths(None).collect();
+                let text = match selected.first() {
+                    Some(path) => format!("Find files related to \"{}\"", path.display()),
+                    None => "Find files related to this folder".to_string(),
                 };
-                let name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| path.display().to_string());
-                self.ai_drawer_open = true;
-                self.ai_last_prompt = Some(format!("Find files related to \"{name}\""));
-                self.ai_last_response = None;
-                self.ai_assist_status = AiAssistStatus::Loading;
-                return cosmic::Task::future(async move {
-                    match crate::yuos_glue::ai::find_similar(path.clone(), 50).await {
-                        Ok(hits) if !hits.is_empty() => {
-                            cosmic::action::app(Message::AiAssistSearchResult(Ok(hits)))
-                        }
-                        _ => {
-                            let outcome = crate::yuos_glue::ai::ask_context(
-                                folder,
-                                Some(path.clone()),
-                                format!("Find files related to {name}"),
-                            )
-                            .await;
-                            cosmic::action::app(Message::AiExplainResult { path, outcome })
-                        }
-                    }
-                });
+                return self.agent_send(text, selected);
             }
             Message::AiAssistSearchResult(outcome) => {
                 self.ai_assist_status = match outcome {
@@ -6822,8 +6822,6 @@ impl Application for App {
                             let _ = has_direct_selection(&tab_path, selection_paths.as_deref());
                             self.home_dashboard_tabs.remove(&entity);
                             self.activate_nav_model_location(&tab_path);
-                            self.ai_last_prompt = None;
-                            self.ai_last_response = None;
                             if matches!(
                                 self.ai_assist_status,
                                 AiAssistStatus::Ready(_) | AiAssistStatus::Error(_)

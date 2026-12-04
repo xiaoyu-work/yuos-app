@@ -81,14 +81,6 @@ pub(crate) async fn transform(
     }).await.map_err(|error| format!("Files AI worker: {error}"))?
 }
 
-pub async fn summarize(path: PathBuf) -> Result<String, String> {
-    transform(path, "summarize", None, None).await
-}
-
-pub async fn explain(path: PathBuf) -> Result<String, String> {
-    transform(path, "explain", None, None).await
-}
-
 pub async fn rewrite(path: PathBuf, instruction: String) -> Result<String, String> {
     transform(path, "rewrite", Some(instruction), None).await
 }
@@ -107,71 +99,6 @@ pub async fn find_similar(path: PathBuf, max_results: usize) -> Result<Vec<Searc
         return Ok(Vec::new());
     }
     search(query, max_results).await
-}
-
-pub async fn ask_context(
-    folder: Option<PathBuf>,
-    selected: Option<PathBuf>,
-    instruction: String,
-) -> Result<String, String> {
-    if let Some(sel) = selected.as_ref().filter(|p| p.is_file()).cloned() {
-        return transform(sel, "explain", Some(instruction), None).await;
-    }
-
-    tokio::task::spawn_blocking(move || {
-        let target_dir = match (&selected, &folder) {
-            (Some(s), _) if s.is_dir() => s.clone(),
-            (_, Some(f)) => f.clone(),
-            (Some(s), None) => s.parent().map(Path::to_path_buf).unwrap_or_else(|| s.clone()),
-            (None, None) => PathBuf::from("/"),
-        };
-
-        let mut dirs = Vec::new();
-        let mut files: Vec<(String, u64)> = Vec::new();
-        if let Ok(rd) = std::fs::read_dir(&target_dir) {
-            for entry in rd.filter_map(Result::ok) {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') {
-                    continue;
-                }
-                if let Ok(meta) = entry.metadata() {
-                    if meta.is_dir() {
-                        dirs.push(name);
-                    } else {
-                        files.push((name, meta.len()));
-                    }
-                }
-            }
-        }
-        dirs.sort();
-        files.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-
-        let prompt = json!({
-            "operation": "explain",
-            "instruction": instruction,
-            "folder": target_dir.to_string_lossy(),
-            "selected": selected.as_ref().map(|p| p.to_string_lossy()),
-            "subfolders": dirs.iter().take(30).collect::<Vec<_>>(),
-            "files": files.iter().take(40).map(|(n, sz)| json!({"name": n, "bytes": sz})).collect::<Vec<_>>(),
-        })
-        .to_string();
-
-        let response = ai::chat(
-            &prompt,
-            ai::ChatOpts::default()
-                .app("yuos-files")
-                .origin("external-content")
-                .system(SYSTEM)
-                .max_units(4000),
-        )
-        .map_err(|error| error.to_string())?;
-        if !response.output.tool_calls.is_empty() {
-            return Err("Files AI returned tool calls instead of document text".into());
-        }
-        Ok(response.output.text)
-    })
-    .await
-    .map_err(|error| format!("Files AI worker: {error}"))?
 }
 
 fn parse_search_hits(value: &Value) -> Result<Vec<SearchHit>, String> {

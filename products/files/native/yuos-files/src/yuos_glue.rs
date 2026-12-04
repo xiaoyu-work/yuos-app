@@ -1,5 +1,6 @@
 //! UI mutations share Files business logic and OS policy/snapshot services.
 
+pub mod agent;
 pub mod ai;
 pub(crate) mod product;
 
