@@ -549,14 +549,7 @@ impl App {
             .unwrap_or_default();
         match nav_page {
             NavPage::YuOsApps => {
-                let mut children = vec![widget::row::with_children(vec![
-                    widget::space::horizontal().width(Length::Fill).into(),
-                    self.source_check_button(),
-                ])
-                .padding([14, 0, 2, 0])
-                .into()];
-                children.push(self.yuos_apps_view(false));
-                page(children)
+                page(vec![self.yuos_apps_view(false)])
             }
             NavPage::Explore => match self.explore_page_opt {
                 Some(explore_page) => {
@@ -1123,7 +1116,7 @@ impl App {
         children.push(
             widget::container(section_heading(
                 NavPage::YuOsApps.title(),
-                vec![self.source_check_button()],
+                Vec::new(),
             ))
             .padding([12, 0, 0, 0])
             .into(),

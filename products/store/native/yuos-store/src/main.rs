@@ -2230,7 +2230,11 @@ impl Application for App {
             }
         }
 
-        let command = Task::batch([app.update_title(), app.update_backends(false)]);
+        let mut startup = vec![app.update_title(), app.update_backends(false)];
+        for id in app.root_operations.keys().cloned().collect::<Vec<_>>() {
+            startup.push(app.update(Message::PackageIntent(id, package::Mode::Status)));
+        }
+        let command = Task::batch(startup);
         (app, command)
     }
 

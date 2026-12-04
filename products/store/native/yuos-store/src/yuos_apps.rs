@@ -39,19 +39,6 @@ pub(crate) fn refresh_and_load() -> Result<Catalog, String> {
 }
 
 impl App {
-    pub(crate) fn source_check_button(&self) -> Element<'_, Message> {
-        crate::glass::pill_button(
-            if self.refreshing_sources {
-                fl!("checking-for-updates")
-            } else {
-                fl!("check-for-updates")
-            },
-            crate::glass::Pill::Plain,
-            (!self.refreshing_sources && self.pending_operations.is_empty())
-                .then_some(Message::CheckUpdates),
-        )
-    }
-
     pub(crate) fn yuos_apps_view(&self, updates: bool) -> Element<'_, Message> {
         let mut column = widget::column::with_capacity(4).width(Length::Fill);
         if let Some(result) = &self.yuos_catalog {
@@ -180,7 +167,11 @@ impl App {
                                 ),
                         );
                         if let Some((request_status, _)) = request_status {
-                            row = row.push(App::package_status_link(request_status));
+                            row = row.push(
+                                widget::text::body(request_status)
+                                    .size(12)
+                                    .class(crate::glass::secondary_text()),
+                            );
                         }
                         if !busy && (app.installed.is_none() || app.update) {
                             let (label, kind) = if app.update {
