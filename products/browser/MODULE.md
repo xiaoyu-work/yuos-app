@@ -15,6 +15,7 @@ against the installed upstream `helium-bin` runtime.
 | `apps/web/test_main.py` | URL canonicalization, MCP dispatch and existing engine/AI behavior |
 | `apps/browser-attached/` | Attached-browser MCP tools and the canonical Native Messaging host |
 | `extension/` | MV3 service worker, top-frame DOM helpers and native browser chat side panel |
+| `native/helium/` | Pinned Helium source and Linux build scripts for browser-native UI work |
 | `packaging/yuos-browser-host` | Unprivileged executable launching `apps/browser-attached/native_host.py` |
 | `package.json` | Product-owned staging and test inputs |
 
@@ -59,6 +60,9 @@ clone App sources, copy package assets or alter browser profiles. Ordinary
 extension/browser reload remains explicit; package upgrades do not kill user
 processes or force-install an extension. See
 [release ownership and validation](../../docs/releases.md).
+The pinned Helium source and Linux build entrypoint are documented in
+[`native/helium/README.md`](native/helium/README.md); they are source-only and do
+not change the installed browser package.
 `yuosd` owns capabilities, origin injection and privileged socket access.
 Its OS transport retains owner-only runtime/socket validation, kernel Root-peer
 admission, bounded Native Messaging frames and response correlation. It is

@@ -1,0 +1,199 @@
+--- /dev/null
++++ b/third_party/ublock/README.chromium
+@@ -0,0 +1,14 @@
++Name: uBlock Origin
++Short Name: ublock
++URL: https://github.com/imputnet/uBlock
++Version: 1.77.2
++License: GPL-3.0
++License File: LICENSE.txt
++Shipped: yes
++Security Critical: yes
++
++Description:
++uBlock Origin - An efficient blocker for Chromium and Firefox. Fast and lean.
++
++Local Modifications:
++Patched in public key into manifest
+--- /dev/null
++++ b/third_party/ublock/BUILD.gn
+@@ -0,0 +1,56 @@
++# Copyright 2025 The Helium Authors
++# You can use, redistribute, and/or modify this source code under
++# the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++import("//ui/webui/resources/tools/generate_grd.gni")
++import("//tools/grit/grit_rule.gni")
++
++file_list = "$target_gen_dir/files.json"
++compressed_assets = "$target_gen_dir/compressed_assets.grdp"
++generated_grd = "$target_gen_dir/ublock_resources.grd"
++
++action("generate_file_list") {
++    script = "generate_file_list.py"
++    args = [
++        rebase_path("."),
++        rebase_path(file_list),
++        rebase_path(compressed_assets),
++        rebase_path(root_gen_dir),
++    ]
++    inputs = [
++        "manifest.json",
++        "generate_file_list.py",
++        "//ui/webui/resources/tools/generate_grd.py",
++    ]
++    outputs = [ file_list, compressed_assets ]
++}
++
++generate_grd("ublock_grd") {
++    out_grd = generated_grd
++
++    grd_prefix = "ublock"
++    resource_path_prefix = "ublock"
++
++    manifest_files = [ file_list ]
++    grdp_files = [ compressed_assets ]
++    deps = [":generate_file_list"]
++}
++
++grit("ublock") {
++    source = generated_grd
++
++    # Required because the .grd is generated.
++    enable_input_discovery_for_gn_analyze = false
++    use_brotli = true
++
++    output_dir = "$target_gen_dir/resources"
++
++    outputs = [
++        "grit/ublock_resources.h",
++        "grit/ublock_resources_map.cc",
++        "grit/ublock_resources_map.h",
++        "ublock_resources.pak"
++    ]
++
++    deps = [":ublock_grd"]
++}
+--- /dev/null
++++ b/third_party/ublock/generate_file_list.py
+@@ -0,0 +1,53 @@
++# Copyright 2025 The Helium Authors
++# You can use, redistribute, and/or modify this source code under
++# the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++import json
++import os
++import sys
++import xml.etree.ElementTree as ET
++from fnmatch import fnmatchcase
++from sys import argv
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[2] /
++                       'ui/webui/resources/tools'))
++import generate_grd
++
++# Build metadata and WebAssembly sources are not extension runtime assets.
++EXCLUDED_FILES = (
++    'BUILD.gn',
++    'README.chromium',
++    'generate_file_list.py',
++    '*.wat',
++)
++
++ublock_src = Path(argv[1])
++out_file = argv[2]
++
++grdp_file = Path(argv[3])
++root_gen_dir = Path(argv[4])
++files = []
++compressed_assets = ET.Element('grit-part')
++
++for root, _, filenames in os.walk(ublock_src):
++  for filename in filenames:
++    path = Path(root) / filename
++    relative = path.relative_to(ublock_src).as_posix()
++    if any(fnmatchcase(relative, pattern) for pattern in EXCLUDED_FILES):
++      continue
++    if relative.startswith('assets/') and path.suffix in ('.txt', '.dat'):
++      file_path = '${root_gen_dir}/' + Path(
++          os.path.relpath(path, root_gen_dir)).as_posix()
++      entry = ET.fromstring(generate_grd._generate_include_row(
++          'ublock', relative, file_path, {}, 'ublock'))
++      entry.set('compress', 'gzip')
++      compressed_assets.append(entry)
++    else:
++      files.append(relative)
++
++with open(out_file, 'w') as f:
++  json.dump({'base_dir': ublock_src.as_posix(), 'files': files}, f)
++ET.indent(compressed_assets)
++ET.ElementTree(compressed_assets).write(grdp_file, encoding='utf-8',
++                                       xml_declaration=True)
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -240,7 +240,7 @@
+     "META": {"sizes": {"includes": [500]}},
+     "includes": [2850],
+   },
+-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/ash/settings/resources.grd": {
++  "<(SHARED_INTERMEDIATE_DIR)/third_party/ublock/ublock_resources.grd": {
+     "META": {"sizes": {"includes": [1000],}},
+     "includes": [2860],
+   },
+--- a/chrome/browser/extensions/BUILD.gn
++++ b/chrome/browser/extensions/BUILD.gn
+@@ -646,6 +646,7 @@ source_set("extensions") {
+     "//net:extras",
+     "//services/metrics/public/cpp:ukm_builders",
+     "//storage/browser",
++    "//third_party/ublock",
+     "//third_party/zlib/google:zip",
+     "//ui/base/accelerators/global_accelerator_listener",
+     "//ui/base/unowned_user_data",
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -165,6 +165,7 @@ template("chrome_extra_paks") {
+       "$root_gen_dir/third_party/blink/public/resources/blink_resources.pak",
+       "$root_gen_dir/third_party/blink/public/resources/inspector_overlay_resources.pak",
+       "$root_gen_dir/third_party/blink/public/strings/permission_element_generated_strings.pak",
++      "$root_gen_dir/third_party/ublock/resources/ublock_resources.pak",
+       "$root_gen_dir/ui/resources/ui_lottie_resources.pak",
+       "$root_gen_dir/ui/webui/resources/webui_resources.pak",
+     ]
+@@ -201,6 +202,7 @@ template("chrome_extra_paks") {
+       "//third_party/blink/public:devtools_inspector_resources",
+       "//third_party/blink/public:resources",
+       "//third_party/blink/public/strings:permission_element_generated_strings",
++      "//third_party/ublock",
+       "//ui/resources:ui_lottie_resources_grd",
+       "//ui/webui/resources",
+     ]
+--- a/chrome/browser/extensions/chrome_component_extension_resource_manager.cc
++++ b/chrome/browser/extensions/chrome_component_extension_resource_manager.cc
+@@ -32,6 +32,7 @@
+ #include "extensions/common/extension_id.h"
+ #include "pdf/buildflags.h"
+ #include "ui/base/resource/resource_bundle.h"
++#include "third_party/ublock/resources/grit/ublock_resources_map.h"
+ #include "ui/webui/buildflags.h"
+ 
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+@@ -138,6 +139,7 @@ ChromeComponentExtensionResourceManager:
+           extensions_features::kApiContextualTasksPrivate)) {
+     AddComponentResourceEntries(kContextualTasksExtensionResources);
+   }
++  AddComponentResourceEntries(kUblockResources);
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+   if (base::FeatureList::IsEnabled(features::kIndigo)) {
+--- a/third_party/ublock/manifest.json
++++ b/third_party/ublock/manifest.json
+@@ -115,5 +115,6 @@
+   "version": "1.77.2",
+   "web_accessible_resources": [
+     "/web_accessible_resources/*"
+-  ]
++  ],
++  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyqQYDhKkM6NlQjOgb11DpHQHsqvK4IMPDIDhvmR47JDGOrf/UyI6+wmx9MfMuqzUBFigip+57UUr+mWoWtI4eNga1zKb8wEphTDmm0Oo0NHInSlN5t8FmUEPjJ0WVf+CiwA3ucf32OAe+1akOLtMAgHqe4jax7k/b69miKDz3gvi7lEPmP+H4XDoQ3dOSgEHyjyP4Nf7QgPPrvK2zkB+8q17T0w2bTApETDDkr45K563pxBqb7i9JmYPP+sXQEB8qDevA5BlPAYBAINFZPOO+SOPpMUguOSA/eb1mjNcfLMGwJs1Zn5ejxqT3RgceqjrN86AgpQvCVeqFtcal/LZFwIDAQAB"
+ }
