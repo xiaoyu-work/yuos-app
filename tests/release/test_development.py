@@ -156,6 +156,5 @@ def test_mail_fixture_stages_standalone_app_and_desktop_assets(tmp_path):
     extract(tmp_path / "archives" / record["filename"], root)
     assert (root / "payload/usr/lib/yuos/apps/email/main.py").is_file()
     assert (root / "payload/usr/lib/yuos/apps/email/web/index.html").is_file()
-    assert (root / "payload/usr/bin/yuos-mail").is_file()
-    assert (root / "payload/usr/share/applications/com.yuos.Mail.desktop").is_file()
+    assert (root / "payload/usr/lib/yuos/apps/yuos-mail/app.json").is_file()
     assert not (root / "products/mail/comm").exists()

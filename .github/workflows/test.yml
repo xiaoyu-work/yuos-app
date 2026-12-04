@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [launcher, editor, files, terminal, store, settings, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
+        product: [launcher, editor, files, mail, terminal, store, settings, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:

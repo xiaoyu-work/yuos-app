@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.5
+Type=Application
+Name=Email
+Name[zh_CN]=Email
+GenericName=Mail Client
+GenericName[zh_CN]=邮件客户端
+Comment=Send, receive, and manage email
+Comment[zh_CN]=收发与管理邮件
+Exec=yuos-mail %u
+Icon=com.yuos.Mail
+Terminal=false
+Categories=YuOS;Network;Email;Office;
+MimeType=x-scheme-handler/mailto;message/rfc822;
+StartupWMClass=com.yuos.Mail
+StartupNotify=true

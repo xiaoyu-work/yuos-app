@@ -1,0 +1,49 @@
+[package]
+name = "yuos-mail"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.90"
+
+[[bin]]
+name = "yuos-mail"
+path = "src/main.rs"
+
+[dependencies]
+yuos-sdk = { path = "../../../yuos-sdk/rust" }
+libcosmic = { git = "https://github.com/pop-os/libcosmic/", default-features = false, features = [
+    "dbus-config",
+    "winit",
+    "multi-window",
+    "wayland",
+    "tokio",
+    "wgpu",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["process", "rt", "sync", "macros", "time", "io-util"] }
+
+[profile.release-with-debug]
+inherits = "release"
+debug = true
+
+[workspace]
+
+[patch.'https://github.com/pop-os/libcosmic']
+cosmic-config = { path = "../../../desktop/toolkit/cosmic-config" }
+cosmic-config-derive = { path = "../../../desktop/toolkit/cosmic-config-derive" }
+cosmic-theme = { path = "../../../desktop/toolkit/cosmic-theme" }
+iced = { path = "../../../desktop/toolkit/iced" }
+iced_accessibility = { path = "../../../desktop/toolkit/iced/accessibility" }
+iced_core = { path = "../../../desktop/toolkit/iced/core" }
+iced_debug = { path = "../../../desktop/toolkit/iced/debug" }
+iced_futures = { path = "../../../desktop/toolkit/iced/futures" }
+iced_graphics = { path = "../../../desktop/toolkit/iced/graphics" }
+iced_program = { path = "../../../desktop/toolkit/iced/program" }
+iced_renderer = { path = "../../../desktop/toolkit/iced/renderer" }
+iced_runtime = { path = "../../../desktop/toolkit/iced/runtime" }
+iced_tiny_skia = { path = "../../../desktop/toolkit/iced/tiny_skia" }
+iced_wgpu = { path = "../../../desktop/toolkit/iced/wgpu" }
+iced_widget = { path = "../../../desktop/toolkit/iced/widget" }
+iced_winit = { path = "../../../desktop/toolkit/iced/winit" }
+libcosmic = { path = "../../../desktop/toolkit" }

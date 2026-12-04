@@ -1,10 +1,8 @@
 {
-  "web_ui": {"source": "web", "apps": ["email"]},
-  "apps": ["apps/email"],
-  "installed_assets": [
-    {"source": "desktop/yuos-mail", "destination": "usr/bin/yuos-mail", "apps": ["email"]},
-    {"source": "desktop/com.yuos.Mail.desktop", "destination": "usr/share/applications/com.yuos.Mail.desktop", "apps": ["email"]},
-    {"source": "desktop/icons/com.yuos.Mail.svg", "destination": "usr/share/icons/hicolor/scalable/apps/com.yuos.Mail.svg", "apps": ["email"]}
-  ],
-  "tests": ["apps/email/test_ai.py"]
+  "web_ui": {"source": "web", "apps": ["email", "yuos-mail"]},
+  "apps": ["apps/email", "apps/yuos-mail"],
+  "tests": ["apps/email/test_ai.py"],
+  "native": {"yuos-mail": "native/yuos-mail"},
+  "native_kind": "binary",
+  "native_payload": {"app": "yuos-mail", "program": "yuos-mail"}
 }

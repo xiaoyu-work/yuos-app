@@ -657,8 +657,8 @@ def test_complete_browser_and_mail_resources_remain_inside_signed_snapshots(tmp_
         if product == "browser":
             shutil.copytree(staged / "usr/share/yuos/extensions/yuos-agent-browser", resources / "extension")
         else:
-            shutil.copy2(staged / "usr/share/applications/com.yuos.Mail.desktop",
-                         resources / "com.yuos.Mail.desktop")
+            shutil.copy2(staged / "usr/lib/yuos/apps/email/web/index.html",
+                         resources / "index.html")
         for node in [root, *root.rglob("*")]:
             if node.is_dir() and not node.is_symlink():
                 node.chmod(0o755)
@@ -680,7 +680,7 @@ def test_complete_browser_and_mail_resources_remain_inside_signed_snapshots(tmp_
     assert {path.name for path in (browser / "assets/extension").iterdir()} >= {
         "manifest.json", "background.js", "content.js", "popup.html", "popup.js", "README.md",
     }
-    assert (tmp_path / "extracted-email/assets/com.yuos.Mail.desktop").is_file()
+    assert (tmp_path / "extracted-email/assets/index.html").is_file()
     shutil.copy2(signing.public_key, tmp_path / "archive-key.asc")
 
 

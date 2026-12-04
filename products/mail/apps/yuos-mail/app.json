@@ -1,0 +1,24 @@
+{
+  "id": "yuos-mail",
+  "version": "0.1.0",
+  "schema_version": 2,
+  "name": {
+    "en": "Email",
+    "zh-CN": "Email"
+  },
+  "summary": {
+    "en": "Read, search, compose, and organize email in the native Yu OS Email client.",
+    "zh-CN": "原生 Yu OS 邮件客户端，支持多邮箱账户、收发邮件与 Yu AI 辅助。"
+  },
+  "runtime": "binary",
+  "entry": "bin/yuos-mail",
+  "permissions": [
+    "ai",
+    "files",
+    "memory",
+    "network"
+  ],
+  "desktop": {
+    "exec": "--gui"
+  }
+}

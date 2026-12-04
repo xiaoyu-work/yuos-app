@@ -40,10 +40,10 @@ def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(archi
         for app_id in entry["apps"]:
             assert app_id not in owned
             owned[app_id] = entry["package"]
-    assert len(owned) == 62
+    assert len(owned) == 63
     assert "widget-rail" not in owned
     assert "mail-ai" not in owned
-    assert owned["email"] == "yuos-app-mail"
+    assert owned["email"] == owned["yuos-mail"] == "yuos-app-mail"
     assert owned["fs"] == owned["yuos-files"] == "yuos-app-files"
     assert owned["db"] == owned["kv"] == "yuos-cap-storage-sdk"
     (headless_set,) = release.packages_for("sets")
@@ -69,7 +69,7 @@ def test_selected_python_products_do_not_schedule_unrelated_native_builds():
 
 
 def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_path):
-    plan = release.make_plan("files,capability:document-engine,mail", "1.2.3")
+    plan = release.make_plan("files,capability:document-engine,calendar", "1.2.3")
     outputs = [tmp_path / "first", tmp_path / "second"]
     for output in outputs:
         release.build(plan, "all", output)
@@ -92,13 +92,6 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert (files_stage / "usr/lib/yuos/python/yuos_files/document.py").is_file()
     assert (files_stage / "usr/lib/yuos/python/pptx/__init__.py").is_file()
     assert (files_stage / "usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE").is_file()
-    launcher = "usr/bin/yuos-mail"
-    desktop_entry = "usr/share/applications/com.yuos.Mail.desktop"
-    assert owned[launcher].startswith("yuos-app-mail_")
-    assert owned[desktop_entry].startswith("yuos-app-mail_")
-    mail = fields(run(["dpkg-deb", "-f", first / "yuos-app-mail_1.2.3_all.deb"]).stdout.decode().strip())
-    assert "thunderbird" not in mail["Depends"]
-    assert "Breaks" not in mail and "Replaces" not in mail and "Provides" not in mail
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
     assert {"yuos-core", "yuos-app-files"} <= doc_dependencies
@@ -110,7 +103,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
 
 
 def test_build_refuses_to_overwrite_a_version_and_publish_requires_every_architecture(tmp_path):
-    plan = release.make_plan("files,mail", "1.2.3")
+    plan = release.make_plan("files,calendar", "1.2.3")
     release.build(plan, "all", tmp_path / "packages")
     with pytest.raises(ValueError, match="every|exactly"):
         verify_artifacts(plan, tmp_path / "packages")

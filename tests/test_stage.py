@@ -746,7 +746,7 @@ def test_broker_products_stage_without_os_services(tmp_path, product, app_ids):
 
 
 def test_mail_stage_contains_matching_app_and_ui_without_os_runtime(tmp_path):
-    assert stage.stage("mail", tmp_path) == ["email"]
+    assert stage.stage("mail", tmp_path) == ["email", "yuos-mail"]
     email = tmp_path / "usr/lib/yuos/apps/email"
     assert (email / "main.py").is_file()
     assert (email / "server.py").is_file()
@@ -763,11 +763,7 @@ def test_mail_stage_contains_matching_app_and_ui_without_os_runtime(tmp_path):
     assert not (tmp_path / "usr/lib/yuos/apps/gateway/_shared").exists()
     assert not (tmp_path / "usr/lib/yuos/python").exists()
     assert not (tmp_path / "usr/lib/thunderbird").exists()
-    assert (tmp_path / "usr/bin/yuos-mail").is_file()
-    assert (tmp_path / "usr/share/applications/com.yuos.Mail.desktop").is_file()
-    assert (tmp_path / "usr/share/icons/hicolor/scalable/apps/com.yuos.Mail.svg").is_file()
-    with pytest.raises(ValueError, match="Conflicting staged installed asset"):
-        stage.stage("mail", tmp_path)
+    assert (tmp_path / "usr/lib/yuos/apps/yuos-mail/app.json").is_file()
 
 
 def test_home_integration_stages_only_adapter_payload(tmp_path):
