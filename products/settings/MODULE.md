@@ -89,6 +89,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Backup** rsyncs the home folder (excluding cache and Trash) to `Yu OS Backup/<user>` on a mounted external drive, shows the last backup time, runs on demand, and can enable a daily `yuos-backup.timer` systemd user timer.
 
+**Sound → System sounds** turns desktop event sounds and the startup sound on or off; the shell (`services/Sounds.qml`) skips playback while `~/.config/yuos/sounds-off` or `startup-sound-off` exists.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

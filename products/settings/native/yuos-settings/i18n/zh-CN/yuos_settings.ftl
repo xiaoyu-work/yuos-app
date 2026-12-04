@@ -1264,3 +1264,10 @@ backup-never = 从未
 backup-daily = 每天自动备份
 backup-now = 立即备份
 backup-done = 备份完成。
+
+## System sounds page
+system-sounds = 系统声音
+system-sounds-description = 通知、截图、音量和电源的提示音。
+system-sounds-enable = 播放系统声音
+system-sounds-test = 播放测试声音
+system-sounds-startup = 开机时播放声音

@@ -125,6 +125,8 @@ pub enum PageCommands {
     NightLight,
     /// Lock screen settings page
     LockScreen,
+    /// System sounds page
+    SystemSounds,
     /// Backup page
     Backup,
     /// Privacy page

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 pub mod device_profiles;
+pub mod system_sounds;
 
 use cosmic::{
     Apply, Element, Task,
@@ -157,7 +158,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
         let id = page.sub_page_with_id::<device_profiles::Page>();
         let model = page.model.page_mut::<Page>().unwrap();
         model.device_profiles = id;
-        page
+        page.sub_page::<system_sounds::Page>()
     }
 }
 

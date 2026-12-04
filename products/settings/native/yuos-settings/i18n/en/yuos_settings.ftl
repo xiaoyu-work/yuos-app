@@ -1429,3 +1429,10 @@ backup-never = Never
 backup-daily = Back up automatically every day
 backup-now = Back up now
 backup-done = Backup complete.
+
+## System sounds page
+system-sounds = System sounds
+system-sounds-description = Sounds for notifications, screenshots, volume, and power.
+system-sounds-enable = Play system sounds
+system-sounds-test = Play test sound
+system-sounds-startup = Play sound at startup
