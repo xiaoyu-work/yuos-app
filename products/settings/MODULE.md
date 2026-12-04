@@ -70,6 +70,9 @@ and charger toasts.
 **System → Lock Screen** shows the idle lock time, toggles lock before sleep
 and the audio inhibitor in the shell configuration, and locks through logind.
 
+**Desktop → Widgets & Alerts** controls the desktop clock, the volume and
+brightness indicator and the shell's status alerts.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

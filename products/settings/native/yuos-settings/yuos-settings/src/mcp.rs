@@ -67,6 +67,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Pointer speed, acceleration, scroll direction.",
     ),
     (
+        "desktop-widgets",
+        "Widgets & Alerts",
+        "Desktop clock, volume indicator, status alerts.",
+    ),
+    (
         "lock-screen",
         "Lock Screen",
         "Lock before sleep, audio inhibit, lock now.",

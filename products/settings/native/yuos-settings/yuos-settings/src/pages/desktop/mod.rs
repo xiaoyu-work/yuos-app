@@ -7,6 +7,7 @@ pub mod dock;
 #[cfg(feature = "wayland")]
 pub mod panel;
 pub mod wallpaper;
+pub mod widgets;
 #[cfg(feature = "page-window-management")]
 pub mod window_management;
 #[cfg(feature = "page-workspaces")]
@@ -37,6 +38,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
     ) -> page::Insert<crate::pages::Message> {
         page = page.sub_page::<wallpaper::Page>();
         page = page.sub_page::<appearance::Page>();
+        page = page.sub_page::<widgets::Page>();
 
         #[cfg(feature = "wayland")]
         {
