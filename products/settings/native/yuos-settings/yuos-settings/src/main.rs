@@ -127,6 +127,8 @@ pub enum PageCommands {
     LockScreen,
     /// Reduce motion page
     Motion,
+    /// Text size page
+    TextSize,
     /// System sounds page
     SystemSounds,
     /// Backup page

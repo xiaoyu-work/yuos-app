@@ -1276,3 +1276,5 @@ system-sounds-startup = 开机时播放声音
 motion = 动态效果
 motion-description = 窗口和桌面动画。
 motion-reduce = 减弱动态效果
+text-size = 文字大小
+text-size-description = 桌面和应用文字的大小。

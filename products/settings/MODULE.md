@@ -93,6 +93,8 @@ brightness indicator and the shell's status alerts.
 
 **Accessibility → Motion** has Reduce motion: it writes `~/.config/hypr/yuos-reduce-motion.lua` (`animations.enabled`), loads it from the user `hyprland.lua`, applies it live through Hyprland eval, and sets shell `appearance.anim.durations.scale` to 0.
 
+**Accessibility → Text size** offers 90–150%: it sets shell `appearance.font.scale` (fixed shell text sizes follow it) and GTK `text-scaling-factor`.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

@@ -1441,3 +1441,5 @@ system-sounds-startup = Play sound at startup
 motion = Motion
 motion-description = Window and desktop animations.
 motion-reduce = Reduce motion
+text-size = Text size
+text-size-description = Size of desktop and app text.

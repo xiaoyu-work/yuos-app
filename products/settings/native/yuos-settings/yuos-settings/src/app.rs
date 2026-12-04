@@ -483,6 +483,7 @@ impl SettingsApp {
             PageCommands::NightLight => self.pages.page_id::<display::night_light::Page>(),
             PageCommands::LockScreen => self.pages.page_id::<system::lock_screen::Page>(),
             PageCommands::Motion => self.pages.page_id::<accessibility::motion::Page>(),
+            PageCommands::TextSize => self.pages.page_id::<accessibility::text_size::Page>(),
             PageCommands::SystemSounds => self.pages.page_id::<sound::system_sounds::Page>(),
             PageCommands::Backup => self.pages.page_id::<system::backup::Page>(),
             PageCommands::Privacy => self.pages.page_id::<system::privacy::Page>(),
@@ -1624,7 +1625,7 @@ impl SettingsApp {
         #[cfg(feature = "page-power")]
         route!(power::battery::Battery);
         route!(system::lock_screen::LockScreen, desktop::widgets::Widgets);
-        route!(accessibility::motion::Motion);
+        route!(accessibility::motion::Motion, accessibility::text_size::TextSize);
         route!(sound::system_sounds::SystemSounds);
         route!(system::backup::Backup);
         route!(system::privacy::Privacy);

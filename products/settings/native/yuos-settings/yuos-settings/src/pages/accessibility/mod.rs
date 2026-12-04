@@ -23,6 +23,7 @@ use slotmap::SlotMap;
 
 pub mod magnifier;
 pub mod motion;
+pub mod text_size;
 pub use cosmic_a11y_manager::{AccessibilityEvent, AccessibilityRequest, ColorFilter};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -178,7 +179,7 @@ impl page::Page<crate::pages::Message> for Page {
 
 impl page::AutoBind<crate::pages::Message> for Page {
     fn sub_pages(page: Insert<crate::pages::Message>) -> Insert<crate::pages::Message> {
-        page.sub_page::<magnifier::Page>().sub_page::<motion::Page>()
+        page.sub_page::<magnifier::Page>().sub_page::<motion::Page>().sub_page::<text_size::Page>()
     }
 }
 
