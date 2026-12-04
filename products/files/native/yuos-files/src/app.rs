@@ -3471,6 +3471,18 @@ impl App {
         .on_drag(|_| Message::WindowDrag)
         .on_double_click(|_| Message::WindowToggleMaximize);
 
+        let mut edit_location_btn =
+            widget::button::custom(widget::icon::from_name("edit-symbolic").size(14))
+                .padding([5, 6])
+                .class(crate::glass::toolbar_icon_button(false));
+        if tab_opt.is_some_and(|tab| {
+            tab.location.path_opt().is_some()
+                || matches!(&tab.location, tab::Location::Network(..))
+        }) {
+            edit_location_btn = edit_location_btn
+                .on_press(Message::TabMessage(None, tab::Message::EditLocationEnable));
+        }
+
         let new_folder = widget::button::custom(Self::toolbar_svg_icon("folder-new", 16))
             .padding([5, 6])
             .class(crate::glass::toolbar_icon_button(false))
@@ -3583,6 +3595,7 @@ impl App {
             .push(back)
             .push(forward)
             .push(up_btn)
+            .push(edit_location_btn)
             .push(title_drag);
         // New folder and sort remain in the action strip, context menu and shortcuts.
         if !compact {
