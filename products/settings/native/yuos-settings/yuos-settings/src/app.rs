@@ -478,6 +478,7 @@ impl SettingsApp {
             #[cfg(feature = "page-power")]
             PageCommands::Power => self.pages.page_id::<power::Page>(),
             #[cfg(feature = "page-power")]
+            PageCommands::LockScreen => self.pages.page_id::<system::lock_screen::Page>(),
             PageCommands::Battery => self.pages.page_id::<power::battery::Page>(),
             #[cfg(feature = "page-region")]
             PageCommands::RegionLanguage => self.pages.page_id::<time::region::Page>(),
@@ -1610,6 +1611,7 @@ impl SettingsApp {
         }
         #[cfg(feature = "page-power")]
         route!(power::battery::Battery);
+        route!(system::lock_screen::LockScreen);
         cosmic::Task::none()
     }
 

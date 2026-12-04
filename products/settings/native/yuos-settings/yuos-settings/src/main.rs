@@ -118,6 +118,8 @@ pub enum PageCommands {
     /// Network settings page
     #[cfg(feature = "page-networking")]
     Network,
+    /// Lock screen settings page
+    LockScreen,
     /// Notification and focus settings page
     Notifications,
     /// Panel settings page

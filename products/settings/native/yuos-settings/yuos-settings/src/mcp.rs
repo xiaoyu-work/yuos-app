@@ -66,6 +66,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Mouse",
         "Pointer speed, acceleration, scroll direction.",
     ),
+    (
+        "lock-screen",
+        "Lock Screen",
+        "Lock before sleep, audio inhibit, lock now.",
+    ),
     ("network", "Network", "Connections overview."),
     (
         "notifications",

@@ -11,6 +11,7 @@ pub mod users;
 pub mod ai_budget;
 #[cfg(feature = "page-users")]
 pub mod machine;
+pub mod lock_screen;
 pub mod notifications;
 
 use yuos_settings_page as page;
@@ -42,6 +43,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
         }
         page = page.sub_page::<ai_budget::Page>();
         page = page.sub_page::<notifications::Page>();
+        page = page.sub_page::<lock_screen::Page>();
         #[cfg(feature = "page-users")]
         {
             page = page.sub_page::<users::Page>();

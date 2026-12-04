@@ -1139,3 +1139,14 @@ battery-none = 未检测到电池。
 battery-warning = 低电量提醒
 battery-warning-off = 关闭
 battery-charger-toasts = 接入或拔出充电器时提示
+
+## Lock screen
+lock-screen-page = 锁屏
+lock-screen-page-description = 何时锁定屏幕以及保持唤醒的条件。
+lock-screen-after = 闲置后锁定
+lock-screen-never = 永不
+lock-screen-minutes = { $minutes } 分钟
+lock-screen-after-note = 屏幕关闭时自动锁定，可在“电源”中修改时间。
+lock-screen-before-sleep = 睡眠前锁定
+lock-screen-audio = 播放音频时不锁定
+lock-screen-now = 立即锁定

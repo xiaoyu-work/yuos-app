@@ -67,6 +67,9 @@ each change immediately. Desktop behaviour is written to the shell's
 from `/sys/class/power_supply`, and sets the shell's low-battery warning level
 and charger toasts.
 
+**System → Lock Screen** shows the idle lock time, toggles lock before sleep
+and the audio inhibitor in the shell configuration, and locks through logind.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's

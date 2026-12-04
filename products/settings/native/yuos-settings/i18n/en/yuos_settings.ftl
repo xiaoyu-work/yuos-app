@@ -1304,3 +1304,14 @@ battery-none = No battery detected.
 battery-warning = Low battery warning
 battery-warning-off = Off
 battery-charger-toasts = Notify when charger is connected or removed
+
+## Lock screen
+lock-screen-page = Lock Screen
+lock-screen-page-description = When the screen locks and what keeps it awake.
+lock-screen-after = Lock after inactivity
+lock-screen-never = Never
+lock-screen-minutes = { $minutes } min
+lock-screen-after-note = The screen locks when it turns off. Change the time in Power.
+lock-screen-before-sleep = Lock before sleep
+lock-screen-audio = Stay unlocked while audio is playing
+lock-screen-now = Lock now
