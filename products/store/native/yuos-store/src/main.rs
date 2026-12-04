@@ -295,6 +295,7 @@ pub enum Message {
     CategoryIconsLoaded(&'static [Category], Vec<(usize, widget::icon::Handle)>),
     CheckUpdates,
     YuOsCatalog(Result<yuos_apps::Catalog, String>),
+    YuOsCatalogRefreshed(Result<yuos_apps::Catalog, String>),
     UpdateQueryFailed(BackendName, String),
     Config(Config),
     DialogCancel,
@@ -511,6 +512,7 @@ pub struct App {
     pub refreshing_sources: bool,
     pub update_errors: BTreeMap<BackendName, String>,
     pub yuos_catalog: Option<Result<yuos_apps::Catalog, String>>,
+    pub yuos_catalog_refreshed: bool,
     pub update_apps_in_progress: bool,
     /// Prevents multiple instances of `App::update_apps()` tasks
     pub update_apps_scheduled: bool,
@@ -1238,7 +1240,7 @@ impl App {
                 ),
                 Task::perform(
                     async { tokio::task::spawn_blocking(yuos_apps::refresh_and_load).await.unwrap_or_else(|error| Err(error.to_string())) },
-                    |value| action::app(Message::YuOsCatalog(value)),
+                    |value| action::app(Message::YuOsCatalogRefreshed(value)),
                 ),
             ])
         } else {
@@ -2180,6 +2182,7 @@ impl Application for App {
             refreshing_sources: false,
             update_errors: BTreeMap::new(),
             yuos_catalog: None,
+            yuos_catalog_refreshed: false,
             update_apps_scheduled: false,
             update_apps_in_progress: false,
             uninstall_purge_data: false,

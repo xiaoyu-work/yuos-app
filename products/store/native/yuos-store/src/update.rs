@@ -132,6 +132,12 @@ impl App {
                 return self.update_backends(true);
             }
             Message::YuOsCatalog(result) => {
+                if !self.yuos_catalog_refreshed {
+                    self.yuos_catalog = Some(result);
+                }
+            }
+            Message::YuOsCatalogRefreshed(result) => {
+                self.yuos_catalog_refreshed = true;
                 self.yuos_catalog = Some(result);
             }
             Message::UpdateQueryFailed(backend, error) => {
