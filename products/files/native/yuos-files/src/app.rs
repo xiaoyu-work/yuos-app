@@ -351,6 +351,7 @@ enum FinderSidebarActionKind {
     RunContextAction(usize),
     Preview,
     RemoveFromSidebar,
+    RemoveFromRecents,
     ClearRecents,
     EmptyTrash,
 }
@@ -394,6 +395,7 @@ pub enum Message {
     SplitterRelease,
     SidebarToggleMenu,
     SidebarToggleExpand(PathBuf),
+    SidebarToggleRecents,
     WindowDrag,
     WindowMinimize,
     WindowToggleMaximize,
@@ -1027,6 +1029,7 @@ pub struct App {
     active_splitter: Option<SplitterKind>,
     agent: AgentChat,
     sidebar_expanded: FxHashSet<PathBuf>,
+    sidebar_recents_expanded: bool,
     #[cfg(feature = "notify")]
     notification_opt: Option<Arc<Mutex<notify_rust::NotificationHandle>>>,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -1069,6 +1072,7 @@ struct DashboardRecent {
     path: PathBuf,
     display_name: String,
     icon: widget::icon::Handle,
+    is_dir: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1082,6 +1086,12 @@ struct DashboardStorage {
 pub struct HomeDashboardData {
     recents: Vec<DashboardRecent>,
     storage: Option<DashboardStorage>,
+}
+
+impl HomeDashboardData {
+    fn recent_files(&self) -> impl Iterator<Item = &DashboardRecent> {
+        self.recents.iter().filter(|recent| !recent.is_dir).take(5)
+    }
 }
 
 impl App {
@@ -1907,15 +1917,14 @@ impl App {
                 let recents = if show_recents {
                     tab::scan_recents(icon_sizes)
                         .into_iter()
-                        .filter(|item| !item.metadata.is_dir())
                         .filter_map(|item| {
                             Some(DashboardRecent {
                                 path: item.path_opt()?.clone(),
                                 display_name: item.display_name,
                                 icon: item.icon_handle_list_condensed,
+                                is_dir: item.metadata.is_dir(),
                             })
                         })
-                        .take(5)
                         .collect()
                 } else {
                     Vec::new()
@@ -2899,6 +2908,7 @@ impl App {
     fn finder_sidebar_context_menu(
         &self,
         location: &Location,
+        recent_entry: Option<&DashboardRecent>,
     ) -> Option<Vec<widget::menu::Tree<Message>>> {
         let make_item = |label: String, kind| {
             let button = widget::button::text(label)
@@ -2923,7 +2933,11 @@ impl App {
         };
         let mut items = Vec::with_capacity(8);
 
-        if location.path_opt().is_some_and(|path| path.is_file()) {
+        let is_file = recent_entry.map_or_else(
+            || location.path_opt().is_some_and(|path| path.is_file()),
+            |recent| !recent.is_dir,
+        );
+        if is_file {
             items.push(make_item(fl!("open"), FinderSidebarActionKind::Open));
             items.push(make_item(
                 fl!("menu-open-with"),
@@ -2941,7 +2955,8 @@ impl App {
         }
 
         if let Some(path) = location.path_opt() {
-            let selected_dir = usize::from(path.is_dir());
+            let selected_dir =
+                usize::from(recent_entry.map_or_else(|| path.is_dir(), |recent| recent.is_dir));
             let actions: Vec<_> = self
                 .config
                 .context_actions
@@ -2983,6 +2998,15 @@ impl App {
             ));
         }
 
+        if recent_entry.is_some() {
+            if !is_favorite {
+                items.push(divider());
+            }
+            items.push(make_item(
+                fl!("remove-from-recents"),
+                FinderSidebarActionKind::RemoveFromRecents,
+            ));
+        }
         if matches!(location, Location::Recents) && tab::has_recents() {
             items.push(make_item(
                 fl!("clear-recents-history"),
@@ -3053,13 +3077,12 @@ impl App {
             .padding([4, 6, 3, 6]),
         );
 
-        let nav_row = |indent: u16,
-                       chev: Option<(bool, PathBuf)>,
-                       icon_kind: &'static str,
-                       label: String,
-                       target: Location,
-                       active: bool|
-         -> Element<'_, Message> {
+        let sidebar_row = |indent: u16,
+                           chev: Option<(bool, Message)>,
+                           icon: widget::Icon,
+                           label: String,
+                           target: &Location,
+                           active: bool| {
             let mut row = widget::row::with_capacity(4)
                 .height(Length::Fill)
                 .width(Length::Fill)
@@ -3068,7 +3091,7 @@ impl App {
             if indent > 0 {
                 row = row.push(widget::space::horizontal().width(Length::Fixed(f32::from(indent))));
             }
-            row = row.push(Self::sidebar_svg_icon(icon_kind, active, 15));
+            row = row.push(icon);
             let label_fg = if active {
                 cosmic::iced::Color::WHITE
             } else {
@@ -3090,7 +3113,7 @@ impl App {
                     ))
                     .width(Length::Fill),
             );
-            if let Some((expanded, p)) = chev {
+            if let Some((expanded, message)) = chev {
                 let chev_fg = if active {
                     cosmic::iced::Color::WHITE
                 } else {
@@ -3107,10 +3130,10 @@ impl App {
                     )
                     .padding([0, 2])
                     .class(crate::glass::sidebar_chevron_button(active))
-                    .on_press(Message::SidebarToggleExpand(p)),
+                    .on_press(message),
                 );
             }
-            let button = widget::button::custom(row)
+            widget::button::custom(row)
                 .width(Length::Fill)
                 .height(Length::Fixed(26.0))
                 .padding([0, 6])
@@ -3118,24 +3141,57 @@ impl App {
                 .on_press(Message::TabMessage(
                     None,
                     tab::Message::Location(target.clone()),
-                ));
-            cosmic::widget::context_menu::context_menu(
-                button,
-                self.finder_sidebar_context_menu(&target),
-            )
-            .into()
+                ))
         };
+        let nav_row =
+            |indent, chev, icon_kind, label, target: Location, active| -> Element<'_, Message> {
+                cosmic::widget::context_menu::context_menu(
+                    sidebar_row(
+                        indent,
+                        chev,
+                        Self::sidebar_svg_icon(icon_kind, active, 15),
+                        label,
+                        &target,
+                        active,
+                    ),
+                    self.finder_sidebar_context_menu(&target, None),
+                )
+                .into()
+            };
 
         // Recents
         let recents_active = matches!(active_loc, Some(Location::Recents));
+        let recents = self
+            .home_dashboard
+            .as_ref()
+            .filter(|data| self.config.show_recents && !data.recents.is_empty());
         list = list.push(nav_row(
             0,
-            None,
+            recents.map(|_| (self.sidebar_recents_expanded, Message::SidebarToggleRecents)),
             "recents",
             fl!("recents"),
             Location::Recents,
             recents_active,
         ));
+        if self.sidebar_recents_expanded
+            && let Some(data) = recents
+        {
+            for recent in &data.recents {
+                let active = active_path.as_ref() == Some(&recent.path);
+                let target = Location::Path(recent.path.clone());
+                list = list.push(cosmic::widget::context_menu::context_menu(
+                    sidebar_row(
+                        10,
+                        None,
+                        icon::icon(recent.icon.clone()).size(15),
+                        recent.display_name.clone(),
+                        &target,
+                        active,
+                    ),
+                    self.finder_sidebar_context_menu(&target, Some(recent)),
+                ));
+            }
+        }
 
         // Home + tree children
         let home = home_dir();
@@ -3143,7 +3199,7 @@ impl App {
         let home_active = active_path.as_ref() == Some(&home);
         list = list.push(nav_row(
             0,
-            Some((home_expanded, home.clone())),
+            Some((home_expanded, Message::SidebarToggleExpand(home.clone()))),
             "home",
             fl!("home"),
             Location::Path(home.clone()),
@@ -3206,7 +3262,8 @@ impl App {
                 };
                 list = list.push(nav_row(
                     10,
-                    has_grandchildren.then(|| (child_expanded, child.clone())),
+                    has_grandchildren
+                        .then(|| (child_expanded, Message::SidebarToggleExpand(child.clone()))),
                     child_ico,
                     child_name,
                     Location::Path(child.clone()),
@@ -4235,7 +4292,7 @@ impl App {
         } else {
             match &self.home_dashboard {
                 None => fl!("home-dashboard-loading"),
-                Some(data) => data.recents.first().map_or_else(
+                Some(data) => data.recent_files().next().map_or_else(
                     || fl!("home-dashboard-summary-no-recent"),
                     |recent| {
                         fl!(
@@ -4380,12 +4437,11 @@ impl App {
         } else {
             match &self.home_dashboard {
                 None => widget::text::body(fl!("home-dashboard-loading")).into(),
-                Some(data) if data.recents.is_empty() => {
+                Some(data) if data.recent_files().next().is_none() => {
                     widget::text::body(fl!("home-dashboard-no-recents")).into()
                 }
                 Some(data) => widget::column::with_children(
-                    data.recents
-                        .iter()
+                    data.recent_files()
                         .map(|recent| {
                             widget::button::custom(
                                 widget::row::with_children(vec![
@@ -4645,6 +4701,7 @@ impl Application for App {
                 set.insert(h.join("Documents"));
                 set
             },
+            sidebar_recents_expanded: false,
             #[cfg(feature = "notify")]
             notification_opt: None,
             #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -5217,6 +5274,9 @@ impl Application for App {
                 if !self.sidebar_expanded.remove(&path) {
                     self.sidebar_expanded.insert(path);
                 }
+            }
+            Message::SidebarToggleRecents => {
+                self.sidebar_recents_expanded = !self.sidebar_recents_expanded;
             }
             Message::WindowDrag => {
                 if let Some(window_id) = self.core.main_window_id() {
@@ -7069,14 +7129,6 @@ impl Application for App {
                         tab::Command::DropFiles(to, from) => {
                             commands.push(self.update(Message::PasteContents(to, from)));
                         }
-                        tab::Command::ClearRecents => {
-                            match recently_used_xbel::clear_recently_used() {
-                                Ok(()) => {}
-                                Err(err) => {
-                                    log::warn!("failed to clear recents history: {}", err);
-                                }
-                            }
-                        }
                         tab::Command::EmptyTrash => {
                             return self.push_dialog(
                                 DialogPage::EmptyTrash,
@@ -7575,8 +7627,11 @@ impl Application for App {
             }
             Message::FinderSidebarAction(action) => match action.kind {
                 FinderSidebarActionKind::ClearRecents => {
-                    if let Err(err) = recently_used_xbel::clear_recently_used() {
-                        log::warn!("failed to clear recents history: {}", err);
+                    match recently_used_xbel::clear_recently_used() {
+                        Ok(()) => return self.rescan_recents(),
+                        Err(err) => {
+                            log::warn!("failed to clear recents history: {}", err);
+                        }
                     }
                 }
                 FinderSidebarActionKind::EmptyTrash => {
@@ -7719,6 +7774,13 @@ impl Application for App {
                         favorites.remove(favorite_i);
                         config_set!(favorites, favorites);
                         return self.update_config();
+                    }
+                }
+                FinderSidebarActionKind::RemoveFromRecents => {
+                    if let Some(path) = action.location.path_opt() {
+                        return self.operation(Operation::RemoveFromRecents {
+                            paths: Box::new([path.clone()]),
+                        });
                     }
                 }
             },
