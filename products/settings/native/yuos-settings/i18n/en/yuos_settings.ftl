@@ -1365,3 +1365,12 @@ storage-trash = Trash
 storage-trash-size = Size
 storage-empty-trash = Empty Trash
 storage-trash-emptied = Trash emptied.
+
+## Printers page
+printers = Printers
+printers-description = Printers, default printer and test page.
+printers-none = No printers added.
+printers-default = Default printer
+printers-test-page = Print test page
+printers-no-default = No default printer.
+printers-add = Add printer…

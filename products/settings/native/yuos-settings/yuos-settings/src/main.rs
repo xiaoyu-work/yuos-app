@@ -125,6 +125,8 @@ pub enum PageCommands {
     NightLight,
     /// Lock screen settings page
     LockScreen,
+    /// Printers page
+    Printers,
     /// Storage page
     Storage,
     /// Notification and focus settings page

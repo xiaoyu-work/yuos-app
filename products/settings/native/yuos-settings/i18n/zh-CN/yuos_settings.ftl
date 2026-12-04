@@ -1200,3 +1200,12 @@ storage-trash = 回收站
 storage-trash-size = 大小
 storage-empty-trash = 清空回收站
 storage-trash-emptied = 回收站已清空。
+
+## Printers page
+printers = 打印机
+printers-description = 打印机、默认打印机和测试页。
+printers-none = 尚未添加打印机。
+printers-default = 默认打印机
+printers-test-page = 打印测试页
+printers-no-default = 没有默认打印机。
+printers-add = 添加打印机…
