@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [mail, calendar, files, browser, terminal, containers, backup-recovery, store, diagnostics, storage, settings, security, maintenance, events-audit, launcher, clipboard, messaging-channels, notification-delivery, home-integration, editor, capture, media-player, notifications]
+        product: [mail, calendar, files, browser, terminal, containers, backup-recovery, store, diagnostics, storage, settings, security, maintenance, events-audit, launcher, clipboard, messaging-channels, notification-delivery, home-integration, editor, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [launcher, editor, files, terminal, store, settings, capture, media-player, notifications]
+        product: [launcher, editor, files, terminal, store, settings, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
@@ -107,6 +107,9 @@ jobs:
       - name: Install Settings native backend dependencies
         if: matrix.product == 'settings'
         run: sudo apt-get install -y libpipewire-0.3-dev libpulse-dev libxkbregistry-dev libclang-dev gettext libglib2.0-dev
+      - name: Install Craft Office native dependencies
+        if: matrix.product == 'wordcraft' || matrix.product == 'gridcraft' || matrix.product == 'deckcraft'
+        run: sudo apt-get install -y libgtk-3-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libasound2-dev
       - run: python3 tools/native_build.py ${{ matrix.product }} test
       - name: Build native executable
         run: python3 tools/native_build.py ${{ matrix.product }} build

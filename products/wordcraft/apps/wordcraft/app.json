@@ -1,0 +1,19 @@
+{
+  "id": "wordcraft",
+  "version": "0.1.0",
+  "schema_version": 2,
+  "name": {
+    "en": "WordCraft"
+  },
+  "summary": {
+    "en": "Write and design documents; open and save Word files."
+  },
+  "runtime": "binary",
+  "entry": "bin/wordcraft",
+  "permissions": [
+    "files"
+  ],
+  "desktop": {
+    "exec": "--gui"
+  }
+}

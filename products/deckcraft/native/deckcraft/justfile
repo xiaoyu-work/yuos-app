@@ -1,0 +1,16 @@
+# Yu OS installer: stages the upstream Linux FHS tree (see packaging/linux/package.sh).
+name := 'deckcraft'
+appid := 'ai.storyteller.deckcraft'
+rootdir := ''
+prefix := '/usr'
+base-dir := absolute_path(clean(rootdir / prefix))
+bin-src := env('CARGO_TARGET_DIR', 'target') / 'release'
+
+install:
+    install -Dm755 {{bin-src}}/{{name}} {{base-dir}}/bin/{{name}}
+    install -Dm755 {{bin-src}}/{{name}}-cli {{base-dir}}/bin/{{name}}-cli
+    install -Dm644 packaging/linux/{{appid}}.desktop {{base-dir}}/share/applications/{{appid}}.desktop
+    install -Dm644 packaging/linux/{{appid}}.mime.xml {{base-dir}}/share/mime/packages/{{appid}}.xml
+    mkdir -p {{base-dir}}/share/icons
+    cp -R assets/app-icon/hicolor {{base-dir}}/share/icons/
+    chmod -R a-x+X {{base-dir}}/share/icons/hicolor

@@ -103,6 +103,7 @@ already been published or that every physical device has been exercised.
 | `products/capture/` | Complete native screenshot CLI/MCP/resources and managed GUI status client; portal I/O/UI, session/capture authority and durable output remain OS-owned |
 | `products/media-player/` | Complete native GStreamer UI/MPRIS/MCP/resources; live playback stays product-owned, and owner-bound observation/control authority stays OS-owned |
 | `products/notifications/` | Complete original Layer Shell UI/MCP/config/util and build; explicit signed-GUI presentation IPC resources, durable records, single desktop delivery consumer, shell descriptor and checked cleanup stay OS-owned |
+| `products/wordcraft/`, `products/gridcraft/`, `products/deckcraft/` | Vendored Craft Office (Word, Excel, PowerPoint) native editors and CLIs; files stay user-selected, System Agent MCP pending |
 | `products/clipboard/` | Selection App contract and Web selection UI; policy and Wayland authority stay OS-owned |
 | `products/notification-delivery/` | One-shot ntfy/Pushover/Webhook App sources; durable notification state, DND, delivery leases/retries and the separate Rust ntfy adapter/dispatcher remain OS-owned |
 | `tools/stage.py` | Kind-aware assembly of declared App assets and named shared Python library dependencies |
@@ -192,8 +193,8 @@ Source composition distinguishes `products/<name>` (business products) from
 commands retain their meaning; capability selection is explicit, never a
 filesystem fallback. Names cannot collide across kinds. Document Engine owns
 `doc`; Storage SDK owns `db` and `kv`; HTTP owns `net`; AI Helpers owns
-`summarize`. Independent App releases select 61 identities across 23 business
-products and four shared-capability groups: 50 Agent and 9 desktop. Native
+`summarize`. Independent App releases select 64 identities across 26 business
+products and four shared-capability groups: 50 Agent and 14 desktop. Native
 preparation remains product-only.
 Source completion does not complete shared-state/backend or identity cutovers,
 new UI work, or installed visual/hardware acceptance. Eleven messaging connectors were explicitly

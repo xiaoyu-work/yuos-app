@@ -1,0 +1,19 @@
+{
+  "id": "gridcraft",
+  "version": "0.1.0",
+  "schema_version": 2,
+  "name": {
+    "en": "GridCraft"
+  },
+  "summary": {
+    "en": "Calculate, analyse and chart data in workbooks; open and save Excel files."
+  },
+  "runtime": "binary",
+  "entry": "bin/gridcraft",
+  "permissions": [
+    "files"
+  ],
+  "desktop": {
+    "exec": "--gui"
+  }
+}

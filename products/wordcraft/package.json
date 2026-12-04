@@ -1,0 +1,8 @@
+{
+  "apps": ["apps/wordcraft"],
+  "tests": [],
+  "native": {"wordcraft": "native/wordcraft"},
+  "native_kind": "binary",
+  "native_payload": {"app": "wordcraft", "program": "wordcraft", "auxiliary_programs": ["wordcraft-cli"]},
+  "native_packages": ["wordcraft", "wordcraft-cli"]
+}

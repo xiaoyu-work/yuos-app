@@ -17,8 +17,8 @@ partitions. KV is not Agent memory.
 SDK/runtime, network authority and the shared transport remain OS-owned.
 [`capabilities/ai-helpers`](capabilities/ai-helpers/MODULE.md) owns `summarize`,
 an explicit-text AI client, not a provider or another product's AI gateway.
-The independent App release selects **61 App identities**: **23 business product
-groups plus four shared-capability groups (50 Agent, 11 desktop)**. Eleven
+The independent App release selects **64 App identities**: **26 business product
+groups plus four shared-capability groups (50 Agent, 14 desktop)**. Eleven
 messaging connectors, the legacy `gateway-email` App and Widget Rail were
 retired. Retained identities, consent and user namespaces are not merged;
 source ownership is not backend consolidation or visual acceptance.
@@ -47,6 +47,9 @@ source ownership is not backend consolidation or visual acceptance.
 | Capture | [products/capture](products/capture/README.md) | Complete native portal client, MCP, translations/resources and original build; interactive UI stays in the OS portal, and non-interactive capture uses scoped OS authority |
 | Media Player | [products/media-player](products/media-player/README.md) | Complete native video/audio UI, MPRIS/MCP, resources and original build; UI/MCP share live playback under separate owner-bound OS grants |
 | Notifications | [products/notifications](products/notifications/README.md) | Complete native Layer Shell UI/crates/build and Python `notify` send/list; shared authoritative OS state/delivery with distinct producer grants; old JSON preserved in place, not imported |
+| WordCraft | [products/wordcraft](products/wordcraft/README.md) | Vendored native Word (.docx) editor and CLI; desktop launch only, System Agent MCP pending |
+| GridCraft | [products/gridcraft](products/gridcraft/README.md) | Vendored native Excel (.xlsx) spreadsheet and CLI; desktop launch only, System Agent MCP pending |
+| DeckCraft | [products/deckcraft](products/deckcraft/README.md) | Vendored native PowerPoint (.pptx) presentation app and CLI; desktop launch only, System Agent MCP pending |
 
 Start with [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
 The Desktop Shell is an OS component owned and built by `xiaoyu-work/Yu-OS`,
@@ -77,22 +80,14 @@ Third-party Store `.deb` submissions are staged in
 [`submissions/incoming/`](submissions/README.md) for mandatory owner review and
 signing via `python3 tools/store_submission.py review` and `approve`.
 
-## WordCraft source
+## Craft Office sources
 
-The [Office source tree](products/office/native/wordcraft) is based on
-[WordCraft by the ArtCraft Team](https://github.com/storytold/wordcraft) at
-[`0600244e11d4`](https://github.com/storytold/wordcraft/tree/0600244e11d454020ce0e836a6922d190ab8d492).
-Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
-The source is licensed under [MIT](products/office/native/wordcraft/LICENSE-MIT)
-or [Apache-2.0](products/office/native/wordcraft/LICENSE-APACHE), at your option.
-The original WordCraft app icon, [notices](products/office/native/wordcraft/NOTICE)
-and [asset attributions](products/office/native/wordcraft/ATTRIBUTION.md) are
-preserved. ArtCraft's separately licensed logos and marks are excluded;
-this fork is not an official ArtCraft release. Upstream development logs
-are not included.
+- [WordCraft](products/wordcraft/native/wordcraft) is based on [WordCraft by the ArtCraft Team](https://github.com/storytold/wordcraft) at [`0600244e11d4`](https://github.com/storytold/wordcraft/tree/0600244e11d454020ce0e836a6922d190ab8d492). Copyright (c) 2026 ArtCraft Team and the WordCraft contributors; licensed under [MIT](products/wordcraft/native/wordcraft/LICENSE-MIT) or [Apache-2.0](products/wordcraft/native/wordcraft/LICENSE-APACHE), at your option. The original app icon, [notices](products/wordcraft/native/wordcraft/NOTICE) and [asset attributions](products/wordcraft/native/wordcraft/ATTRIBUTION.md) are preserved.
+- [GridCraft](products/gridcraft/native/gridcraft) is based on [GridCraft by the ArtCraft Team](https://github.com/storytold/gridcraft) at [`623061303f43`](https://github.com/storytold/gridcraft/tree/623061303f437ed91124d44fb1a092b3aeeb18ac). Copyright (c) 2026 ArtCraft Team and the GridCraft contributors; licensed under [MIT](products/gridcraft/native/gridcraft/LICENSE-MIT) or [Apache-2.0](products/gridcraft/native/gridcraft/LICENSE-APACHE), at your option. The original app icon, [notices](products/gridcraft/native/gridcraft/NOTICE) and [asset attributions](products/gridcraft/native/gridcraft/ATTRIBUTION.md) are preserved.
+- [DeckCraft](products/deckcraft/native/deckcraft) is based on [DeckCraft by the ArtCraft Team](https://github.com/storytold/deckcraft) at [`c405f4005f61`](https://github.com/storytold/deckcraft/tree/c405f4005f61c3f914d9abedd8eb870f5de6a92c). Copyright (c) 2026 ArtCraft Team and the DeckCraft contributors; licensed under [MIT](products/deckcraft/native/deckcraft/LICENSE-MIT) or [Apache-2.0](products/deckcraft/native/deckcraft/LICENSE-APACHE), at your option. The original app icon, [notices](products/deckcraft/native/deckcraft/NOTICE) and [asset attributions](products/deckcraft/native/deckcraft/ATTRIBUTION.md) are preserved.
 
-This is a source import only. No Yu OS App package or System Agent tools are
-registered for it yet.
+ArtCraft's separately licensed logos and marks are excluded; these forks are not
+official ArtCraft releases. Upstream development logs are not included.
 
 The root license covers first-party code imported from Yu OS; vendored
 products retain their own licenses and notices.
