@@ -16,6 +16,7 @@ against the installed upstream `helium-bin` runtime.
 | `apps/browser-attached/` | Attached-browser MCP tools and the canonical Native Messaging host |
 | `extension/` | MV3 service worker, top-frame DOM helpers and native browser chat side panel |
 | `native/helium/` | Pinned Helium source and Linux build scripts for browser-native UI work |
+| `native/yuos/` | [Yu Browser downstream patch and build](native/yuos/README.md) for the native AI toolbar and side panel |
 | `packaging/yuos-browser-host` | Unprivileged executable launching `apps/browser-attached/native_host.py` |
 | `package.json` | Product-owned staging and test inputs |
 

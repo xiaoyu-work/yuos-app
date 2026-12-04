@@ -1,0 +1,192 @@
+diff --git a/chrome/browser/ui/extensions/extension_side_panel_coordinator.cc b/chrome/browser/ui/extensions/extension_side_panel_coordinator.cc
+index 6a91110..d83d6b8 100644
+--- a/chrome/browser/ui/extensions/extension_side_panel_coordinator.cc
++++ b/chrome/browser/ui/extensions/extension_side_panel_coordinator.cc
+@@ -7,6 +7,7 @@
+ #include "base/strings/utf_string_conversions.h"
+ #include "chrome/browser/extensions/extension_tab_util.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/extensions/extension_side_panel_utils.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
+ #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+@@ -31,6 +32,8 @@ namespace extensions {
+ 
+ namespace {
+ 
++constexpr int kYuAiDefaultContentWidth = 400;
++
+ bool IsSidePanelEnabled(const api::side_panel::PanelOptions& options) {
+   return options.enabled.has_value() && *options.enabled &&
+          options.path.has_value();
+@@ -249,6 +252,13 @@ void ExtensionSidePanelCoordinator::CreateAndRegisterEntry() {
+     delegate_->OnEntryRegistered();
+   }
+ 
++  const bool is_yu_ai = extension_->id() == side_panel_util::kYuAiExtensionId;
++  base::RepeatingCallback<int()> default_content_width;
++  if (is_yu_ai) {
++    default_content_width =
++        base::BindRepeating([] { return kYuAiDefaultContentWidth; });
++  }
++
+   // Use a `WeakPtr` for the creation callback to safely handle cases where
+   // this coordinator is destroyed before the view is created. Use a
+   // `ScopedObservation` to watch the entry, which lets us track when the panel
+@@ -264,7 +274,10 @@ void ExtensionSidePanelCoordinator::CreateAndRegisterEntry() {
+             return coordinator->CreateView(scope);
+           },
+           weak_factory_.GetWeakPtr()),
+-      /*default_content_width_callback=*/base::NullCallback());
++      std::move(default_content_width));
++  if (is_yu_ai) {
++    entry->set_should_show_ephemerally_in_toolbar(false);
++  }
+ 
+   scoped_entry_observation_.Observe(entry.get());
+   // This is only called when no entry is registered for this key, so the
+diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.h b/chrome/browser/ui/extensions/extension_side_panel_utils.h
+index 7e9cf51..dfa6473 100644
+--- a/chrome/browser/ui/extensions/extension_side_panel_utils.h
++++ b/chrome/browser/ui/extensions/extension_side_panel_utils.h
+@@ -17,6 +17,9 @@ class WebContents;
+ 
+ namespace extensions::side_panel_util {
+ 
++// Derived from the public key in Yu OS's browser extension manifest.
++inline constexpr char kYuAiExtensionId[] = "fclfbhenknddfhcijnlcgamfeeokjekl";
++
+ // Toggles the side panel for the given `extension_id` in `browser_window`,
+ // opening the panel if it is closed and closing it if it is open.
+ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+index 1ebf3ea..e38ebd0 100644
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -364,6 +364,7 @@ source_set("impl") {
+     "//components/vector_icons",
+     "//components/zoom",
+     "//content/public/browser",
++    "//extensions/browser",
+     "//extensions/browser/api/feedback_private",
+     "//extensions/common",
+     "//media",
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index 4a0dc81..9cf3ade 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -16,10 +16,12 @@
+ #include "base/functional/callback.h"
+ #include "base/i18n/number_formatting.h"
+ #include "base/i18n/rtl.h"
++#include "base/memory/raw_ptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/notimplemented.h"
++#include "base/scoped_observation.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+@@ -55,6 +57,7 @@
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/extensions/extension_side_panel_utils.h"
+ #include "chrome/browser/ui/global_error/global_error.h"
+ #include "chrome/browser/ui/global_error/global_error_service.h"
+ #include "chrome/browser/ui/global_error/global_error_service_factory.h"
+@@ -146,6 +149,9 @@
+ #include "components/vector_icons/vector_icons.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/web_contents.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/browser/extension_registry_observer.h"
++#include "extensions/common/extension.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "ui/accessibility/ax_node_data.h"
+@@ -155,6 +161,7 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/theme_provider.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/base/ui_base_types.h"
+ #include "ui/base/window_open_disposition.h"
+ #include "ui/base/window_open_disposition_utils.h"
+ #include "ui/color/color_id.h"
+@@ -170,6 +177,7 @@
+ #include "ui/views/background.h"
+ #include "ui/views/cascading_property.h"
+ #include "ui/views/controls/button/label_button.h"
++#include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+@@ -210,6 +218,56 @@ constexpr int kTabStripFlexOrder = kToolbarFlexOrderOffset + 4;
+ 
+ constexpr int kDynamicNewTabButtonIconSize = 16;
+ 
++class YuAiToolbarButton final : public views::MdTextButton,
++                                public extensions::ExtensionRegistryObserver {
++ public:
++  explicit YuAiToolbarButton(BrowserWindowInterface* browser)
++      : MdTextButton(
++            base::BindRepeating(&YuAiToolbarButton::TogglePanel,
++                                base::Unretained(this)),
++            u"Yu AI"),
++        browser_(browser) {
++    SetStyle(ui::ButtonStyle::kTonal);
++    auto* registry = extensions::ExtensionRegistry::Get(browser->GetProfile());
++    SetVisible(registry && registry->enabled_extensions().Contains(
++                               extensions::side_panel_util::kYuAiExtensionId));
++    if (registry) {
++      observation_.Observe(registry);
++    }
++  }
++
++ private:
++  void TogglePanel() {
++    extensions::side_panel_util::ToggleExtensionSidePanel(
++        browser_, extensions::side_panel_util::kYuAiExtensionId);
++  }
++
++  void OnExtensionLoaded(content::BrowserContext* browser_context,
++                         const extensions::Extension* extension) override {
++    if (extension->id() == extensions::side_panel_util::kYuAiExtensionId) {
++      SetVisible(true);
++    }
++  }
++
++  void OnExtensionUnloaded(
++      content::BrowserContext* browser_context,
++      const extensions::Extension* extension,
++      extensions::UnloadedExtensionReason reason) override {
++    if (extension->id() == extensions::side_panel_util::kYuAiExtensionId) {
++      SetVisible(false);
++    }
++  }
++
++  void OnShutdown(extensions::ExtensionRegistry* registry) override {
++    observation_.Reset();
++  }
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++  base::ScopedObservation<extensions::ExtensionRegistry,
++                          extensions::ExtensionRegistryObserver>
++      observation_{this};
++};
++
+ class DynamicNewTabToolbarButton : public ToolbarButton {
+  public:
+   explicit DynamicNewTabToolbarButton(PressedCallback callback)
+@@ -600,6 +658,10 @@ void ToolbarView::Init() {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
+ 
++  if (browser_->GetProfile()->IsRegularProfile()) {
++    AddChildView(std::make_unique<YuAiToolbarButton>(browser_));
++  }
++
+   if (auto* vertical_tab_strip_state_controller =
+           tabs::VerticalTabStripStateController::From(
+               browser_view_->browser())) {
