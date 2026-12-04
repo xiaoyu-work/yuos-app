@@ -3389,14 +3389,18 @@ impl App {
     }
 
     fn finder_toolbar(&self) -> Element<'_, Message> {
-        let toolbar = widget::container(widget::responsive(move |size| {
-            // Below this width the full toolbar would push the window controls out of view.
-            self.finder_toolbar_row(size.width < 600.0)
-        }))
-        .height(Length::Fixed(44.0))
-        .padding([0, 10])
-        .width(Length::Fill)
-        .class(theme::Container::custom(crate::glass::top_toolbar_surface));
+        let toolbar = crate::mouse_area::MouseArea::new(
+            widget::container(widget::responsive(move |size| {
+                // Below this width the full toolbar would push the window controls out of view.
+                self.finder_toolbar_row(size.width < 600.0)
+            }))
+            .height(Length::Fixed(44.0))
+            .padding([0, 10])
+            .width(Length::Fill)
+            .class(theme::Container::custom(crate::glass::top_toolbar_surface)),
+        )
+        .on_drag(|_| Message::WindowDrag)
+        .on_double_click(|_| Message::WindowToggleMaximize);
         let hairline = cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule());
         widget::column::with_children([toolbar.into(), hairline.into()])
             .width(Length::Fill)
@@ -3528,13 +3532,9 @@ impl App {
         } else {
             address_box.into()
         };
-        let drag_space = crate::mouse_area::MouseArea::new(
-            widget::space::horizontal()
-                .width(Length::Fill)
-                .height(Length::Fixed(28.0)),
-        )
-        .on_drag(|_| Message::WindowDrag)
-        .on_double_click(|_| Message::WindowToggleMaximize);
+        let drag_space = widget::space::horizontal()
+            .width(Length::Fill)
+            .height(Length::Fixed(28.0));
         let title_drag: Element<'_, Message> = widget::row::with_children([
             widget::space::horizontal().width(Length::Fixed(4.0)).into(),
             address,
