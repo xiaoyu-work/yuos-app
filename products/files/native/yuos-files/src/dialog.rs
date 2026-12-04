@@ -1819,7 +1819,6 @@ impl Application for App {
                                                     widget::autosize::autosize(
                                                         menu::context_menu(
                                                             &app.tab,
-                                                            &app.key_binds,
                                                             &app.modifiers,
                                                             false, // Paste not used in dialogs
                                                             &app.flags.config.context_actions,
@@ -2033,7 +2032,7 @@ impl Application for App {
 
         col = col.push(
             self.tab
-                .view(&self.key_binds, &self.modifiers, false, &[])
+                .view(&self.modifiers, false, &[])
                 .map(Message::TabMessage),
         );
 

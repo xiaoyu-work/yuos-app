@@ -15,7 +15,6 @@ use cosmic::iced::{
     padding, stream, window,
 };
 use cosmic::widget::menu::action::MenuAction;
-use cosmic::widget::menu::key_bind::KeyBind;
 use cosmic::widget::{self, DndDestination, DndSource, Id, RcElementWrapper, Widget, space};
 use cosmic::{Apply, Element, cosmic_theme, font, theme};
 use i18n_embed::LanguageLoader;
@@ -31,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt::{self, Display};
 use std::fs::{self, File, Metadata};
@@ -6351,7 +6350,6 @@ impl Tab {
 
     pub fn view_responsive<'a>(
         &'a self,
-        key_binds: &'a HashMap<KeyBind, Action>,
         modifiers: &'a Modifiers,
         size: Size,
         clipboard_paste_available: bool,
@@ -6446,13 +6444,8 @@ impl Tab {
 
         let mut popover = widget::popover(mouse_area);
         if let Some(point) = self.context_menu {
-            let context_menu = menu::context_menu(
-                self,
-                key_binds,
-                modifiers,
-                clipboard_paste_available,
-                context_actions,
-            );
+            let context_menu =
+                menu::context_menu(self, modifiers, clipboard_paste_available, context_actions);
             popover = popover
                 .popup(context_menu)
                 .position(widget::popover::Position::Point(point));
@@ -6852,20 +6845,13 @@ impl Tab {
     }
     pub fn view<'a>(
         &'a self,
-        key_binds: &'a HashMap<KeyBind, Action>,
         modifiers: &'a Modifiers,
         clipboard_paste_available: bool,
         context_actions: &'a [ContextActionPreset],
     ) -> Element<'a, Message> {
         widget::responsive(move |size| {
             widget::id_container(
-                self.view_responsive(
-                    key_binds,
-                    modifiers,
-                    size,
-                    clipboard_paste_available,
-                    context_actions,
-                ),
+                self.view_responsive(modifiers, size, clipboard_paste_available, context_actions),
                 Id::new(format!(
                     "tab-{}-{}",
                     self.scrollable_id, self.location_title

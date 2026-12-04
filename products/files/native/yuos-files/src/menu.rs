@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use cosmic::app::Core;
-use cosmic::iced::advanced::widget::text::Style as TextStyle;
+use cosmic::iced::Length;
 use cosmic::iced::keyboard::Modifiers;
-use cosmic::iced::{Alignment, Length};
+use cosmic::iced::widget::rule;
 use cosmic::widget::menu::key_bind::KeyBind;
 use cosmic::widget::menu::{self, ItemHeight, ItemWidth, MenuBar};
-use cosmic::widget::{
-    self, Row, button, column, container, divider, responsive_menu_bar, space, text,
-};
+use cosmic::widget::{self, button, column, container, responsive_menu_bar};
 use cosmic::{Element, theme};
 use i18n_embed::LanguageLoader;
 use mime_guess::Mime;
@@ -24,19 +22,32 @@ use crate::trash::{Trash, TrashExt};
 static MENU_ID: LazyLock<cosmic::widget::Id> =
     LazyLock::new(|| cosmic::widget::Id::new("responsive-menu"));
 
-macro_rules! menu_button {
-    ($($x:expr),+ $(,)?) => (
-        button::custom(
-            Row::with_children(
-                [$(Element::from($x)),+]
-            )
-            .height(Length::Fixed(24.0))
-            .align_y(Alignment::Center)
-        )
-        .padding([theme::spacing().space_xxs, 16])
+fn context_item<'a>(label: String, on_press: Option<tab::Message>) -> Element<'a, tab::Message> {
+    button::text(label)
+        .font_size(13)
+        .line_height(18)
+        .height(Length::Shrink)
+        .padding([4, 8])
         .width(Length::Fill)
-        .class(theme::Button::MenuItem)
-    );
+        .class(crate::glass::menu_item_button())
+        .on_press_maybe(on_press)
+        .into()
+}
+
+fn context_divider<'a>() -> Element<'a, tab::Message> {
+    container(rule::horizontal(1).class(crate::glass::divider_rule()))
+        .padding([3, 6])
+        .into()
+}
+
+fn context_panel<'a>(
+    children: impl IntoIterator<Item = Element<'a, tab::Message>>,
+) -> Element<'a, tab::Message> {
+    container(column::with_children(children))
+        .padding(5)
+        .style(crate::glass::menu)
+        .width(Length::Fixed(224.0))
+        .into()
 }
 
 const fn menu_button_optional(
@@ -53,52 +64,11 @@ const fn menu_button_optional(
 
 pub fn context_menu<'a>(
     tab: &Tab,
-    key_binds: &HashMap<KeyBind, Action>,
     modifiers: &Modifiers,
     clipboard_paste_available: bool,
     context_actions: &[ContextActionPreset],
 ) -> Element<'a, tab::Message> {
-    let find_key = |action: &Action| -> String {
-        for (key_bind, key_action) in key_binds {
-            if action == key_action {
-                return key_bind.to_string();
-            }
-        }
-        String::new()
-    };
-    fn key_style(theme: &cosmic::Theme) -> TextStyle {
-        let mut color = theme.cosmic().background.component.on;
-        color.alpha *= 0.75;
-        TextStyle {
-            color: Some(color.into()),
-        }
-    }
-    fn disabled_style(theme: &cosmic::Theme) -> TextStyle {
-        let mut color = theme.cosmic().background.component.on;
-        color.alpha *= 0.5;
-        TextStyle {
-            color: Some(color.into()),
-        }
-    }
-
-    let menu_item = |label, action| {
-        let key = find_key(&action);
-        menu_button!(
-            text::body(label),
-            space::horizontal(),
-            text::body(key).class(theme::Text::Custom(key_style))
-        )
-        .on_press(tab::Message::ContextAction(action))
-    };
-
-    let menu_item_disabled = |label, action: Action| {
-        let key = find_key(&action);
-        menu_button!(
-            text::body(label).class(theme::Text::Custom(disabled_style)),
-            space::horizontal(),
-            text::body(key).class(theme::Text::Custom(disabled_style))
-        )
-    };
+    let menu_item = |label, action| context_item(label, Some(tab::Message::ContextAction(action)));
 
     // Allow paste when clipboard has data and we're in a location that supports it
     let can_paste = clipboard_paste_available && tab.location.supports_paste();
@@ -117,7 +87,6 @@ pub fn context_menu<'a>(
             ),
             Action::ToggleSort(variant),
         )
-        .into()
     };
 
     let mut selected_dir = 0;
@@ -158,7 +127,7 @@ pub fn context_menu<'a>(
             .iter()
             .enumerate()
             .filter(|(_, action)| action.matches_selection(selected, selected_dir))
-            .map(|(i, action)| menu_item(action.name.clone(), Action::RunContextAction(i)).into())
+            .map(|(i, action)| menu_item(action.name.clone(), Action::RunContextAction(i)))
             .collect::<Vec<Element<'a, tab::Message>>>()
     };
     // Parse the desktop entry if it is the only selection
@@ -186,163 +155,172 @@ pub fn context_menu<'a>(
             | Location::Network(_, _, Some(_)),
         ) => {
             if selected_trash_only {
-                children.push(menu_item(fl!("open"), Action::Open).into());
+                children.push(menu_item(fl!("open"), Action::Open));
                 if !Trash::is_empty() {
-                    children.push(menu_item(fl!("empty-trash"), Action::EmptyTrash).into());
+                    children.push(menu_item(fl!("empty-trash"), Action::EmptyTrash));
                 }
             } else if let Some(entry) = selected_desktop_entry {
-                children.push(menu_item(fl!("open"), Action::Open).into());
+                children.push(menu_item(fl!("open"), Action::Open));
                 #[cfg(feature = "desktop")]
                 {
-                    children.extend(entry.desktop_actions.into_iter().enumerate().map(
-                        |(i, action)| menu_item(action.name, Action::ExecEntryAction(i)).into(),
-                    ));
+                    children.extend(
+                        entry
+                            .desktop_actions
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, action)| menu_item(action.name, Action::ExecEntryAction(i))),
+                    );
                 }
-                children.push(divider::horizontal::light().into());
-                children.push(menu_item(fl!("rename"), Action::Rename).into());
-                children.push(menu_item(fl!("cut"), Action::Cut).into());
+                children.push(context_divider());
+                children.push(menu_item(fl!("rename"), Action::Rename));
+                children.push(menu_item(fl!("cut"), Action::Cut));
                 if modifiers.shift() && !modifiers.control() {
-                    children.push(menu_item(fl!("copy-path"), Action::CopyPath).into());
+                    children.push(menu_item(fl!("copy-path"), Action::CopyPath));
                 } else {
-                    children.push(menu_item(fl!("copy"), Action::Copy).into());
+                    children.push(menu_item(fl!("copy"), Action::Copy));
                 }
                 // Should this simply bypass trash and remove the shortcut?
-                children.push(menu_item(fl!("move-to-trash"), Action::Delete).into());
+                children.push(menu_item(fl!("move-to-trash"), Action::Delete));
                 let action_items = context_action_items(selected, selected_dir);
                 if !action_items.is_empty() {
-                    children.push(divider::horizontal::light().into());
+                    children.push(context_divider());
                     children.extend(action_items);
                 }
             } else if selected > 0 {
                 if selected_dir == 1 && selected == 1 || selected_dir == 0 {
-                    children.push(menu_item(fl!("open"), Action::Open).into());
+                    children.push(menu_item(fl!("open"), Action::Open));
                 }
                 if selected == 1 {
-                    children.push(menu_item(fl!("menu-open-with"), Action::OpenWith).into());
-                    if selected_dir == 0 {
-                        children
-                            .push(menu_item(fl!("ai-summarize"), Action::AiSummarize).into());
-                        children
-                            .push(menu_item(fl!("ai-explain"), Action::AiExplain).into());
-                        children
-                            .push(menu_item(fl!("ai-rewrite"), Action::AiRewrite).into());
-                        children.push(
-                            menu_item(fl!("ai-find-similar"), Action::AiFindSimilar).into(),
-                        );
-                    }
+                    children.push(menu_item(fl!("menu-open-with"), Action::OpenWith));
                     if selected_dir == 1 {
-                        children
-                            .push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal).into());
+                        children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal));
                     }
                 }
                 if tab.location.is_recents() || matches!(tab.location, Location::Search(..)) {
-                    children.push(
-                        menu_item(fl!("open-item-location"), Action::OpenItemLocation).into(),
-                    );
+                    children.push(menu_item(
+                        fl!("open-item-location"),
+                        Action::OpenItemLocation,
+                    ));
                 }
                 // All selected items are directories
                 if selected == selected_dir && matches!(tab.mode, tab::Mode::App) {
-                    children.push(menu_item(fl!("open-in-new-tab"), Action::OpenInNewTab).into());
-                    children
-                        .push(menu_item(fl!("open-in-new-window"), Action::OpenInNewWindow).into());
+                    children.push(menu_item(fl!("open-in-new-tab"), Action::OpenInNewTab));
+                    children.push(menu_item(
+                        fl!("open-in-new-window"),
+                        Action::OpenInNewWindow,
+                    ));
                 }
-                let action_items = context_action_items(selected, selected_dir);
-                if !action_items.is_empty() {
-                    children.push(divider::horizontal::light().into());
-                    children.extend(action_items);
+                if !children.is_empty() {
+                    children.push(context_divider());
                 }
-                children.push(divider::horizontal::light().into());
                 if selected_mount_point == 0 {
-                    children.push(menu_item(fl!("rename"), Action::Rename).into());
-                    children.push(menu_item(fl!("cut"), Action::Cut).into());
+                    children.push(menu_item(fl!("rename"), Action::Rename));
+                    children.push(menu_item(fl!("cut"), Action::Cut));
                 }
                 if modifiers.shift() && !modifiers.control() {
-                    children.push(menu_item(fl!("copy-path"), Action::CopyPath).into());
+                    children.push(menu_item(fl!("copy-path"), Action::CopyPath));
                 } else {
-                    children.push(menu_item(fl!("copy"), Action::Copy).into());
+                    children.push(menu_item(fl!("copy"), Action::Copy));
                 }
                 if selected_mount_point == 0 {
-                    children.push(menu_item(fl!("move-to"), Action::MoveTo).into());
+                    children.push(menu_item(fl!("move-to"), Action::MoveTo));
                 }
-                children.push(menu_item(fl!("copy-to"), Action::CopyTo).into());
+                children.push(menu_item(fl!("copy-to"), Action::CopyTo));
 
-                children.push(divider::horizontal::light().into());
+                children.push(context_divider());
                 let supported_archive_types = crate::archive::SUPPORTED_ARCHIVE_TYPES;
                 selected_types.retain(|t| supported_archive_types.iter().copied().all(|m| *t != m));
                 if selected_types.is_empty() {
-                    children.push(menu_item(fl!("extract-here"), Action::ExtractHere).into());
-                    children.push(menu_item(fl!("extract-to"), Action::ExtractTo).into());
+                    children.push(menu_item(fl!("extract-here"), Action::ExtractHere));
+                    children.push(menu_item(fl!("extract-to"), Action::ExtractTo));
                 }
-                children.push(menu_item(fl!("compress"), Action::Compress).into());
-                children.push(divider::horizontal::light().into());
-
-                //TODO: Print?
-                children.push(menu_item(fl!("show-details"), Action::Preview).into());
+                children.push(menu_item(fl!("compress"), Action::Compress));
+                children.push(menu_item(fl!("show-details"), Action::Preview));
                 if matches!(tab.mode, tab::Mode::App) {
-                    children.push(divider::horizontal::light().into());
-                    children.push(menu_item(fl!("add-to-sidebar"), Action::AddToSidebar).into());
+                    children.push(menu_item(fl!("add-to-sidebar"), Action::AddToSidebar));
                 }
-                children.push(divider::horizontal::light().into());
+
+                let action_items = context_action_items(selected, selected_dir);
+                let show_ai = selected == 1 && selected_dir == 0;
+                if show_ai || !action_items.is_empty() {
+                    children.push(context_divider());
+                    if show_ai {
+                        children.extend([
+                            menu_item(fl!("ai-summarize"), Action::AiSummarize),
+                            menu_item(fl!("ai-explain"), Action::AiExplain),
+                            menu_item(fl!("ai-rewrite"), Action::AiRewrite),
+                            menu_item(fl!("ai-find-similar"), Action::AiFindSimilar),
+                        ]);
+                    }
+                    children.extend(action_items);
+                }
+
+                if tab.location.is_recents() || selected_mount_point == 0 || selected == 1 {
+                    children.push(context_divider());
+                }
                 if tab.location.is_recents() {
-                    children.push(
-                        menu_item(fl!("remove-from-recents"), Action::RemoveFromRecents).into(),
-                    );
-                    children.push(divider::horizontal::light().into());
+                    children.push(menu_item(
+                        fl!("remove-from-recents"),
+                        Action::RemoveFromRecents,
+                    ));
                 }
                 if selected_mount_point == 0 {
                     if modifiers.shift() && !modifiers.control() {
-                        children.push(
-                            menu_item(fl!("delete-permanently"), Action::PermanentlyDelete).into(),
-                        );
+                        children.push(menu_item(
+                            fl!("delete-permanently"),
+                            Action::PermanentlyDelete,
+                        ));
                     } else {
-                        children.push(menu_item(fl!("move-to-trash"), Action::Delete).into());
+                        children.push(menu_item(fl!("move-to-trash"), Action::Delete));
                     }
                 } else if selected == 1 {
-                    children.push(menu_item(fl!("eject"), Action::Eject).into());
+                    children.push(menu_item(fl!("eject"), Action::Eject));
                 }
             } else {
-                //TODO: need better designs for menu with no selection
                 //TODO: have things like properties but they apply to the folder?
                 if tab.location != Location::Recents {
-                    children.push(menu_item(fl!("new-folder"), Action::NewFolder).into());
-                    children.push(menu_item(fl!("new-file"), Action::NewFile).into());
-                    children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal).into());
-                    children.push(divider::horizontal::light().into());
+                    children.push(menu_item(fl!("new-folder"), Action::NewFolder));
+                    children.push(menu_item(fl!("new-file"), Action::NewFile));
+                    children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal));
+                    children.push(context_divider());
                 }
 
                 if tab.mode.multiple() {
-                    children.push(menu_item(fl!("select-all"), Action::SelectAll).into());
+                    children.push(menu_item(fl!("select-all"), Action::SelectAll));
                 }
-                if can_paste {
-                    children.push(menu_item(fl!("paste"), Action::Paste).into());
-                } else {
-                    children.push(menu_item_disabled(fl!("paste"), Action::Paste).into());
-                }
+                children.push(context_item(
+                    fl!("paste"),
+                    can_paste.then_some(tab::Message::ContextAction(Action::Paste)),
+                ));
 
                 //TODO: only show if yuos-settings is found?
                 if matches!(tab.mode, tab::Mode::Desktop) {
-                    children.push(divider::horizontal::light().into());
-                    children.push(
-                        menu_item(fl!("change-wallpaper"), Action::YuOsSettingsWallpaper).into(),
-                    );
-                    children.push(
-                        menu_item(fl!("desktop-appearance"), Action::YuOsSettingsDesktop).into(),
-                    );
-                    children.push(
-                        menu_item(fl!("display-settings"), Action::YuOsSettingsDisplays).into(),
-                    );
+                    children.push(context_divider());
+                    children.push(menu_item(
+                        fl!("change-wallpaper"),
+                        Action::YuOsSettingsWallpaper,
+                    ));
+                    children.push(menu_item(
+                        fl!("desktop-appearance"),
+                        Action::YuOsSettingsDesktop,
+                    ));
+                    children.push(menu_item(
+                        fl!("display-settings"),
+                        Action::YuOsSettingsDisplays,
+                    ));
                 }
 
-                children.push(divider::horizontal::light().into());
+                children.push(context_divider());
                 // TODO: Nested menu
                 children.push(sort_item(fl!("sort-by-name"), HeadingOptions::Name));
                 children.push(sort_item(fl!("sort-by-modified"), HeadingOptions::Modified));
                 children.push(sort_item(fl!("sort-by-size"), HeadingOptions::Size));
                 if matches!(tab.location, Location::Desktop(..)) {
-                    children.push(divider::horizontal::light().into());
-                    children.push(
-                        menu_item(fl!("desktop-view-options"), Action::DesktopViewOptions).into(),
-                    );
+                    children.push(context_divider());
+                    children.push(menu_item(
+                        fl!("desktop-view-options"),
+                        Action::DesktopViewOptions,
+                    ));
                 }
             }
         }
@@ -357,24 +335,27 @@ pub fn context_menu<'a>(
         ) => {
             if selected > 0 {
                 if selected_dir == 1 && selected == 1 || selected_dir == 0 {
-                    children.push(menu_item(fl!("open"), Action::Open).into());
+                    children.push(menu_item(fl!("open"), Action::Open));
                 }
                 if matches!(tab.location, Location::Search(..)) || tab.location.is_recents() {
-                    children.push(
-                        menu_item(fl!("open-item-location"), Action::OpenItemLocation).into(),
-                    );
-                }
-                children.push(divider::horizontal::light().into());
-                children.push(menu_item(fl!("show-details"), Action::Preview).into());
-            } else {
-                if dialog_kind.save() {
-                    children.push(menu_item(fl!("new-folder"), Action::NewFolder).into());
-                }
-                if tab.mode.multiple() {
-                    children.push(menu_item(fl!("select-all"), Action::SelectAll).into());
+                    children.push(menu_item(
+                        fl!("open-item-location"),
+                        Action::OpenItemLocation,
+                    ));
                 }
                 if !children.is_empty() {
-                    children.push(divider::horizontal::light().into());
+                    children.push(context_divider());
+                }
+                children.push(menu_item(fl!("show-details"), Action::Preview));
+            } else {
+                if dialog_kind.save() {
+                    children.push(menu_item(fl!("new-folder"), Action::NewFolder));
+                }
+                if tab.mode.multiple() {
+                    children.push(menu_item(fl!("select-all"), Action::SelectAll));
+                }
+                if !children.is_empty() {
+                    children.push(context_divider());
                 }
                 children.push(sort_item(fl!("sort-by-name"), HeadingOptions::Name));
                 children.push(sort_item(fl!("sort-by-modified"), HeadingOptions::Modified));
@@ -384,14 +365,14 @@ pub fn context_menu<'a>(
         (_, Location::Network(..)) => {
             if selected > 0 {
                 if selected_dir == 1 && selected == 1 || selected_dir == 0 {
-                    children.push(menu_item(fl!("open"), Action::Open).into());
+                    children.push(menu_item(fl!("open"), Action::Open));
                 }
             } else {
                 if tab.mode.multiple() {
-                    children.push(menu_item(fl!("select-all"), Action::SelectAll).into());
+                    children.push(menu_item(fl!("select-all"), Action::SelectAll));
                 }
                 if !children.is_empty() {
-                    children.push(divider::horizontal::light().into());
+                    children.push(context_divider());
                 }
                 children.push(sort_item(fl!("sort-by-name"), HeadingOptions::Name));
                 children.push(sort_item(fl!("sort-by-modified"), HeadingOptions::Modified));
@@ -400,18 +381,19 @@ pub fn context_menu<'a>(
         }
         (_, Location::Trash | Location::Search(SearchLocation::Trash, ..)) => {
             if tab.mode.multiple() {
-                children.push(menu_item(fl!("select-all"), Action::SelectAll).into());
+                children.push(menu_item(fl!("select-all"), Action::SelectAll));
             }
             if !children.is_empty() {
-                children.push(divider::horizontal::light().into());
+                children.push(context_divider());
             }
             if selected > 0 {
-                children.push(menu_item(fl!("show-details"), Action::Preview).into());
-                children.push(divider::horizontal::light().into());
-                children
-                    .push(menu_item(fl!("restore-from-trash"), Action::RestoreFromTrash).into());
-                children.push(divider::horizontal::light().into());
-                children.push(menu_item(fl!("delete-permanently"), Action::Delete).into());
+                children.push(menu_item(fl!("show-details"), Action::Preview));
+                children.push(context_divider());
+                children.push(menu_item(
+                    fl!("restore-from-trash"),
+                    Action::RestoreFromTrash,
+                ));
+                children.push(menu_item(fl!("delete-permanently"), Action::Delete));
             } else {
                 // TODO: Nested menu
                 children.push(sort_item(fl!("sort-by-name"), HeadingOptions::Name));
@@ -421,11 +403,7 @@ pub fn context_menu<'a>(
         }
     }
 
-    container(column::with_children(children))
-        .padding(1)
-        .style(crate::glass::menu)
-        .width(Length::Fixed(360.0))
-        .into()
+    context_panel(children)
 }
 
 pub fn dialog_menu(
@@ -790,34 +768,24 @@ pub fn menu_bar<'a>(
 
 pub fn location_context_menu<'a>(ancestor_index: usize) -> Element<'a, tab::Message> {
     //TODO: only add some of these when in App mode
-    let children = [
-        menu_button!(text::body(fl!("open-in-new-tab")))
-            .on_press(tab::Message::LocationMenuAction(
-                LocationMenuAction::OpenInNewTab(ancestor_index),
-            ))
-            .into(),
-        menu_button!(text::body(fl!("open-in-new-window")))
-            .on_press(tab::Message::LocationMenuAction(
-                LocationMenuAction::OpenInNewWindow(ancestor_index),
-            ))
-            .into(),
-        divider::horizontal::light().into(),
-        menu_button!(text::body(fl!("show-details")))
-            .on_press(tab::Message::LocationMenuAction(
-                LocationMenuAction::Preview(ancestor_index),
-            ))
-            .into(),
-        divider::horizontal::light().into(),
-        menu_button!(text::body(fl!("add-to-sidebar")))
-            .on_press(tab::Message::LocationMenuAction(
-                LocationMenuAction::AddToSidebar(ancestor_index),
-            ))
-            .into(),
-    ];
-
-    container(column::with_children(children))
-        .padding(1)
-        .style(crate::glass::menu)
-        .width(Length::Fixed(360.0))
-        .into()
+    let item = |label, action| context_item(label, Some(tab::Message::LocationMenuAction(action)));
+    context_panel([
+        item(
+            fl!("open-in-new-tab"),
+            LocationMenuAction::OpenInNewTab(ancestor_index),
+        ),
+        item(
+            fl!("open-in-new-window"),
+            LocationMenuAction::OpenInNewWindow(ancestor_index),
+        ),
+        context_divider(),
+        item(
+            fl!("show-details"),
+            LocationMenuAction::Preview(ancestor_index),
+        ),
+        item(
+            fl!("add-to-sidebar"),
+            LocationMenuAction::AddToSidebar(ancestor_index),
+        ),
+    ])
 }

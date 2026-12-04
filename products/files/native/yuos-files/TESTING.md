@@ -20,6 +20,8 @@ This document provides a regression testing checklist for COSMIC Files. The chec
 - [ ] Navigate to the parent folder, create another new file, then drag it into the created folder.
 - [ ] Files can be renamed.
 - [ ] Files can be opened with non-default apps & browsing store for new apps works.
+- [ ] In both themes, file, folder, and breadcrumb menus use one compact panel and highlight only hovered or focused actions.
+      Disabled Paste stays inactive.
 - [ ] Normal right-click shows `Move to trash` option.
 - [ ] Shift right-click, and right-click followed by Shift, both show `Permanently delete` option.
 

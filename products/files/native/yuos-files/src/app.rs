@@ -8931,7 +8931,6 @@ impl Application for App {
         if let Some(tab) = self.tab_model.data::<Tab>(entity) {
             let files: Element<'_, Self::Message> = tab
                 .view(
-                    &self.key_binds,
                     &self.modifiers,
                     self.clipboard_has_content(),
                     &self.config.context_actions,
@@ -8972,7 +8971,6 @@ impl Application for App {
                         return widget::autosize::autosize(
                             menu::context_menu(
                                 tab,
-                                &self.key_binds,
                                 &window.modifiers,
                                 self.clipboard_has_content(),
                                 &self.config.context_actions,
@@ -8990,7 +8988,6 @@ impl Application for App {
                     let tab_view = match self.tab_model.data::<Tab>(*entity) {
                         Some(tab) => tab
                             .view(
-                                &self.key_binds,
                                 &window.modifiers,
                                 self.clipboard_has_content(),
                                 &self.config.context_actions,

@@ -7,7 +7,6 @@ use cosmic::{Theme, theme};
 const CHROME_ALPHA: f32 = 0.62;
 const CONTENT_ALPHA: f32 = 0.92;
 const DASHBOARD_ALPHA: f32 = 0.72;
-const MENU_ALPHA: f32 = 0.68;
 const PATH_ALPHA: f32 = 0.58;
 
 fn material(color: impl Into<Color>, alpha: f32, frosted: bool) -> Color {
@@ -662,24 +661,38 @@ pub fn path_bar(theme: &Theme) -> container::Style {
 }
 
 pub fn menu(theme: &Theme) -> container::Style {
-    let cosmic = theme.cosmic();
-    let component = &cosmic.background.component;
     container::Style {
-        icon_color: Some(component.on.into()),
-        text_color: Some(component.on.into()),
-        background: Some(Background::Color(material(
-            component.base,
-            MENU_ALPHA,
-            cosmic.is_frosted,
-        ))),
         border: Border {
-            color: hairline(theme, 0.12),
+            color: hairline(theme, 0.15),
             width: 1.0,
-            radius: cosmic.radius_m().into(),
+            radius: 10.0.into(),
         },
-        shadow: depth_shadow(theme, 0.18, 8.0, 24.0),
-        snap: true,
+        shadow: depth_shadow(theme, 0.34, 4.0, 14.0),
+        ..top_toolbar_surface(theme)
     }
+}
+
+pub fn menu_item_button() -> theme::Button {
+    theme::Button::Custom {
+        active: Box::new(|focused, _theme| menu_item_style(focused)),
+        hovered: Box::new(|_focused, _theme| menu_item_style(true)),
+        pressed: Box::new(|_focused, _theme| menu_item_style(true)),
+        disabled: Box::new(|theme| {
+            let mut style = button::Style::new();
+            style.text_color = Some(hairline(theme, 0.5));
+            style
+        }),
+    }
+}
+
+fn menu_item_style(highlighted: bool) -> button::Style {
+    let mut style = button::Style::new();
+    if highlighted {
+        style.background = Some(Background::Color(Color::from_rgb8(0x00, 0x5c, 0xfe)));
+        style.text_color = Some(Color::WHITE);
+        style.border_radius = 5.0.into();
+    }
+    style
 }
 
 pub fn dashboard_card(theme: &Theme) -> container::Style {
