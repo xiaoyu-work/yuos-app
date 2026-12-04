@@ -1224,3 +1224,10 @@ security-lockdown = 内核锁定
 security-firmware-check = 检查固件更新
 security-firmware-current = 固件已是最新。
 security-firmware-updates = 以下设备有可用更新：{ $devices }。运行 `fwupdmgr update` 安装。
+
+## Firewall page
+firewall = 防火墙
+firewall-description = 阻止传入的网络连接。
+firewall-note = 阻止不是由本机发起的传入连接。修改时需要输入管理员密码。
+firewall-ssh = 允许远程登录（SSH）
+firewall-airdrop = 允许 AirDrop

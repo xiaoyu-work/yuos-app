@@ -1389,3 +1389,10 @@ security-lockdown = Kernel lockdown
 security-firmware-check = Check for firmware updates
 security-firmware-current = Firmware is up to date.
 security-firmware-updates = Updates available for: { $devices }. Run `fwupdmgr update` to install.
+
+## Firewall page
+firewall = Firewall
+firewall-description = Block incoming network connections.
+firewall-note = Blocks incoming connections that this device did not start. Changes ask for the administrator password.
+firewall-ssh = Allow remote login (SSH)
+firewall-airdrop = Allow AirDrop

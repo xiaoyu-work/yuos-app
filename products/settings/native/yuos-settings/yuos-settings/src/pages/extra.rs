@@ -2,8 +2,8 @@
 
 //! Declarative settings pages backed by live system state.
 //!
-//! Each page implements [`Spec`] and lists its rows. Toggles and choices apply
-//! immediately; buttons run off the UI thread and then reload the page.
+//! Each page implements [`Spec`] and lists its rows. Toggles, choices and
+//! buttons run off the UI thread and then reload the page.
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -27,13 +27,13 @@ pub enum Row {
     Toggle {
         label: String,
         value: bool,
-        set: Box<dyn Fn(bool) -> Result<(), String> + Send + Sync>,
+        set: Arc<dyn Fn(bool) -> Result<(), String> + Send + Sync>,
     },
     Choice {
         label: String,
         options: Vec<String>,
         selected: Option<usize>,
-        set: Box<dyn Fn(usize) -> Result<(), String> + Send + Sync>,
+        set: Arc<dyn Fn(usize) -> Result<(), String> + Send + Sync>,
     },
     Button {
         label: String,
@@ -54,7 +54,7 @@ impl Row {
         Self::Toggle {
             label,
             value,
-            set: Box::new(set),
+            set: Arc::new(set),
         }
     }
 
@@ -68,7 +68,7 @@ impl Row {
             label,
             options,
             selected,
-            set: Box::new(set),
+            set: Arc::new(set),
         }
     }
 
@@ -170,46 +170,46 @@ impl<S: Spec> page::Page<pages::Message> for Page<S> {
 
 impl<S: Spec> Page<S> {
     pub fn update(&mut self, message: Message) -> Task<pages::Message> {
-        let result = match message {
+        let run: Run = match message {
             Message::Toggle(index, value) => match self.rows.get(index) {
-                Some(Row::Toggle { set, .. }) => set(value),
+                Some(Row::Toggle { set, .. }) => {
+                    let set = set.clone();
+                    Arc::new(move || set(value).map(|()| String::new()))
+                }
                 _ => return Task::none(),
             },
             Message::Choose(index, choice) => match self.rows.get(index) {
-                Some(Row::Choice { set, .. }) => set(choice),
+                Some(Row::Choice { set, .. }) => {
+                    let set = set.clone();
+                    Arc::new(move || set(choice).map(|()| String::new()))
+                }
                 _ => return Task::none(),
             },
-            Message::Press(index) => {
-                let Some(Row::Button { run, .. }) = self.rows.get(index) else {
-                    return Task::none();
-                };
-                if self.busy {
-                    return Task::none();
-                }
-                let run = run.clone();
-                self.busy = true;
-                self.status = None;
-                return Task::future(async move {
-                    let result = tokio::task::spawn_blocking(move || run())
-                        .await
-                        .unwrap_or_else(|e| Err(e.to_string()));
-                    pages::Message::Extra(S::ID, Message::Done(result))
-                });
-            }
+            Message::Press(index) => match self.rows.get(index) {
+                Some(Row::Button { run, .. }) => run.clone(),
+                _ => return Task::none(),
+            },
             Message::Done(result) => {
                 self.busy = false;
-                result.map(|text| {
-                    if !text.is_empty() {
-                        self.status = Some(text);
-                    }
-                })
+                self.status = match result {
+                    Ok(text) if text.is_empty() => None,
+                    Ok(text) | Err(text) => Some(text),
+                };
+                self.rows = S::rows();
+                return Task::none();
             }
         };
-        if let Err(error) = result {
-            self.status = Some(error);
+        if self.busy {
+            return Task::none();
         }
-        self.rows = S::rows();
-        Task::none()
+        self.busy = true;
+        self.status = None;
+        Task::future(async move {
+            let result = tokio::task::spawn_blocking(move || run())
+                .await
+                .unwrap_or_else(|e| Err(e.to_string()));
+            pages::Message::Extra(S::ID, Message::Done(result))
+        })
     }
 
     fn view(&self) -> cosmic::Element<'_, Message> {

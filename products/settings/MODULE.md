@@ -81,6 +81,8 @@ brightness indicator and the shell's status alerts.
 
 **System → Device security** reports Secure Boot (`mokutil --sb-state`), TPM (`/sys/class/tpm`), root disk encryption (`lsblk` crypt layer), AppArmor and kernel lockdown, and checks firmware updates with `fwupdmgr get-updates --json`.
 
+**System → Firewall** generates an inbound-blocking nftables ruleset (optionally allowing SSH and AirDrop on `awdl0`), installs it as `/etc/nftables.conf` with `pkexec`, and enables or disables `nftables.service`. Rows of every generic page now apply off the UI thread, so password prompts do not freeze Settings.
+
 **Agent → Decision model** is a separate local model page. The system-launched
 Settings window reads, saves, tests and resets the owner's Decision selection
 through the closed OS Settings interface. The App does not read the owner's
