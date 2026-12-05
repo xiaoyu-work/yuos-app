@@ -65,50 +65,6 @@ SHA256: 72a2e7c04dba52acdee81b4ce3ac0db98da2d2eba5581eea37debf0b58ccc9ff
 SHA512: 36ca14ca40f9333aa3ca23586496cb75cdb008f8462a9354c4dda521fc80eaa8cd151ffb77fd67f5f639e671436eb3ecf0ad2b9b59ab087052695240711d1ab3
 
 Package: yuos-app-calendar
-Version: 0.1.0.dev2026120504
-Architecture: arm64
-Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)
-Description: Yu OS Applications - calendar (unified)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-App-Ids: calendar
-X-YuOS-Product: calendar
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: 38b4314d53166f161a6f7e4f7b634acfbce0e4bf
-X-YuOS-Variant: unified
-Filename: pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120504_arm64.deb
-Size: 10369400
-SHA256: 2979ec90a42b93efe65503c86a88f50046d2a66512eb6aa2bf2b338b8acad5ae
-SHA512: cc8a5d1204671335c0750bab7228822eb8a782f5e26c5ac2254d4527e7647863bc0a239ffebcd6187171b2cb19571df20f7a2d2f06d6da9a933ee57980e75d82
-
-Package: yuos-app-calendar
-Version: 0.1.0.dev2026120505
-Architecture: arm64
-Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)
-Description: Yu OS Applications - calendar (unified)
- Independently updated application payload; authority remains in Yu OS.
- Installed App identities, grants and user data remain separate.
-Homepage: https://github.com/xiaoyu-work/yuos-app
-Maintainer: Yu OS Applications <noreply@github.com>
-Priority: optional
-Section: misc
-X-YuOS-App-Ids: calendar
-X-YuOS-Product: calendar
-X-YuOS-Runtime-ABI: 1
-X-YuOS-Source-Kind: product
-X-YuOS-Source-Revision: 9c82c877f17f6beb6223eb366914c4271160101d
-X-YuOS-Variant: unified
-Filename: pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120505_arm64.deb
-Size: 10371652
-SHA256: 7d2cc3d009a421a8c385aa562d5fdfe5d055527611c203cfed396938f562ef80
-SHA512: 6fdf200258a9c10fecd09aeab482659cf3f46929868daba6419aa6e52538a4850fefd4f0d59b883108ddbe192b1ed8e8eebe4b1cf9669ee9c41078b29c299d30
-
-Package: yuos-app-calendar
 Version: 0.1.0.dev2026120506
 Architecture: arm64
 Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)
@@ -657,6 +613,28 @@ Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120503_arm6
 Size: 12155800
 SHA256: 8ecc36a79b0eaf1c530edbca72e7d7da3c3ba628bc89934c56c56dfc94aff98f
 SHA512: 88458ed1796f4256de363f3c77f8d1fbe658f76e7cbdb90d1174788219325994e5c84e5eec87a25c72d58abe6e47317b31c4bc20e93780f3df6b3a5df91dd59c
+
+Package: yuos-app-settings
+Version: 0.1.0.dev2026120510
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libpipewire-0.3-0t64 (>= 0.3.1), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 6ac7314af56ddb93ccb07261ce196ac7fd0c131c
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026120510_arm64.deb
+Size: 12165372
+SHA256: 1e2a828a220bd5a718059d215f52738619f78a06209a886f35f6f47166e695cd
+SHA512: 898cca87bb0353771013310e94d3f7a8bebd3cfd2ff9638d173df9f009f29a36c8bd9e6066e11cb47a9ce607e46796d14a8eb632de693b75b81ea2cb2128ba30
 
 Package: yuos-app-storage
 Version: 0.1.0.dev2026120503
