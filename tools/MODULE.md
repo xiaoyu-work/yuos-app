@@ -32,14 +32,6 @@ Every App still requires the same authenticated manifest/Host/session,
 capability and sandbox contract. A signed archive or Debian package is not a
 permission grant or authorization to run an App-supplied root hook.
 
-`stage_shared(destination)` separately stages the common App support dependency
-to `destination/usr/lib/yuos/python`; `--shared --root <destination>` is its CLI.
-The exact owned entries are `_shared/`, `gateway/` and `canonical_argv.py`.
-Individual product/capability staging does not duplicate them. Both installed
-Python Apps and native embedded clients use this root, alongside OS SDK/runtime.
-Missing or conflicting payloads fail before common-library writes; identical
-bytes, modes and symlink trees are reused. Tests and bytecode are not payload.
-See [`../shared/MODULE.md`](../shared/MODULE.md) for ownership and dependencies.
 
 Native builds remain owned by each product. These scripts must not download
 mutable branches at runtime, change App permissions, or overwrite an existing

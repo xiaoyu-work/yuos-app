@@ -230,7 +230,7 @@ see [the Files contract](products/files/MODULE.md#reviewed-file-plans-and-object
 
 HTTP preserves `net.fetch` and `net.download`, their CLI argument bindings,
 bounded requests/responses, private atomic downloads and existing exact grants.
-It consumes App-owned `_shared.safe_http` for URL/IDNA handling,
+It owns URL/IDNA handling,
 per-redirect host/port authorization and brokered transport; no provider,
 credential store or other App implementation is copied. Staged public MCP
 fixtures exercise the declared entrypoint and CONNECT wire, including compatible

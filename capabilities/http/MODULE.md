@@ -21,8 +21,7 @@ requires an explicit canonical output path, retains its 512 MiB default limit
 The old destination survives network, size-limit, flush and replacement
 failures. Existing CLI bindings, response shapes and grants are unchanged.
 
-The App consumes the App-owned [`_shared.safe_http`](../../shared/MODULE.md)
-export. That library owns
+The App owns
 URL/IDNA normalization, exact host-and-port authorization on every redirect,
 DNS screening, brokered transport and TLS peer verification. The App separately
 requests `fs.write` for the exact download output. SDK/runtime, worker isolation,

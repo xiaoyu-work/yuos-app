@@ -300,7 +300,7 @@ The separately OpenPGP-signed `store/index.json` uses **`yuos.app-store/v2`**.
 Its existing repository, runtime ABI, monotonic generation, bounded
 `issued_at`/`expires_at`, App snapshot, raw manifest/provenance, display and
 product-owned Web bindings remain. A required `packages` array inventories
-every selected Debian package, including common support, named libraries and
+every selected Debian package, including named libraries and
 metapackages. Each entry has exactly:
 
 ```json
@@ -559,9 +559,7 @@ version collisions/regressions, retained products and by-hash indexes. They
 never install fixture packages on the developer's real root or call live AI.
 Native unit/build/resource coverage is not interactive desktop or hardware
 acceptance.
-The packaged Doc/KV fixture stages the checked-in Python SDK explicitly;
-common support comes from the actual App
-package, not the SDK fixture. Passing an older interoperability probe does not
+The packaged Doc/KV fixture stages the checked-in Python SDK explicitly. Passing an older interoperability probe does not
 establish availability of later schema/Rust API changes or unified Host behavior.
 
 ## Release workflow
@@ -603,7 +601,6 @@ Each selection gets an immutable tag:
 
 - `yuos-app-files-v1.2.3`
 - `yuos-cap-http-v1.2.3`
-- `yuos-support-v1.2.3`
 - `sets-v1.2.3`
 
 Debian's prerelease `~` becomes `-` in the Git tag (Git forbids `~` in refs).

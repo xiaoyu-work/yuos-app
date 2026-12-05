@@ -27,7 +27,7 @@ remain separate. Service success is not a promise
 that a device has reached the requested state. No device event subscription,
 state polling, local automation store or App-to-App orchestration is added.
 
-Use `gateway._shared.gateway_args` for canonical list dispatch so flags before
+Use the App's canonical gateway argument parser for list dispatch so flags before
 `--` cannot displace the service/message positionals. Unknown flags and excess
 positionals are rejected; do not restore the old index-based parser.
 
