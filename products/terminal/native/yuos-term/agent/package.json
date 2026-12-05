@@ -1,0 +1,22 @@
+{
+  "name": "yuos-terminal-agent",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild src/cli/main.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/cli.cjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.27.1",
+    "glob": "15.0.0",
+    "marked": "15.0.12",
+    "marked-terminal": "7.3.0",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "esbuild": "0.25.5",
+    "typescript": "5.8.3"
+  }
+}

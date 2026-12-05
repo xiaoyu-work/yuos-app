@@ -26,16 +26,6 @@ pub struct AiConfig {
     /// Aterm default: 300 (LARGE_PASTE_CHAR_THRESHOLD).
     pub paste_char_threshold: usize,
 
-    /// Optional model override. When empty, copilot CLI uses its default.
-    pub model: String,
-
-    /// Pass `--allow-all-tools` to copilot. When false, copilot will prompt
-    /// the user inline before each destructive tool call.
-    pub allow_all_tools: bool,
-
-    /// Optional extra arguments appended to the copilot command, space-split
-    /// at shell expansion time. Useful for `--effort xhigh`, MCP configs, etc.
-    pub extra_args: String,
 }
 
 impl Default for AiConfig {
@@ -45,9 +35,6 @@ impl Default for AiConfig {
             max_context_lines: 100,
             paste_line_threshold: 1,
             paste_char_threshold: 300,
-            model: String::new(),
-            allow_all_tools: true,
-            extra_args: String::new(),
         }
     }
 }

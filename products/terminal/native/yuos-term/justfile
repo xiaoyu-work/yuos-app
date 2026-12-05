@@ -71,6 +71,7 @@ install:
     install -Dm0644 {{metainfo-src}} {{metainfo-dst}}
     for size in 16 24 32 48 64 128 256; do rm -f {{icons-dst}}/${size}x${size}/apps/{{APPID}}.png; done
     install -Dm0644 {{icon-src}} {{icon-dst}}
+    install -Dm0644 agent/LICENSE {{base-dir}}/share/yuos-terminal/ATerm-LICENSE
 
 # Uninstalls installed files
 uninstall:

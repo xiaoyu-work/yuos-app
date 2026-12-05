@@ -11,10 +11,15 @@
   "runtime": "binary",
   "entry": "bin/yuos-term",
   "permissions": [
+    "ai",
     "full-disk"
   ],
   "desktop": {
     "exec": "--gui"
+  },
+  "ai": {
+    "safety": "strict",
+    "origins": ["external-content"]
   },
   "mcp": {
     "entry": "bin/yuos-term",

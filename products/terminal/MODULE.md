@@ -31,9 +31,26 @@ UI state writes go directly to the user's files. MCP cannot use the human UI
 write adapter. New Window and `term.open` spawn this Terminal executable (with
 `--working-directory`), as upstream COSMIC Terminal does; `term.open` first
 checks the existing `proc.spawn:yuos-term` grant.
-Ask Yu OS's bounded anonymous context transport, existing configurable
-shell Copilot integration, PTY startup, renderer fallback and password-manager
-integration are retained. No credentials, histories or user state are moved.
+Terminal AI runs inside the active PTY, triggered by `@` followed by a space
+at the start of a command line. The standalone ATerm agent lives in
+`native/yuos-term/agent/`, including its tool registry, scheduler, confirmations,
+plan mode, skills, memory, context compression and streaming Markdown.
+Its model adapter invokes this binary's private `--ai-chat` entry, which calls
+`yuos_sdk::ai::chat_stream`; credentials, model selection, consent, budget and
+audit remain OS-owned. The SDK's function-count limit is respected by one
+typed `terminal_tool` dispatcher exposing the complete ATerm tool registry.
+PTY startup, renderer fallback and password-manager integration remain intact.
+The header/menu Agent App launch actions are removed; the old explain-output
+shortcut is accepted in saved configurations but no longer bound to an action.
+Every tab and split has its own conversation and prompt files. No credentials,
+histories or user state are moved.
+
+The build requires Node.js 22+, npm and the native Rust/toolkit prerequisites.
+Cargo builds the locked agent dependencies and embeds its standalone bundle in
+the signed native binary. Normal launches require Node.js and ripgrep, not
+Copilot CLI or an active system Agent. Temporary query/context files are removed
+after reading; conversation state lasts for the terminal session. ATerm source
+pin and license are recorded in [native provenance](native/PROVENANCE.md).
 
 ```bash
 python3 tools/test.py terminal

@@ -100,7 +100,7 @@ impl KeyBindAction {
     fn to_action(self) -> Option<Action> {
         match self {
             Self::Disable => None,
-            Self::AskYuExplain => Some(Action::AskYuExplain),
+            Self::AskYuExplain => None,
             Self::ClearScrollback => Some(Action::ClearScrollback),
             Self::Copy => Some(Action::Copy),
             Self::CopyOrSigint => Some(Action::CopyOrSigint),
@@ -461,7 +461,6 @@ fn fallback_shortcuts() -> Shortcuts {
     bind!([Ctrl], ",", Settings);
     bind!([], "F11", ToggleFullscreen);
 
-    bind!([Ctrl, Shift], "I", AskYuExplain);
 
     // Ctrl+Alt+D splits horizontally, Ctrl+Alt+R splits vertically, Ctrl+Shift+X maximizes split
     //TODO: Adjust bindings as desired by UX
