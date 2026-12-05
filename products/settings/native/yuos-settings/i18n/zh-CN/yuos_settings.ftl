@@ -1042,6 +1042,7 @@ workspaces-navigation = 导航
     .wraparound = 使用快捷键和手势在第一个和最后个工作区间切换
 
 agent = AI
+agent-model-types = 模型
 agent-llm = 语言模型
 agent-decision = 决策模型
 agent-decision-status-unavailable = 已配置，本地服务不可用

@@ -70,7 +70,7 @@ pub enum PageCommands {
     /// About settings page
     #[cfg(feature = "page-about")]
     About,
-    /// Agent settings page
+    /// AI settings page
     #[cfg(feature = "page-agent")]
     Agent,
     /// Appearance settings page

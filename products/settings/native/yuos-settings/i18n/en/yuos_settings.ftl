@@ -1198,6 +1198,7 @@ save = Save
 ## Agent
 
 agent = AI
+agent-model-types = Models
 
 agent-llm = Language model
 agent-decision = Decision model

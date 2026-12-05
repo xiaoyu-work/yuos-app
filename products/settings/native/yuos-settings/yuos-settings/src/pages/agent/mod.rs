@@ -37,12 +37,36 @@ impl page::AutoBind<crate::pages::Message> for Page {
     fn sub_pages(
         page: page::Insert<crate::pages::Message>,
     ) -> page::Insert<crate::pages::Message> {
+        page.sub_page::<ModelsPage>()
+            .sub_page::<crate::pages::system::ai_budget::Page>()
+    }
+}
+
+#[derive(Default)]
+pub struct ModelsPage {
+    entity: page::Entity,
+}
+
+impl page::Page<crate::pages::Message> for ModelsPage {
+    fn set_id(&mut self, entity: page::Entity) {
+        self.entity = entity;
+    }
+
+    fn info(&self) -> page::Info {
+        page::Info::new("agent-model-types", "applications-system-symbolic")
+            .title(crate::fl!("agent-model-types"))
+    }
+}
+
+impl page::AutoBind<crate::pages::Message> for ModelsPage {
+    fn sub_pages(
+        page: page::Insert<crate::pages::Message>,
+    ) -> page::Insert<crate::pages::Message> {
         page.sub_page::<llm::Page>()
             .sub_page::<decision::Page>()
             .sub_page::<tts::Page>()
             .sub_page::<stt::Page>()
             .sub_page::<imagegen::Page>()
             .sub_page::<embed::Page>()
-            .sub_page::<crate::pages::system::ai_budget::Page>()
     }
 }
