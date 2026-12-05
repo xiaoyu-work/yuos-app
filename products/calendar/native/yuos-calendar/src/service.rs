@@ -189,6 +189,26 @@ pub fn task_activity(kind: &str, event: &Event) -> Activity {
     }
 }
 
+/// Report an event or task change made in the desktop window.
+pub fn desktop_activity(kind: &str, event: &Event) -> Activity {
+    if matches!(event.kind, EventKind::Task(_)) {
+        return task_activity(kind, event);
+    }
+    let id = event.id.0.to_string();
+    Activity {
+        kind: format!("event.{kind}"),
+        object: reference("local-event", &id),
+        entity: id,
+        seed: json!({"sequence": event.sequence, "updated_at": format_instant(event.updated_at)}),
+    }
+}
+
+pub fn publish_desktop(kind: &str, event: &Event) {
+    if let Err(error) = desktop_activity(kind, event).publish() {
+        tracing::warn!("could not publish calendar activity: {error}");
+    }
+}
+
 fn reference(object_type: &str, id: &str) -> String {
     yuos_sdk::objects::format_reference(&yuos_sdk::generated::ObjectRef {
         app_id: "calendar".into(),

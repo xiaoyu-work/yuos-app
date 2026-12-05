@@ -354,20 +354,10 @@ impl AppModel {
                                         .start_following_series(parent, state.occurrence_start)
                                         .map_err(|err| err.to_string())?;
                                 }
-                                let task_activity = matches!(
-                                    event.kind,
-                                    crate::features::event::model::EventKind::Task(_)
-                                )
-                                .then(|| {
-                                    let kind = if state.event_id.is_some() { "updated" } else { "created" };
-                                    crate::service::task_activity(kind, &event)
-                                });
+                                let kind = if state.event_id.is_some() { "updated" } else { "created" };
+                                let saved = event.clone();
                                 storage.create_event(event).map_err(|err| err.to_string())?;
-                                if let Some(activity) = task_activity {
-                                    if let Err(error) = activity.publish() {
-                                        tracing::warn!("could not publish task activity: {error}");
-                                    }
-                                }
+                                crate::service::publish_desktop(kind, &saved);
                                 Ok(())
                             })
                             .await
@@ -400,7 +390,12 @@ impl AppModel {
                     async move {
                         tokio::task::spawn_blocking(move || {
                             let mut storage = storage.lock().unwrap();
-                            storage.delete_event(id).map(|()| id)
+                            let deleted = storage.get_event(id).cloned();
+                            storage.delete_event(id)?;
+                            if let Some(event) = deleted {
+                                crate::service::publish_desktop("deleted", &event);
+                            }
+                            Ok::<_, crate::Error>(id)
                         })
                         .await
                         .map_err(|err| err.to_string())?
@@ -436,10 +431,10 @@ impl AppModel {
                             }
                             event.updated_at = OffsetDateTime::now_utc();
                             event.sequence += 1;
-                            storage
-                                .update_event(event)
-                                .map(|()| id)
-                                .map_err(|err| err.to_string())
+                            let saved = event.clone();
+                            storage.update_event(event).map_err(|err| err.to_string())?;
+                            crate::service::publish_desktop("updated", &saved);
+                            Ok(id)
                         })
                         .await
                         .map_err(|err| err.to_string())?

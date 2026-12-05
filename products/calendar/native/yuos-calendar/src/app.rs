@@ -1193,7 +1193,9 @@ impl AppModel {
             event.sequence = event.sequence.saturating_add(1);
         }
         let key = (event.id, start);
+        let saved = event.clone();
         storage.create_event(event)?;
+        crate::service::publish_desktop(if cut.is_some() { "updated" } else { "created" }, &saved);
         Ok(key)
     }
 
