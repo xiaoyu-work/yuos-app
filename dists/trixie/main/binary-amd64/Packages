@@ -108,6 +108,28 @@ Size: 11636300
 SHA256: b9565ca030b7eb56ad37bd65efbaab79215c3da39579af68390e1a6aae46a9a8
 SHA512: 0cfd51bc76c65a103793db86c05bbf13b7e51660700f02768025be1d42379757bf9dbf75496f16b420c15bc6be6cf2393efe7f95afdd7fc32d5150bbf5f8cf4d
 
+Package: yuos-app-calendar
+Version: 0.1.0.dev2026120506
+Architecture: amd64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - calendar (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: calendar
+X-YuOS-Product: calendar
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 9a14bfd2182d9028f49f1e6c4265b4d69d590410
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120506_amd64.deb
+Size: 11653844
+SHA256: f25d0175044cc80e50b19319ed0a84539a9125fe4380efd271acabf83c6dbddf
+SHA512: 68d66ea856cf49c5a50588ac0ba0cb7da4610362bfa63fd753fe125b8fe171f2dd61ee78e99b61a16649cdbd52d11fa011a4107cc96278f508c554ede3a62df4
+
 Package: yuos-app-capture
 Version: 0.1.0.dev2026120503
 Architecture: amd64

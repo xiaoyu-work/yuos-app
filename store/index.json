@@ -317,14 +317,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-81e929f2a2f90d19179907f0f7b178a1e8ad7734cb07fd86c4a0c8ffb1277276.tar.gz",
+        "file": "yuos-app-snapshot-a22ee54f43d43b6cece3672980eca65e961f2bfdcaeb87eed0434c80f23261b1.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "81e929f2a2f90d19179907f0f7b178a1e8ad7734cb07fd86c4a0c8ffb1277276",
-        "size": 18366274
+        "sha256": "a22ee54f43d43b6cece3672980eca65e961f2bfdcaeb87eed0434c80f23261b1",
+        "size": 18378691
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b9565ca030b7eb56ad37bd65efbaab79215c3da39579af68390e1a6aae46a9a8"
+        "package_sha256": "f25d0175044cc80e50b19319ed0a84539a9125fe4380efd271acabf83c6dbddf"
       },
       "display": {
         "description": "Calendar and tasks with optional Google, Outlook and CalDAV sync",
@@ -338,13 +338,13 @@
         "size": 39631
       },
       "provenance": {
-        "content_digest": "sha256:6c2df790e3cc0f2972823bcecf6ce22f40983b58f71e153e128dab4ce7154380",
+        "content_digest": "sha256:5df80062528d4ac8797f10b5a1e517d8fee76fd3b11e244bba61eeedfe10ec0d",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "4f715611bd277276defb41667b92e8e0e8543000ceb5adcd3dbd7191129259a9"
+        "sha256": "71254c9b0e112e728300f4ad2a7dae038e8081b634743186fac8727e48dfecfc"
       },
-      "release_tag": "yuos-app-calendar-v0.1.0.dev2026120505",
-      "release_version": "0.1.0.dev2026120505",
+      "release_tag": "yuos-app-calendar-v0.1.0.dev2026120506",
+      "release_version": "0.1.0.dev2026120506",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -356,14 +356,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-18f1ad98b179bf204dc654cde8b2625d7f9132db7b2a0edf19351bd596c40843.tar.gz",
+        "file": "yuos-app-snapshot-d861db22796e141c5dbc6d22ffdcbc192d0edfa6885087a56411c883a328219a.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "18f1ad98b179bf204dc654cde8b2625d7f9132db7b2a0edf19351bd596c40843",
-        "size": 17272172
+        "sha256": "d861db22796e141c5dbc6d22ffdcbc192d0edfa6885087a56411c883a328219a",
+        "size": 17272234
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "7d2cc3d009a421a8c385aa562d5fdfe5d055527611c203cfed396938f562ef80"
+        "package_sha256": "a951cd160cd191028efd4a591095bc0b317860f83b1bedaf5e6aeacdbbae3290"
       },
       "display": {
         "description": "Calendar and tasks with optional Google, Outlook and CalDAV sync",
@@ -377,13 +377,13 @@
         "size": 39631
       },
       "provenance": {
-        "content_digest": "sha256:eb8a9a100b86b09028f9b1936ea1d83d1f426649099755f5420222bd1ad386c1",
+        "content_digest": "sha256:0578f2f86b82199a02b8e889718251c55a715ce1577deca54ec5787c732be988",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "d84ce4952196ef08c03202cbdd1ff21688173b02410ca6f8317816e43ea7b5e1"
+        "sha256": "e48e5ec910fd77a2823858760fa64485a2d943792fb667e71813619463856a3f"
       },
-      "release_tag": "yuos-app-calendar-v0.1.0.dev2026120505",
-      "release_version": "0.1.0.dev2026120505",
+      "release_tag": "yuos-app-calendar-v0.1.0.dev2026120506",
+      "release_version": "0.1.0.dev2026120506",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3706,9 +3706,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-19T07:37:42Z",
-  "generation": "1796456262",
-  "issued_at": "2026-12-05T07:37:42Z",
+  "expires_at": "2026-12-19T08:38:27Z",
+  "generation": "1796459907",
+  "issued_at": "2026-12-05T08:38:27Z",
   "packages": [
     {
       "apps": [
@@ -3782,6 +3782,26 @@
       "sha256": "7d2cc3d009a421a8c385aa562d5fdfe5d055527611c203cfed396938f562ef80",
       "size": 10371652,
       "version": "0.1.0.dev2026120505"
+    },
+    {
+      "apps": [
+        "calendar"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-calendar",
+      "sha256": "f25d0175044cc80e50b19319ed0a84539a9125fe4380efd271acabf83c6dbddf",
+      "size": 11653844,
+      "version": "0.1.0.dev2026120506"
+    },
+    {
+      "apps": [
+        "calendar"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-calendar",
+      "sha256": "a951cd160cd191028efd4a591095bc0b317860f83b1bedaf5e6aeacdbbae3290",
+      "size": 10380900,
+      "version": "0.1.0.dev2026120506"
     },
     {
       "apps": [
