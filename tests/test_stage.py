@@ -72,8 +72,6 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
             record["event"] = json.loads(sys.stdin.read())
             assert "owner_uid" not in record["event"] and "source" not in record["event"]
             data = {"accepted":True}
-        elif args[:2] == ["__memory", "remember"]:
-            data = {"row_id":1,"session_id":"synthetic","indexed_semantic":False}
         elif args[:2] == ["ai", "chat"]:
             assert app == "email"
             options = dict(zip(args[2::2],args[3::2],strict=True))
