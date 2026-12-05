@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from yuos_sdk.credentials import load_credential  # noqa: E402
-from yuos_sdk import memory  # noqa: E402
 
 
 VERSION = os.environ.get("YUOS_VERSION", "0.1.0")
@@ -286,28 +284,6 @@ def _brave_image(
     }
 
 
-def _remember_search(
-    kind: str,
-    query: str,
-    provider: str,
-    result: dict[str, object],
-) -> None:
-    count = result["count"]
-    memory.remember(
-        source="search",
-        text=(
-            f"{kind.capitalize()} search {query!r} via {provider} "
-            f"returned {count} result(s)"
-        ),
-        kind="event",
-        tags=["search", kind, provider],
-        link=(
-            f"yu app search {kind} --provider {provider} "
-            f"{shlex.quote(query)}"
-        ),
-    )
-
-
 def _search(
     kind: str,
     provider: str,
@@ -334,7 +310,6 @@ def _search(
     else:
         raise ValueError("search kind must be web or image")
 
-    _remember_search(kind, query, provider, result)
     return result
 
 

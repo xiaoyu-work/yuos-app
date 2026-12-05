@@ -2,8 +2,7 @@
 
 MCP tools call these typed functions in process. AI access goes through the
 kernel gate via ``yuos_sdk.ai``; credentials, consent, budgets, safety and
-audit stay in Yu OS. Summary and notable-triage memory writes stay in the
-``email`` self scope.
+audit stay in Yu OS.
 
 Operations
 ----------
@@ -23,7 +22,6 @@ import json
 import re
 
 from yuos_sdk import ai
-from yuos_sdk import memory
 
 
 # ---------------------------------------------------------------------------
@@ -183,57 +181,6 @@ def _text_error(*, required: tuple[str, ...] = (), **values: str) -> dict | None
     return None
 
 
-def _remember_summary(subject: str, sender: str, payload: dict) -> None:
-    """Push the summary of an email into the agent's memory."""
-    try:
-        subject = subject or "(no subject)"
-        sender = sender or "(unknown)"
-        summary = (payload.get("summary") or "").strip()
-        action_items = payload.get("action_items") or []
-        if not summary and not action_items:
-            return  # nothing useful to remember
-        text = f"Summarized email from {sender} — {subject}: {summary}".strip()
-        if action_items:
-            text += " | actions: " + "; ".join(action_items[:3])
-        tags = ["email", "summary"]
-        sentiment = payload.get("sentiment")
-        if sentiment:
-            tags.append(sentiment)
-        memory.remember(
-            source="email",
-            text=text,
-            kind="note",
-            tags=tags,
-        )
-    except memory.MemoryError:
-        pass
-
-
-def _remember_triage(subject: str, sender: str, payload: dict) -> None:
-    """Push a triage decision into the agent's memory (only when notable)."""
-    try:
-        priority = payload.get("priority")
-        category = payload.get("category")
-        # Skip low-signal triage to keep memory clean.
-        if priority not in ("high",) and category in ("other", "newsletter", "marketing"):
-            return
-        subject = subject or "(no subject)"
-        sender = sender or "(unknown)"
-        reason = payload.get("reason") or ""
-        text = f"Triaged email from {sender} — {subject}: {category} (priority={priority})"
-        if reason:
-            text += f" — {reason}"
-        tags = ["email", "triage", category, priority]
-        memory.remember(
-            source="email",
-            text=text,
-            kind="event",
-            tags=tags,
-        )
-    except memory.MemoryError:
-        pass
-
-
 # ---------------------------------------------------------------------------
 # Operation: summarize
 # ---------------------------------------------------------------------------
@@ -278,7 +225,6 @@ def summarize(*, body: str, subject: str = "", sender: str = "", lang: str = "en
         "sentiment": str(parsed.get("sentiment") or "neutral"),
         "raw": result["text"] if not parsed else "",
     }
-    _remember_summary(subject, sender, payload)
     return _wrap(result, payload)
 
 
@@ -481,7 +427,6 @@ def triage(
         "reason": str(parsed.get("reason") or "").strip(),
         "raw": result["text"] if not parsed else "",
     }
-    _remember_triage(subject, sender, payload)
     return _wrap(result, payload)
 
 

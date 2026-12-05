@@ -54,7 +54,6 @@ def client(tmp_path, request):
             "budget": {"period": "2026-09", "units_used": 40, "units_cap": 100000},
             "review": {"safety": "strict", "prompt_redacted": True},
         }),
-        "memory": _ok({"row_id": 7, "session_id": "app:summarize", "indexed_semantic": False}),
     }
     settings = tmp_path / "responses.json"
     settings.write_text(json.dumps(responses))
@@ -95,11 +94,6 @@ def client(tmp_path, request):
                 assert path.parent.stat().st_mode & 0o777 == 0o700
                 record[label] = path.read_text(encoding="utf-8")
                 record[label + "_path"] = str(path)
-        elif args[:2] == ["__memory", "remember"]:
-            kind = "memory"
-            assert len(args) == 4 and args[2] == "--json", args
-            record["entry"] = json.loads(args[3])
-            assert record["entry"]["source"] == "summarize"
         else:
             raise AssertionError(args)
         record["kind"] = kind
@@ -127,14 +121,6 @@ def client(tmp_path, request):
     assert all(path.read_bytes() == b"unrelated synthetic state" for path in neighbours)
 
 
-def _records(client):
-    return [json.loads(line) for line in client.log.read_text().splitlines()]
-
-
-
-
-
-
 @pytest.mark.parametrize("arguments", [
     {}, {"text": None}, {"text": 42}, {"text": ""}, {"text": " \n\t "},
     {"text": "input", "path": "/not-read"},
@@ -148,19 +134,3 @@ def test_invalid_or_authority_shaped_arguments_fail_before_wire_calls(client, ar
     result = client.call(arguments)
     assert result["isError"] is True
     assert not client.log.exists()
-
-
-@pytest.mark.parametrize("length", [199, 200, 201, 1000])
-def test_summary_memory_bound_counts_characters_not_utf8_bytes(client, length):
-    head = "\u00e9" * length
-    client.responses["ai"]["data"]["text"] = f" \n{head}\nsecond line"
-    client.settings.write_text(json.dumps(client.responses))
-    result = client.call({"text": "synthetic text"})
-    assert not result.get("isError"), result
-    expected = head if length <= 200 else head[:197] + "..."
-    assert _records(client)[-1]["entry"]["text"] == f"Summarised <input>: {expected}"
-    assert result["structuredContent"]["summary"] == f" \n{head}\nsecond line"
-
-
-
-

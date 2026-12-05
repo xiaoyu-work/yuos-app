@@ -10,8 +10,7 @@
   "icon": "📝",
   "runtime": "python",
   "permissions": [
-    "ai",
-    "memory"
+    "ai"
   ],
   "ai": {
     "safety": "strict",

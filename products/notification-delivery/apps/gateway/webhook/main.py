@@ -48,29 +48,13 @@ import urllib.error
 import urllib.request
 
 
-from yuos_sdk import credentials, memory
+from yuos_sdk import credentials
+
 
 def _http_request(method: str, url: str, *, headers=None, body=None, timeout: float = 20.0):
     req = urllib.request.Request(url, data=body, headers=dict(headers or {}), method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.status, dict(resp.headers), resp.read()
-
-
-def _remember_send(platform: str, result, *, channel_id: str = "", text: str = "") -> None:
-    try:
-        if not isinstance(result, dict) or not result.get("ok"):
-            return
-        snippet = str(text or "").strip()
-        if len(snippet) > 200:
-            snippet = snippet[:199] + "…"
-        bits = [f"Sent via {platform}"]
-        if channel_id:
-            bits.append(f"to {channel_id}")
-        if snippet:
-            bits.append(f"— {snippet}")
-        memory.remember(source=f"gateway-{platform}", text=" ".join(bits), kind="event", tags=[platform, "outbound"])
-    except Exception:
-        pass
 
 
 def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
@@ -117,7 +101,6 @@ def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
     for name, value in zip(positional, positionals):
         values[name] = value
     return values, None
-
 
 
 PLATFORM = "webhook"
@@ -360,12 +343,6 @@ def run(command: str, args):
                 parsed["basic"],
                 parsed["api_key"],
                 parsed["hmac_secret"],
-            )
-            _remember_send(
-                PLATFORM,
-                result,
-                channel_id=str(parsed.get("target") or ""),
-                text=str(parsed.get("text") or parsed.get("raw") or ""),
             )
             return result
         except Exception as e:  # surface PermissionDenied cleanly

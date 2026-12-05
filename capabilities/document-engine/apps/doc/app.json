@@ -11,8 +11,7 @@
   "runtime": "python",
   "permissions": [
     "ai",
-    "files",
-    "memory"
+    "files"
   ],
   "ai": {
     "safety": "strict",

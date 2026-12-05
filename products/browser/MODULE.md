@@ -7,7 +7,7 @@ against the installed upstream `helium-bin` runtime.
 | Path | Responsibility |
 | --- | --- |
 | `apps/search/app.json` | Two search tools with explicit provider and exact host/credential scopes |
-| `apps/search/main.py` | Google/Brave web and image requests, bounded responses and App memory records |
+| `apps/search/main.py` | Google/Brave web and image requests, bounded responses |
 | `apps/search/server.py` | Direct SDK MCP handlers |
 | `apps/search/test_main.py` | Validation, provider isolation, result parsing and failure regressions |
 | `apps/web/app.json` | Existing five-operation CLI and matching MCP schemas |
@@ -20,7 +20,7 @@ against the installed upstream `helium-bin` runtime.
 | `package.json` | Product-owned staging and test inputs |
 
 Use `yuos-sdk` for SDK/runtime and credential-client helpers, and standard
-library `urllib.request` for HTTP. The OS retains secret storage, memory, network authority and
+library `urllib.request` for HTTP. The OS retains secret storage, network authority and
 the renderer process. No App invokes another App; searches never silently switch
 provider or borrow an attached browser's login state.
 

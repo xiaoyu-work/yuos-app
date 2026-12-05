@@ -22,8 +22,8 @@ manifest takes JSON text that must decode to an object. Legacy direct Python
 calls also accept a dictionary payload. `status` reports configuration, not
 server reachability; it exposes the configured base URL but not the token.
 
-The existing wildcard network declaration, two exact secret grants and
-send-only self-memory grant remain separate. Service success is not a promise
+The existing wildcard network declaration and two exact secret grants
+remain separate. Service success is not a promise
 that a device has reached the requested state. No device event subscription,
 state polling, local automation store or App-to-App orchestration is added.
 

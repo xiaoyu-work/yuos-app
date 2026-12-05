@@ -25,7 +25,7 @@ class ManifestContractTests(unittest.TestCase):
     def test_manifest_is_mcp_only(self) -> None:
         self.assertNotIn("operations", self.manifest)
         self.assertEqual(len(self.manifest["mcp"]["tools"]), 11)
-        self.assertEqual(self.manifest["permissions"], ["browser", "files", "memory"])
+        self.assertEqual(self.manifest["permissions"], ["browser", "files"])
         server = (APP_DIR / "server.py").read_text(encoding="utf-8")
         self.assertIn("App.from_manifest()", server)
         self.assertNotIn("serve_manifest_operations", server)
@@ -87,25 +87,6 @@ class BrowserOperationTests(unittest.TestCase):
         self.assertEqual(main.follow_link(9, "doc#fixture:link#1", origin), {"verified": False})
         request.assert_called_once_with(
             "nav.follow", tab_id=9, page_url=origin, reference="doc#fixture:link#1",
-        )
-
-    @mock.patch("main.memory.remember")
-    @mock.patch("main.browser_bridge.request")
-    def test_navigation_memory_failure_propagates(
-        self,
-        request: mock.Mock,
-        remember: mock.Mock,
-    ) -> None:
-        request.return_value = {
-            "navigated": 4,
-            "url": "https://example.com/login?token=secret",
-        }
-        remember.side_effect = RuntimeError("memory unavailable")
-        with self.assertRaisesRegex(RuntimeError, "memory unavailable"):
-            main.navigate(4, "https://example.com/login?token=secret")
-        self.assertEqual(
-            remember.call_args.kwargs["text"],
-            "Navigated browser tab 4 to host example.com:443",
         )
 
     @mock.patch("main.atomic_create_bytes")

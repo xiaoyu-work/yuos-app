@@ -12,7 +12,6 @@
   "permissions": [
     "ai",
     "files",
-    "memory",
     "network"
   ],
   "ai": {

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from yuos_sdk import ai
-from yuos_sdk import memory
 
 
 INPUT_SOURCE = "<input>"
@@ -11,18 +10,6 @@ SYSTEM_PROMPT = (
     "You are a concise summariser. Read the user's text and reply with "
     "exactly 3 short lines, one bullet per line, no preamble."
 )
-
-
-def _remember_summary(summary: str) -> None:
-    head = summary.strip().splitlines()[0]
-    if len(head) > 200:
-        head = head[:197] + "..."
-    memory.remember(
-        source="summarize",
-        text=f"Summarised {INPUT_SOURCE}: {head}",
-        kind="note",
-        tags=["summarize"],
-    )
 
 
 def summarize(text: str) -> dict:
@@ -60,5 +47,4 @@ def summarize(text: str) -> dict:
             "prompt_redacted": response.review.prompt_redacted,
         },
     }
-    _remember_summary(summary)
     return result

@@ -27,7 +27,7 @@ if str(_HERE) not in sys.path:
 from yuos_sdk.atomic import atomic_create_bytes, atomic_write_json, _fsync_dir  # noqa: E402
 from yuos_sdk.paths import safe_realpath  # noqa: E402
 import transport  # noqa: E402
-from yuos_sdk import ai, events, kernel, memory  # noqa: E402
+from yuos_sdk import ai, events, kernel  # noqa: E402
 from yuos_sdk.objects import format_reference  # noqa: E402
 
 _IS_POSIX = os.name != "nt" and hasattr(os, "geteuid")
@@ -833,28 +833,6 @@ def cmd_native_draft(args: list[str]) -> dict:
         }
 
 
-def _remember_sent(result: dict, to: str, subject: str, body: str, cc: str | None = None) -> None:
-    first = (body or "").strip().splitlines()
-    snippet = first[0][:200] if first else ""
-    text = f"Sent email to {to}: {subject}"
-    if snippet:
-        text += f" — {snippet}"
-    tags = ["email", "sent"]
-    if cc:
-        tags.append("cc")
-    try:
-        memory.remember(
-            source="email",
-            text=text,
-            kind="event",
-            entity_id=result.get("id"),
-            tags=tags,
-            link=result.get("object"),
-        )
-    except memory.MemoryError:
-        pass
-
-
 def _outgoing_parser(command: str) -> argparse.ArgumentParser:
     parser = _parser(command)
     parser.add_argument("--account", required=True, type=_account)
@@ -915,7 +893,6 @@ def cmd_send(args: list[str]) -> dict:
             "rfc_message_id": rfc_id,
             "object": sent_msg["object"],
         }
-    _remember_sent(result, options.to, options.subject, options.body, options.cc)
     return result
 
 
@@ -1113,7 +1090,6 @@ def cmd_draft_send(args: list[str]) -> dict:
             "draft_removed": True,
             "object": sent_msg["object"],
         }
-    _remember_sent(result, draft_row["recipients"], draft_row["subject"], draft_row["body"], draft_row["cc"])
     return result
 
 

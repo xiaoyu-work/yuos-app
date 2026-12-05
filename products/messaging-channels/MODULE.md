@@ -73,7 +73,7 @@ become Root admission configuration. Old Discord/Telegram PID/cursor/session
 files are neither read by the managed receiver nor migrated/deleted.
 
 Outbound clients retain credential/environment precedence, provider endpoints,
-limits, error reporting and self-memory recording. Discord still splits
+limits and error reporting. Discord still splits
 messages and disables mentions; Telegram keeps repeatable text/truncation;
 Slack retains API-level failure handling; WhatsApp legacy `send` keeps its
 phone-number contract while verified BSUID replies use the OS receipt path.

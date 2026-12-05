@@ -33,8 +33,6 @@ def invoke(bridge, operation, **arguments):
     return bridge.dispatch({"operation": operation, "arguments": arguments})
 
 
-
-
 def test_standalone_build_preserves_original_toolkit_patches(tmp_path):
     import tomllib
     build = load_local_module(ROOT / "tools/native_build.py", "files_native_build")
@@ -74,8 +72,6 @@ def test_stages_complete_source_both_binaries_and_package_separation(tmp_path):
     assert (tmp_path / "agent/usr/lib/yuos/python/yuos_files/document.py").is_file()
 
 
-
-
 @pytest.mark.parametrize(("suffix", "body", "expected"), [
     ("txt", "hello", "hello"), ("json", '{"a":1}', '"a": 1'),
     ("csv", "a,b\n1,2\n", '"b": "2"'), ("md", "# Title", "# Title"),
@@ -103,14 +99,3 @@ def test_gui_mutation_snapshots_original_bytes_and_mcp_environment_is_rejected(
     with pytest.raises(ValueError, match="MCP process"):
         invoke(bridge, "rm", path=str(file))
     assert file.exists()
-
-
-
-
-
-
-def test_summary_memory_retains_files_identity_and_surfaces_denial(bridge):
-    with mock.patch.object(bridge.memory, "remember", return_value={"ok": True}) as remember:
-        invoke(bridge, "remember", path="/work/a", text="Summary\nsecond line")
-    assert remember.call_args.kwargs["source"] == "yuos-files"
-    assert remember.call_args.kwargs["text"] == "Summarised document /work/a: Summary"

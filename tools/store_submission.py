@@ -597,7 +597,7 @@ def _permission_category(perm: str) -> str:
         return "ai"
     if perm in {"usb", "printing", "camera", "microphone", "location", "bluetooth", "screen"}:
         return "device"
-    if perm in {"files", "contacts", "calendar", "clipboard", "memory", "browser"}:
+    if perm in {"files", "contacts", "calendar", "clipboard", "browser"}:
         return "privacy"
     if perm == "network":
         return "network"

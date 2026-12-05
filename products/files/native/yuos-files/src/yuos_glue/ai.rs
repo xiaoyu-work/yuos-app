@@ -74,9 +74,6 @@ pub(crate) async fn transform(
         if !response.output.tool_calls.is_empty() {
             return Err("Files AI returned tool calls instead of document text".into());
         }
-        if operation == "summarize" {
-            let _ = product::call("remember", json!({"path": path_s, "text": &response.output.text}));
-        }
         Ok(response.output.text)
     }).await.map_err(|error| format!("Files AI worker: {error}"))?
 }

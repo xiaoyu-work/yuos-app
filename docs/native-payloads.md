@@ -184,7 +184,7 @@ It is not a physical-device, KMS or complete installed-image qualification.
 | Installed resources and state | Signed read-only resources use `YUOS_APP_RESOURCE_DIR`/`XDG_DATA_DIRS`. Global catalogs use public `/usr`; existing owner config uses typed Root services and pinned files. `YUOS_OWNER_HOME` is path context, not a grant. App data stays private and persists across checked Host/UID replacement; no user-state migration is performed. |
 | Provider/helper executable identity | Capture uses authenticated descriptor-pinned OS portal helpers. Media uses its actual signed live UI and a Root-held output-only sound helper, never an owner bus or wrapper identity. Notifications uses the public bounded presentation contract and one Root delivery consumer. Cancellation, logout, no-clobber publication and checked cleanup remain enforced; uncertain effects are never automatic replay. |
 
-Files' GUI filesystem permissions use top-level `permissions: ["files", "ai", "memory"]`.
+Files' GUI filesystem permissions use top-level `permissions: ["files", "ai"]`.
 Protected-resource and mount checks still apply, including rejection of a home-tree request that
 would expose credential roots. Custom desktop locations outside the declared
 tree do not gain a fallback grant.

@@ -25,14 +25,14 @@ The source move preserves this requirement, optional topic lookup, explicit
 bearer-before-basic precedence and stored-token suppression for the public
 default server. It does not broaden network grants or copy account state.
 
-Pushover retains its exact API host, two credential grants and self-memory scope.
+Pushover retains its exact API host, and two credential grants.
 `recipient` is an optional flag, not a positional argument as the old docstring
 suggests. Emergency `retry`/`expire` fields are remote Pushover behavior, not a
 local delivery queue. Returning a receipt identifier does not poll or confirm
 acknowledgement. No DND, retry state or credentials are copied into this product.
 
 Webhook retains its existing wildcard network declaration, two exact secret
-grants and self-memory scope; runtime egress still enforces host policy and
+grants; runtime egress still enforces host policy and
 blocks private endpoints/redirects. The target is a flag or configured default,
 not a leading positional. Authentication precedence is bearer, then basic,
 then API key; HMAC signing is independent and can accompany any of them.

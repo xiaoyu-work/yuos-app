@@ -13,8 +13,7 @@
   "permissions": [
     "ai",
     "apps",
-    "files",
-    "memory"
+    "files"
   ],
   "desktop": {
     "exec": "--gui",

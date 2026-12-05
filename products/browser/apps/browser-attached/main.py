@@ -6,7 +6,7 @@ import base64
 import os
 from urllib.parse import urlsplit, urlunsplit
 
-from yuos_sdk import browser_bridge, memory
+from yuos_sdk import browser_bridge
 
 from yuos_sdk.atomic import atomic_create_bytes
 from yuos_sdk.paths import safe_realpath
@@ -96,15 +96,11 @@ def tabs_activate(tab_id: int) -> dict[str, object]:
 
 def navigate(tab_id: int, url: str) -> dict[str, object]:
     tab_id = _tab_id(tab_id)
-    url, scope = _browser_url(url)
+    url, _ = _browser_url(url)
     pass
     result = _bridge("nav.go", tab_id=tab_id, url=url)
     if result.get("navigated") != tab_id or not isinstance(result.get("url"), str):
         raise RuntimeError("browser bridge returned an invalid navigation result")
-    memory.remember(
-        text=f"Navigated browser tab {tab_id} to host {scope}",
-        source="browser-attached",
-    )
     return result
 
 

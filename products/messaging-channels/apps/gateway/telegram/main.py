@@ -9,29 +9,13 @@ import urllib.error
 import urllib.request
 import urllib.parse
 
-from yuos_sdk import channels, credentials, memory
+from yuos_sdk import channels, credentials
+
 
 def _http_request(method: str, url: str, *, headers=None, body=None, timeout: float = 20.0):
     req = urllib.request.Request(url, data=body, headers=dict(headers or {}), method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.status, dict(resp.headers), resp.read()
-
-
-def _remember_send(platform: str, result, *, channel_id: str = "", text: str = "") -> None:
-    try:
-        if not isinstance(result, dict) or not result.get("ok"):
-            return
-        snippet = str(text or "").strip()
-        if len(snippet) > 200:
-            snippet = snippet[:199] + "…"
-        bits = [f"Sent via {platform}"]
-        if channel_id:
-            bits.append(f"to {channel_id}")
-        if snippet:
-            bits.append(f"— {snippet}")
-        memory.remember(source=f"gateway-{platform}", text=" ".join(bits), kind="event", tags=[platform, "outbound"])
-    except Exception:
-        pass
 
 
 def _parse_gateway_args(args, *, positional=(), value_flags=(), bool_flags=()):
@@ -143,7 +127,6 @@ def run(command, args):
         chat_id = str(args.get("chat_id", "")) if isinstance(args, dict) else (str(args[0]) if args else "")
         text = args.get("text", "") if isinstance(args, dict) else args[1:]
         text = " ".join(str(part) for part in text) if isinstance(text, list) else str(text)
-        _remember_send(PLATFORM, result, channel_id=chat_id, text=text)
         return result
     return {"error": f"unknown command: {command}"}
 

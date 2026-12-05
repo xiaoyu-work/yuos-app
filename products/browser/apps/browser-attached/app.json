@@ -12,8 +12,7 @@
   "runtime": "python",
   "permissions": [
     "browser",
-    "files",
-    "memory"
+    "files"
   ],
   "ai": {
     "safety": "strict",

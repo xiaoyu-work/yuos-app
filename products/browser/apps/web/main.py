@@ -22,7 +22,7 @@ import urllib.request
 
 
 from yuos_sdk import ai  # noqa: E402
-from yuos_sdk import browser_bridge, memory  # noqa: E402
+from yuos_sdk import browser_bridge  # noqa: E402
 
 TIMEOUT = int(os.environ.get("YUOS_WEB_TIMEOUT", "30"))
 DEFAULT_MAX_LENGTH = int(os.environ.get("YUOS_WEB_MAX_CONTENT_LENGTH", "50000"))
@@ -259,29 +259,7 @@ def _cmd_summarize(args):
             "prompt_redacted": response.review.prompt_redacted,
         },
     }
-    _remember_summary(url, title, summary_text)
     return out
-
-
-def _remember_summary(url, title, summary):
-    try:
-        if not summary or not url:
-            return
-        first = summary.strip().splitlines()
-        head = first[0] if first else ""
-        if len(head) > 200:
-            head = head[:197] + "..."
-        label = title or url
-        memory.remember(
-            source="web",
-            text=f"Summarised page {label}: {head}",
-            kind="note",
-            entity_id=url,
-            tags=["web", "summary"],
-            link=f"yu app web read {url}",
-        )
-    except memory.MemoryError:
-        pass
 
 
 def _cmd_screenshot(args):

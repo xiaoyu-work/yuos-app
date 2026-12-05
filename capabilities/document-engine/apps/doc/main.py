@@ -4,7 +4,6 @@ import sys
 
 from yuos_files.document import cmd_convert, cmd_info, cmd_read
 from yuos_sdk import ai
-from yuos_sdk import memory
 
 
 _SUMMARIZE_SYSTEM = "Summarize the document into exactly 5 short bullet lines."
@@ -90,25 +89,7 @@ def cmd_summarize(args):
         return result
     out = dict(result)
     out["summary"] = out.pop("text")
-    _remember_doc_summary(source, out.get("summary", ""))
     return out
-
-
-def _remember_doc_summary(source, summary):
-    try:
-        if not summary or not source:
-            return
-        first = summary.strip().splitlines()
-        head = first[0] if first else ""
-        if len(head) > 200:
-            head = head[:197] + "..."
-        memory.remember(
-            source="doc", text=f"Summarised document {source}: {head}",
-            kind="note", entity_id=source, tags=["doc", "summary"],
-            link=f"yu doc summarize --file {source}" if source != "<stdin>" else None,
-        )
-    except memory.MemoryError:
-        pass
 
 
 def cmd_explain(args):

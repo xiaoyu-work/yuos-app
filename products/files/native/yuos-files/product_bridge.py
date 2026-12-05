@@ -5,8 +5,6 @@ import json
 import os
 import sys
 
-from yuos_sdk import memory
-
 
 def dispatch(request):
     operation = request["operation"]
@@ -24,17 +22,6 @@ def dispatch(request):
         return {"content": content[:100_000]}
     if operation == "recoll":
         return recoll.search(**args)
-    if operation == "remember":
-        path, text = args["path"], args["text"]
-        if not isinstance(path, str) or not isinstance(text, str):
-            raise ValueError("summary path and text must be strings")
-        head = text.strip().splitlines()
-        if not head:
-            raise ValueError("summary is empty")
-        return memory.remember(
-            source="yuos-files", text=f"Summarised document {path}: {head[0][:200]}",
-            kind="note", entity_id=path, tags=["files", "summary"],
-        )
     read_operations = {"ls": fs.ls, "stat": fs.stat}
     if operation in read_operations:
         return read_operations[operation](**args)
@@ -56,10 +43,10 @@ def dispatch(request):
 def main():
     try:
         result = dispatch(request)
-    except (PermissionError, memory.MemoryError, OSError, ValueError, TypeError, KeyError) as error:
+    except (PermissionError, OSError, ValueError, TypeError, KeyError) as error:
         print(json.dumps({
             "error": str(error),
-            "denied": isinstance(error, (PermissionError, memory.PermissionDenied)),
+            "denied": isinstance(error, PermissionError),
         }))
         raise SystemExit(1)
     print(json.dumps(result))

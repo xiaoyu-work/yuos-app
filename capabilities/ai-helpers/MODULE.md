@@ -6,7 +6,7 @@ call the SDK directly; they do not call this App.
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/summarize/app.json` | Existing identity, typed `summarize.run(text)` MCP/CLI contract, AI policy and independent memory need |
+| `apps/summarize/app.json` | Existing identity, typed `summarize.run(text)` MCP/CLI contract, AI policy |
 | `apps/summarize/main.py` | Explicit-text validation, SDK AI request, result presentation and summary-memory request |
 | `apps/summarize/server.py` | Manifest-selected public MCP entrypoint |
 | `apps/summarize/test_main.py` | Original validation, call order, result, memory-bound and failure tests |
@@ -40,8 +40,7 @@ user-data import or new namespace is introduced.
 
 ## Ownership and dependency contracts
 
-The only nonstandard imports are `yuos_sdk.ai.chat`, `yuos_sdk.mcp.App`
-and `yuos_sdk.memory.remember`. These carry versioned App requests; OS implementation ownership
+The only nonstandard imports are `yuos_sdk.ai.chat` and `yuos_sdk.mcp.App`. These carry versioned App requests; OS implementation ownership
 does not make their interface an entitlement reserved for bundled clients.
 Every App requires the same authenticated Host, capability and sandbox contract,
 with identity used for ownership/session/audit binding, not business-name
