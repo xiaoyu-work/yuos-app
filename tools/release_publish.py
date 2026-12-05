@@ -64,7 +64,7 @@ class GitHub:
                     f"Pass the app-release settings token as {REPO_SETTINGS_TOKEN}, with "
                     f"Administration: read access to {self.repository}."
                 )
-            raise ValueError(f"GitHub {method} {endpoint} failed with HTTP {code}")
+            raise ValueError(f"GitHub {method} {endpoint} failed with HTTP {code}: {parts[1][:500].decode(errors='replace')}")
 
     def preflight(self):
         _, repository = self.api("")
