@@ -15,22 +15,6 @@ use yuos_settings_page::{self as page, Section, section};
 use crate::pages;
 use crate::widget::text;
 
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct VaultStatus {
-    #[serde(default)]
-    pub backend: String,
-    #[serde(default)]
-    pub keyring_unlocked: bool,
-    #[serde(default)]
-    pub total_count: usize,
-    #[serde(default)]
-    pub login_count: usize,
-    #[serde(default)]
-    pub keyring_protected_count: usize,
-    #[serde(default)]
-    pub legacy_count: usize,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 pub struct CredentialItem {
     pub name: String,
@@ -58,7 +42,6 @@ pub struct CredentialItem {
 
 #[derive(Clone, Debug, Default)]
 pub struct VaultSnapshot {
-    pub status: VaultStatus,
     pub logins: Vec<CredentialItem>,
     pub others: Vec<CredentialItem>,
 }
@@ -82,7 +65,6 @@ pub enum Message {
     Copied { key: String, result: Result<String, String> },
     CycleAccess { namespace: String, name: String, next: String },
     Delete { namespace: String, name: String },
-    MigrateKeyring,
     AuthPassword(String),
     AuthSubmit,
     AuthCancel,
@@ -195,9 +177,6 @@ async fn run_yu_credential(
 }
 
 async fn load_snapshot() -> Result<VaultSnapshot, String> {
-    let status_val = run_yu_credential(&["vault-status".into()], None).await?;
-    let status: VaultStatus = serde_json::from_value(status_val).unwrap_or_default();
-
     let ns_val = run_yu_credential(&["list".into()], None).await?;
     let ns_names: Vec<String> = ns_val
         .get("namespaces")
@@ -241,7 +220,6 @@ async fn load_snapshot() -> Result<VaultSnapshot, String> {
     others.sort_by(|a, b| a.namespace.cmp(&b.namespace).then_with(|| a.name.cmp(&b.name)));
 
     Ok(VaultSnapshot {
-        status,
         logins,
         others,
     })
@@ -614,21 +592,6 @@ impl Page {
                     pages::Message::Passwords(Message::ActionDone(res))
                 });
             }
-            Message::MigrateKeyring => {
-                self.error = None;
-                return Task::future(async move {
-                    let res = run_yu_credential(&["migrate-keyring".into()], None)
-                        .await
-                        .map(|val| {
-                            let migrated = val
-                                .get("migrated")
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0);
-                            fl!("passwords-migrated", count = migrated)
-                        });
-                    pages::Message::Passwords(Message::ActionDone(res))
-                });
-            }
             Message::AuthPassword(password) => {
                 if let Some(auth) = &mut self.auth {
                     auth.password = password;
@@ -695,7 +658,7 @@ impl Page {
     fn view(&self) -> Element<'_, Message> {
         let mut root = column::with_capacity(6).spacing(16).width(Length::Fill);
 
-        // Top toolbar: search + vault status + migrate (if needed) + add button
+        // Top toolbar: search + add button
         let mut search = text_input::search_input(fl!("passwords-search"), &self.search)
             .on_input(Message::SearchChanged)
             .width(Length::Fill);
@@ -703,35 +666,18 @@ impl Page {
             search = search.on_clear(Message::SearchChanged(String::new()));
         }
 
-        let status_label = if self.snapshot.status.keyring_unlocked {
-            fl!("passwords-keyring-unlocked")
-        } else {
-            fl!("passwords-keyring-fallback")
-        };
-
-        let mut toolbar = row::with_capacity(4)
+        let toolbar = row::with_capacity(2)
             .spacing(8)
             .align_y(Alignment::Center)
             .push(search)
             .push(
-                container(text::caption(status_label).class(crate::theme::secondary_text()))
-                    .padding([0, 6]),
+                button::suggested(if self.adding {
+                    fl!("cancel")
+                } else {
+                    fl!("passwords-add")
+                })
+                .on_press(Message::ToggleAdd),
             );
-
-        if self.snapshot.status.legacy_count > 0 && self.snapshot.status.keyring_unlocked {
-            toolbar = toolbar.push(
-                button::standard(fl!("passwords-migrate")).on_press(Message::MigrateKeyring),
-            );
-        }
-
-        toolbar = toolbar.push(
-            button::suggested(if self.adding {
-                fl!("cancel")
-            } else {
-                fl!("passwords-add")
-            })
-            .on_press(Message::ToggleAdd),
-        );
 
         root = root.push(toolbar);
 
