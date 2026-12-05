@@ -162,6 +162,7 @@ pub struct Activity {
     entity: String,
     object: String,
     seed: Value,
+    cron: Option<String>,
 }
 
 impl Activity {
@@ -171,7 +172,10 @@ impl Activity {
         yuos_sdk::events::publish(
             &format!("calendar.{}", self.kind),
             &key,
-            Some(json!({"object": self.object})),
+            Some(match &self.cron {
+                Some(cron) => json!({"object": self.object, "cron": cron}),
+                None => json!({"object": self.object}),
+            }),
             Some(&self.entity),
         )
         .map(drop)
@@ -186,6 +190,7 @@ pub fn task_activity(kind: &str, event: &Event) -> Activity {
         entity: event.id.0.to_string(),
         object: reference("task", &event.id.0.to_string()),
         seed: json!({"sequence": event.sequence, "updated_at": format_instant(event.updated_at)}),
+        cron: cron_link(event),
     }
 }
 
@@ -200,7 +205,18 @@ pub fn desktop_activity(kind: &str, event: &Event) -> Activity {
         object: reference("local-event", &id),
         entity: id,
         seed: json!({"sequence": event.sequence, "updated_at": format_instant(event.updated_at)}),
+        cron: cron_link(event),
     }
+}
+
+/// The Agent automation an entry mirrors, marked `yu-cron:<id>` in its description.
+fn cron_link(event: &Event) -> Option<String> {
+    let rest = event.description.as_deref()?.split("yu-cron:").nth(1)?;
+    let id: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        .collect();
+    (!id.is_empty()).then_some(id)
 }
 
 pub fn publish_desktop(kind: &str, event: &Event) {
@@ -243,6 +259,7 @@ fn event_activity(command: &str, provider: &str, result: &Value) -> Option<Activ
         entity: id,
         object,
         seed: json!({"operation": command, "event": event, "response": result.get("response")}),
+        cron: None,
     })
 }
 
