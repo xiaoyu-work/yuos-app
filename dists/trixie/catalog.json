@@ -396,6 +396,11 @@
       "sha512": "a232ad13e8e98534def634a78109f0ff75bf51854d4308181f4f4d284e601e5d37d4653ff0e6f14c88aec0a500cba7e4102835ca0facd99da505da139926c0ce",
       "size": 14100
     },
+    "main/binary-amd64/by-hash/SHA256/a41c4b7e2f5d0d554922f3f3fdd08049ce27899114702cba2d1f533217109bcb": {
+      "sha256": "a41c4b7e2f5d0d554922f3f3fdd08049ce27899114702cba2d1f533217109bcb",
+      "sha512": "36df7502c594a58f087c1db031dea45af53dc66c3fdfb50d540367d47ff090a92c46aa1c6ebaada4e3d422e12b5c9d6e5f62a2d90f9221bd49e67c0ceaa514f2",
+      "size": 7240
+    },
     "main/binary-amd64/by-hash/SHA256/a56e24658e6b241ffaa458aa848125990c141e3f8e0196f7711770ba2f3d4d68": {
       "sha256": "a56e24658e6b241ffaa458aa848125990c141e3f8e0196f7711770ba2f3d4d68",
       "sha512": "66cc3e01b8d0ec106459027adf09cf1efc35c8426e93b7e2a37a311653d2eda19314f012ffc99e7ebe70047de615e1bd7bcd273e10a85b9256d68bc43145532a",
@@ -470,6 +475,11 @@
       "sha256": "be599b7fd00b211e6022521916e32b0da76b8ce65fb8e406ed81521b3e57a94e",
       "sha512": "2ac88170685e46d362feae6bd3efe821e22557878c36ee92577e919c5d1b5b6f768d8d02318b0c4d4890e5c0f19099c509d76f8810f3144358af6dda2b946cb5",
       "size": 7808
+    },
+    "main/binary-amd64/by-hash/SHA256/c020f3fc4a200bbcc7c0c5181f7367e202018977d6010e53f4404d6aa2192915": {
+      "sha256": "c020f3fc4a200bbcc7c0c5181f7367e202018977d6010e53f4404d6aa2192915",
+      "sha512": "720ad4c0aaa2a9506543e36c055ccd60b2da405ffb135fd1b398417a91affef95f7f2f48b433cd14bcc0093c2873cb08e3cc696040f9cd7a8d335a2e1b8926e7",
+      "size": 8005
     },
     "main/binary-amd64/by-hash/SHA256/c02a8579e67a92a5fde1e75217838b1077aab01d0a1cd729fc70c77abe5d2b9d": {
       "sha256": "c02a8579e67a92a5fde1e75217838b1077aab01d0a1cd729fc70c77abe5d2b9d",
@@ -610,6 +620,11 @@
       "sha256": "efb085f263b9b21cb83c6f2da2d131428521ffe137229198bf37929accf1abd9",
       "sha512": "7a0e5839b2bfb0c427e85c1d45bd0b5a8681937097c0df23fe0a4ad0bdd1139fd6cc9a8e3bdbf09e5c17f7104b7c897577a0be0c687d13f65f867b730fa35a7c",
       "size": 15051
+    },
+    "main/binary-amd64/by-hash/SHA256/f1e4e8b603cb1c095d2e568a9742f9bf294183c3ac8ff8240b889ced4c462e64": {
+      "sha256": "f1e4e8b603cb1c095d2e568a9742f9bf294183c3ac8ff8240b889ced4c462e64",
+      "sha512": "ffde986d20f30dc42b3d2514923f5e9f55a46a4983e1b6230eeb442712814508f1645f714969ca5ed94e93aab980d18ef4b2ca7da92eb19d6ebbf09a12741171",
+      "size": 41483
     },
     "main/binary-amd64/by-hash/SHA256/f5a90ba660caa0e43c1773c9995b1227df36838987221f5ee16499fb40e5056e": {
       "sha256": "f5a90ba660caa0e43c1773c9995b1227df36838987221f5ee16499fb40e5056e",
@@ -811,6 +826,11 @@
       "sha512": "36d3e1b3c1d74029083c18996e3694e0697239ec0f288aec7471d8f7816eb22424a8a9c02279d4bd8500146a5667b9cb64c79c2d49097ec1c3652deae4f15cc6",
       "size": 40898
     },
+    "main/binary-amd64/by-hash/SHA512/36df7502c594a58f087c1db031dea45af53dc66c3fdfb50d540367d47ff090a92c46aa1c6ebaada4e3d422e12b5c9d6e5f62a2d90f9221bd49e67c0ceaa514f2": {
+      "sha256": "a41c4b7e2f5d0d554922f3f3fdd08049ce27899114702cba2d1f533217109bcb",
+      "sha512": "36df7502c594a58f087c1db031dea45af53dc66c3fdfb50d540367d47ff090a92c46aa1c6ebaada4e3d422e12b5c9d6e5f62a2d90f9221bd49e67c0ceaa514f2",
+      "size": 7240
+    },
     "main/binary-amd64/by-hash/SHA512/3785c56ad521c45b003400f84af14ca227bfa91b654cdf5e9a8b9c46fda02e5890400d492245bf0b0f1145ab2817f1ef282b5e7aa5490075a4028450437b4e97": {
       "sha256": "a6be070a49a668a94be62fc04a0c71e67f1f95f5bc4aa26c1eb9a80edbb70417",
       "sha512": "3785c56ad521c45b003400f84af14ca227bfa91b654cdf5e9a8b9c46fda02e5890400d492245bf0b0f1145ab2817f1ef282b5e7aa5490075a4028450437b4e97",
@@ -945,6 +965,11 @@
       "sha256": "bc33141b12ccfd871688ba8d2a785ac71c0824f60a3a9fb256d3f8cfcfb8f503",
       "sha512": "706cb8ac099ecf2be5de562ad2798c233b99f61d95708fa43ff7c727a9630362a1ac565e997b39acf261c47775830d2e5ecbf14bba8aba976d3130fc0a4b6035",
       "size": 97139
+    },
+    "main/binary-amd64/by-hash/SHA512/720ad4c0aaa2a9506543e36c055ccd60b2da405ffb135fd1b398417a91affef95f7f2f48b433cd14bcc0093c2873cb08e3cc696040f9cd7a8d335a2e1b8926e7": {
+      "sha256": "c020f3fc4a200bbcc7c0c5181f7367e202018977d6010e53f4404d6aa2192915",
+      "sha512": "720ad4c0aaa2a9506543e36c055ccd60b2da405ffb135fd1b398417a91affef95f7f2f48b433cd14bcc0093c2873cb08e3cc696040f9cd7a8d335a2e1b8926e7",
+      "size": 8005
     },
     "main/binary-amd64/by-hash/SHA512/73c48b2e4390cb2700615c16d918bd91eceb16453d89c5748447fdecffdd7aac8b27824282d667b0b9476b7284c87bf4e84afea5978dd4a47a3646ddb1a502a7": {
       "sha256": "31e870bbcef8736fff1c089c0df607068c8aa33c558490849913cd8f04e87e1a",
@@ -1321,6 +1346,11 @@
       "sha512": "fd88f6ffa09d7846b4c515d7e9654d46a152a9c9a3425e946e09b9d621216bd664f1459070afb8258f5f3ce801ba9a58514e4a6e90cc909c2a5e8f70fb8a6825",
       "size": 134214
     },
+    "main/binary-amd64/by-hash/SHA512/ffde986d20f30dc42b3d2514923f5e9f55a46a4983e1b6230eeb442712814508f1645f714969ca5ed94e93aab980d18ef4b2ca7da92eb19d6ebbf09a12741171": {
+      "sha256": "f1e4e8b603cb1c095d2e568a9742f9bf294183c3ac8ff8240b889ced4c462e64",
+      "sha512": "ffde986d20f30dc42b3d2514923f5e9f55a46a4983e1b6230eeb442712814508f1645f714969ca5ed94e93aab980d18ef4b2ca7da92eb19d6ebbf09a12741171",
+      "size": 41483
+    },
     "main/binary-arm64/by-hash/SHA256/02a7014496e274f4624d4c6c83abca8ee0ab460b1f7efc89e0e36d6a533d9236": {
       "sha256": "02a7014496e274f4624d4c6c83abca8ee0ab460b1f7efc89e0e36d6a533d9236",
       "sha512": "6ac76d206f06f9eaf27cf846140d21639b8a4d83b5e45232438b3b6de59c2a91650fc9699b427cd2485407d79158edc1ad32c471661a6c2229e9056ab8875bd0",
@@ -1406,6 +1436,11 @@
       "sha512": "e78a867f1784a1eb1366e5de324e0649ede9a528ab5012cacdf6557e02f943c5fbd478042e6a98fdbca6f228c7556a5958b7ae049ac126683ef2732a24ded9f2",
       "size": 7068
     },
+    "main/binary-arm64/by-hash/SHA256/1721ec90ead4cf98ee6d170573e40594c3628289da4fa42beb902faee41e2755": {
+      "sha256": "1721ec90ead4cf98ee6d170573e40594c3628289da4fa42beb902faee41e2755",
+      "sha512": "0804ff2b677347b8c209f4139ea91005b4cd11ef1059da5f83a455b5c0861879c4ddced816c57a1d3ede2d44aad03d53b43d01cf1cf3e645f9d3e6469901794e",
+      "size": 7248
+    },
     "main/binary-arm64/by-hash/SHA256/17ef949c9c3347dd45ebd56d2b425439d2097f84fd4cc273fb6cf7cd82a7c521": {
       "sha256": "17ef949c9c3347dd45ebd56d2b425439d2097f84fd4cc273fb6cf7cd82a7c521",
       "sha512": "59121068102d58fa0b097bbd57e53c02c7dbf73265f96986032fec4daad9d8d1dfbbcb2db5fd1434620dfc37da0a52e4173c4ffe9a1c1b478a9c6a8a0b669b01",
@@ -1485,6 +1520,11 @@
       "sha256": "3c0645be3bc4d078a526adb8a917df6e3b9c9aa4e6b85efdec56168ff659197d",
       "sha512": "a32b99b8910adf7139628d927b4bd1d254b2af78fa48151ca9c14f47d9ee2855dd5c565cba76cdff995e5733f8ad2f57d35911f4e61e0b409a66169ec7c2095a",
       "size": 15764
+    },
+    "main/binary-arm64/by-hash/SHA256/3d133f33beaaf4747d39fb8e9b18ca114a4dd537def962536f582f4fc7f9e6d5": {
+      "sha256": "3d133f33beaaf4747d39fb8e9b18ca114a4dd537def962536f582f4fc7f9e6d5",
+      "sha512": "69a5ee89581f3b894236bd68929f19a051135238daaa0a0a9c8d186d281bce198d0924cd0a9179e7e5963106f9032310baaa55aedf1bc4cdcf99ef5b51348b1d",
+      "size": 41482
     },
     "main/binary-arm64/by-hash/SHA256/441351dc0194b626e7374a42efba7b4825c52fda0e8a1a75847edbe4c754265d": {
       "sha256": "441351dc0194b626e7374a42efba7b4825c52fda0e8a1a75847edbe4c754265d",
@@ -1710,6 +1750,11 @@
       "sha256": "9d2d4cbbdbc685e5a7f5b5a20250ee8be80fe7af14dd3df8017db7c5be6f7dd3",
       "sha512": "6fe11986aaf3381a3aad0f94d78be2ff689d47b7974e5cab399c183b3014fb59b87639e906dd2d856bf6e7a874304ec4d2431d4597b91cbcf471125cb00eee56",
       "size": 40897
+    },
+    "main/binary-arm64/by-hash/SHA256/9f92688130fc54a2bc5887c62828c4b66ba8e2bc5554814a4fbe8ed4402faeea": {
+      "sha256": "9f92688130fc54a2bc5887c62828c4b66ba8e2bc5554814a4fbe8ed4402faeea",
+      "sha512": "4c1786c334158b2680a16e391db8515c54e3d6c7d68bd80b55f1ec971f56e2ea2bab7b62604a766d6d5bfbc9205d2f61c2293f25ac5751dec20e5491f57dc2b4",
+      "size": 8014
     },
     "main/binary-arm64/by-hash/SHA256/a390098786b8bf01e6773488aa40eb4610263c0b3d53769271451cfcb9bc95c8": {
       "sha256": "a390098786b8bf01e6773488aa40eb4610263c0b3d53769271451cfcb9bc95c8",
@@ -2006,6 +2051,11 @@
       "sha512": "05b4e76ed87a3d8f43f4bf11c808e6b45cdf6279eca708cf231e0af337910a01254dce2dac4cf4a13879d14cb0ce75e879d67280461ed29991d141c8d28ecdac",
       "size": 7208
     },
+    "main/binary-arm64/by-hash/SHA512/0804ff2b677347b8c209f4139ea91005b4cd11ef1059da5f83a455b5c0861879c4ddced816c57a1d3ede2d44aad03d53b43d01cf1cf3e645f9d3e6469901794e": {
+      "sha256": "1721ec90ead4cf98ee6d170573e40594c3628289da4fa42beb902faee41e2755",
+      "sha512": "0804ff2b677347b8c209f4139ea91005b4cd11ef1059da5f83a455b5c0861879c4ddced816c57a1d3ede2d44aad03d53b43d01cf1cf3e645f9d3e6469901794e",
+      "size": 7248
+    },
     "main/binary-arm64/by-hash/SHA512/0a735d454281ff09cccb923ede8a2fa9dc94ad44a26c10f150c8f91ff85f9218b47648000b278f9ea4e533b1794c92e6f9cb7a39571a481b24a5a1df00afcb84": {
       "sha256": "15d49567e3cc0573c1c0ebee25530cb2699684bab44ea4d319f251276e9c6940",
       "sha512": "0a735d454281ff09cccb923ede8a2fa9dc94ad44a26c10f150c8f91ff85f9218b47648000b278f9ea4e533b1794c92e6f9cb7a39571a481b24a5a1df00afcb84",
@@ -2176,6 +2226,11 @@
       "sha512": "4b40201b60d8999e6c9c2fb81126206eb0ebb4cab21afd72d06b3792ad411515bf2bf7915430b6b203e843fa310eeb14f14fbe0e20bb388c01ab877bf4de2765",
       "size": 8124
     },
+    "main/binary-arm64/by-hash/SHA512/4c1786c334158b2680a16e391db8515c54e3d6c7d68bd80b55f1ec971f56e2ea2bab7b62604a766d6d5bfbc9205d2f61c2293f25ac5751dec20e5491f57dc2b4": {
+      "sha256": "9f92688130fc54a2bc5887c62828c4b66ba8e2bc5554814a4fbe8ed4402faeea",
+      "sha512": "4c1786c334158b2680a16e391db8515c54e3d6c7d68bd80b55f1ec971f56e2ea2bab7b62604a766d6d5bfbc9205d2f61c2293f25ac5751dec20e5491f57dc2b4",
+      "size": 8014
+    },
     "main/binary-arm64/by-hash/SHA512/4cde286b9fc8d787de5543ae33d71d018033886195f2250eee466a2a2c79ab6e80f9d8facdf47ccbf628b8e2cb55b880324470927fb4ec71068d382ca8a9df31": {
       "sha256": "c0e896f11261622f2cce426ef652a9067354701199f584f0defe3596b20d713c",
       "sha512": "4cde286b9fc8d787de5543ae33d71d018033886195f2250eee466a2a2c79ab6e80f9d8facdf47ccbf628b8e2cb55b880324470927fb4ec71068d382ca8a9df31",
@@ -2235,6 +2290,11 @@
       "sha256": "51007b40af3321c88dd7c212eefa761a041526ccfea40ce58c445fa149b1e631",
       "sha512": "62d456eab569875f278cb8a4c5b3ab48238f68cf4a5e0206aafad63a895a311cb5ce8533f044b34f7e96d3f7abff1892ac70d58a93e9623a3ae66435f947fa4e",
       "size": 18838
+    },
+    "main/binary-arm64/by-hash/SHA512/69a5ee89581f3b894236bd68929f19a051135238daaa0a0a9c8d186d281bce198d0924cd0a9179e7e5963106f9032310baaa55aedf1bc4cdcf99ef5b51348b1d": {
+      "sha256": "3d133f33beaaf4747d39fb8e9b18ca114a4dd537def962536f582f4fc7f9e6d5",
+      "sha512": "69a5ee89581f3b894236bd68929f19a051135238daaa0a0a9c8d186d281bce198d0924cd0a9179e7e5963106f9032310baaa55aedf1bc4cdcf99ef5b51348b1d",
+      "size": 41482
     },
     "main/binary-arm64/by-hash/SHA512/6ac76d206f06f9eaf27cf846140d21639b8a4d83b5e45232438b3b6de59c2a91650fc9699b427cd2485407d79158edc1ad32c471661a6c2229e9056ab8875bd0": {
       "sha256": "02a7014496e274f4624d4c6c83abca8ee0ab460b1f7efc89e0e36d6a533d9236",
@@ -2772,6 +2832,58 @@
       "sha512": "cc8a5d1204671335c0750bab7228822eb8a782f5e26c5ac2254d4527e7647863bc0a239ffebcd6187171b2cb19571df20f7a2d2f06d6da9a933ee57980e75d82",
       "size": 10369400,
       "version": "0.1.0.dev2026120504"
+    },
+    {
+      "architecture": "amd64",
+      "control": {
+        "Architecture": "amd64",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)",
+        "Description": "Yu OS Applications - calendar (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-calendar",
+        "Priority": "optional",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120505",
+        "X-YuOS-App-Ids": "calendar",
+        "X-YuOS-Product": "calendar",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "9c82c877f17f6beb6223eb366914c4271160101d",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120505_amd64.deb",
+      "package": "yuos-app-calendar",
+      "sha256": "b9565ca030b7eb56ad37bd65efbaab79215c3da39579af68390e1a6aae46a9a8",
+      "sha512": "0cfd51bc76c65a103793db86c05bbf13b7e51660700f02768025be1d42379757bf9dbf75496f16b420c15bc6be6cf2393efe7f95afdd7fc32d5150bbf5f8cf4d",
+      "size": 11636300,
+      "version": "0.1.0.dev2026120505"
+    },
+    {
+      "architecture": "arm64",
+      "control": {
+        "Architecture": "arm64",
+        "Depends": "libc6 (>= 2.39), libgcc-s1 (>= 4.2), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), yuos-core (>= 1:0.1.0+r20261205.03)",
+        "Description": "Yu OS Applications - calendar (unified)\n Independently updated application payload; authority remains in Yu OS.\n Installed App identities, grants and user data remain separate.",
+        "Homepage": "https://github.com/xiaoyu-work/yuos-app",
+        "Maintainer": "Yu OS Applications <noreply@github.com>",
+        "Package": "yuos-app-calendar",
+        "Priority": "optional",
+        "Section": "misc",
+        "Version": "0.1.0.dev2026120505",
+        "X-YuOS-App-Ids": "calendar",
+        "X-YuOS-Product": "calendar",
+        "X-YuOS-Runtime-ABI": "1",
+        "X-YuOS-Source-Kind": "product",
+        "X-YuOS-Source-Revision": "9c82c877f17f6beb6223eb366914c4271160101d",
+        "X-YuOS-Variant": "unified"
+      },
+      "filename": "pool/main/yuos-app-calendar/yuos-app-calendar_0.1.0.dev2026120505_arm64.deb",
+      "package": "yuos-app-calendar",
+      "sha256": "7d2cc3d009a421a8c385aa562d5fdfe5d055527611c203cfed396938f562ef80",
+      "sha512": "6fdf200258a9c10fecd09aeab482659cf3f46929868daba6419aa6e52538a4850fefd4f0d59b883108ddbe192b1ed8e8eebe4b1cf9669ee9c41078b29c299d30",
+      "size": 10371652,
+      "version": "0.1.0.dev2026120505"
     },
     {
       "architecture": "amd64",
