@@ -2,10 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use cosmic::cosmic_config::{self, cosmic_config_derive::CosmicConfigEntry, CosmicConfigEntry};
+use cosmic::cosmic_config::{
+    self, cosmic_config_derive::CosmicConfigEntry, ConfigGet, CosmicConfigEntry,
+};
 use cosmic::theme;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+pub const YUOS_THEME_MODE_ID: &str = "com.yuos.Theme.Mode";
 
 #[derive(Debug, Default, Clone, Copy, Deserialize, Serialize, Eq, PartialEq)]
 pub enum AppTheme {
@@ -19,13 +23,18 @@ impl AppTheme {
     pub const OPTIONS: [Self; 3] = [Self::System, Self::Dark, Self::Light];
 
     pub fn theme(self) -> theme::Theme {
-        let (mut theme, prefer_dark) = match self {
-            Self::System => return theme::system_preference(),
-            Self::Dark => (theme::system_dark(), true),
-            Self::Light => (theme::system_light(), false),
+        let dark = match self {
+            Self::System => cosmic_config::Config::new(YUOS_THEME_MODE_ID, 1)
+                .and_then(|config| config.get::<bool>("is_dark"))
+                .unwrap_or(false),
+            Self::Dark => true,
+            Self::Light => false,
         };
-        theme.theme_type.prefer_dark(Some(prefer_dark));
-        theme
+        if dark {
+            theme::Theme::dark()
+        } else {
+            theme::Theme::light()
+        }
     }
 }
 

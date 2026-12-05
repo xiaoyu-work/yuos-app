@@ -746,11 +746,25 @@ impl cosmic::Application for AppModel {
             .watch_config::<Config>(Self::APP_ID)
             .map(|update| Message::Settings(SettingsMessage::UpdateConfig(update.config)));
 
+        struct ThemeModeSubscription;
+        let theme_mode_updates = cosmic_config::config_subscription::<_, cosmic_theme::ThemeMode>(
+            std::any::TypeId::of::<ThemeModeSubscription>(),
+            crate::config::YUOS_THEME_MODE_ID.into(),
+            cosmic_theme::ThemeMode::version(),
+        )
+        .map(|_| Message::Settings(SettingsMessage::SystemThemeModeChanged));
+
         let keyboard_shortcuts =
             shortcuts::subscription(self.core.main_window_id(), self.shortcut_scope())
                 .map(Message::Shortcut);
         let accounts = accounts_feature::subscription();
-        Subscription::batch([alerts_tick, config_updates, keyboard_shortcuts, accounts])
+        Subscription::batch([
+            alerts_tick,
+            config_updates,
+            theme_mode_updates,
+            keyboard_shortcuts,
+            accounts,
+        ])
     }
 
     /// Handles messages emitted by the application and its widgets.

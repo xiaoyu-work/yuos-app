@@ -36,6 +36,11 @@ impl AppModel {
                     tasks.push(cosmic::command::set_theme(self.config.app_theme.theme()));
                 }
             }
+            SettingsMessage::SystemThemeModeChanged => {
+                if self.config.app_theme == crate::config::AppTheme::System {
+                    tasks.push(cosmic::command::set_theme(self.config.app_theme.theme()));
+                }
+            }
             SettingsMessage::SetTheme(app_theme) => {
                 if app_theme != self.config.app_theme {
                     let mut config = self.config.clone();

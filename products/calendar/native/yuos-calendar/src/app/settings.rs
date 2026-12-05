@@ -41,6 +41,7 @@ pub fn settings(keep_running: bool) -> Settings {
 pub enum SettingsMessage {
     UpdateConfig(Config),
     SetTheme(AppTheme),
+    SystemThemeModeChanged,
     SetDisplayTimezone(usize),
     PhotonEndpointChanged(String),
     SavePhotonEndpoint,
