@@ -69,7 +69,7 @@ def test_selected_python_products_do_not_schedule_unrelated_native_builds():
 
 
 def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_path):
-    plan = release.make_plan("files,capability:document-engine,calendar", "1.2.3")
+    plan = release.make_plan("files,capability:document-engine,diagnostics", "1.2.3")
     outputs = [tmp_path / "first", tmp_path / "second"]
     for output in outputs:
         release.build(plan, "all", output)
@@ -103,7 +103,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
 
 
 def test_build_refuses_to_overwrite_a_version_and_publish_requires_every_architecture(tmp_path):
-    plan = release.make_plan("files,calendar", "1.2.3")
+    plan = release.make_plan("files,diagnostics", "1.2.3")
     release.build(plan, "all", tmp_path / "packages")
     with pytest.raises(ValueError, match="every|exactly"):
         verify_artifacts(plan, tmp_path / "packages")
