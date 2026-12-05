@@ -1293,7 +1293,11 @@ passwords-delete = Delete
 passwords-site-required = Enter a website URL
 passwords-site-invalid = Invalid website URL
 passwords-password-required = Enter a password
-passwords-admin-required = Administrator password required
+passwords-admin-title = Enter administrator password
+passwords-admin-body = Your administrator password is required to view or copy saved passwords.
+passwords-admin-password = Password
+passwords-admin-unlock = Unlock
+passwords-admin-wrong = Incorrect password. Try again.
 
 ## Battery
 battery-page = Battery

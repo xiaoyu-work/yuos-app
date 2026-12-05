@@ -1128,7 +1128,11 @@ passwords-delete = 删除
 passwords-site-required = 请输入网站地址
 passwords-site-invalid = 网站地址无效
 passwords-password-required = 请输入密码
-passwords-admin-required = 需要管理员密码
+passwords-admin-title = 输入管理员密码
+passwords-admin-body = 查看或复制已保存的密码需要管理员密码。
+passwords-admin-password = 密码
+passwords-admin-unlock = 解锁
+passwords-admin-wrong = 密码不正确，请重试。
 
 ## Battery
 battery-page = 电池

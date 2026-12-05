@@ -83,7 +83,18 @@ pub enum Message {
     CycleAccess { namespace: String, name: String, next: String },
     Delete { namespace: String, name: String },
     MigrateKeyring,
+    AuthPassword(String),
+    AuthSubmit,
+    AuthCancel,
+    AuthChecked(bool),
     ActionDone(Result<String, String>),
+}
+
+struct AuthPrompt {
+    pending: Message,
+    password: String,
+    checking: bool,
+    failed: bool,
 }
 
 #[derive(Default)]
@@ -99,10 +110,13 @@ pub struct Page {
     draft_agent_access: String,
     revealed: BTreeMap<String, String>,
     admin_unlocked: bool,
+    auth: Option<AuthPrompt>,
     copied_key: Option<String>,
     notice: Option<String>,
     error: Option<String>,
 }
+
+static ADMIN_INPUT: std::sync::LazyLock<widget::Id> = std::sync::LazyLock::new(widget::Id::unique);
 
 fn item_key(namespace: &str, name: &str) -> String {
     format!("{namespace}/{name}")
@@ -233,23 +247,20 @@ async fn load_snapshot() -> Result<VaultSnapshot, String> {
     })
 }
 
-async fn load_secret_admin(
-    unlocked: bool,
-    namespace: String,
-    name: String,
-) -> Result<String, String> {
-    if !unlocked {
-        let ok = Command::new("pkexec")
-            .arg("/bin/true")
-            .status()
-            .await
-            .map_err(|e| e.to_string())?
-            .success();
-        if !ok {
-            return Err(fl!("passwords-admin-required"));
-        }
+async fn verify_admin_password(password: String) -> bool {
+    let Ok(mut child) = Command::new("sudo")
+        .args(["-S", "-k", "-p", "", "--", "/bin/true"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(format!("{password}\n").as_bytes()).await;
     }
-    load_secret_value(namespace, name).await
+    child.wait().await.is_ok_and(|s| s.success())
 }
 
 async fn load_secret_value(namespace: String, name: String) -> Result<String, String> {
@@ -347,15 +358,77 @@ impl page::Page<pages::Message> for Page {
         self.update(Message::Refresh)
     }
 
+    fn dialog(&self) -> Option<Element<'_, pages::Message>> {
+        self.auth_dialog().map(|e| e.map(pages::Message::Passwords))
+    }
+
     fn on_leave(&mut self) -> Task<pages::Message> {
         self.revealed.clear();
         self.draft_password.clear();
         self.admin_unlocked = false;
+        self.auth = None;
         Task::none()
     }
 }
 
 impl Page {
+    fn ask_admin(&mut self, pending: Message) -> Task<pages::Message> {
+        self.auth = Some(AuthPrompt {
+            pending,
+            password: String::new(),
+            checking: false,
+            failed: false,
+        });
+        widget::text_input::focus(ADMIN_INPUT.clone())
+    }
+
+    fn auth_dialog(&self) -> Option<Element<'_, Message>> {
+        let auth = self.auth.as_ref()?;
+        let mut input = widget::text_input::secure_input(
+            fl!("passwords-admin-password"),
+            &auth.password,
+            None,
+            true,
+        )
+        .id(ADMIN_INPUT.clone())
+        .style(crate::theme::text_input())
+        .size(13.0);
+        if !auth.checking {
+            input = input
+                .on_input(Message::AuthPassword)
+                .on_submit(|_| Message::AuthSubmit);
+        }
+        let mut controls = column::with_capacity(2).spacing(8).push(input);
+        if auth.failed {
+            controls = controls.push(
+                text::caption(fl!("passwords-admin-wrong"))
+                    .size(12.0)
+                    .class(crate::theme::danger_text()),
+            );
+        }
+        let unlock = button::custom(
+            container(text::body(fl!("passwords-admin-unlock")).size(13.0)).padding([4, 14]),
+        )
+        .padding(0)
+        .class(crate::theme::primary_button())
+        .on_press_maybe((!auth.checking && !auth.password.is_empty()).then_some(Message::AuthSubmit));
+        let cancel = button::custom(
+            container(text::body(fl!("cancel")).size(13.0)).padding([4, 14]),
+        )
+        .padding(0)
+        .class(crate::theme::secondary_button())
+        .on_press(Message::AuthCancel);
+        Some(
+            widget::dialog()
+                .title(fl!("passwords-admin-title"))
+                .body(fl!("passwords-admin-body"))
+                .control(controls)
+                .primary_action(unlock)
+                .secondary_action(cancel)
+                .into(),
+        )
+    }
+
     pub fn update(&mut self, message: Message) -> Task<pages::Message> {
         match message {
             Message::Refresh => {
@@ -468,35 +541,37 @@ impl Page {
                 if self.revealed.remove(&key).is_some() {
                     return Task::none();
                 }
-                let unlocked = self.admin_unlocked;
+                if !self.admin_unlocked {
+                    return self.ask_admin(Message::ToggleReveal { namespace, name });
+                }
                 return Task::future(async move {
-                    let result = load_secret_admin(unlocked, namespace, name).await;
+                    let result = load_secret_value(namespace, name).await;
                     pages::Message::Passwords(Message::Revealed { key, result })
                 });
             }
             Message::Revealed { key, result } => match result {
                 Ok(value) => {
-                    self.admin_unlocked = true;
                     self.revealed.insert(key, value);
                     self.error = None;
                 }
                 Err(err) => self.error = Some(err),
             },
             Message::CopySecret { namespace, name } => {
+                if !self.admin_unlocked {
+                    return self.ask_admin(Message::CopySecret { namespace, name });
+                }
                 let key = item_key(&namespace, &name);
                 if let Some(value) = self.revealed.get(&key).cloned() {
                     self.copied_key = Some(key);
                     return clipboard::write(value);
                 }
-                let unlocked = self.admin_unlocked;
                 return Task::future(async move {
-                    let result = load_secret_admin(unlocked, namespace, name).await;
+                    let result = load_secret_value(namespace, name).await;
                     pages::Message::Passwords(Message::Copied { key, result })
                 });
             }
             Message::Copied { key, result } => match result {
                 Ok(value) => {
-                    self.admin_unlocked = true;
                     self.copied_key = Some(key);
                     self.error = None;
                     return clipboard::write(value);
@@ -553,6 +628,39 @@ impl Page {
                         });
                     pages::Message::Passwords(Message::ActionDone(res))
                 });
+            }
+            Message::AuthPassword(password) => {
+                if let Some(auth) = &mut self.auth {
+                    auth.password = password;
+                    auth.failed = false;
+                }
+            }
+            Message::AuthSubmit => {
+                if let Some(auth) = &mut self.auth {
+                    if auth.checking || auth.password.is_empty() {
+                        return Task::none();
+                    }
+                    auth.checking = true;
+                    let password = auth.password.clone();
+                    return Task::future(async move {
+                        pages::Message::Passwords(Message::AuthChecked(
+                            verify_admin_password(password).await,
+                        ))
+                    });
+                }
+            }
+            Message::AuthCancel => self.auth = None,
+            Message::AuthChecked(ok) => {
+                if ok {
+                    if let Some(auth) = self.auth.take() {
+                        self.admin_unlocked = true;
+                        return self.update(auth.pending);
+                    }
+                } else if let Some(auth) = &mut self.auth {
+                    auth.checking = false;
+                    auth.failed = true;
+                    auth.password.clear();
+                }
             }
             Message::ActionDone(result) => match result {
                 Ok(msg) => {
