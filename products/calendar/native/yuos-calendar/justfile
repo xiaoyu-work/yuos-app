@@ -13,11 +13,9 @@ install:
     install -Dm0644 resources/app.desktop {{base-dir}}/share/applications/{{APPID}}.desktop
     install -Dm0644 resources/app.metainfo.xml {{base-dir}}/share/metainfo/{{APPID}}.metainfo.xml
     install -Dm0644 resources/icons/hicolor/scalable/apps/icon.svg {{base-dir}}/share/icons/hicolor/scalable/apps/{{APPID}}.svg
-    install -Dm0644 LICENSE {{base-dir}}/share/licenses/{{name}}/LICENSE
 
 uninstall:
     rm -f {{base-dir}}/bin/{{name}}
     rm -f {{base-dir}}/share/applications/{{APPID}}.desktop
     rm -f {{base-dir}}/share/metainfo/{{APPID}}.metainfo.xml
     rm -f {{base-dir}}/share/icons/hicolor/scalable/apps/{{APPID}}.svg
-    rm -rf {{base-dir}}/share/licenses/{{name}}
