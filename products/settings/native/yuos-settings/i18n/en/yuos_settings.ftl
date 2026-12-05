@@ -689,6 +689,7 @@ lid-close = When the lid is closed
     .battery = On battery power
     .ac = When plugged in
     .suspend = Sleep
+    .hibernate = Hibernate
     .lock = Lock screen
     .nothing = Do nothing
 

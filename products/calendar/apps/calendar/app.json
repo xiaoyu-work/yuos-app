@@ -1106,7 +1106,10 @@
             "recovery": "unknown",
             "target_arg": "id"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "calendar.google_event",
@@ -1210,7 +1213,10 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "calendar.create",

@@ -239,7 +239,7 @@ impl Metadata {
 }
 
 /// Runtime parameters passed to [`Terminal::new`] to enable AI integration on a
-/// per-PTY basis. The `tmp_dir` is shared across all tabs (process-wide) and is
+/// per-PTY basis. The `tmp_dir` is isolated for each terminal and is
 /// where `aq-*.txt` / `ac-*.json` files are written for the shell function to
 /// pick up. `integration_dirs` is also process-shared and used by `main` to
 /// inject shell args / env vars at PTY spawn — Terminal itself only needs the
@@ -504,6 +504,10 @@ impl Terminal {
             self.input_scroll(input);
             return false;
         };
+        if !self.ai_is_capturing() && self.foreground_program_running() {
+            self.input_scroll(input);
+            return false;
+        }
 
         let action = {
             let mut ai = match ai_state.lock() {
@@ -533,26 +537,51 @@ impl Terminal {
         }
     }
 
+    fn foreground_program_running(&self) -> bool {
+        let Some(pid) = self.shell_pid else { return false };
+        let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else { return false };
+        let Some((_, fields)) = stat.rsplit_once(')') else { return false };
+        let fields: Vec<&str> = fields.split_whitespace().collect();
+        fields.get(2).zip(fields.get(5)).is_some_and(|(group, foreground)| group != foreground)
+    }
+
     fn submit_ai(&self, id: &str, prompt: &str) {
         let Some(tmp_dir) = self.ai_tmp_dir.as_ref() else {
             log::warn!("ai submit without tmp dir; dropping");
             return;
         };
+        if let Err(error) = crate::product::files::mkdir(ai::path_str(tmp_dir)) {
+            log::error!("ai: cannot create terminal session: {error}");
+            self.show_ai_error(&error.to_string());
+            return;
+        }
         let cwd = self.working_directory();
         let snapshot = {
             let term = self.term.lock();
             ai::capture_context(&term, cwd.as_deref(), self.ai_max_context_lines)
         };
         if let Err(err) = ai::context::write_snapshot(tmp_dir, id, &snapshot) {
-            log::warn!("ai: failed to write context: {err}");
+            log::error!("ai: failed to write context: {err}");
+            self.show_ai_error(&err.to_string());
+            return;
         }
         if let Err(err) = ai::context::write_query(tmp_dir, id, prompt) {
-            log::warn!("ai: failed to write query: {err}");
+            log::error!("ai: failed to write query: {err}");
+            self.show_ai_error(&err.to_string());
             return;
         }
         // Leading space → `HISTCONTROL=ignorespace` / `HIST_IGNORE_SPACE` skips it.
         let cmd = format!(" __yuos_ai {id}\r");
         self.input_scroll(cmd.into_bytes());
+    }
+
+    fn show_ai_error(&self, error: &str) {
+        let mut parser: Processor = Processor::new();
+        parser.advance(
+            &mut *self.term.lock(),
+            format!("\r\n\x1b[31mAI: {error}\x1b[39m\r\n").as_bytes(),
+        );
+        self.input_scroll(&b"\r"[..]);
     }
 
     pub fn paste(&self, value: String) {

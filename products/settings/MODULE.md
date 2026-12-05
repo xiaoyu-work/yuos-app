@@ -23,9 +23,11 @@ NetworkManager over D-Bus with the NetworkManager secret agent for password
 prompts; adding or editing a profile opens `nm-connection-editor`, and VPN
 import, username and fallback-cipher changes use `nmcli`. Bluetooth uses BlueZ
 (`org.bluez`) and starts `bluetooth.service` with `systemctl`. Sound uses
-PipeWire. Accessibility uses AT-SPI, the COSMIC accessibility Wayland protocol
-and the Settings Daemon config. Power reads UPower and sets profiles through
-power-profiles-daemon (or system76-power). Date, time zone and NTP use
+PipeWire. Power reads UPower, sets profiles through power-profiles-daemon (or
+system76-power), and saves AC/battery lid-close choices in `com.yuos.Idle`;
+the desktop shell handles the selected action. Accessibility uses AT-SPI, the
+COSMIC accessibility Wayland protocol and the Settings Daemon config. Date,
+time zone and NTP use
 timedated; locale and the login keyboard layout use localed; the per-user
 language uses AccountsService; the hostname uses hostnamed. Users use
 AccountsService with the `org.freedesktop.accounts.user-administration` polkit

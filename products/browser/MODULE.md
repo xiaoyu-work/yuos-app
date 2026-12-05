@@ -14,8 +14,9 @@ against the installed upstream `helium-bin` runtime.
 | `apps/web/main.py`, `apps/web/server.py` | Headless reads, scraping, screenshots, forms and gated AI summaries |
 | `apps/web/test_main.py` | URL canonicalization, MCP dispatch and existing engine/AI behavior |
 | `apps/browser-attached/` | Attached-browser MCP tools and the canonical Native Messaging host |
-| `extension/` | MV3 service worker, top-frame DOM helpers and native browser chat side panel |
+| `extension/` | MV3 service worker, top-frame DOM helpers and independent Browser AI side panel |
 | `native/helium/` | Pinned Helium source and Linux build scripts for browser-native UI work |
+| `native/yuos/` | [Yu Browser downstream patch and build](native/yuos/README.md) for the native AI toolbar and side panel |
 | `packaging/yuos-browser-host` | Unprivileged executable launching `apps/browser-attached/native_host.py` |
 | `package.json` | Product-owned staging and test inputs |
 
@@ -71,10 +72,10 @@ Every attached-browser tool still uses its ordinary authenticated App Host and
 own exact grants. Live installed browser/extension acceptance remains separate
 from source, unit and package checks.
 
-The side panel uses a separate OS-owned Native Messaging host in the Desktop
-package for the existing Yu OS Agent. Its tab context contains only the
-tab ID and origin; the panel does not read page bodies, cookies, or model
-credentials. Browser package upgrades do not require Desktop for MCP or CLI.
+The Browser AI side panel uses a separate OS-owned Native Messaging host in
+the Core package to call the configured chat model. It does not connect to the
+system Agent or its bridge. The system Agent independently operates tabs
+through the attached-browser App and its brokered capabilities.
 
 The optional decision path uses an active-tab `links` snapshot and follows one
 fresh same-origin link reference after the ordinary App and OS checks. The App

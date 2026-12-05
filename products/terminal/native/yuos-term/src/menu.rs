@@ -218,13 +218,6 @@ pub fn menu_bar<'a>(
                 (
                     fl!("file"),
                     vec![
-                        MenuItem::Button(fl!("ask-yu"), None, Action::AskYu),
-                        MenuItem::Button(
-                            fl!("ask-yu-explain"),
-                            None,
-                            Action::AskYuExplain,
-                        ),
-                        MenuItem::Divider,
                         MenuItem::Button(fl!("new-tab"), None, Action::TabNew),
                         MenuItem::Button(fl!("new-window"), None, Action::WindowNew),
                         MenuItem::Divider,

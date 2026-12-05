@@ -779,7 +779,10 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "email.folders",
@@ -840,7 +843,10 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "email.search",
@@ -878,7 +884,10 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "email.read",
@@ -927,7 +936,10 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": ["workspace"]
+        }
       },
       {
         "name": "email.native_draft",

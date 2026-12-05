@@ -540,6 +540,7 @@ lid-close = 合上盖子时
     .battery = 使用电池时
     .ac = 接通电源时
     .suspend = 睡眠
+    .hibernate = 休眠
     .lock = 锁定屏幕
     .nothing = 不执行任何操作
 

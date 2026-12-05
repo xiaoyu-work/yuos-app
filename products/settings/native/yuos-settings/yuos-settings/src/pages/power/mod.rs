@@ -4,16 +4,15 @@ mod backend;
 use self::backend::{GetCurrentPowerProfile, SetPowerProfile};
 use backend::{Battery, ConnectedDevice, PowerProfile};
 
+use crate::widget::text;
 use cosmic::Task;
 use cosmic::iced::core::text::{Ellipsize, EllipsizeHeightLimit};
 use cosmic::iced::widget::{column, row};
 use cosmic::iced::{self, Alignment, Length, stream};
-use crate::widget::text;
 use cosmic::widget::{self, settings, space};
 use cosmic::{Apply, surface};
 use cosmic_config::{Config, ConfigGet, ConfigSet, CosmicConfigEntry};
 use cosmic_idle_config::CosmicIdleConfig;
-use yuos_settings_page::{self as page, Section, section};
 use futures::{SinkExt, StreamExt};
 use itertools::Itertools;
 use slab::Slab;
@@ -22,6 +21,7 @@ use std::hash::Hash;
 use std::iter;
 use std::time::Duration;
 use upower_dbus::DeviceProxy;
+use yuos_settings_page::{self as page, Section, section};
 
 static SCREEN_OFF_TIMES: &[Duration] = &[
     Duration::from_secs(2 * 60),
@@ -44,7 +44,7 @@ static SUSPEND_TIMES: &[Duration] = &[
     Duration::from_secs(2 * 60 * 60),
 ];
 
-static LID_ACTIONS: &[&str] = &["suspend", "lock", "nothing"];
+static LID_ACTIONS: &[&str] = &["suspend", "hibernate", "lock", "nothing"];
 
 fn format_time(duration: Duration) -> String {
     let m = duration.as_secs() / 60;
@@ -104,6 +104,7 @@ impl Default for Page {
             idle_conf,
             lid_labels: vec![
                 fl!("lid-close", "suspend"),
+                fl!("lid-close", "hibernate"),
                 fl!("lid-close", "lock"),
                 fl!("lid-close", "nothing"),
             ],

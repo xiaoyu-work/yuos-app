@@ -1,8 +1,8 @@
-# Yu OS Agent — WebExtension
+# Yu OS Browser AI — WebExtension
 
-The user-facing half of `browser-attached`. It lets the user talk to the
-system Yu OS Agent in Helium and gives that Agent permission-gated tools for
-the user's logged-in browser tabs.
+The Helium extension provides an independent Browser AI side panel and
+permission-gated controls for the user's logged-in tabs. Its AI conversation
+is separate from the system Yu OS Agent.
 
 ## Layout
 
@@ -15,10 +15,11 @@ the user's logged-in browser tabs.
 
 Click the toolbar button to open the side panel alongside the current page.
 The panel talks to the separate `com.yuos.browser_chat` host installed by
-Yu OS Desktop. The host streams model output through the Yu OS AI gate. The
-panel stores conversations and task history in the extension's local storage.
-Tasks execute while the panel remains open; stopping or closing the panel
-interrupts an active browser task.
+Yu OS Core. That host sends Browser AI requests to the configured model through
+`yu ai chat`; it does not call the system Agent or its bridge. The panel stores
+conversations and task history in the extension's local storage. Tasks execute
+while the panel remains open; stopping or closing the panel interrupts an
+active browser task. A restored side panel is closed on browser startup.
 
 The panel can scope a conversation to one tab, a tab group, or all web tabs in
 the current window. It sends selected page text to the AI gate; `@` references
@@ -51,9 +52,8 @@ separate chat Native Messaging host and its registration at
 `/usr/lib/yuos/browser-chat-native-host` and
 `/etc/chromium/native-messaging-hosts/com.yuos.browser_chat.json`. The
 registration authorizes the extension ID derived from this manifest's key.
-Chat also requires the local desktop Agent bridge to be running. Browser APT
-upgrades update the extension and its launcher together; reload the
-extension/browser normally after an update.
+Browser APT upgrades update the extension and its launcher together; reload
+the extension/browser normally after an update.
 
 Load the installed directory unpacked, or this source directory during development:
 
@@ -67,8 +67,8 @@ Note the resulting extension ID and put it into
 `/etc/chromium/native-messaging-hosts/com.yuos.browser.json`'s
 `allowed_origins` array so Helium will start the native host. This is the
 upstream-compatible Linux path the Helium binary resolves.
-The separate chat registration is installed by `yuos-core`; the host relays
-chat to the local Agent bridge and does not start that bridge itself.
+The separate chat registration is installed by `yuos-core`; its host accepts
+only Browser AI assist requests and has no Agent-bridge route.
 
 ## Wire protocol
 

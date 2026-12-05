@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [mail, calendar, files, browser, terminal, containers, backup-recovery, store, diagnostics, storage, settings, security, maintenance, events-audit, launcher, clipboard, messaging-channels, notification-delivery, home-integration, editor, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
+        product: [mail, calendar, files, workspace, browser, terminal, containers, backup-recovery, store, diagnostics, storage, settings, security, maintenance, events-audit, launcher, clipboard, messaging-channels, notification-delivery, home-integration, editor, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5

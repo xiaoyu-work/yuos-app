@@ -49,7 +49,6 @@ use config::{
     ProfileId,
 };
 mod config;
-mod yuos_glue;
 mod cli;
 mod mouse_reporter;
 
@@ -108,6 +107,11 @@ fn header_tool<'a>(icon: &'static str, label: String, message: Message) -> Eleme
 fn main() -> Result<(), Box<dyn Error>> {
     if std::env::var("YUOS_MCP_SERVER").as_deref() == Ok("1") {
         return mcp::run().map_err(|e| -> Box<dyn Error> { e.into() });
+    }
+    match env::args_os().nth(1).as_deref().and_then(|arg| arg.to_str()) {
+        Some("--ai-chat") => return ai::runner::chat(),
+        Some("--ai-agent") => return ai::runner::run_agent(env::args_os().skip(2)),
+        _ => {}
     }
 
     let cli::Args { shell_program_opt, shell_args, daemonize, working_directory } =
@@ -223,8 +227,6 @@ pub struct Flags {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
     About,
-    AskYu,
-    AskYuExplain,
     ClearScrollback,
     ColorSchemes(ColorSchemeKind),
     Copy,
@@ -276,8 +278,6 @@ impl Action {
     fn message(&self, entity_opt: Option<segmented_button::Entity>) -> Message {
         match self {
             Self::About => Message::ToggleContextPage(ContextPage::About),
-            Self::AskYu => Message::AskYu,
-            Self::AskYuExplain => Message::AskYuExplain,
             Self::ClearScrollback => Message::ClearScrollback(entity_opt),
             Self::ColorSchemes(color_scheme_kind) => {
                 Message::ToggleContextPage(ContextPage::ColorSchemes(*color_scheme_kind))
@@ -341,8 +341,6 @@ impl MenuAction for Action {
 #[derive(Clone, Debug)]
 pub enum Message {
     AppTheme(AppTheme),
-    AskYu,
-    AskYuExplain,
     ClearScrollback(Option<segmented_button::Entity>),
     ColorSchemeCollapse,
     ColorSchemeDelete(ColorSchemeKind, ColorSchemeId),
@@ -1612,22 +1610,6 @@ impl App {
         terminal.working_directory()
     }
 
-    /// Snapshot the active terminal's visible grid + scrollback as plain text
-    /// for the "Ask Yu OS → Explain output" action. Returns the captured
-    /// scrollback and the shell cwd (if known).
-    fn snapshot_active_terminal(&self, max_lines: usize) -> Option<(String, Option<String>)> {
-        let tab_model = self.pane_model.active()?;
-        let entity = tab_model.active();
-        let terminal = tab_model.data::<Mutex<Terminal>>(entity)?;
-        let terminal = terminal.lock().unwrap();
-        let cwd = terminal
-            .working_directory()
-            .map(|p| p.to_string_lossy().into_owned());
-        let term = terminal.term.lock();
-        let snap = crate::ai::context::capture_context(&*term, None, max_lines);
-        Some((snap.scrollback, cwd))
-    }
-
     fn create_and_focus_new_terminal(
         &mut self,
         pane: pane_grid::Pane,
@@ -1706,14 +1688,11 @@ impl App {
                                 (options, None, None)
                             };
 
-                            // Apply AI integration: env vars + shell auto-source args.
-                            if let Some(runtime) = self.ai_runtime.as_ref() {
-                                let existing = if options.shell.is_some() {
-                                    None
-                                } else {
-                                    profile_shell
-                                };
-                                ai::apply_options(&mut options, runtime, existing);
+                            let mut ai_runtime = self.ai_runtime.as_ref().map(ai::for_terminal);
+                            if let Some(runtime) = ai_runtime.as_ref() {
+                                if !ai::apply_options(&mut options, runtime, profile_shell) {
+                                    ai_runtime = None;
+                                }
                             }
 
                             let entity = tab_model
@@ -1736,7 +1715,7 @@ impl App {
                                 *colors,
                                 profile_id_opt,
                                 tab_title_override,
-                                self.ai_runtime.clone(),
+                                ai_runtime,
                             ) {
                                 Ok(mut terminal) => {
                                     terminal.set_config(&self.config, &self.themes);
@@ -3382,31 +3361,6 @@ impl Application for App {
                     return window::close(window_id);
                 }
             }
-            Message::AskYu => {
-                let cwd = self
-                    .active_terminal_working_directory()
-                    .map(|p| p.to_string_lossy().into_owned());
-                if let Err(err) = crate::yuos_glue::ask_yu(cwd.as_deref()) {
-                    log::error!("failed to open Ask Yu OS overlay: {err}");
-                }
-            }
-            Message::AskYuExplain => {
-                // Snapshot the active terminal's visible scrollback (last 80
-                // lines) and hand it to the kernel agent. This is the
-                // terminal-native "what just happened?" affordance: the user
-                // ran a command, got an error or a long log, and wants Yu OS
-                // to explain or suggest a fix without needing to copy/paste.
-                let snapshot = self.snapshot_active_terminal(80);
-                if let Some((scrollback, cwd)) = snapshot {
-                    if let Err(err) =
-                        crate::yuos_glue::explain_output(&scrollback, cwd.as_deref())
-                    {
-                        log::error!("failed to open Ask Yu OS explain overlay: {err}");
-                    }
-                } else {
-                    log::warn!("AskYuExplain: no active terminal to snapshot");
-                }
-            }
             Message::WindowNew => {
                 if let Err(err) = crate::product::open(None) {
                     log::error!("failed to open native Terminal window: {err}");
@@ -3545,7 +3499,6 @@ impl Application for App {
 
     fn header_end(&self) -> Vec<Element<'_, Self::Message>> {
         let tool = header_tool;
-        let ask_yu = fl!("ask-yu");
         vec![
             tool(
                 "split-vertical-symbolic",
@@ -3558,22 +3511,6 @@ impl Application for App {
                 Message::PaneSplit(pane_grid::Axis::Horizontal),
             ),
             tool("edit-find-symbolic", fl!("find"), Message::Find(true)),
-            widget::container(widget::divider::vertical::light())
-                .height(Length::Fixed(16.0))
-                .padding([0, 4])
-                .into(),
-            widget::button::custom(
-                widget::row::with_children(vec![
-                    icon_cache_get("yu-spark-symbolic", 16).into(),
-                    widget::text::body(ask_yu.trim_end_matches('…').to_string()).into(),
-                ])
-                .spacing(4)
-                .align_y(Alignment::Center),
-            )
-            .on_press(Message::AskYu)
-            .padding([4, 8])
-            .class(style::Button::Icon)
-            .into(),
             tool("list-add-symbolic", fl!("new-tab"), Message::TabNew),
         ]
     }

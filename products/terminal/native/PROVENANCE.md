@@ -15,3 +15,14 @@ SDK bindings come from the checked-in `yuos-sdk/rust`.
 Native MCP compiles the existing Terminal command implementation into the
 binary through a private library adapter. No OS provider, capability authority,
 snapshot implementation or user state is copied into this product.
+
+`yuos-term/agent/` imports the standalone CLI, agent loop, scheduler, tools,
+prompt/context helpers, MCP client and Markdown renderer from
+[`xiaoyu-work/ATerm`](https://github.com/xiaoyu-work/ATerm) at
+`df43f1745e849237788134ea081408ee90130789`, under `aterm/aterm-ai/src/`.
+Its original MIT license is retained in `agent/LICENSE`. Angular/Electron,
+provider transports, OAuth and Copilot SDK code are not imported.
+The CLI model service is replaced with the Yu OS SDK bridge, Angular-only
+types become standalone interfaces, Terminal-owned state uses `.yuos-term`,
+and native shell integration supplies isolated per-PTY context/session paths.
+The original agent loop, scheduling, approval and tool behavior are retained.

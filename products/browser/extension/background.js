@@ -404,9 +404,18 @@ function configureSidePanel() {
   });
 }
 
+function closeRestoredSidePanel() {
+  void chrome.sidePanel.setOptions({ enabled: false })
+    .then(() => chrome.sidePanel.setOptions({ enabled: true }))
+    .catch((error) => {
+      console.warn("[yuos-agent] cannot close the restored side panel:", error);
+    });
+}
+
 configureSidePanel();
 chrome.runtime.onInstalled.addListener(configureSidePanel);
 chrome.runtime.onStartup.addListener(configureSidePanel);
+chrome.runtime.onStartup.addListener(closeRestoredSidePanel);
 
 async function waitForLoad(tabId, timeoutMs = 15000) {
   await sleep(300);

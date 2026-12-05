@@ -1,38 +1,9 @@
-//! AI / Copilot CLI integration for yuos-term.
-//!
-//! Port of aterm's `aterm-ai` module (see `/Users/jay/workspace/aterm/aterm/aterm-ai/`)
-//! adapted to Rust + alacritty_terminal + the `copilot` CLI (`@github/copilot`).
-//!
-//! ## Architecture
-//!
-//! 1. **Input state machine** ([`middleware`]) — intercepts keystrokes before they
-//!    reach the PTY. When the user types `@` at the start of a line, the middleware
-//!    enters capture mode: typed characters accumulate in a prompt buffer instead
-//!    of being forwarded to the shell. The capturing prompt (`@ <text>`) is drawn
-//!    into the alacritty grid via our own [`vte::ansi::Processor`].
-//!
-//! 2. **Context snapshot** ([`context`]) — when the user submits an AI prompt, we
-//!    scrape the last N grid lines + cwd and write them to
-//!    `$YUOS_AI_TMP/ac-<id>.json`. The shell function `__yuos_ai` reads these files
-//!    and prepends the context to the Copilot CLI prompt.
-//!
-//! 3. **Shell integration** ([`shell_integration`]) — bash / zsh / fish / pwsh
-//!    snippets emitting OSC 133 markers and defining the `__yuos_ai` function that
-//!    `exec`s `copilot -p "<prompt>" --allow-all-tools`. Sourced via shell-specific
-//!    mechanisms (`--rcfile`, `ZDOTDIR`, `--init-command`).
-//!
-//! 4. **Submission** — the middleware writes the captured prompt to
-//!    `$YUOS_AI_TMP/aq-<id>.txt`, then injects ` __yuos_ai <id>\r` into the PTY so
-//!    the shell runs the function. The leading space keeps it out of history.
-//!
-//! Aterm relied on JS-land echo suppression to hide the injected command from
-//! xterm.js (out of sync with ConPTY). yuos-term + alacritty has direct PTY
-//! ownership, so the shell function's own `\e[A\r\e[2K` cursor-up overwrite is
-//! sufficient — no middleware-level echo suppression needed.
+//! ATerm's standalone agent, driven by native PTY input and the Yu OS AI SDK.
 
 pub mod config;
 pub mod context;
 pub mod middleware;
+pub mod runner;
 pub mod shell_integration;
 
 pub use config::AiConfig;
@@ -44,6 +15,7 @@ use alacritty_terminal::tty;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Convert a `yuos_sdk::BridgeError` to an `io::Error` so the AI module
 /// can keep a simple `io::Result` signature on its public surface.
@@ -72,14 +44,7 @@ pub fn build_runtime(config: &AiConfig) -> Option<crate::terminal::AiRuntime> {
         return None;
     }
     let cache_dir = cache_dir();
-    let copilot_bin = std::env::var("YUOS_AI_COPILOT_BIN").unwrap_or_else(|_| "copilot".to_string());
-    let dirs = match ensure_integration_dirs(
-        &cache_dir,
-        &copilot_bin,
-        &config.extra_args,
-        config.allow_all_tools,
-        &config.model,
-    ) {
+    let dirs = match ensure_integration_dirs(&cache_dir) {
         Ok(d) => d,
         Err(err) => {
             log::warn!("ai: failed to write integration dirs: {err}");
@@ -96,6 +61,15 @@ pub fn build_runtime(config: &AiConfig) -> Option<crate::terminal::AiRuntime> {
         tmp_dir,
         integration_dirs: Arc::new(dirs),
     })
+}
+
+pub fn for_terminal(runtime: &crate::terminal::AiRuntime) -> crate::terminal::AiRuntime {
+    static NEXT_TERMINAL: AtomicU64 = AtomicU64::new(1);
+    let mut terminal = runtime.clone();
+    terminal.tmp_dir = runtime.tmp_dir.join(format!(
+        "t{}", NEXT_TERMINAL.fetch_add(1, Ordering::Relaxed)
+    ));
+    terminal
 }
 
 fn cache_dir() -> PathBuf {
@@ -136,7 +110,10 @@ pub fn apply_options(
     options: &mut tty::Options,
     runtime: &crate::terminal::AiRuntime,
     existing_shell: Option<(String, Vec<String>)>,
-) {
+) -> bool {
+    if existing_shell.is_none() && options.shell.is_some() {
+        return false;
+    }
     options
         .env
         .insert("YUOS_AI_TMP".into(), runtime.tmp_dir.display().to_string());
@@ -144,12 +121,25 @@ pub fn apply_options(
         "YUOS_AI_INTEGRATION_DIR".into(),
         runtime.integration_dirs.root.display().to_string(),
     );
+    options.env.insert(
+        "YUOS_AI_SESSION_FILE".into(),
+        runtime.tmp_dir.join("session.json").display().to_string(),
+    );
+    match std::env::current_exe() {
+        Ok(binary) => {
+            options.env.insert("YUOS_TERMINAL_BIN".into(), binary.display().to_string());
+        }
+        Err(error) => {
+            log::error!("ai: cannot resolve Terminal executable: {error}");
+            return false;
+        }
+    }
 
     let (program, user_args) = match existing_shell {
         Some(s) => s,
         None => match std::env::var("SHELL") {
             Ok(s) if !s.is_empty() => (s, Vec::new()),
-            _ => return,
+            _ => return false,
         },
     };
 
@@ -159,6 +149,11 @@ pub fn apply_options(
         .unwrap_or("")
         .to_ascii_lowercase();
     let dirs = &runtime.integration_dirs;
+
+    // Command-mode shells are not interactive AI sessions.
+    if user_args.iter().any(|arg| matches!(arg.as_str(), "-c" | "--command" | "-Command")) {
+        return false;
+    }
 
     let mut wrapped_args: Vec<String> = match shell_name.as_str() {
         "bash" => vec![
@@ -185,7 +180,7 @@ pub fn apply_options(
             "-Command".into(),
             format!(". '{}'", dirs.pwsh_integration.display()),
         ],
-        _ => Vec::new(),
+        _ => return false,
     };
 
     // If we modified shell args, build a wrapping Shell. Otherwise leave
@@ -194,4 +189,5 @@ pub fn apply_options(
         wrapped_args.extend(user_args);
         options.shell = Some(crate::terminal::user_shell(program, wrapped_args));
     }
+    true
 }

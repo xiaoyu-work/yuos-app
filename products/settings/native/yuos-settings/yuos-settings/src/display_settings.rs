@@ -293,9 +293,19 @@ pub async fn sync_wallpaper_path(selected_path: PathBuf) {
         && std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg").is_file()
     {
         PathBuf::from("/usr/share/backgrounds/yuos/yuos-default.jpg")
+    } else if selected_path.is_file() && !selected_path.starts_with("/run/user/") {
+        selected_path
     } else {
-        home.join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers")
-            .join(file_name)
+        let dst = home
+            .join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers")
+            .join(file_name);
+        if selected_path.is_file() && selected_path != dst {
+            if let Some(parent) = dst.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::copy(&selected_path, &dst);
+        }
+        dst
     };
     let target_str = target_in_shell.to_string_lossy().into_owned();
     for rel in [

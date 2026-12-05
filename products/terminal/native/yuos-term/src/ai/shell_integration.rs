@@ -3,7 +3,7 @@
 //! Port of `aterm-local/src/shellIntegration.ts`. Generates per-shell snippets
 //! emitting OSC 133 markers and defining the `__yuos_ai` function which:
 //!   1. Overwrites the echo line in the alacritty grid with `@ <prompt>`.
-//!   2. `exec`s `copilot -p "<prompt with context>" --allow-all-tools`.
+//!   2. Runs the embedded ATerm agent through this Terminal's SDK bridge.
 //!
 //! The user's shell sources these via shell-specific mechanisms — we write
 //! them to a cache dir and configure the shell's startup flags / env in the
@@ -60,15 +60,7 @@ impl IntegrationDirs {
 /// Write all integration scripts to disk (idempotent). Returns paths.
 ///
 /// `cache_dir` is `XDG_CACHE_HOME/yuos-term` (or fallback `~/.cache/yuos-term`).
-/// `copilot_bin` is the absolute path to the `copilot` executable (defaults to
-/// `"copilot"`, looked up via `$PATH` by the shell).
-pub fn ensure_integration_dirs(
-    cache_dir: &Path,
-    copilot_bin: &str,
-    extra_args: &str,
-    allow_all_tools: bool,
-    model: &str,
-) -> io::Result<IntegrationDirs> {
+pub fn ensure_integration_dirs(cache_dir: &Path) -> io::Result<IntegrationDirs> {
     let root = cache_dir.join("yuos-ai");
     // Product writes create authorized parents, but we mkdir the root
     // up-front so a permission failure surfaces here (rather than partway
@@ -76,17 +68,15 @@ pub fn ensure_integration_dirs(
     crate::product::files::mkdir(path_str(&root)).map_err(bridge_to_io)?;
     let dirs = IntegrationDirs::under(root);
 
-    let copilot_flags = build_copilot_flags(allow_all_tools, model, extra_args);
-
     write_text(&dirs.bash_init, BASH_RCFILE_WRAPPER)?;
-    write_text(&dirs.bash_integration, &bash_integration(&copilot_flags, copilot_bin))?;
+    write_text(&dirs.bash_integration, &bash_integration())?;
 
     crate::product::files::mkdir(path_str(&dirs.zsh_dotdir)).map_err(bridge_to_io)?;
     write_text(&dirs.zsh_dotdir.join(".zshrc"), ZSH_DOTDIR_WRAPPER)?;
-    write_text(&dirs.zsh_integration, &zsh_integration(&copilot_flags, copilot_bin))?;
+    write_text(&dirs.zsh_integration, &zsh_integration())?;
 
-    write_text(&dirs.fish_integration, &fish_integration(&copilot_flags, copilot_bin))?;
-    write_text(&dirs.pwsh_integration, &pwsh_integration(&copilot_flags, copilot_bin))?;
+    write_text(&dirs.fish_integration, &fish_integration())?;
+    write_text(&dirs.pwsh_integration, &pwsh_integration())?;
     write_text(&dirs.cmd_stub, CMD_STUB)?;
 
     Ok(dirs)
@@ -96,36 +86,6 @@ fn write_text(path: &Path, content: &str) -> io::Result<()> {
     crate::product::files::write(path_str(path), content)
         .map(|_| ())
         .map_err(bridge_to_io)
-}
-
-fn build_copilot_flags(allow_all_tools: bool, model: &str, extra_args: &str) -> String {
-    let mut parts = Vec::new();
-    if allow_all_tools {
-        parts.push("--allow-all-tools".to_string());
-    }
-    if !model.is_empty() {
-        // Shell-quote the model name; copilot accepts `--model gpt-5` etc.
-        parts.push(format!("--model {}", shell_escape(model)));
-    }
-    let extra = extra_args.trim();
-    if !extra.is_empty() {
-        parts.push(extra.to_string());
-    }
-    parts.join(" ")
-}
-
-/// Minimal POSIX shell escape. Wraps a value in single quotes, escaping any
-/// embedded single quotes via the `'\''` trick. Good enough for user-supplied
-/// model names / arg strings; not a general-purpose shell quote.
-fn shell_escape(value: &str) -> String {
-    if value
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b'+' | b'=' | b':'))
-    {
-        return value.to_string();
-    }
-    let escaped = value.replace('\'', "'\\''");
-    format!("'{escaped}'")
 }
 
 // ────────────────────────── Bash ──────────────────────────
@@ -141,7 +101,7 @@ if [ -n "$YUOS_AI_INTEGRATION_DIR" ] && [ -r "$YUOS_AI_INTEGRATION_DIR/integrati
 fi
 "#;
 
-fn bash_integration(copilot_flags: &str, copilot_bin: &str) -> String {
+fn bash_integration() -> String {
     format!(
         r#"# yuos-term AI integration — auto-generated, do not edit.
 if [ -n "$__YUOS_TERM_SHELL_INTEGRATION_ACTIVE" ]; then return; fi
@@ -194,17 +154,7 @@ __yuos_ai() {{
         if [ "${{#trunc}}" -gt 80 ]; then trunc="${{trunc:0:80}}..."; fi
         printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
     fi
-    local prompt
-    if [ -f "$cfile" ]; then
-        prompt="<terminal_context>$(cat "$cfile")</terminal_context>
-
-<user_request>
-$(cat "$qfile")
-</user_request>"
-    else
-        prompt="$(cat "$qfile")"
-    fi
-    {copilot_bin} -p "$prompt" {copilot_flags}
+    "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     local rc=$?
     rm -f "$qfile" "$cfile"
     return $rc
@@ -229,7 +179,7 @@ if [ -n "$YUOS_AI_INTEGRATION_DIR" ] && [ -r "$YUOS_AI_INTEGRATION_DIR/integrati
 fi
 "#;
 
-fn zsh_integration(copilot_flags: &str, copilot_bin: &str) -> String {
+fn zsh_integration() -> String {
     format!(
         r#"# yuos-term AI integration — auto-generated, do not edit.
 if [[ -n "$__YUOS_TERM_SHELL_INTEGRATION_ACTIVE" ]]; then return; fi
@@ -268,17 +218,7 @@ __yuos_ai() {{
         if (( ${{#trunc}} > 80 )); then trunc="${{trunc:0:80}}..."; fi
         printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
     fi
-    local prompt
-    if [[ -f "$cfile" ]]; then
-        prompt="<terminal_context>$(cat "$cfile")</terminal_context>
-
-<user_request>
-$(cat "$qfile")
-</user_request>"
-    else
-        prompt="$(cat "$qfile")"
-    fi
-    {copilot_bin} -p "$prompt" {copilot_flags}
+    "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     local rc=$?
     rm -f "$qfile" "$cfile"
     return $rc
@@ -289,7 +229,7 @@ $(cat "$qfile")
 
 // ────────────────────────── Fish ──────────────────────────
 
-fn fish_integration(copilot_flags: &str, copilot_bin: &str) -> String {
+fn fish_integration() -> String {
     format!(
         r#"# yuos-term AI integration — auto-generated, do not edit.
 if test -n "$__YUOS_TERM_SHELL_INTEGRATION_ACTIVE"
@@ -323,17 +263,7 @@ function __yuos_ai
         set trunc (string sub --length 80 -- "$trunc")"..."
     end
     printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
-    set -l prompt
-    if test -f "$cfile"
-        set prompt "<terminal_context>"(cat "$cfile")"</terminal_context>
-
-<user_request>
-"(cat "$qfile")"
-</user_request>"
-    else
-        set prompt (cat "$qfile")
-    end
-    {copilot_bin} -p "$prompt" {copilot_flags}
+    "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     set -l rc $status
     rm -f "$qfile" "$cfile"
     return $rc
@@ -344,7 +274,7 @@ end
 
 // ────────────────────────── PowerShell ──────────────────────────
 
-fn pwsh_integration(copilot_flags: &str, copilot_bin: &str) -> String {
+fn pwsh_integration() -> String {
     format!(
         r##"# yuos-term AI integration — auto-generated, do not edit.
 if ($env:__YUOS_TERM_SHELL_INTEGRATION_ACTIVE -eq '1') {{ return }}
@@ -382,10 +312,7 @@ function global:__yuos_ai {{
     $trunc = ($query -split "`n")[0]
     if ($trunc.Length -gt 80) {{ $trunc = $trunc.Substring(0, 80) + "..." }}
     Write-Host "`e[A`r`e[2K`e[36m@ `e[39m$trunc"
-    $prompt = if (Test-Path $cfile) {{
-        "<terminal_context>$(Get-Content -Raw $cfile)</terminal_context>`n`n<user_request>`n$query`n</user_request>"
-    }} else {{ $query }}
-    & {copilot_bin} -p $prompt {copilot_flags}
+    & $env:YUOS_TERMINAL_BIN --ai-agent --file $qfile
     $rc = $LASTEXITCODE
     Remove-Item -ErrorAction SilentlyContinue $qfile, $cfile
     return $rc
