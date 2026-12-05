@@ -905,7 +905,7 @@ def _load_manifest_service(path: pathlib.Path) -> tuple[str, str, List[_Tool]]:
     _localized_english(manifest.get("name"), "name")
     _reject_unknown_fields(
         service,
-        {"entry", "transport", "lifecycle", "tools"},
+        {"entry", "transport", "lifecycle", "access", "tools"},
         "`mcp`",
     )
     if service.get("transport", "stdio") != "stdio":
@@ -916,6 +916,15 @@ def _load_manifest_service(path: pathlib.Path) -> tuple[str, str, List[_Tool]]:
         "while-app-running",
     }:
         raise ManifestError("`mcp.lifecycle` is invalid")
+    access = service.get("access")
+    if access is not None:
+        if not isinstance(access, dict):
+            raise ManifestError("`mcp.access` must be an object")
+        _reject_unknown_fields(
+            access,
+            {"system_agent", "external_agents"},
+            "`mcp.access`",
+        )
     raw_tools = service.get("tools")
     if not isinstance(raw_tools, list):
         raise ManifestError("`mcp.tools` must be an array")
@@ -1498,6 +1507,10 @@ def _operation_bindings(
         if tool.get("args", []) != operation_args:
             raise ManifestError(
                 f"tool `{tool_name}` arguments diverge from its operation"
+            )
+        if tool.get("needs", []) != operation.get("needs", []):
+            raise ManifestError(
+                f"tool `{tool_name}` capabilities diverge from its operation"
             )
     return expected
 

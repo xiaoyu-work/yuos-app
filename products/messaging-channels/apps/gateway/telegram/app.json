@@ -38,13 +38,6 @@
           },
           "recovery": "unknown",
           "target_arg": "chat_id"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
         }
       ]
     },
@@ -162,13 +155,6 @@
             },
             "recovery": "unknown",
             "target_arg": "chat_id"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },

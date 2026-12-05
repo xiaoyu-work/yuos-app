@@ -192,13 +192,6 @@
             },
             "recovery": "unknown",
             "target_arg": "path"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },

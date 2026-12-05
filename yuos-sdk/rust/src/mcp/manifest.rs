@@ -342,7 +342,7 @@ fn parse(manifest: Value) -> Result<Manifest, AppError> {
     reject_unknown_fields(
         service,
         "`mcp`",
-        &["entry", "transport", "lifecycle", "tools"],
+        &["entry", "transport", "lifecycle", "access", "tools"],
     )?;
     if service
         .get("transport")
@@ -357,6 +357,16 @@ fn parse(manifest: Value) -> Result<Manifest, AppError> {
         )
     }) {
         return Err(AppError::Manifest("`mcp.lifecycle` is invalid".into()));
+    }
+    if let Some(access) = service.get("access") {
+        let access = access
+            .as_object()
+            .ok_or_else(|| AppError::Manifest("`mcp.access` must be an object".into()))?;
+        reject_unknown_fields(
+            access,
+            "`mcp.access`",
+            &["system_agent", "external_agents"],
+        )?;
     }
     let raw_tools = match service.get("tools") {
         Some(Value::Array(tools)) => tools.as_slice(),

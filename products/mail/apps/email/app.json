@@ -1363,13 +1363,6 @@
               "en": "Summarize an email body into a one-line summary, key points, and action items"
             },
             "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },
@@ -1556,13 +1549,6 @@
             "kind": "external",
             "label": {
               "en": "Classify an incoming email into a category and propose tags"
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
             },
             "recovery": "unknown"
           }

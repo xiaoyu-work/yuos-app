@@ -889,7 +889,7 @@ def test_every_manifest_matches_published_schema_contract() -> None:
     defs = schema["$defs"]
     kinds = set(defs["arg"]["properties"]["kind"]["enum"])
     bindings = set(defs["arg"]["properties"]["binding"]["enum"])
-    valid_permissions = set(defs["permission"]["enum"])
+    valid_permissions = set(schema["properties"]["permissions"]["items"]["enum"])
     drift: list[str] = []
 
     def check_args(path, surface, args):
@@ -967,7 +967,7 @@ def test_every_manifest_matches_published_schema_contract() -> None:
                 )
                 if not valid:
                     drift.append(f"{path}:{surface}.{arg.get('name')} default type")
-    condition_kinds = set(defs["argCondition"]["properties"]["kind"]["enum"])
+    condition_kinds = set(defs["needCondition"]["properties"]["kind"]["enum"])
 
     for manifest_path in _manifests():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1288,6 +1288,8 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
 
     app_callers = json.loads(json.dumps(mcp_first))
     app_callers["mcp"]["access"] = {"system_agent": True}
+    validator.validate(app_callers)
+    app_callers["mcp"]["access"]["callers"] = ["another-app"]
     assert list(validator.iter_errors(app_callers))
 
     mcp_binding = json.loads(json.dumps(mcp_first))
@@ -1309,7 +1311,7 @@ def test_published_schema_rejects_removed_app_contracts() -> None:
 
 def test_wire_capability_catalog_covers_manifests() -> None:
     schema = _schema()
-    wire = set(schema["$defs"]["permission"]["enum"])
+    wire = set(schema["properties"]["permissions"]["items"]["enum"])
     declared = set()
     for manifest_path in _manifests():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

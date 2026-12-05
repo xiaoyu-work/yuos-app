@@ -89,13 +89,6 @@
               "en": "Navigate a tab to an HTTP or HTTPS URL."
             },
             "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },

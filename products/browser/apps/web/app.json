@@ -265,13 +265,6 @@
             "en": "Request SDK AI processing under existing consent and budget"
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
         }
       ]
     }
@@ -510,13 +503,6 @@
             "kind": "external",
             "label": {
               "en": "Request SDK AI processing under existing consent and budget"
-            },
-            "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
             },
             "recovery": "unknown"
           }

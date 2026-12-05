@@ -311,7 +311,9 @@ class _ManifestRequired(TypedDict):
 class Manifest(_ManifestRequired, total=False):
     """App manifest (app.json).
 
-    The manifest every app under YUOS_APPS_DIR must provide.
+    The manifest every app under YUOS_APPS_DIR must provide. MCP Apps declare
+    one versioned service with tools, lifecycle, caller restrictions, capability
+    needs, and optional AI and desktop surfaces.
     """
     schema_version: int
     summary: "Localizedtext"
@@ -342,6 +344,11 @@ class _ObjectresolverRequired(TypedDict):
 
 class Objectresolver(_ObjectresolverRequired, total=False):
     """objectResolver.
+
+    The kernel verifies the ordinary App command and argument bindings. The
+    operation field retains its name for compatibility; resolution uses normal
+    App operation/MCP dispatch, capabilities, approvals, and audit, never an SDK
+    or App-local fallback.
     """
     revision_arg: str
 
@@ -349,7 +356,7 @@ class Localizedtext(TypedDict):
     """localizedText.
 
     Localized string map. The `en` key is required; other locales (zh-CN, ...)
-    are optional.
+    are optional fallbacks.
     """
     en: str
 
@@ -358,6 +365,9 @@ class _OperationRequired(TypedDict):
 
 class Operation(_OperationRequired, total=False):
     """operation.
+
+    A one-shot operation: its inputs, capability needs, and optional App-
+    declared effect guidance.
     """
     summary: "Localizedtext"
     stdin: bool
@@ -370,6 +380,9 @@ class _OperationeffectRequired(TypedDict):
 
 class Operationeffect(_OperationeffectRequired, total=False):
     """operationEffect.
+
+    App-declared guidance for a metadata-only preview, not authority, an OS-
+    confirmed effect, or proof that an inverse exists.
     """
     target_arg: str
     recovery: str
@@ -383,7 +396,7 @@ class Arg(_ArgRequired, total=False):
     """
     binding: str
     required: bool
-    required_when: "Argcondition"
+    required_when: "Needcondition"
     repeatable: bool
     choices: List[Any]
     default: Any
@@ -404,30 +417,46 @@ class Defaultedpositional(TypedDict, total=False):
     """
     pass
 
-class _ArgconditionRequired(TypedDict):
+class _NeedconditionRequired(TypedDict):
     kind: str
     arg: str
 
-class Argcondition(_ArgconditionRequired, total=False):
-    """argCondition.
+class Needcondition(_NeedconditionRequired, total=False):
+    """needCondition.
     """
     value: Any
 
 class Aipolicy(TypedDict, total=False):
     """aiPolicy.
+
+    App AI origin and safety policy. The owner configures models and budgets in
+    system Settings.
     """
     safety: str
     origins: List[str]
+    tools: List[str]
 
 class _McpserviceRequired(TypedDict):
     tools: List["Mcptool"]
 
 class Mcpservice(_McpserviceRequired, total=False):
     """mcpService.
+
+    MCP service exposing declared tools to the authenticated System Agent.
     """
     entry: str
     transport: str
     lifecycle: str
+    access: "Mcpaccess"
+
+class Mcpaccess(TypedDict, total=False):
+    """mcpAccess.
+
+    Read for compatibility with existing App manifests. These fields never grant
+    access to another principal.
+    """
+    system_agent: bool
+    external_agents: bool
 
 class _McptoolRequired(TypedDict):
     name: str
@@ -435,6 +464,10 @@ class _McptoolRequired(TypedDict):
 
 class Mcptool(_McptoolRequired, total=False):
     """mcpTool.
+
+    One MCP-callable tool. Args and needs drive the model's view and kernel
+    enforcement; optional effects are App-declared preview metadata, never
+    authority or confirmed outcomes.
     """
     args: List["Arg"]
     effects: List["Operationeffect"]
@@ -445,11 +478,18 @@ class _McpappaccessRequired(TypedDict):
 
 class Mcpappaccess(_McpappaccessRequired, total=False):
     """mcpAppAccess.
+
+    Opt-in for controlled App→App calls to this tool. The tool still runs only
+    with authority derived from its own needs; nothing is inherited from the
+    caller.
     """
     assertions: List[str]
 
 class Desktop(TypedDict, total=False):
     """desktop.
+
+    Default desktop GUI and optional additional named surfaces, all sharing one
+    authenticated App identity. Presentation grants no authority.
     """
     exec: str
     entry: str
@@ -468,6 +508,9 @@ class _DesktopEntryRequired(TypedDict):
 
 class DesktopEntry(_DesktopEntryRequired, total=False):
     """DesktopEntry.
+
+    An additional explicitly selected signed GUI executable under the same
+    authenticated App identity.
     """
     panel_applet: bool
 
@@ -479,6 +522,10 @@ class _McpCallContextRequired(TypedDict):
 
 class McpCallContext(_McpCallContextRequired, total=False):
     """MCP call context.
+
+    Authenticated call identity and lineage injected by the Yu OS MCP Gateway
+    over the private App-host transport. Caller-supplied MCP arguments must
+    never populate this object.
     """
     deadline_unix_ms: int
     session_id: str
@@ -499,8 +546,40 @@ class _ObjectRefRequired(TypedDict):
 
 class ObjectRef(_ObjectRefRequired, total=False):
     """App object reference.
+
+    A portable identifier for App-owned data, not authority, a payload, or proof
+    of existence or readability. Component, UTF-8, and canonical URI semantics
+    are specified in object-references.md and enforced by the public objects
+    helpers.
     """
     revision: str
+
+class Tool(TypedDict):
+    """Catalog tool invocation reply.
+
+    Shape returned by `yu ai tool <name> --app <id> --args '<json>'`.
+    """
+    tool: str
+    app_id: str
+    status: str
+    result: Any
+
+class ToolCatalog(TypedDict):
+    """Catalog tool list reply.
+
+    Shape returned by `yu ai tools`.
+    """
+    tools: List["WireCatalogEntry"]
+
+class WireCatalogEntry(TypedDict):
+    """WireCatalogEntry.
+    """
+    name: str
+    summary: str
+    verb: str
+    stability: str
+    args_schema: Dict[str, Any]
+    returns_schema: Dict[str, Any]
 
 def validate_ai_verb(value: str) -> None:
     """Raise ValueError if value is not in the ai.verb
@@ -536,6 +615,13 @@ def validate_manifest_runtime(value: str) -> None:
     allowed = ['python', 'node', 'shell', 'binary']
     if value not in allowed:
         raise ValueError(f"invalid manifest.runtime value: {value!r}")
+
+def validate_tool_status(value: str) -> None:
+    """Raise ValueError if value is not in the tool.status
+    enum. Mirrors generated::validate_tool_status."""
+    allowed = ['ok']
+    if value not in allowed:
+        raise ValueError(f"invalid tool.status value: {value!r}")
 
 class WireDecodeError(ValueError):
     """Stable failure returned by generated wire validators."""
@@ -917,4 +1003,15 @@ def validate_object_ref(value: Any) -> None:
     """Validate a value against wire/v1/object_ref.schema.json."""
     _validate_wire_schema(_WIRE_SCHEMA_OBJECT_REF, _WIRE_SCHEMA_OBJECT_REF, value, "ObjectRef", "$")
 
+_WIRE_SCHEMA_TOOL_CATALOG: Dict[str, Any] = decode_wire_json(r'''{"$defs":{"WireCatalogEntry":{"additionalProperties":true,"properties":{"args_schema":{"additionalProperties":true,"type":"object"},"name":{"type":"string"},"returns_schema":{"additionalProperties":true,"type":"object"},"stability":{"enum":["stable","experimental"],"type":"string"},"summary":{"type":"string"},"verb":{"type":"string"}},"required":["name","summary","verb","stability","args_schema","returns_schema"],"type":"object"}},"$id":"https://yuos.dev/wire/v1/tool_catalog.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tools`.","properties":{"tools":{"items":{"$ref":"#/$defs/WireCatalogEntry"},"type":"array"}},"required":["tools"],"title":"Catalog tool list reply","type":"object"}''')
+
+def validate_tool_catalog(value: Any) -> None:
+    """Validate a value against wire/v1/tool_catalog.schema.json."""
+    _validate_wire_schema(_WIRE_SCHEMA_TOOL_CATALOG, _WIRE_SCHEMA_TOOL_CATALOG, value, "ToolCatalog", "$")
+
+_WIRE_SCHEMA_TOOL: Dict[str, Any] = decode_wire_json(r'''{"$id":"https://yuos.dev/wire/v1/tool.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":true,"description":"Shape returned by `yu ai tool <name> --app <id> --args '<json>'`.","properties":{"app_id":{"description":"App identity under which the tool ran.","type":"string"},"result":{"description":"Tool-specific JSON result."},"status":{"description":"Execution status. Denials are returned as errors, not ToolResult values.","enum":["ok"],"type":"string"},"tool":{"description":"Catalog tool name.","type":"string"}},"required":["tool","app_id","status","result"],"title":"Catalog tool invocation reply","type":"object"}''')
+
+def validate_tool(value: Any) -> None:
+    """Validate a value against wire/v1/tool.schema.json."""
+    _validate_wire_schema(_WIRE_SCHEMA_TOOL, _WIRE_SCHEMA_TOOL, value, "Tool", "$")
 

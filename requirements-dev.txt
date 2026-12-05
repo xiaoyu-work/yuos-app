@@ -2,4 +2,4 @@ pytest>=8,<9
 idna>=3.3,<4
 jsonschema>=4,<5
 cryptography>=42,<47
-git+https://github.com/xiaoyu-work/Yu-OS.git#subdirectory=yuos-sdk/python
+yuos-sdk @ https://github.com/xiaoyu-work/Yu-OS/releases/download/yuos-sdk-v0.1.0.dev2026120501/yuos_sdk-0.1.0.dev2026120501-py3-none-any.whl#sha256=0b8d20d4b2ea2e6e7949e1ffc96c951e84f6a11cd8c701fafc75d814ece22be2

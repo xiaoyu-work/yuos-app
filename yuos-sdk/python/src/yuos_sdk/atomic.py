@@ -27,7 +27,7 @@ from typing import Any, Iterable
 def _fsync_dir(path: str, *, strict: bool = False) -> None:
     """``fsync`` the directory at ``path``.
 
-    Default callers are best-effort. Strict callers receive every open/fsync
+    Legacy callers are best-effort. Strict callers receive every open/fsync
     failure, including failures after replacement may already have occurred.
     """
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)

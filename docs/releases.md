@@ -13,23 +13,37 @@ trust-root override.
 
 ## Platform publication status
 
-The initial Yu OS App Platform and SDK version is **`0.1.0`**, with runtime
-ABI 1. The OS publishes development exports under `yuos-app-platform-v0.1.0`
-and language bindings and provenance tools under `yuos-sdk-v0.1.0`.
-Source builds now use the repository's `yuos-sdk/` and `shared/rust/toolkit`.
-App publication still requires the verified public CLI digests in
-`packaging/provenance-tools.lock.json`. These releases alone neither install
-Apps nor update an OS image.
+The adopted SDK is **`0.1.0.dev2026120501`**, with runtime ABI 1 and
+Rust SemVer `0.1.0-dev.2026120501`. Its
+[OS-owned release](https://github.com/xiaoyu-work/Yu-OS/releases/tag/yuos-sdk-v0.1.0.dev2026120501)
+resolves to source commit `82fee0dc5dfbd0008e31f03913fa92d0f1b6b3b4`.
+The checked-in `yuos-sdk/python`, `yuos-sdk/rust` and `yuos-sdk/wire`
+are synchronized byte-for-byte from that release's
+`yuos-sdk-0.1.0.dev2026120501-source.tar.gz`, SHA256
+`cdb62d4fe4cc715e1bff3a28e1257b5a9b0ddc6ab9b229e2af60f61fdbe209fe`.
+`requirements-dev.txt` pins its published Python wheel, SHA256
+`0b8d20d4b2ea2e6e7949e1ffc96c951e84f6a11cd8c701fafc75d814ece22be2`,
+rather than installing mutable OS main.
+
+Source builds use these bindings and `shared/rust/toolkit`; all ten native
+Rust SDK consumers retain matching checked-in locks. There are no Node or Go
+SDK consumers in this repository. App releases keep the adopted SDK version
+independent of App package versions and never publish SDK artifacts.
+The OS owns `/usr/lib/yuos/python/yuos_sdk` through `yuos-core`; publishing
+App packages or support does not upgrade that installed SDK.
+New App packages require `yuos-core (>= 1:0.1.0+r20261205.02)` so the
+old installed SDK cannot silently satisfy the adopted runtime contract.
 
 Run `python3 tools/native_build.py <product> test` and
 `python3 tools/native_build.py <product> build` on Linux/WSL's Linux filesystem;
 see [local SDK development](../tools/MODULE.md#local-sdk-development).
 No SDK publication or platform archive download is needed for source builds.
 
-The owner AI Budget and private Mail dispatch are coordinated source changes.
-The published 0.1.0 schema still requires `ai.budget`, which the new manifests
-omit. Before publication, validate the matching OS schema, the provenance
-signer and the verified Mail Host (including CLI and same-App Web calls).
+This SDK removes the obsolete memory API/permission and provides App-scoped
+credential store/list/revoke APIs while retaining `events.publish`. App
+identities and all other grants are preserved. New credential APIs require
+the matching installed OS runtime; source and package publication alone do
+not establish runtime availability or installation.
 
 Any future release, release tag, version bump or dependency-pin adoption needs
 explicit owner approval. Source development, successful validation and requests

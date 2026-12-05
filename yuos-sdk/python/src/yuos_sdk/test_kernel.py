@@ -34,11 +34,11 @@ print(json.dumps({"wire_version":1,"ok":True,"data":{
     monkeypatch.setenv("YUOS_SESSION", "broker-bound-session")
     before = dict(os.environ)
     value = kernel.call_json_with_stdin_binary(
-        binary, ["__policy", "check", "--request-stdin"], "界".encode(),
+        binary, ["__notifications", "request", "--request-stdin"], "界".encode(),
         deadline_unix_ms=until(),
     )
     assert value == {
-        "args": ["--wire=1", "__policy", "check", "--request-stdin"],
+        "args": ["--wire=1", "__notifications", "request", "--request-stdin"],
         "input": "界", "session": "broker-bound-session",
     }
     assert dict(os.environ) == before

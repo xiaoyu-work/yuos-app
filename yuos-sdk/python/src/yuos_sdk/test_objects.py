@@ -48,7 +48,7 @@ class ObjectReferenceTests(unittest.TestCase):
             with self.assertRaises(objects.ObjectRefError):
                 objects.parse_reference("app://notes/note?id=" + text)
 
-    def test_minimal_manifest_and_unrevisioned_reference_round_trip(self) -> None:
+    def test_legacy_manifest_and_unrevisioned_reference_remain_compatible(self) -> None:
         self.assertIn("objects", Manifest.__optional_keys__)
         self.assertEqual(Manifest.__required_keys__, {"id", "version", "name"})
         reference = objects.parse_reference("app://notes/note?id=x")

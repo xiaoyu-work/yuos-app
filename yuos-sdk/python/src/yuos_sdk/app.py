@@ -22,7 +22,6 @@ import importlib.util
 import inspect
 import json
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -31,6 +30,8 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar, Union, overload
 from .kernel import call_json_with_stdin_binary
 
 __all__ = [
+    "PermissionDenied",
+    "check_permission",
     "clipboard_read",
     "clipboard_write",
     "command",
@@ -40,11 +41,9 @@ __all__ = [
     "log",
     "notify",
     "open_url",
+    "require_permission",
     "run",
-    "revoke_secret",
     "secret",
-    "store_secret",
-    "list_secrets",
 ]
 
 Handler = TypeVar("Handler", bound=Callable[..., Any])
@@ -53,6 +52,15 @@ _commands: Dict[str, Callable[[List[str]], Any]] = {}
 _desktop_commands: Dict[str, Callable[..., Any]] = {}
 _desktop: Optional[Callable[..., Any]] = None
 _dispatched: bool = False
+_dev_clipboard: str = ""
+
+
+class PermissionDenied(PermissionError):
+    """Raised when the Yu OS policy gate denies a requested capability."""
+
+    def __init__(self, decision: Dict[str, Any]) -> None:
+        self.denial = dict(decision)
+        super().__init__(self.denial.get("summary") or f"permission denied: {self.denial.get('verb', '')}")
 
 
 def _resolve_yu_binary() -> str:
@@ -167,39 +175,86 @@ def data_dir() -> Path:
 
 
 def notify(summary: str, body: str = "") -> Dict[str, Any]:
-    """Post a system notification from this App."""
+    """Post a system notification from this App (`ui.notify`)."""
     if not isinstance(summary, str) or not summary.strip():
         raise ValueError("notify: summary must be a non-empty string")
-    cmd = ["notify-send"]
-    app_name = os.environ.get("YUOS_APP_ID")
-    if app_name:
-        cmd.extend(["-a", app_name])
-    cmd.append(summary)
-    if body:
-        cmd.append(body)
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
-    return {"status": "ok", "summary": summary, "body": body}
+    if not os.environ.get("YUOS_SESSION"):
+        return {"status": "dev", "summary": summary, "body": body}
+    payload = {
+        "action": "post",
+        "summary": summary,
+        "body": body,
+        "app_name": os.environ.get("YUOS_APP_ID") or "",
+        "icon": "",
+        "expire_ms": 0,
+        "transient": False,
+    }
+    deadline = time.time_ns() // 1_000_000 + 10_000
+    return call_json_with_stdin_binary(
+        os.environ.get("YUOS_KERNEL_BIN", "/usr/local/bin/yu"),
+        ["__notifications", "request", "--request-stdin", "--deadline", str(deadline)],
+        json.dumps(payload).encode("utf-8"),
+        deadline_unix_ms=deadline,
+    )
 
 
 def clipboard_read() -> str:
-    """Read text from the system clipboard."""
-    proc = subprocess.run(["wl-paste", "--no-newline"], check=True, capture_output=True, text=True)
-    return proc.stdout
+    """Read text from the system clipboard (`clipboard.read`)."""
+    if not os.environ.get("YUOS_SESSION"):
+        return os.environ.get("YUOS_DEV_CLIPBOARD", _dev_clipboard)
+    deadline = time.time_ns() // 1_000_000 + 10_000
+    res = call_json_with_stdin_binary(
+        os.environ.get("YUOS_KERNEL_BIN", "/usr/local/bin/yu"),
+        ["__clipboard", "read"],
+        b"",
+        deadline_unix_ms=deadline,
+    )
+    if isinstance(res, dict):
+        if isinstance(res.get("text"), str):
+            return res["text"]
+        if isinstance(res.get("content_base64"), str):
+            from base64 import b64decode
+
+            return b64decode(res["content_base64"]).decode("utf-8", errors="replace")
+    return ""
 
 
 def clipboard_write(text: str) -> None:
-    """Write text to the system clipboard."""
+    """Write text to the system clipboard (`clipboard.write`)."""
+    global _dev_clipboard
     if not isinstance(text, str):
         raise ValueError("clipboard_write: text must be a string")
-    subprocess.run(["wl-copy"], input=text, check=True, capture_output=True, text=True)
+    if not os.environ.get("YUOS_SESSION"):
+        _dev_clipboard = text
+        return
+    scratch = data_dir() / ".clipboard-tmp"
+    scratch.write_text(text, encoding="utf-8")
+    try:
+        deadline = time.time_ns() // 1_000_000 + 10_000
+        call_json_with_stdin_binary(
+            os.environ.get("YUOS_KERNEL_BIN", "/usr/local/bin/yu"),
+            ["__clipboard", "write", "--source", str(scratch), "--confirm"],
+            b"",
+            deadline_unix_ms=deadline,
+        )
+    finally:
+        try:
+            scratch.unlink()
+        except OSError:
+            pass
 
 
 def secret(name: str, namespace: str = "default") -> str:
-    """Load a secret from the Yu OS credential store."""
+    """Load a secret from the Yu OS credential store (`secret.read`)."""
     if not isinstance(name, str) or not name.strip():
         raise ValueError("secret: name must be a non-empty string")
     if not isinstance(namespace, str) or not namespace.strip():
         raise ValueError("secret: namespace must be a non-empty string")
+    env_key = "YUOS_DEV_SECRET_" + "".join(
+        ch if ch.isalnum() else "_" for ch in name.strip().upper()
+    )
+    if os.environ.get("YUOS_DEV_MODE") == "1" or env_key in os.environ or "YUOS_DEV_SECRET" in os.environ:
+        return os.environ.get(env_key, os.environ.get("YUOS_DEV_SECRET", ""))
     deadline = time.time_ns() // 1_000_000 + 10_000
     res = call_json_with_stdin_binary(
         _resolve_yu_binary(),
@@ -251,33 +306,109 @@ def revoke_secret(name: str) -> None:
     _credential(["revoke", name.strip()])
 
 
+def check_permission(
+    verb: str,
+    *,
+    path: Optional[str] = None,
+    host: Optional[str] = None,
+    name: Optional[str] = None,
+    self_ref: Optional[str] = None,
+    wild: bool = False,
+) -> Dict[str, Any]:
+    """Check whether the current session may exercise ``verb`` on a dynamic scope."""
+    if not isinstance(verb, str) or not verb.strip():
+        raise ValueError("check_permission: verb must be a non-empty string")
+    supplied = [
+        ("--path", path),
+        ("--host", host),
+        ("--name", name),
+        ("--self", self_ref),
+    ]
+    supplied = [(flag, val) for flag, val in supplied if val is not None]
+    if wild:
+        supplied.append(("--wild", None))
+    if len(supplied) > 1:
+        raise ValueError(
+            "check_permission accepts at most one of path / host / name / self_ref / wild"
+        )
+    if os.environ.get("YUOS_DEV_MODE") == "1":
+        return {"decision": "allow", "verb": verb, "granted": True}
+    argv = ["__policy", "check", verb]
+    if supplied:
+        flag, val = supplied[0]
+        argv.append(flag)
+        if val is not None:
+            argv.append(val)
+    deadline = time.time_ns() // 1_000_000 + 10_000
+    res = call_json_with_stdin_binary(
+        _resolve_yu_binary(),
+        argv,
+        b"",
+        deadline_unix_ms=deadline,
+    )
+    if not isinstance(res, dict) or "decision" not in res:
+        raise RuntimeError("policy check response omitted `decision`")
+    return res
+
+
+def require_permission(
+    verb: str,
+    *,
+    path: Optional[str] = None,
+    host: Optional[str] = None,
+    name: Optional[str] = None,
+    self_ref: Optional[str] = None,
+    wild: bool = False,
+) -> None:
+    """Require that the current session may exercise ``verb`` on a dynamic scope."""
+    decision = check_permission(
+        verb,
+        path=path,
+        host=host,
+        name=name,
+        self_ref=self_ref,
+        wild=wild,
+    )
+    if decision.get("decision") != "allow":
+        raise PermissionDenied(decision)
+
+
 def launch_app(app_id: str, uri: Optional[str] = None) -> Dict[str, Any]:
-    """Launch a desktop application by freedesktop AppID."""
+    """Launch a desktop application by freedesktop AppID (`desktop.launch`)."""
     if not isinstance(app_id, str) or not app_id.strip():
         raise ValueError("launch_app: app_id must be a non-empty string")
-    cmd = ["gtk-launch", app_id.strip()]
+    argv = ["__desktop", "launch", "--app-id", app_id.strip()]
     if uri is not None:
         if not isinstance(uri, str) or not uri.strip() or "\x00" in uri:
             raise ValueError("launch_app: uri must be a non-empty string")
-        cmd.append(uri.strip())
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
-    return {"launched": True, "app_id": app_id.strip(), "uri": uri}
+        argv.extend(["--uri", uri.strip()])
+    if not os.environ.get("YUOS_SESSION"):
+        return {"launched": True, "app_id": app_id.strip(), "uri": uri, "status": "dev"}
+    deadline = time.time_ns() // 1_000_000 + 10_000
+    res = call_json_with_stdin_binary(
+        os.environ.get("YUOS_KERNEL_BIN", "/usr/local/bin/yu"),
+        argv,
+        b"",
+        deadline_unix_ms=deadline,
+    )
+    return res if isinstance(res, dict) else {"launched": True, "app_id": app_id.strip()}
 
 
 def open_url(url: str) -> Dict[str, Any]:
-    """Open an http(s) or mailto URL in the desktop browser."""
+    """Open an http(s) or mailto URL in the desktop browser (`desktop.launch`)."""
     if not isinstance(url, str) or not url.strip().startswith(("http://", "https://", "mailto:")):
         raise ValueError("open_url: url must start with http://, https://, or mailto:")
-    subprocess.run(["xdg-open", url.strip()], check=True, capture_output=True, text=True)
-    return {"launched": True, "url": url.strip()}
+    return launch_app("com.yuos.Browser", uri=url.strip())
 
 
 def log(message: str, level: str = "info") -> Dict[str, Any]:
-    """Record a structured App log entry to `data_dir()/logs/app.jsonl` and stderr."""
+    """Record a structured App log entry (`data.log.write`) to `data_dir()/logs/app.jsonl` and stderr."""
     if not isinstance(message, str) or not message.strip():
         raise ValueError("log: message must be a non-empty string")
     if level not in ("debug", "info", "warn", "error"):
         raise ValueError("log: level must be debug, info, warn, or error")
+    if os.environ.get("YUOS_SESSION"):
+        require_permission("data.log.write", wild=True)
     from datetime import datetime, timezone
 
     entry: Dict[str, Any] = {
@@ -422,9 +553,9 @@ def run(name: Optional[str] = None, args: Any = None) -> Any:
         return None
     env_args = _parse_env_args()
 
-    def _coerce_args(raw: Any, default_args: List[str]) -> Any:
+    def _coerce_args(raw: Any, fallback: List[str]) -> Any:
         if raw is None:
-            return default_args
+            return fallback
         if isinstance(raw, dict):
             return raw
         return list(raw)

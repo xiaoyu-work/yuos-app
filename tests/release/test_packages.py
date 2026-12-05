@@ -94,7 +94,7 @@ def test_real_packages_are_deterministic_and_have_nonconflicting_ownership(tmp_p
     assert (files_stage / "usr/lib/yuos/python/python_pptx-1.0.2.dist-info/LICENSE").is_file()
     doc = fields(run(["dpkg-deb", "-f", first / "yuos-cap-document-engine_1.2.3_all.deb"]).stdout.decode().strip())
     doc_dependencies = {value.strip() for value in doc["Depends"].split(",")}
-    assert {"yuos-core", "yuos-app-files"} <= doc_dependencies
+    assert {"yuos-core (>= 1:0.1.0+r20261205.02)", "yuos-app-files"} <= doc_dependencies
     assert "yuos_sdk" not in repr(owned)
     assert not any("test_" in path or "Cargo.toml" in path for path in owned)
     assert "Breaks" not in doc and "Replaces" not in doc

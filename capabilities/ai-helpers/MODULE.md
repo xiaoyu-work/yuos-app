@@ -7,10 +7,10 @@ call the SDK directly; they do not call this App.
 | Path | Responsibility |
 | --- | --- |
 | `apps/summarize/app.json` | Existing identity, typed `summarize.run(text)` MCP/CLI contract, AI policy |
-| `apps/summarize/main.py` | Explicit-text validation, SDK AI request, result presentation and summary-memory request |
+| `apps/summarize/main.py` | Explicit-text validation, SDK AI request and result presentation |
 | `apps/summarize/server.py` | Manifest-selected public MCP entrypoint |
-| `apps/summarize/test_main.py` | Original validation, call order, result, memory-bound and failure tests |
-| `apps/summarize/test_mcp.py` | Staged public MCP and wire-v1 AI/policy/memory fixtures, including private-module and entrypoint refactors |
+| `apps/summarize/test_main.py` | Original validation, call order, result and failure tests |
+| `apps/summarize/test_mcp.py` | Staged public MCP and wire-v1 AI/policy fixtures, including private-module and entrypoint refactors |
 | `package.json` | Explicit capability kind, App and test selection; no native assets or provider exports |
 
 `summarize` retains version `0.1.0`, one required text argument and no implicit

@@ -11,7 +11,7 @@
   "validity_days": 14,
   "signing_fingerprint": "298947DD10F7AA7B826CB5E955F6681DBB421765",
   "signing_key": "packaging/apt/archive-key.asc",
-  "runtime_dependency": "yuos-core",
+  "runtime_dependency": "yuos-core (>= 1:0.1.0+r20261205.02)",
   "headless_set": "yuos-apps-agent",
   "retired_store_apps": ["widget-rail", "panel-calendar", "panel-clipboard"],
   "dependencies": {

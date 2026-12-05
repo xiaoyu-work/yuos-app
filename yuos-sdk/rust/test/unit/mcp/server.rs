@@ -1299,8 +1299,8 @@ fn manifest_validation_rejects_session_only_fields_and_invalid_contracts() {
         ])),
         manifest(json!([
             {
-                "name": "invalid_arg",
-                "summary": {"en": "Invalid"},
+                "name": "legacy",
+                "summary": {"en": "Legacy"},
                 "args": [{"name": "x", "kind": "text", "default_from": {"arg": "y"}}]
             }
         ])),

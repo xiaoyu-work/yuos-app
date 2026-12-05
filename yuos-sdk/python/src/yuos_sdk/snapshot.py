@@ -55,7 +55,10 @@ point of "agents talk through shared files, not RPC".
 
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore[assignment]
 import json
 import os
 import shutil
@@ -251,7 +254,7 @@ def _mirror_to_durable_session(
 
     Best-effort: any IO failure is swallowed with a warning printed to
     stderr. The trash-dir snapshot remains the authoritative undo path
-    for the CLI flow, so a mirror failure does not break the
+    for the legacy CLI flow, so a mirror failure does not break the
     user-visible undo.
     """
     session_dir = _durable_session_dir(session_id)

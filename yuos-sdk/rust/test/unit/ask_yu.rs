@@ -315,12 +315,12 @@ fn ui_socket_signals_ready_before_reading_a_bounded_frame() {
 }
 
 #[test]
-fn ui_socket_rejects_conflicting_inline_context() {
+fn ui_socket_rejects_conflicting_context_without_inline_fallback() {
     let parsed = parse_ui_arguments([
         "--overlay",
         "--context-socket",
         "--context",
-        r#"{"app":"inline"}"#,
+        r#"{"app":"legacy"}"#,
     ]);
     let socket_payload = serde_json::to_vec(&Activation::overlay_with_context(
         r#"{"app":"socket"}"#.to_string(),
@@ -361,11 +361,11 @@ fn payload_bearing_argv_is_rejected_without_reading_the_private_channel() {
 
     impl Read for PanicReader {
         fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
-            panic!("prohibited activation must not read the private channel");
+            panic!("legacy activation must not read the private channel");
         }
     }
 
-    let parsed = parse_ui_arguments(["--overlay", "--context", r#"{"app":"inline"}"#]);
+    let parsed = parse_ui_arguments(["--overlay", "--context", r#"{"app":"legacy"}"#]);
     assert!(matches!(
         parsed.activation(PanicReader),
         Err(ActivationInputError::ProhibitedArgument("--context"))
