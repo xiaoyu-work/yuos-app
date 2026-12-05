@@ -308,7 +308,8 @@ impl AppModel {
                 return self.task_write("task_update", options);
             }
             TaskMessage::Written(Ok(())) | TaskMessage::Reload => {
-                if let Err(error) = self.storage.lock().unwrap().reload() {
+                let reloaded = self.storage.lock().unwrap().reload();
+                if let Err(error) = reloaded {
                     return self.toast(fl!("calendar-storage-write-error", error = error.to_string()));
                 }
                 if let Some(id) = self.tasks.form.as_ref().map(|form| form.id) {

@@ -32,7 +32,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
                 .on_submit(|_| Message::Accounts(AccountsAction::SubmitCalDav))
                 .into(),
             widget::row::with_children(vec![
-                widget::horizontal_space().into(),
+                widget::Space::new().width(Length::Fill).into(),
                 widget::button::standard(fl!("accounts-cancel"))
                     .on_press(Message::Accounts(AccountsAction::CancelForm))
                     .into(),
@@ -47,7 +47,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
         .into();
     }
 
-    let mut content = widget::column().spacing(spacing.space_m);
+    let mut content = widget::column::with_capacity(4).spacing(spacing.space_m);
     if !app.accounts_checked() {
         content = content.push(widget::text::body(fl!("accounts-checking")));
     } else if app.accounts().is_empty() {
@@ -61,7 +61,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
             if let Some(status) = enabled.then(|| account_status(app, id)).flatten() {
                 description = format!("{description} · {status}");
             }
-            let mut controls = widget::row().spacing(spacing.space_xs).align_y(Alignment::Center);
+            let mut controls = widget::row::with_capacity(4).spacing(spacing.space_xs).align_y(Alignment::Center);
             if account.provider == "caldav" {
                 controls = controls.push(
                     widget::button::icon(widget::icon::from_name("user-trash-symbolic"))
@@ -88,7 +88,7 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
         content = content.push(section);
     }
 
-    let mut providers = widget::column().spacing(spacing.space_xs);
+    let mut providers = widget::column::with_capacity(4).spacing(spacing.space_xs);
     for provider in Provider::ALL {
         if app.accounts().iter().any(|account| account.id == provider.account_id()) {
             continue;
