@@ -144,6 +144,81 @@ pub fn secret(name: &str, namespace: &str) -> Result<String, crate::BridgeError>
         })
 }
 
+fn own_namespace(verb: &str) -> Result<String, crate::BridgeError> {
+    std::env::var("YUOS_APP_ID")
+        .ok()
+        .filter(|id| !id.trim().is_empty())
+        .ok_or_else(|| crate::BridgeError::Decode {
+            app: "credential".into(),
+            verb: verb.into(),
+            message: "YUOS_APP_ID is not set".into(),
+        })
+}
+
+fn require_name(verb: &str, name: &str) -> Result<(), crate::BridgeError> {
+    if name.trim().is_empty() {
+        return Err(crate::BridgeError::Decode {
+            app: "credential".into(),
+            verb: verb.into(),
+            message: "secret name must be non-empty".into(),
+        });
+    }
+    Ok(())
+}
+
+/// Store a secret in this App's own credential namespace (`secret.write`).
+pub fn store_secret(name: &str, value: &str) -> Result<(), crate::BridgeError> {
+    require_name("store", name)?;
+    let namespace = own_namespace("store")?;
+    crate::yu_call_json_with_stdin(
+        "credential",
+        "store",
+        [
+            "credential",
+            "store",
+            name.trim(),
+            "--value-stdin",
+            "--namespace",
+            namespace.as_str(),
+        ],
+        value.as_bytes(),
+    )
+    .map(|_| ())
+}
+
+/// List secret metadata (never values) in this App's own namespace.
+pub fn list_secrets() -> Result<Vec<serde_json::Value>, crate::BridgeError> {
+    let namespace = own_namespace("list")?;
+    let res = crate::yu_call_json(
+        "credential",
+        "list",
+        ["credential", "list", "--namespace", namespace.as_str()],
+    )?;
+    Ok(res
+        .get("credentials")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default())
+}
+
+/// Delete a secret from this App's own credential namespace.
+pub fn revoke_secret(name: &str) -> Result<(), crate::BridgeError> {
+    require_name("revoke", name)?;
+    let namespace = own_namespace("revoke")?;
+    crate::yu_call_json(
+        "credential",
+        "revoke",
+        [
+            "credential",
+            "revoke",
+            name.trim(),
+            "--namespace",
+            namespace.as_str(),
+        ],
+    )
+    .map(|_| ())
+}
+
 /// Launch a desktop application by freedesktop AppID.
 pub fn launch_app(app_id: &str, uri: Option<&str>) -> Result<serde_json::Value, crate::BridgeError> {
     let app_id = app_id.trim();

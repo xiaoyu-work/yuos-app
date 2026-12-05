@@ -9,7 +9,6 @@
 //! | [`app`]       | —           | `yu app <id> <command>` and `--gui` |
 //! | [`ai`]        | `ai`        | stable `yu ai chat` / `yu ai infer` |
 //! | [`mcp`]       | MCP         | App-hosted tools over JSON-RPC  |
-//! | [`memory`]    | `memory`    | `yu __memory`                   |
 //! | [`envelope`]  | shared      | the common reply envelope       |
 //! | [`objects`]   | object_ref  | pure App object identifiers; no dispatch |
 //! | [`generated`] | shared      | typed structs codegen'd from `wire/v1/*.schema.json` |
