@@ -49,7 +49,6 @@ impl page::AutoBind<crate::pages::Message> for Page {
                 .sub_page::<machine::UpdatesPage>()
                 .sub_page::<machine::SignInPage>();
         }
-        page = page.sub_page::<ai_budget::Page>();
         page = page.sub_page::<notifications::Page>();
         page = page.sub_page::<lock_screen::Page>();
         page = page.sub_page::<backup::Page>();

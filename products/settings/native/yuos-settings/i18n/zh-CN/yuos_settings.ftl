@@ -883,7 +883,7 @@ legacy-app-scaling = X11 窗口系统应用程序缩放
 ## System
 
 system = 系统与账户
-ai-budget = AI 预算
+ai-budget = 预算
 ai-budget-description = 查看和设置所有应用共用的每月 AI 使用上限。
 ai-budget-help = 上限按应用合计的整数用量单位计算，不是金额。输入 0 表示不限额。接近上限时，Yu OS 会提醒你，并阻止会超出上限的新调用。
 ai-budget-period = 统计月份
@@ -1041,7 +1041,7 @@ no-search-results = 无网络符合您的搜索。
 workspaces-navigation = 导航
     .wraparound = 使用快捷键和手势在第一个和最后个工作区间切换
 
-agent = 智能体
+agent = AI
 agent-llm = 语言模型
 agent-decision = 决策模型
 agent-decision-status-unavailable = 已配置，本地服务不可用
@@ -1127,6 +1127,7 @@ passwords-delete = 删除
 passwords-site-required = 请输入网站地址
 passwords-site-invalid = 网站地址无效
 passwords-password-required = 请输入密码
+passwords-admin-required = 需要管理员密码
 
 ## Battery
 battery-page = 电池

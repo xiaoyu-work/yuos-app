@@ -98,6 +98,7 @@ pub struct Page {
     draft_show_password: bool,
     draft_agent_access: String,
     revealed: BTreeMap<String, String>,
+    admin_unlocked: bool,
     copied_key: Option<String>,
     notice: Option<String>,
     error: Option<String>,
@@ -232,6 +233,25 @@ async fn load_snapshot() -> Result<VaultSnapshot, String> {
     })
 }
 
+async fn load_secret_admin(
+    unlocked: bool,
+    namespace: String,
+    name: String,
+) -> Result<String, String> {
+    if !unlocked {
+        let ok = Command::new("pkexec")
+            .arg("/bin/true")
+            .status()
+            .await
+            .map_err(|e| e.to_string())?
+            .success();
+        if !ok {
+            return Err(fl!("passwords-admin-required"));
+        }
+    }
+    load_secret_value(namespace, name).await
+}
+
 async fn load_secret_value(namespace: String, name: String) -> Result<String, String> {
     let val = run_yu_credential(
         &["load".into(), name, "--namespace".into(), namespace],
@@ -330,6 +350,7 @@ impl page::Page<pages::Message> for Page {
     fn on_leave(&mut self) -> Task<pages::Message> {
         self.revealed.clear();
         self.draft_password.clear();
+        self.admin_unlocked = false;
         Task::none()
     }
 }
@@ -447,13 +468,15 @@ impl Page {
                 if self.revealed.remove(&key).is_some() {
                     return Task::none();
                 }
+                let unlocked = self.admin_unlocked;
                 return Task::future(async move {
-                    let result = load_secret_value(namespace, name).await;
+                    let result = load_secret_admin(unlocked, namespace, name).await;
                     pages::Message::Passwords(Message::Revealed { key, result })
                 });
             }
             Message::Revealed { key, result } => match result {
                 Ok(value) => {
+                    self.admin_unlocked = true;
                     self.revealed.insert(key, value);
                     self.error = None;
                 }
@@ -465,13 +488,15 @@ impl Page {
                     self.copied_key = Some(key);
                     return clipboard::write(value);
                 }
+                let unlocked = self.admin_unlocked;
                 return Task::future(async move {
-                    let result = load_secret_value(namespace, name).await;
+                    let result = load_secret_admin(unlocked, namespace, name).await;
                     pages::Message::Passwords(Message::Copied { key, result })
                 });
             }
             Message::Copied { key, result } => match result {
                 Ok(value) => {
+                    self.admin_unlocked = true;
                     self.copied_key = Some(key);
                     self.error = None;
                     return clipboard::write(value);

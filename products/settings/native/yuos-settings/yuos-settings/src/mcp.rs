@@ -26,7 +26,7 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Magnifier, screen reader, contrast.",
     ),
     ("about", "About", "OS version, hardware info, hostname."),
-    ("agent", "Agent", "Default LLM provider, memory, approvals."),
+    ("agent", "AI", "Default LLM provider, memory, approvals, budget."),
     (
         "appearance",
         "Appearance",

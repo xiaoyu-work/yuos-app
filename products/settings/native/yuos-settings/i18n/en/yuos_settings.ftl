@@ -1092,7 +1092,7 @@ legacy-app-scaling = X11 window system application scaling
 ## System
 
 system = System & accounts
-ai-budget = AI Budget
+ai-budget = Budget
 ai-budget-description = View and set the monthly AI limit shared by your apps.
 ai-budget-help = This limit counts whole usage units across your apps, not money. Enter 0 for no limit. Yu OS warns you when you approach the limit and blocks new calls that would exceed it.
 ai-budget-period = Usage period
@@ -1197,7 +1197,7 @@ save = Save
 
 ## Agent
 
-agent = Agent
+agent = AI
 
 agent-llm = Language model
 agent-decision = Decision model
@@ -1292,6 +1292,7 @@ passwords-delete = Delete
 passwords-site-required = Enter a website URL
 passwords-site-invalid = Invalid website URL
 passwords-password-required = Enter a password
+passwords-admin-required = Administrator password required
 
 ## Battery
 battery-page = Battery

@@ -778,7 +778,7 @@ about-related = 相關設定
 
 ## System: AI Budget
 
-ai-budget = AI 預算
+ai-budget = 預算
 ai-budget-description = 檢視及設定所有應用程式共用的每月 AI 使用上限。
 ai-budget-help = 上限以應用程式合計的整數用量單位計算，不是金額。輸入 0 表示不設上限。接近上限時，Yu OS 會提醒你，並阻止會超出上限的新呼叫。
 ai-budget-period = 統計月份
