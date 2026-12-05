@@ -60,26 +60,32 @@ def list_windows() -> dict:
     }
 
 
+def _lua_window_addr(identifier: str) -> str:
+    addr = identifier.strip()
+    if not addr.startswith("0x") or not all(c in "0123456789abcdefABCDEF" for c in addr[2:]):
+        raise RuntimeError(f"invalid window identifier: {identifier}")
+    return f"address:{addr}"
+
+
 def focus_window(identifier: str) -> dict:
-    pass
-    _dispatch("focuswindow", f"address:{identifier}")
+    target = _lua_window_addr(identifier)
+    _dispatch(f"hl.dsp.focus({{ window = '{target}' }})")
     return {"identifier": identifier, "focused": True}
 
 
 def close_window(identifier: str) -> dict:
-    pass
-    _dispatch("closewindow", f"address:{identifier}")
+    target = _lua_window_addr(identifier)
+    _dispatch(f"hl.dsp.window.close({{ window = '{target}' }})")
     return {"identifier": identifier, "closed": True}
 
 
 def restart_application(identifier: str, app_id: str) -> dict:
-    pass
-    pass
     windows = [client for client in _clients() if client["class"] == app_id]
     if identifier not in {client["address"] for client in windows}:
         raise RuntimeError(f"window {identifier} does not belong to {app_id}")
     for client in windows:
-        _dispatch("closewindow", f"address:{client['address']}")
+        target = _lua_window_addr(client["address"])
+        _dispatch(f"hl.dsp.window.close({{ window = '{target}' }})")
     pids = {client["pid"] for client in windows}
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline and any(
