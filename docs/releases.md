@@ -31,7 +31,7 @@ SDK consumers in this repository. App releases keep the adopted SDK version
 independent of App package versions and never publish SDK artifacts.
 The OS owns `/usr/lib/yuos/python/yuos_sdk` through `yuos-core`; publishing
 App packages or support does not upgrade that installed SDK.
-New App packages require `yuos-core (>= 1:0.1.0+r20261205.02)` so the
+New App packages require `yuos-core (>= 1:0.1.0+r20261205.03)` so the
 old installed SDK cannot silently satisfy the adopted runtime contract.
 
 Run `python3 tools/native_build.py <product> test` and
