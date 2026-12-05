@@ -1,5 +1,11 @@
 {
   "web_ui": {"source": "web", "apps": ["calendar"]},
   "apps": ["apps/calendar"],
-  "tests": []
+  "tests": [],
+  "native": {"yuos-calendar": "native/yuos-calendar"},
+  "native_kind": "binary",
+  "native_payload": {"app": "calendar", "program": "yuos-calendar"},
+  "native_assets": {
+    "yuos-calendar": {"app.json": "apps/calendar/app.json"}
+  }
 }

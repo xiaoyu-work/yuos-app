@@ -48,12 +48,11 @@ def test_product_web_interfaces_are_owned_staged_and_do_not_change_app_manifests
                 assert (target / "web/shared/client.js").is_file()
                 assert (target / "app.json").read_bytes() == before
 
-def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_path):
+def test_staged_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_path):
     """Protocol acceptance only; OS Host/authority acceptance remains separate."""
     import textwrap
 
     destination = tmp_path / "stage"
-    stage.stage("calendar", destination, ["calendar"])
     stage.stage("files", destination, ["fs"])
     stage.stage("mail", destination, ["email"])
     python = destination / "usr/lib/yuos/python"
@@ -65,7 +64,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
         from pathlib import Path
         assert sys.argv[1] == "--wire=1"
         app = os.environ["YUOS_APP_ID"]
-        assert app in {"calendar", "fs", "email"}
+        assert app in {"fs", "email"}
         args = sys.argv[2:]
         record = {"app":app,"args":args}
         if args[:2] == ["__app_event", "publish"]:
@@ -110,12 +109,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
         return result["structuredContent"]
 
     apps = destination / "usr/lib/yuos/apps"
-    with mcp_process(apps / "calendar", env=environment("calendar")) as calendar:
-        event = call(calendar, "calendar.create", {
-            "provider": "local", "title": "Synthetic review", "start": "2026-11-10T10:00:00Z",
-        })
-        reference = event["event"]["object"]
-        assert reference.startswith("app://calendar/local-event?")
+    reference = "app://calendar/local-event?id=synthetic-review"
     with mcp_process(apps / "fs", env=environment("fs")) as files:
         proposal = call(files, "fs.plan_write", {
             "path": str(target), "content": f"Review {reference}\n",
@@ -132,7 +126,7 @@ def test_staged_calendar_files_mail_chain_uses_public_mcp_and_isolated_wire(tmp_
     records = [json.loads(line) for line in log.read_text().splitlines()]
     ai_call = next(row for row in records if row["args"][:2] == ["ai", "chat"])
     assert reference in ai_call["prompt"] and proposal["reference"] in ai_call["prompt"]
-    assert [row["app"] for row in records if "event" in row] == ["calendar", "fs"]
+    assert [row["app"] for row in records if "event" in row] == ["fs"]
     assert target.read_text() == "Original agenda\n"
     assert all(path.read_bytes() == b"unrelated synthetic state" for path in sentinels)
 
@@ -143,9 +137,7 @@ def test_calendar_stage_is_separate_and_preserves_its_manifest(tmp_path):
     app = tmp_path / "usr/lib/yuos/apps/calendar"
     source = ROOT / "products/calendar/apps/calendar"
     assert (app / "app.json").read_bytes() == (source / "app.json").read_bytes()
-    assert (app / "main.py").read_bytes() == (source / "main.py").read_bytes()
-    assert (app / "server.py").is_file()
-    assert not (app / "test_main.py").exists()
+    assert not (app / "main.py").exists()
     assert not (tmp_path / "usr/lib/yuos/apps/mail-ai").exists()
 
 

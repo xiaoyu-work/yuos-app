@@ -1,18 +1,23 @@
 {
   "id": "calendar",
   "version": "0.1.0",
+  "schema_version": 2,
   "name": {
     "en": "Calendar"
   },
   "summary": {
-    "en": "Calendar — local events with optional Google/Outlook sync"
+    "en": "Calendar and tasks with optional Google, Outlook and CalDAV sync"
   },
   "icon": "📅",
-  "runtime": "python",
+  "runtime": "binary",
+  "entry": "bin/yuos-calendar",
   "permissions": [
     "calendar",
     "network"
   ],
+  "desktop": {
+    "exec": "--gui"
+  },
   "objects": {
     "local-event": {
       "label": {
@@ -47,6 +52,18 @@
       },
       "resolve": {
         "operation": "outlook_event",
+        "id_arg": "id"
+      }
+    },
+    "task": {
+      "label": {
+        "en": "Task"
+      },
+      "summary": {
+        "en": "A task in the owner's local Calendar data partition."
+      },
+      "resolve": {
+        "operation": "task",
         "id_arg": "id"
       }
     }
@@ -388,13 +405,6 @@
             "en": "May contact the explicitly selected remote provider"
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
         }
       ]
     },
@@ -465,13 +475,6 @@
             "en": "May contact the explicitly selected remote provider"
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
         }
       ]
     },
@@ -512,13 +515,6 @@
             "en": "May contact the explicitly selected remote provider"
           },
           "recovery": "unknown"
-        },
-        {
-          "kind": "update",
-          "label": {
-            "en": "May record this App's successful result in its own Agent memory scope"
-          },
-          "recovery": "unknown"
         }
       ]
     },
@@ -555,11 +551,350 @@
           "recovery": "unknown"
         }
       ]
+    },
+    "lists": {
+      "label": {
+        "en": "List the local calendars that hold tasks"
+      },
+      "args": [],
+      "effects": [
+        {
+          "kind": "read",
+          "label": {
+            "en": "List the local calendars that hold tasks"
+          },
+          "recovery": "unknown"
+        }
+      ]
+    },
+    "tasks": {
+      "label": {
+        "en": "List tasks in a view (--view all|today|favorites|completed|trash)"
+      },
+      "args": [
+        {
+          "name": "view",
+          "kind": "name",
+          "choices": [
+            "all",
+            "today",
+            "favorites",
+            "completed",
+            "trash"
+          ],
+          "binding": "flag"
+        },
+        {
+          "name": "query",
+          "kind": "text",
+          "binding": "flag"
+        },
+        {
+          "name": "list",
+          "kind": "name",
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "read",
+          "label": {
+            "en": "List tasks in a view"
+          },
+          "recovery": "unknown"
+        }
+      ]
+    },
+    "task": {
+      "label": {
+        "en": "Read a task by its ID"
+      },
+      "args": [
+        {
+          "name": "id",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "read",
+          "label": {
+            "en": "Read a task by its ID"
+          },
+          "recovery": "unknown",
+          "target_arg": "id"
+        }
+      ]
+    },
+    "task_create": {
+      "label": {
+        "en": "Create a task"
+      },
+      "args": [
+        {
+          "name": "title",
+          "kind": "text",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "notes",
+          "kind": "text",
+          "binding": "flag"
+        },
+        {
+          "name": "due",
+          "kind": "text",
+          "label": {
+            "en": "Date (YYYY-MM-DD) or ISO date-time."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "priority",
+          "kind": "name",
+          "choices": [
+            "high",
+            "normal",
+            "low"
+          ],
+          "binding": "flag"
+        },
+        {
+          "name": "favorite",
+          "kind": "bool",
+          "binding": "flag"
+        },
+        {
+          "name": "today",
+          "kind": "bool",
+          "label": {
+            "en": "Show in My Day."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "tags",
+          "kind": "text",
+          "label": {
+            "en": "Comma-separated tags."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "reminders",
+          "kind": "text",
+          "label": {
+            "en": "Comma-separated minutes before the due time."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "parent",
+          "kind": "name",
+          "label": {
+            "en": "Parent task ID for a sub-task."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "list",
+          "kind": "name",
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "create",
+          "label": {
+            "en": "Create a task in the local Calendar"
+          },
+          "recovery": "unknown"
+        }
+      ]
+    },
+    "task_update": {
+      "label": {
+        "en": "Update a task"
+      },
+      "args": [
+        {
+          "name": "id",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "binding": "flag"
+        },
+        {
+          "name": "notes",
+          "kind": "text",
+          "binding": "flag"
+        },
+        {
+          "name": "due",
+          "kind": "text",
+          "label": {
+            "en": "Date (YYYY-MM-DD) or ISO date-time."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "priority",
+          "kind": "name",
+          "choices": [
+            "high",
+            "normal",
+            "low"
+          ],
+          "binding": "flag"
+        },
+        {
+          "name": "favorite",
+          "kind": "bool",
+          "binding": "flag"
+        },
+        {
+          "name": "today",
+          "kind": "bool",
+          "label": {
+            "en": "Show in My Day."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "tags",
+          "kind": "text",
+          "label": {
+            "en": "Comma-separated tags."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "reminders",
+          "kind": "text",
+          "label": {
+            "en": "Comma-separated minutes before the due time."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "parent",
+          "kind": "name",
+          "label": {
+            "en": "Parent task ID for a sub-task."
+          },
+          "binding": "flag"
+        },
+        {
+          "name": "clear_due",
+          "kind": "bool",
+          "binding": "flag"
+        },
+        {
+          "name": "completed",
+          "kind": "bool",
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "update",
+          "label": {
+            "en": "Update a task"
+          },
+          "recovery": "unknown",
+          "target_arg": "id"
+        }
+      ]
+    },
+    "task_complete": {
+      "label": {
+        "en": "Mark a task completed or not completed"
+      },
+      "args": [
+        {
+          "name": "id",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "completed",
+          "kind": "bool",
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "update",
+          "label": {
+            "en": "Mark a task completed or not completed"
+          },
+          "recovery": "unknown",
+          "target_arg": "id"
+        }
+      ]
+    },
+    "task_delete": {
+      "label": {
+        "en": "Move a task and its sub-tasks to the trash, or delete a trashed task permanently"
+      },
+      "args": [
+        {
+          "name": "id",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
+        },
+        {
+          "name": "permanent",
+          "kind": "bool",
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "delete",
+          "label": {
+            "en": "Move a task to the trash or delete a trashed task permanently"
+          },
+          "recovery": "unknown",
+          "target_arg": "id"
+        }
+      ]
+    },
+    "task_restore": {
+      "label": {
+        "en": "Restore a task and its sub-tasks from the trash"
+      },
+      "args": [
+        {
+          "name": "id",
+          "kind": "name",
+          "required": true,
+          "binding": "flag"
+        }
+      ],
+      "effects": [
+        {
+          "kind": "update",
+          "label": {
+            "en": "Restore a task from the trash"
+          },
+          "recovery": "unknown",
+          "target_arg": "id"
+        }
+      ]
     }
   },
-  "schema_version": 2,
   "mcp": {
-    "entry": "server.py",
+    "entry": "bin/yuos-calendar",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
@@ -935,13 +1270,6 @@
               "en": "May contact the explicitly selected remote provider"
             },
             "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },
@@ -1006,13 +1334,6 @@
               "en": "May contact the explicitly selected remote provider"
             },
             "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },
@@ -1052,13 +1373,6 @@
               "en": "May contact the explicitly selected remote provider"
             },
             "recovery": "unknown"
-          },
-          {
-            "kind": "update",
-            "label": {
-              "en": "May record this App's successful result in its own Agent memory scope"
-            },
-            "recovery": "unknown"
           }
         ]
       },
@@ -1093,6 +1407,323 @@
               "en": "May contact the explicitly selected remote provider"
             },
             "recovery": "unknown"
+          }
+        ]
+      },
+      {
+        "name": "calendar.lists",
+        "summary": {
+          "en": "List the local calendars that hold tasks"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "List the local calendars that hold tasks"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
+      {
+        "name": "calendar.tasks",
+        "summary": {
+          "en": "List tasks in a view (--view all|today|favorites|completed|trash)"
+        },
+        "args": [
+          {
+            "name": "view",
+            "kind": "name",
+            "choices": [
+              "all",
+              "today",
+              "favorites",
+              "completed",
+              "trash"
+            ]
+          },
+          {
+            "name": "query",
+            "kind": "text"
+          },
+          {
+            "name": "list",
+            "kind": "name"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "List tasks in a view"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task",
+        "summary": {
+          "en": "Read a task by its ID"
+        },
+        "args": [
+          {
+            "name": "id",
+            "kind": "name",
+            "required": true
+          }
+        ],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read a task by its ID"
+            },
+            "recovery": "unknown",
+            "target_arg": "id"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task_create",
+        "summary": {
+          "en": "Create a task"
+        },
+        "args": [
+          {
+            "name": "title",
+            "kind": "text",
+            "required": true
+          },
+          {
+            "name": "notes",
+            "kind": "text"
+          },
+          {
+            "name": "due",
+            "kind": "text",
+            "label": {
+              "en": "Date (YYYY-MM-DD) or ISO date-time."
+            }
+          },
+          {
+            "name": "priority",
+            "kind": "name",
+            "choices": [
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          {
+            "name": "favorite",
+            "kind": "bool"
+          },
+          {
+            "name": "today",
+            "kind": "bool",
+            "label": {
+              "en": "Show in My Day."
+            }
+          },
+          {
+            "name": "tags",
+            "kind": "text",
+            "label": {
+              "en": "Comma-separated tags."
+            }
+          },
+          {
+            "name": "reminders",
+            "kind": "text",
+            "label": {
+              "en": "Comma-separated minutes before the due time."
+            }
+          },
+          {
+            "name": "parent",
+            "kind": "name",
+            "label": {
+              "en": "Parent task ID for a sub-task."
+            }
+          },
+          {
+            "name": "list",
+            "kind": "name"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "create",
+            "label": {
+              "en": "Create a task in the local Calendar"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task_update",
+        "summary": {
+          "en": "Update a task"
+        },
+        "args": [
+          {
+            "name": "id",
+            "kind": "name",
+            "required": true
+          },
+          {
+            "name": "title",
+            "kind": "text"
+          },
+          {
+            "name": "notes",
+            "kind": "text"
+          },
+          {
+            "name": "due",
+            "kind": "text",
+            "label": {
+              "en": "Date (YYYY-MM-DD) or ISO date-time."
+            }
+          },
+          {
+            "name": "priority",
+            "kind": "name",
+            "choices": [
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          {
+            "name": "favorite",
+            "kind": "bool"
+          },
+          {
+            "name": "today",
+            "kind": "bool",
+            "label": {
+              "en": "Show in My Day."
+            }
+          },
+          {
+            "name": "tags",
+            "kind": "text",
+            "label": {
+              "en": "Comma-separated tags."
+            }
+          },
+          {
+            "name": "reminders",
+            "kind": "text",
+            "label": {
+              "en": "Comma-separated minutes before the due time."
+            }
+          },
+          {
+            "name": "parent",
+            "kind": "name",
+            "label": {
+              "en": "Parent task ID for a sub-task."
+            }
+          },
+          {
+            "name": "clear_due",
+            "kind": "bool"
+          },
+          {
+            "name": "completed",
+            "kind": "bool"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "update",
+            "label": {
+              "en": "Update a task"
+            },
+            "recovery": "unknown",
+            "target_arg": "id"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task_complete",
+        "summary": {
+          "en": "Mark a task completed or not completed"
+        },
+        "args": [
+          {
+            "name": "id",
+            "kind": "name",
+            "required": true
+          },
+          {
+            "name": "completed",
+            "kind": "bool"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "update",
+            "label": {
+              "en": "Mark a task completed or not completed"
+            },
+            "recovery": "unknown",
+            "target_arg": "id"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task_delete",
+        "summary": {
+          "en": "Move a task and its sub-tasks to the trash, or delete a trashed task permanently"
+        },
+        "args": [
+          {
+            "name": "id",
+            "kind": "name",
+            "required": true
+          },
+          {
+            "name": "permanent",
+            "kind": "bool"
+          }
+        ],
+        "effects": [
+          {
+            "kind": "delete",
+            "label": {
+              "en": "Move a task to the trash or delete a trashed task permanently"
+            },
+            "recovery": "unknown",
+            "target_arg": "id"
+          }
+        ]
+      },
+      {
+        "name": "calendar.task_restore",
+        "summary": {
+          "en": "Restore a task and its sub-tasks from the trash"
+        },
+        "args": [
+          {
+            "name": "id",
+            "kind": "name",
+            "required": true
+          }
+        ],
+        "effects": [
+          {
+            "kind": "update",
+            "label": {
+              "en": "Restore a task from the trash"
+            },
+            "recovery": "unknown",
+            "target_arg": "id"
           }
         ]
       }

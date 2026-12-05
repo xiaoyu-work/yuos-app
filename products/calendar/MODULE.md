@@ -1,32 +1,55 @@
 # Calendar Product
 
-Own Calendar's local event operations, Google/Outlook integration, MCP
-entrypoint, Web UI, manifest and tests. The system Agent coordinates cross-product
-work; Calendar never calls another App.
+Own Calendar's native GUI, local events and tasks, Google/Outlook/CalDAV
+integration, CLI/MCP entrypoint, Web UI, manifest and packaging. The system
+Agent coordinates cross-product work; Calendar never calls another App.
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/calendar/app.json` | Existing identity, provider choices and per-provider authority |
-| `apps/calendar/main.py` | Local SQLite events and remote provider operations |
-| `apps/calendar/invite_ics.py` | Bounded parser for single-event imports |
-| `apps/calendar/server.py` | MCP transport over the same implementation |
-| `apps/calendar/test_main.py` | Local event and provider behavior |
-| `web/` | Calendar Web UI for local, Google and Outlook calendars |
+| `apps/calendar/app.json` | Identity, operations, MCP tools and objects |
+| `native/yuos-calendar/` | Native app (COSMIC Calendar + Tasks fork) |
+| `native/yuos-calendar/src/service.rs` | Shared business logic for CLI, MCP and GUI writes |
+| `native/yuos-calendar/src/mcp.rs` | MCP tools over the same service |
+| `native/yuos-calendar/src/invite_ics.rs` | Bounded parser for single-event invitation imports |
+| `native/yuos-calendar/src/app/tasks.rs` | Tasks views, sub-tasks, details and trash |
+| `web/` | Calendar Web UI over the MCP tools |
 | `PROVENANCE.md` | Source origin and ownership |
-| `package.json` | Product-owned installation and test inputs |
+| `package.json` | Product-owned installation and native build inputs |
 
-The source move preserves the installed `calendar` identity, data paths and
-grants. The OS retains the SDK/runtime, worker isolation, data-partition
-migration, policy and credential authority. App-owned support comes from
-`yuos-sdk`.
+`yuos-calendar` dispatches by launch mode: `--gui` (or a desktop launch) opens
+the window, `YUOS_MCP_SERVER=1` serves MCP over stdio, and otherwise the
+declared operation runs once and prints its JSON result.
+
+Data lives in the App data directory under `calendar/`: one JSON file per
+calendar holds its events and tasks. No legacy SQLite data is migrated.
+
+## Credentials
+
+Provider sign-in belongs to the OS (`yu credential oauth-login google` or
+`microsoft`). Calendar only reads `GOOGLE_ACCESS_TOKEN` and
+`MICROSOFT_ACCESS_TOKEN`; the OS refreshes them. CalDAV passwords are stored in
+Calendar's own credential namespace. A missing or rejected credential is an
+explicit `auth_required` error.
+
+## Tasks
+
+Tasks are `VTODO` items in a local calendar, so ICS import/export round-trips
+them with other clients. Views follow upstream Tasks: All, My Day, Favorites,
+Completed and Trash. A task has notes, due date, priority, favorite, tags,
+reminder and sub-tasks. Deleting moves a task and its sub-tasks to the trash;
+permanent deletion requires a trashed task.
+
+Operations: `lists`, `tasks`, `task`, `task_create`, `task_update`,
+`task_complete`, `task_delete` and `task_restore`. The `task` object type
+resolves `app://calendar/task?...` references. Every task change publishes an
+`app:calendar` task activity event.
 
 ## Activity event objects
 
 The `local-event`, `google-event` and `outlook-event` types fix the provider
 in their declaration. Each resolver takes only `--id`, checks its existing
 provider-specific grants and returns a canonical App reference. Local
-resolution opens an existing database read-only and never creates a missing
-store. Remote IDs are encoded as individual API path segments.
+resolution reads the existing store and never creates it. Remote IDs are encoded as individual API path segments.
 List/create/update results carry the same references without renaming the
 App, copying account data or treating an object reference as permission.
 
@@ -50,9 +73,9 @@ Returned notification fields report requested delivery, not guest receipt.
 ## Importing an email invitation
 
 The MCP-only `calendar.import_invite` tool reuses
-`import_invite(ics, response=None, *, source, verified_organizer)` to apply an
+the native `import_invite` handler to apply an
 Email-confirmed action to the current owner's local Calendar.
-It requires the existing `data.db.write:Name(calendar)` permission and takes `ics` and `response`
+It takes `ics` and `response`
 (`accept`, `tentative`, or `decline` for `METHOD:REQUEST`; omitted for
 `METHOD:CANCEL`). Success returns only `event_id` and `status` (`accepted`,
 `tentative`, `declined`, or `cancelled`). A decline or cancellation retains the
@@ -64,8 +87,7 @@ addresses, a summary, and explicit UTC start and end times. Cancels need a UID,
 organizer, and explicit sequence. The parser does not load attachments or URLs;
 recurrences, nested components, all-day dates, and non-UTC times are unsupported.
 
-The existing `calendar/events.db` stores import receipts and event changes in
-one transaction. Within the owner's partition, each verified source mailbox,
+`calendar/invite-imports.json` holds import receipts under a file lock. Within the owner's partition, each verified source mailbox,
 organizer, and UID maps to one receipt ID. An identical revision returns that
 ID without rewriting the event. A higher sequence can update it; lower or
 conflicting revisions fail. Cancellation must match a previous import and
@@ -92,6 +114,7 @@ invitation action, and signed packages with these manifests installed.
 From the repository root:
 
 ```bash
-python3 tools/test.py calendar
-python3 tools/stage.py calendar --root build/calendar-stage
+python3 tools/native_build.py calendar test
+python3 tools/native_build.py calendar build --release \
+  --target-dir build/native-package-target --app-root build/prepared/calendar
 ```

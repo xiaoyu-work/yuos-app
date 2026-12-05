@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Calendar
+Comment=Calendar and tasks
+Type=Application
+Icon=com.yuos.Calendar
+Exec=yuos-calendar --gui
+Terminal=false
+StartupNotify=true
+Categories=Office;Calendar;
+Keywords=Calendar;Events;Schedule;Tasks;Todo;

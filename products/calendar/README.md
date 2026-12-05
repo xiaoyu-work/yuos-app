@@ -1,12 +1,10 @@
 # Calendar
 
-Local events and Google/Outlook calendar operations, with one business
-implementation behind the existing CLI, MCP and Web UI surface.
+Calendar and Tasks in one native Yu OS App: local events, tasks, ICS
+import/export, and Google, Outlook and CalDAV sync. One Rust binary serves the
+desktop GUI, the CLI operations and the MCP tools.
 
-Source has moved from Yu OS without changing the `calendar` manifest,
-runtime behavior, provider selection or database layout. The OS still owns
-capability enforcement, credential access and App data-partition migration.
+The `calendar` identity and its CLI/MCP contracts are unchanged. The OS owns
+capability enforcement, OAuth sign-in and credential storage.
 
-See [MODULE.md](MODULE.md) for entrypoints and product commands. Development
-uses the repository's immutable SDK/runtime and shared-library lock, never a
-sibling OS checkout.
+See [MODULE.md](MODULE.md) for layout and contracts.
