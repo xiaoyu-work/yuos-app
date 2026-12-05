@@ -3,16 +3,15 @@ mod backend;
 use self::backend::{GetCurrentPowerProfile, SetPowerProfile};
 use backend::{Battery, ConnectedDevice, PowerProfile};
 
+use crate::widget::text;
 use cosmic::Task;
 use cosmic::iced::core::text::{Ellipsize, EllipsizeHeightLimit};
 use cosmic::iced::widget::{column, row};
 use cosmic::iced::{self, Alignment, Length, stream};
-use crate::widget::text;
 use cosmic::widget::{self, settings, space};
 use cosmic::{Apply, surface};
-use cosmic_config::{Config, CosmicConfigEntry};
+use cosmic_config::{Config, ConfigGet, ConfigSet, CosmicConfigEntry};
 use cosmic_idle_config::CosmicIdleConfig;
-use yuos_settings_page::{self as page, Section, section};
 use futures::{SinkExt, StreamExt};
 use itertools::Itertools;
 use slab::Slab;
@@ -21,6 +20,7 @@ use std::hash::Hash;
 use std::iter;
 use std::time::Duration;
 use upower_dbus::DeviceProxy;
+use yuos_settings_page::{self as page, Section, section};
 
 static SCREEN_OFF_TIMES: &[Duration] = &[
     Duration::from_secs(2 * 60),
@@ -43,6 +43,8 @@ static SUSPEND_TIMES: &[Duration] = &[
     Duration::from_secs(2 * 60 * 60),
 ];
 
+static LID_ACTIONS: &[&str] = &["suspend", "hibernate", "lock", "nothing"];
+
 fn format_time(duration: Duration) -> String {
     let m = duration.as_secs() / 60;
     if m.is_multiple_of(60) {
@@ -61,6 +63,9 @@ pub struct Page {
     suspend_labels: Vec<String>,
     idle_config: Config,
     idle_conf: CosmicIdleConfig,
+    lid_labels: Vec<String>,
+    lid_on_ac: usize,
+    lid_on_battery: usize,
     backend: Option<backend::PowerBackendEnum>,
     current_power_profile: Option<PowerProfile>,
     error: Option<String>,
@@ -70,6 +75,12 @@ impl Default for Page {
     fn default() -> Self {
         let idle_config = Config::new("com.yuos.Idle", 1).unwrap();
         let idle_conf = CosmicIdleConfig::get_entry(&idle_config).unwrap_or_else(|(_, conf)| conf);
+        let lid = |key| {
+            let action = idle_config.get::<String>(key).unwrap_or_default();
+            LID_ACTIONS.iter().position(|a| *a == action).unwrap_or(0)
+        };
+        let lid_on_ac = lid("lid_close_on_ac");
+        let lid_on_battery = lid("lid_close_on_battery");
 
         Self {
             entity: Default::default(),
@@ -90,6 +101,14 @@ impl Default for Page {
                 .collect(),
             idle_config,
             idle_conf,
+            lid_labels: vec![
+                fl!("lid-close", "suspend"),
+                fl!("lid-close", "hibernate"),
+                fl!("lid-close", "lock"),
+                fl!("lid-close", "nothing"),
+            ],
+            lid_on_ac,
+            lid_on_battery,
             backend: None,
             current_power_profile: None,
             error: None,
@@ -117,6 +136,7 @@ impl page::Page<crate::pages::Message> for Page {
             sections.insert(connected_devices()),
             sections.insert(profiles()),
             sections.insert(power_saving()),
+            sections.insert(lid_close()),
         ])
     }
 
@@ -315,6 +335,8 @@ pub enum Message {
     ScreenOffTimeChange(Option<Duration>),
     SuspendOnAcTimeChange(Option<Duration>),
     SuspendOnBatteryTimeChange(Option<Duration>),
+    LidCloseOnAcChange(usize),
+    LidCloseOnBatteryChange(usize),
     BackendAvailabilityCheck(Option<backend::PowerBackendEnum>),
     CurrentPowerProfileUpdate(PowerProfile),
     Surface(surface::Action),
@@ -387,6 +409,18 @@ impl Page {
                     .set_suspend_on_battery_time(&self.idle_config, time)
                 {
                     tracing::error!("failed to set suspend on battery time: {}", err)
+                }
+            }
+            Message::LidCloseOnAcChange(i) => {
+                self.lid_on_ac = i;
+                if let Err(err) = self.idle_config.set("lid_close_on_ac", LID_ACTIONS[i]) {
+                    tracing::error!("failed to set lid close action: {}", err)
+                }
+            }
+            Message::LidCloseOnBatteryChange(i) => {
+                self.lid_on_battery = i;
+                if let Err(err) = self.idle_config.set("lid_close_on_battery", LID_ACTIONS[i]) {
+                    tracing::error!("failed to set lid close action: {}", err)
                 }
             }
             Message::DeviceDisconnect(device_path) => self
@@ -654,6 +688,57 @@ fn power_saving() -> Section<crate::pages::Message> {
                 ));
             }
             section
+                .apply(cosmic::Element::from)
+                .map(crate::pages::Message::Power)
+        })
+}
+
+fn lid_close_row<'a>(
+    label: &'a str,
+    labels: &'a [String],
+    selected: usize,
+    on_select: fn(usize) -> Message,
+) -> cosmic::Element<'a, Message> {
+    settings::item(
+        label,
+        widget::dropdown::popup_dropdown(
+            labels,
+            Some(selected),
+            on_select,
+            cosmic::iced::window::Id::RESERVED,
+            Message::Surface,
+            |a| crate::app::Message::PageMessage(crate::pages::Message::Power(a)),
+        ),
+    )
+    .into()
+}
+
+fn lid_close() -> Section<crate::pages::Message> {
+    let mut descriptions = Slab::new();
+
+    let ac_desc = descriptions.insert(fl!("lid-close", "ac"));
+    let battery_desc = descriptions.insert(fl!("lid-close", "battery"));
+
+    Section::default()
+        .title(fl!("lid-close"))
+        .descriptions(descriptions)
+        .show_while::<Page>(|page| page.battery.is_present)
+        .view::<Page>(move |_binder, page, section| {
+            let descriptions = &section.descriptions;
+            crate::widget::yuos_section()
+                .title(&section.title)
+                .add(lid_close_row(
+                    &descriptions[battery_desc],
+                    &page.lid_labels,
+                    page.lid_on_battery,
+                    Message::LidCloseOnBatteryChange,
+                ))
+                .add(lid_close_row(
+                    &descriptions[ac_desc],
+                    &page.lid_labels,
+                    page.lid_on_ac,
+                    Message::LidCloseOnAcChange,
+                ))
                 .apply(cosmic::Element::from)
                 .map(crate::pages::Message::Power)
         })

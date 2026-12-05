@@ -535,6 +535,14 @@ power-saving = 节能选项
     .auto-suspend-ac = 接通电源时自动挂起
     .auto-suspend-battery = 使用电池时自动挂起
 
+lid-close = 合上盖子时
+    .ac = 接通电源时
+    .battery = 使用电池时
+    .suspend = 睡眠
+    .hibernate = 休眠
+    .lock = 锁定
+    .nothing = 无操作
+
 ## Input
 
 acceleration-desc = 根据速度自动调整跟踪灵敏度
