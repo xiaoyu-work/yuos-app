@@ -1,8 +1,12 @@
 from types import SimpleNamespace
 
+import pathlib
+
 import pytest
 
-import main as workspace
+from test_support import load_local_module
+
+workspace = load_local_module(pathlib.Path(__file__).resolve().parent / "main.py", "workspace_main")
 
 
 @pytest.fixture
