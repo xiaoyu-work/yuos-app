@@ -44,30 +44,34 @@ export class CLIAIService implements IAIService {
         const binary = process.env.YUOS_TERMINAL_BIN
         if (!binary) throw new Error('Terminal SDK bridge is not configured.')
 
+        let system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n')
         const request: Record<string, unknown> = {
             origin: 'external-content',
-            system: messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n'),
             prompt: JSON.stringify(messages.filter(m => m.role !== 'system')),
         }
         if (tools.length) {
             // The SDK admits 16 functions; ATerm has 17 plus optional MCP tools.
-            // Gemini-compatible schemas support anyOf and enum, but not oneOf or const.
+            // Gemini rejects a top-level anyOf, so per-tool schemas go in the system prompt.
+            system += `\n\nCall tools through ${TOOL_NAME} with {name, arguments}. Available tools:\n`
+                + tools.map(t => JSON.stringify({
+                    name: t.function.name,
+                    description: t.function.description,
+                    arguments: t.function.parameters,
+                })).join('\n')
             request.tools = [{
                 name: TOOL_NAME,
-                description: 'Execute one Terminal agent tool. Select a name and its matching arguments.',
+                description: 'Execute one Terminal agent tool listed in the system prompt.',
                 parameters: {
                     type: 'object',
-                    anyOf: tools.map(t => ({
-                        type: 'object',
-                        properties: {
-                            name: { type: 'string', enum: [t.function.name], description: t.function.description },
-                            arguments: t.function.parameters,
-                        },
-                        required: ['name', 'arguments'],
-                    })),
+                    properties: {
+                        name: { type: 'string', enum: tools.map(t => t.function.name) },
+                        arguments: { type: 'object', description: "Arguments matching the selected tool's schema." },
+                    },
+                    required: ['name', 'arguments'],
                 },
             }]
         }
+        request.system = system
 
         const lastAssistant = messages.findLastIndex(m => m.role === 'assistant')
         const assistant = messages[lastAssistant]
