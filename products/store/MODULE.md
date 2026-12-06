@@ -1,35 +1,24 @@
 # Yu OS Store Product
 
-Own the `pkg` App's thirteen existing CLI operations and matching MCP adapter,
-and the complete native `yuos-store` fork, including Flatpak/PackageKit UI,
-translations, assets, original Cargo graph and `flathub-stats` workspace member.
+Own the complete native `yuos-store` fork (including Flatpak/PackageKit D-Bus
+UI, translations, assets, original Cargo graph and `flathub-stats` workspace
+member) and its embedded read-only APT catalog backend (`catalog_backend.py`).
+The standalone `pkg` CLI/MCP wrapper App is retired; system Agent package
+operations run directly through `yu_shell`.
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/pkg/app.json` | CLI/MCP arguments and existing package/observation capabilities |
-| `apps/pkg/main.py` | `apt-cache`/`dpkg-query` reads as the user; PackageKit (`pkcon`) install/remove/upgrade/refresh; `pkexec` purge/hold |
-| `apps/pkg/server.py` | Runtime adapter from manifest operations to SDK MCP |
-| `apps/pkg/test_main.py` | Search arguments, package-name validation and all MCP operation routes |
+| `catalog_backend.py` | Read-only `apt-cache`/`dpkg-query` queries embedded into `yuos-store` |
 | `package.json` | Product-owned staging and test inputs |
 | `apps/yuos-store/app.json` | Four native MCP tools and GUI-only optional `ai.chat` |
-| `native/yuos-store/src/mcp.rs` | Three package queries (via the embedded `pkg` backend) and Store activation via `gtk4-launch` |
+| `native/yuos-store/src/mcp.rs` | Three read-only package queries (via the embedded catalog backend) and Store activation via `gtk4-launch` |
 | `native/yuos-store/src/argparse.rs`, `native/yuos-store/test/unit/argparse.rs` | Native search/helper arguments, bounded Host GUI selector adaptation and parser regressions |
-| `native/yuos-store/src/product.rs`, `product_bridge.py` | Embedded `pkg` search/show/list (APT read directly as the user), Yu App catalog query and desktop-entry activation |
+| `native/yuos-store/src/product.rs`, `product_bridge.py` | Embedded APT search/show/list (read directly as the user), Yu App catalog query and desktop-entry activation |
 | `native/yuos-store/src/yuos_apps.rs` | Yu Apps navigation, official release versions, Root source refresh on open/check and exact install/update actions |
 | `native/yuos-store/src/ask_yu.rs` | In-app chat and bounded read-only catalog search through the SDK; no system Agent tasks |
 | `native/yuos-store/src/backend/{packagekit,flatpak}.rs` | Upstream COSMIC Store backends: PackageKit D-Bus and libflatpak, run as the user |
 | `native/yuos-store/src/package.rs` | Yu App install/update handoff to Yu OS, status and read-only recovery |
 | `native/test_process.py` | Real binary/resource installation and authenticated synthetic stdio fixture |
-
-Preserve the installed `pkg` identity and existing permissions. `pkg` runs as
-the logged-in user: search/show/list/has read `apt-cache`, `dpkg-query` and
-`PATH` directly; need/remove/upgrade/install-version/update/upgrade-all call
-PackageKit through `pkcon` (polkit `org.freedesktop.packagekit.package-install`,
-`package-remove`, `system-update`, `system-sources-refresh`). PackageKit has no
-purge or hold transaction, so purge/hold/unhold run `pkexec apt-get purge` /
-`pkexec apt-mark` (polkit `org.freedesktop.policykit.exec`). Tool errors are
-returned unchanged. Product code never invokes another App, and the GUI must
-not gain authority by forwarding through `pkg`.
 
 Native Store Yu App installs use the retained Root handoff contract. `accepted`
 means only that Root saved the request, not that any package was installed,

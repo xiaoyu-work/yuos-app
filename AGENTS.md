@@ -72,10 +72,10 @@ python3 tools/stage.py document-engine --kind capability --root build/doc-stage
 
 These tests do not replace the native product's build or UI acceptance.
 
-The independent App release selects 64 identities (26 business products,
-four capability groups; 50 Agent and 14 desktop identities). Eleven messaging
-connectors, the legacy `gateway-email` App and `widget-rail` were explicitly
-retired; do not restore them as source fallbacks. Keep source
+The independent App release selects 63 identities (26 business products,
+four capability groups; 49 Agent and 14 desktop identities). Eleven messaging
+connectors, the legacy `gateway-email` App, `widget-rail` and `pkg` were
+explicitly retired; do not restore them as source fallbacks. Keep source
 completion separate from pending backend/state/identity consolidation or new
 UI work. AI Helpers owns only the `summarize` client; other products use SDK AI
 directly. Its tests must use isolated synthetic public AI/policy/memory wire

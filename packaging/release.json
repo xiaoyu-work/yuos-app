@@ -13,7 +13,7 @@
   "signing_key": "packaging/apt/archive-key.asc",
   "runtime_dependency": "yuos-core (>= 1:0.1.0+r20261205.03)",
   "headless_set": "yuos-apps-agent",
-  "retired_store_apps": ["widget-rail", "panel-calendar", "panel-clipboard"],
+  "retired_store_apps": ["widget-rail", "panel-calendar", "panel-clipboard", "pkg"],
   "dependencies": {
     "browser": ["helium-bin (>= 0.22.1.1-1)"],
     "capture": ["xdg-desktop-portal"],

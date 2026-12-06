@@ -709,7 +709,7 @@ def test_terminal_stage_preserves_exec_without_process_services(tmp_path):
 @pytest.mark.parametrize(("product", "app_ids"), [
     ("containers", ["container-manager"]),
     ("backup-recovery", ["backup-center", "system-snapshot"]),
-    ("store", ["pkg", "yuos-store"]),
+    ("store", ["yuos-store"]),
     ("diagnostics", ["hardware-center", "crash-doctor", "netdiag"]),
     ("storage", ["storage-manager"]),
     ("security", ["security-center", "firewall-manager", "usb-guard"]),

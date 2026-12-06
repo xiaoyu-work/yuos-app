@@ -17,9 +17,9 @@ partitions. KV is not Agent memory.
 SDK/runtime, network authority and the shared transport remain OS-owned.
 [`capabilities/ai-helpers`](capabilities/ai-helpers/MODULE.md) owns `summarize`,
 an explicit-text AI client, not a provider or another product's AI gateway.
-The independent App release selects **64 App identities**: **26 business product
-groups plus four shared-capability groups (50 Agent, 14 desktop)**. Eleven
-messaging connectors, the legacy `gateway-email` App and Widget Rail were
+The independent App release selects **63 App identities**: **26 business product
+groups plus four shared-capability groups (49 Agent, 14 desktop)**. Eleven
+messaging connectors, the legacy `gateway-email` App, Widget Rail and `pkg` were
 retired. Retained identities, consent and user namespaces are not merged;
 source ownership is not backend consolidation or visual acceptance.
 

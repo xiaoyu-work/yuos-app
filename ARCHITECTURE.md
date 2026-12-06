@@ -195,8 +195,8 @@ Source composition distinguishes `products/<name>` (business products) from
 commands retain their meaning; capability selection is explicit, never a
 filesystem fallback. Names cannot collide across kinds. Document Engine owns
 `doc`; Storage SDK owns `db` and `kv`; HTTP owns `net`; AI Helpers owns
-`summarize`. Independent App releases select 64 identities across 26 business
-products and four shared-capability groups: 50 Agent and 14 desktop. Native
+`summarize`. Independent App releases select 63 identities across 26 business
+products and four shared-capability groups: 49 Agent and 14 desktop. Native
 preparation remains product-only.
 Source completion does not complete shared-state/backend or identity cutovers,
 new UI work, or installed visual/hardware acceptance. Eleven messaging connectors were explicitly

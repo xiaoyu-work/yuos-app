@@ -1,17 +1,12 @@
 # Yu OS Store
 
-The `pkg` App searches and inspects the local apt catalog, reports installed
-packages and installs, removes or upgrades them through PackageKit (`pkcon`),
-which polkit authorizes for the logged-in user. Its thirteen existing CLI
-operations and MCP tools keep their identities, arguments and permissions.
-
-The complete native `yuos-store` fork now lives in `native/yuos-store`,
-including its original default renderer, Flatpak/PackageKit UI, translations,
-resources, nested `flathub-stats` helper and locked dependency graph.
-Its four MCP tools retain independent native grants. Read-only queries embed
-the same product catalog functions as `pkg`, without calling that App or
-borrowing transaction authority. Human UI file handling uses OS policy and
-snapshots; window activation uses the fixed OS Store target.
+The complete native `yuos-store` fork lives in `native/yuos-store`,
+including its original default renderer, Flatpak/PackageKit D-Bus UI,
+translations, resources, nested `flathub-stats` helper and locked dependency
+graph. Its four MCP tools retain independent native grants using the embedded
+read-only APT catalog backend (`catalog_backend.py`). Human UI file handling
+uses OS policy and snapshots; window activation uses the fixed OS Store target.
+The standalone `pkg` wrapper App is retired.
 
 The desktop **Yu Apps** tab shows signed releases from this repository.
 **Linux Apps** browses the configured APT and signed Flatpak catalogs, and

@@ -40,7 +40,8 @@ def test_all_identities_have_exactly_one_headless_or_desktop_package_owner(archi
         for app_id in entry["apps"]:
             assert app_id not in owned
             owned[app_id] = entry["package"]
-    assert len(owned) == 64
+    assert len(owned) == 63
+    assert "pkg" not in owned
     assert "widget-rail" not in owned
     assert "mail-ai" not in owned
     assert owned["email"] == owned["yuos-mail"] == "yuos-app-mail"

@@ -1,6 +1,6 @@
 {
-  "web_ui": {"source": "web", "apps": ["pkg", "yuos-store"]},
-  "apps": ["apps/pkg", "apps/yuos-store"],
+  "web_ui": {"source": "web", "apps": ["yuos-store"]},
+  "apps": ["apps/yuos-store"],
   "tests": ["native/test_build.py"],
   "native": {"yuos-store": "native/yuos-store"},
   "native_kind": "binary",
@@ -9,7 +9,7 @@
   "native_assets": {
     "yuos-store": {
       "app.json": "apps/yuos-store/app.json",
-      "catalog_backend.py": "apps/pkg/main.py"
+      "catalog_backend.py": "catalog_backend.py"
     }
   }
 }
