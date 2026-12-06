@@ -132,6 +132,7 @@ pub struct Flags {
 pub enum Action {
     About,
     AddToSidebar,
+    AddToWorkspace,
     AiSummarize,
     AiExplain,
     AiAssist,
@@ -211,6 +212,7 @@ impl Action {
         match self {
             Self::About => Message::ToggleContextPage(ContextPage::About),
             Self::AddToSidebar => Message::AddToSidebar(entity_opt),
+            Self::AddToWorkspace => Message::AddToWorkspace(entity_opt),
             Self::AiSummarize => Message::AiSummarize(entity_opt),
             Self::AiExplain => Message::AiExplain(entity_opt),
             Self::AiAssist => Message::ToggleContextPage(ContextPage::AiAssist),
@@ -372,6 +374,7 @@ pub enum SplitterKind {
 #[derive(Clone, Debug)]
 pub enum Message {
     AddToSidebar(Option<Entity>),
+    AddToWorkspace(Option<Entity>),
     AiSummarize(Option<Entity>),
     AiExplain(Option<Entity>),
     AgentReply {
@@ -5259,6 +5262,17 @@ impl Application for App {
             Message::AppTheme(app_theme) => {
                 config_set!(app_theme, app_theme);
                 return self.update_config();
+            }
+            Message::AddToWorkspace(entity_opt) => {
+                let paths: Vec<String> = self
+                    .selected_paths(entity_opt)
+                    .map(|path| path.to_string_lossy().into_owned())
+                    .collect();
+                if !paths.is_empty() {
+                    if let Err(err) = crate::yuos_glue::workspace::offer(&paths) {
+                        log::error!("failed to offer items to the Workspace center: {err}");
+                    }
+                }
             }
             Message::AiSummarize(entity_opt) => {
                 let selected: Vec<PathBuf> = self.selected_paths(entity_opt).collect();

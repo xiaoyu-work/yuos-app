@@ -241,6 +241,12 @@ pub fn context_menu<'a>(
                 if matches!(tab.mode, tab::Mode::App) {
                     children.push(menu_item(fl!("add-to-sidebar"), Action::AddToSidebar));
                 }
+                if selected_mount_point == 0
+                    && !selected_trash_only
+                    && (1..=crate::yuos_glue::workspace::MAX_PATHS).contains(&selected)
+                {
+                    children.push(menu_item(fl!("add-to-workspace"), Action::AddToWorkspace));
+                }
 
                 let action_items = context_action_items(selected, selected_dir);
                 let show_ai = selected == 1 && selected_dir == 0;
