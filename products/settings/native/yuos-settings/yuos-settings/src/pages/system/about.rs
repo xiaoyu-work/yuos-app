@@ -110,6 +110,7 @@ impl Page {
             }
 
             Message::HostnameSuccess(name) => {
+                rebind_singleton_locks(&self.info.device_name, &name);
                 self.info.device_name = name;
                 self.error = None;
             }
@@ -133,6 +134,35 @@ impl Page {
         cosmic::Task::future(async move { set_hostname(hostname).await })
             .map(crate::app::Message::from)
             .map(Into::into)
+    }
+}
+
+/// Chromium/Electron profiles lock themselves with a `<hostname>-<pid>` symlink
+/// and refuse to start when the hostname differs. Rebind live locks to the new
+/// hostname and drop stale ones.
+fn rebind_singleton_locks(old: &str, new: &str) {
+    let Some(home) = dirs::home_dir() else { return };
+    let prefix = format!("{old}-");
+    let mut roots = vec![home.join(".config")];
+    if let Ok(apps) = std::fs::read_dir(home.join(".var/app")) {
+        roots.extend(apps.flatten().map(|app| app.path().join("config")));
+    }
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(&root) else { continue };
+        for dir in entries.flatten().map(|e| e.path()) {
+            let lock = dir.join("SingletonLock");
+            let Ok(target) = std::fs::read_link(&lock) else { continue };
+            let Some(pid) = target.to_str().and_then(|t| t.strip_prefix(&prefix)) else {
+                continue;
+            };
+            let _ = std::fs::remove_file(&lock);
+            if std::path::Path::new(&format!("/proc/{pid}")).exists() {
+                let _ = std::os::unix::fs::symlink(format!("{new}-{pid}"), &lock);
+            } else {
+                let _ = std::fs::remove_file(dir.join("SingletonCookie"));
+                let _ = std::fs::remove_file(dir.join("SingletonSocket"));
+            }
+        }
     }
 }
 
