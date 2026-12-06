@@ -147,13 +147,8 @@ __yuos_ai() {{
         echo "yuos-ai: query file $qfile missing." >&2
         return 1
     fi
-    # Overwrite shell echo of "__yuos_ai <id>" with a clean "@ <prompt>" line.
-    local fl
-    if IFS= read -r fl < "$qfile" && [ -n "$fl" ]; then
-        local trunc="$fl"
-        if [ "${{#trunc}}" -gt 80 ]; then trunc="${{trunc:0:80}}..."; fi
-        printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
-    fi
+    # The prompt is already shown as "@ <prompt>"; erase the shell echo of "__yuos_ai <id>".
+    printf '\e[A\r\e[2K'
     "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     local rc=$?
     rm -f "$qfile" "$cfile"
@@ -212,12 +207,8 @@ __yuos_ai() {{
         echo "yuos-ai: query file $qfile missing." >&2
         return 1
     fi
-    local fl
-    if IFS= read -r fl < "$qfile" && [[ -n "$fl" ]]; then
-        local trunc="$fl"
-        if (( ${{#trunc}} > 80 )); then trunc="${{trunc:0:80}}..."; fi
-        printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
-    fi
+    # The prompt is already shown as "@ <prompt>"; erase the shell echo of "__yuos_ai <id>".
+    printf '\e[A\r\e[2K'
     "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     local rc=$?
     rm -f "$qfile" "$cfile"
@@ -257,12 +248,8 @@ function __yuos_ai
         echo "yuos-ai: query file $qfile missing." >&2
         return 1
     end
-    set -l fl (head -n1 "$qfile")
-    set -l trunc "$fl"
-    if test (string length -- "$trunc") -gt 80
-        set trunc (string sub --length 80 -- "$trunc")"..."
-    end
-    printf '\e[A\r\e[2K\e[36m@ \e[39m%s\n' "$trunc"
+    # The prompt is already shown as "@ <prompt>"; erase the shell echo of "__yuos_ai <id>".
+    printf '\e[A\r\e[2K'
     "$YUOS_TERMINAL_BIN" --ai-agent --file "$qfile"
     set -l rc $status
     rm -f "$qfile" "$cfile"
@@ -308,10 +295,8 @@ function global:__yuos_ai {{
         Write-Error "yuos-ai: query file $qfile missing."
         return
     }}
-    $query = Get-Content -Raw $qfile
-    $trunc = ($query -split "`n")[0]
-    if ($trunc.Length -gt 80) {{ $trunc = $trunc.Substring(0, 80) + "..." }}
-    Write-Host "`e[A`r`e[2K`e[36m@ `e[39m$trunc"
+    # The prompt is already shown as "@ <prompt>"; erase the shell echo of "__yuos_ai <id>".
+    Write-Host -NoNewline "`e[A`r`e[2K"
     & $env:YUOS_TERMINAL_BIN --ai-agent --file $qfile
     $rc = $LASTEXITCODE
     Remove-Item -ErrorAction SilentlyContinue $qfile, $cfile
