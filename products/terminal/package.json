@@ -4,7 +4,7 @@
   "tests": ["native/test_build.py"],
   "native": {"yuos-term": "native/yuos-term"},
   "native_kind": "binary",
-  "native_payload": {"app": "yuos-term", "program": "yuos-term", "private_resources": ["usr/share/yuos-terminal"]},
+  "native_payload": {"app": "yuos-term", "program": "yuos-term"},
   "native_assets": {
     "yuos-term": {
       "app.json": "apps/yuos-term/app.json",

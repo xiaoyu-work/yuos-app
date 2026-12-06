@@ -20,7 +20,7 @@ snapshot implementation or user state is copied into this product.
 prompt/context helpers, MCP client and Markdown renderer from
 [`xiaoyu-work/ATerm`](https://github.com/xiaoyu-work/ATerm) at
 `df43f1745e849237788134ea081408ee90130789`, under `aterm/aterm-ai/src/`.
-Its original MIT license is retained in `agent/LICENSE`. Angular/Electron,
+Angular/Electron,
 provider transports, OAuth and Copilot SDK code are not imported.
 The CLI model service is replaced with the Yu OS SDK bridge, Angular-only
 types become standalone interfaces, Terminal-owned state uses `.yuos-term`,
