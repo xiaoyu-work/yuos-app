@@ -51,20 +51,19 @@ export class CLIAIService implements IAIService {
         }
         if (tools.length) {
             // The SDK admits 16 functions; ATerm has 17 plus optional MCP tools.
-            // One typed dispatcher preserves the complete registry without an OS exception.
+            // Gemini-compatible schemas support anyOf and enum, but not oneOf or const.
             request.tools = [{
                 name: TOOL_NAME,
                 description: 'Execute one Terminal agent tool. Select a name and its matching arguments.',
                 parameters: {
                     type: 'object',
-                    oneOf: tools.map(t => ({
+                    anyOf: tools.map(t => ({
                         type: 'object',
                         properties: {
-                            name: { const: t.function.name, description: t.function.description },
+                            name: { type: 'string', enum: [t.function.name], description: t.function.description },
                             arguments: t.function.parameters,
                         },
                         required: ['name', 'arguments'],
-                        additionalProperties: false,
                     })),
                 },
             }]
