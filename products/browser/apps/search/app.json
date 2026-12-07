@@ -6,7 +6,7 @@
     "en": "Web Search"
   },
   "summary": {
-    "en": "Web and image search through an explicitly selected Google or Brave provider"
+    "en": "Search the internet for current web pages, documentation, news, and images using the OS headless browser (Google default, no API key required)"
   },
   "icon": "🔎",
   "runtime": "python",
@@ -21,19 +21,9 @@
       {
         "name": "search.web",
         "summary": {
-          "en": "Search the web for information through the explicitly selected provider. Returns titles, URLs, and snippets."
+          "en": "Search the internet for current information, documentation, or news (defaults to Google with automatic fallback). Returns titles, direct URLs, and snippets."
         },
         "args": [
-          {
-            "name": "provider",
-            "kind": "name",
-            "required": true,
-            "binding": "flag",
-            "choices": [
-              "google",
-              "brave"
-            ]
-          },
           {
             "name": "query",
             "kind": "text",
@@ -46,13 +36,26 @@
             "required": false,
             "binding": "flag",
             "default": 5
+          },
+          {
+            "name": "engine",
+            "kind": "name",
+            "required": false,
+            "binding": "flag",
+            "default": "auto",
+            "choices": [
+              "auto",
+              "google",
+              "duckduckgo",
+              "bing"
+            ]
           }
         ],
         "effects": [
           {
             "kind": "external",
             "label": {
-              "en": "Search the web for information through the explicitly selected provider. Returns titles, URLs, and snippets."
+              "en": "Search the web through the OS headless browser. Returns titles, URLs, and snippets."
             },
             "recovery": "unknown"
           }
@@ -61,19 +64,9 @@
       {
         "name": "search.image",
         "summary": {
-          "en": "Search for images through the explicitly selected provider. Returns titles, URLs, thumbnails, and dimensions."
+          "en": "Search the internet for images (defaults to Google with automatic fallback). Returns titles, URLs, thumbnails, and dimensions."
         },
         "args": [
-          {
-            "name": "provider",
-            "kind": "name",
-            "required": true,
-            "binding": "flag",
-            "choices": [
-              "google",
-              "brave"
-            ]
-          },
           {
             "name": "query",
             "kind": "text",
@@ -86,13 +79,26 @@
             "required": false,
             "binding": "flag",
             "default": 5
+          },
+          {
+            "name": "engine",
+            "kind": "name",
+            "required": false,
+            "binding": "flag",
+            "default": "auto",
+            "choices": [
+              "auto",
+              "google",
+              "duckduckgo",
+              "bing"
+            ]
           }
         ],
         "effects": [
           {
             "kind": "external",
             "label": {
-              "en": "Search for images through the explicitly selected provider. Returns titles, URLs, thumbnails, and dimensions."
+              "en": "Search for images through the OS headless browser. Returns titles, URLs, thumbnails, and dimensions."
             },
             "recovery": "unknown"
           }
