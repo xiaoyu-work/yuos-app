@@ -6693,6 +6693,10 @@ impl Application for App {
                 });
             }
             Message::PasteTextContents(to, contents) => {
+                // Dictation pastes into whatever has focus; text on the desktop stays in the clipboard only.
+                if matches!(self.mode, Mode::Desktop) {
+                    return Task::none();
+                }
                 // Generate unique filename for the pasted text
                 let base_name = format!("{}.txt", fl!("pasted-text"));
                 let base_path = to.join(&base_name);
