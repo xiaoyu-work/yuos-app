@@ -729,6 +729,7 @@ impl cosmic::Application for SettingsApp {
             #[cfg(feature = "wayland")]
             // Watch for changes to installed desktop entries
             desktop_files(0).map(|_| Message::DesktopInfo),
+            crate::display_settings::watch_settings_page().map(|_| Message::CheckPendingPage),
             // Watch for configuration changes to the panel.
             // TODO: This should only be active when the panel page is active.
             #[cfg(feature = "wayland")]

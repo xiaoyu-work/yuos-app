@@ -427,6 +427,66 @@ pub fn take_pending_settings_page() -> Option<String> {
     None
 }
 
+pub fn watch_settings_page() -> cosmic::iced::Subscription<()> {
+    use cosmic::iced::{
+        Subscription,
+        futures::{self, SinkExt},
+        stream,
+    };
+    use notify::{Config, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+    use tokio::sync::mpsc;
+
+    Subscription::run_with("yuos-settings-page-watch", |_| {
+        stream::channel(
+            4,
+            move |mut output: futures::channel::mpsc::Sender<()>| async move {
+                let (tx, mut rx) = mpsc::channel(8);
+                let tx_cb = tx.clone();
+
+                let watcher = RecommendedWatcher::new(
+                    move |res: Result<notify::Event, notify::Error>| {
+                        if let Ok(event) = res {
+                            if matches!(event.kind, EventKind::Create(_) | EventKind::Modify(_)) {
+                                let relevant = event.paths.is_empty()
+                                    || event.paths.iter().any(|p| {
+                                        matches!(
+                                            p.file_name().and_then(|n| n.to_str()),
+                                            Some("settings-page" | "quiet-desktop.json")
+                                        )
+                                    });
+                                if relevant {
+                                    let _ = tx_cb.try_send(());
+                                }
+                            }
+                        }
+                    },
+                    Config::default(),
+                );
+
+                if let Ok(mut watcher) = watcher {
+                    for path in quiet_desktop_paths() {
+                        if let Some(dir) = path.parent() {
+                            if !dir.exists() {
+                                let _ = std::fs::create_dir_all(dir);
+                            }
+                            let _ = watcher.watch(dir, RecursiveMode::NonRecursive);
+                        }
+                    }
+
+                    // Catch any pending deep-link written right before the watcher attached.
+                    let _ = tx.try_send(());
+
+                    while rx.recv().await.is_some() {
+                        let _ = output.send(()).await;
+                    }
+                }
+
+                futures::future::pending().await
+            },
+        )
+    })
+}
+
 pub fn read_panel_settings_sync() -> PanelSettings {
     let mut out = PanelSettings::default();
     let Some(val) = quiet_desktop_paths()
