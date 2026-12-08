@@ -12,6 +12,7 @@ use crate::app::{App, Flags};
 use crate::config::{Config, State};
 
 pub mod app;
+mod applications;
 mod archive;
 pub mod channel;
 mod yuos_glue;

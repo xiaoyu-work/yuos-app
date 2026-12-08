@@ -138,6 +138,12 @@ The desktop applet separately requests the high-risk `ui.panel` capability;
 the main Files window does not. This needs protected owner approval and does
 not confer clipboard, input, capture or another App's authority.
 
+The main Files sidebar's Applications location presents launchable desktop
+entries from the user's XDG data home and system XDG data directories as
+symlinks in its generated cache view. It honors desktop-entry shadowing and
+hidden flags; dragging an entry exports its `.desktop` URI without moving or
+modifying the installed launcher.
+
 Neither GUI inherits MCP AI, memory, process, Recoll or desktop-launch needs.
 The binding is not a home mount or an exception to protected-resource checks:
 requests covering credential roots may still refuse. A configured desktop
