@@ -306,6 +306,28 @@ Size: 13739292
 SHA256: 42e668cea173c5ca4577568b811643b55b1ef23514d0db867263df80618d5fa8
 SHA512: ca6d3a76a861355f9a986023644933463d2a6b1c3839daa3bb66a7bcafa294ef12417b980fa512e2b228dbf5c1c1797fa5e3ebf1f0a19fe95a7823b4278310a0
 
+Package: yuos-app-files
+Version: 0.1.0.dev2026120804
+Architecture: arm64
+Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - files (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: fs, docs, yuos-files
+X-YuOS-Product: files
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: 58282b69add7a0477f12254f4273094f1e4db628
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026120804_arm64.deb
+Size: 13843484
+SHA256: 464579cce77d467fc201717bac24a051d347194df85de203d55aa0010549dce8
+SHA512: eb98986e90d6f187ca44236de81c92a2170e71db17d4041e8aca264d149a127ecae99868582c27acf8b3bad9af893fdcf129ed201f74d47cde08acfa3097e204
+
 Package: yuos-app-gridcraft
 Version: 0.1.0.dev2026120503
 Architecture: arm64
