@@ -212,25 +212,11 @@ pub fn ensure_builtin_wallpapers_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join(".local/share/yuos/wallpapers");
     let _ = std::fs::create_dir_all(&dir);
-    let sys_default = std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg");
-    if sys_default.is_file() {
-        let dst = dir.join("00-yuos-default.jpg");
-        if !dst.exists() {
-            let _ = std::fs::copy(sys_default, &dst);
-        }
-    }
-    let presets: [(&str, [u8; 3], [u8; 3], [u8; 3]); 6] = [
-        ("01-yuos-obsidian.png", [13, 16, 33], [30, 27, 75], [49, 46, 129]),
-        ("02-yuos-aurora.png", [7, 25, 38], [13, 74, 86], [16, 185, 129]),
-        ("03-yuos-daylight.png", [212, 230, 255], [235, 244, 255], [252, 254, 255]),
-        ("04-yuos-sunset.png", [31, 17, 53], [109, 40, 107], [245, 158, 11]),
-        ("05-yuos-ocean.png", [6, 24, 44], [12, 74, 110], [56, 189, 248]),
-        ("06-yuos-forest.png", [8, 28, 21], [27, 67, 50], [82, 183, 136]),
-    ];
-    for (name, c1, c2, c3) in presets {
-        let path = dir.join(name);
-        if !path.exists() {
-            write_gradient_wallpaper(&path, c1, c2, c3);
+    for (i, name) in ["default", "daylight", "sage", "sand", "silk", "midnight"].iter().enumerate() {
+        let src = PathBuf::from(format!("/usr/share/backgrounds/yuos/yuos-{name}.jpg"));
+        let dst = dir.join(format!("{i:02}-yuos-{name}.jpg"));
+        if src.is_file() && !dst.exists() {
+            let _ = std::fs::copy(&src, &dst);
         }
     }
     if let Some(home) = owner_home() {
@@ -288,7 +274,7 @@ pub async fn sync_wallpaper_path(selected_path: PathBuf) {
     let file_name = selected_path
         .file_name()
         .and_then(|n| n.to_str())
-        .unwrap_or("01-yuos-obsidian.png");
+        .unwrap_or("00-yuos-default.jpg");
     let target_in_shell = if file_name == "00-yuos-default.jpg"
         && std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg").is_file()
     {
