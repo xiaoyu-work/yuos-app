@@ -445,6 +445,8 @@ pub enum Message {
     MaybeExit,
     ModifiersChanged(window::Id, Modifiers),
     MounterItems(MounterKey, MounterItems),
+    MounterActivate(MounterKey, MounterItem),
+    MounterUnmount(MounterKey, MounterItem),
     MountResult(MounterKey, MounterItem, Result<bool, String>),
     Mouse(window::Id, mouse::Button),
     MoveTo(Option<Entity>),
@@ -3366,6 +3368,89 @@ impl App {
             trash_active,
         ));
 
+        let mut devices: Vec<_> = self
+            .mounter_items
+            .iter()
+            .flat_map(|(key, items)| items.iter().map(|item| (*key, item.clone())))
+            .collect();
+        devices.sort_by(|a, b| LANGUAGE_SORTER.compare(&a.1.name(), &b.1.name()));
+        if !devices.is_empty() {
+            list = list.push(
+                widget::container(
+                    widget::text::text(fl!("devices"))
+                        .size(11.0)
+                        .font(cosmic::font::semibold())
+                        .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(
+                            0x73, 0x80, 0x94,
+                        ))),
+                )
+                .padding([10, 6, 3, 6]),
+            );
+
+            for (key, item) in devices {
+                let active = item.path().is_some_and(|path| {
+                    active_path.as_ref() == Some(&path)
+                        || active_loc.as_ref().is_some_and(|location| {
+                            location.path_opt().is_some_and(|active| active.starts_with(&path))
+                        })
+                }) || matches!(
+                    &active_loc,
+                    Some(Location::Network(uri, _, _)) if uri == &item.uri()
+                );
+                let device_icon = item
+                    .icon(true)
+                    .map(|icon| icon::icon(icon).size(15))
+                    .unwrap_or_else(|| Self::sidebar_svg_icon("disk", active, 15));
+                let device_label = widget::row::with_children([
+                    device_icon.into(),
+                    widget::text::text(item.name())
+                        .size(12.5)
+                        .line_height(cosmic::iced::widget::text::LineHeight::Absolute(
+                            16.0.into(),
+                        ))
+                        .font(if active {
+                            cosmic::font::semibold()
+                        } else {
+                            cosmic::font::default()
+                        })
+                        .class(theme::Text::Color(if active {
+                            cosmic::iced::Color::WHITE
+                        } else {
+                            cosmic::iced::Color::from_rgb8(0x25, 0x30, 0x41)
+                        }))
+                        .wrapping(cosmic::iced::core::text::Wrapping::None)
+                        .ellipsize(cosmic::iced::core::text::Ellipsize::End(
+                            cosmic::iced::core::text::EllipsizeHeightLimit::Lines(1),
+                        ))
+                        .width(Length::Fill)
+                        .into(),
+                ])
+                .align_y(Alignment::Center)
+                .spacing(6);
+                let open = widget::button::custom(device_label)
+                    .width(Length::Fill)
+                    .height(Length::Fixed(26.0))
+                    .padding([0, 6])
+                    .class(crate::glass::sidebar_item_button(active))
+                    .on_press(Message::MounterActivate(key, item.clone()));
+                let mut device_row = widget::row::with_capacity(2)
+                    .align_y(Alignment::Center)
+                    .spacing(2)
+                    .push(open);
+                if item.is_mounted() {
+                    device_row = device_row.push(
+                        widget::button::custom(
+                            widget::icon::from_name("media-eject-symbolic").size(14),
+                        )
+                        .padding([4, 5])
+                        .class(crate::glass::toolbar_icon_button(false))
+                        .on_press(Message::MounterUnmount(key, item)),
+                    );
+                }
+                list = list.push(device_row);
+            }
+        }
+
         let sb_width = if self.core.is_condensed() {
             Length::Fill
         } else {
@@ -6140,6 +6225,40 @@ impl Application for App {
                 }
                 if let Some(window) = self.windows.get_mut(&window_id) {
                     window.modifiers = modifiers;
+                }
+            }
+            Message::MounterActivate(mounter_key, item) => {
+                if item.is_mounted() {
+                    let uri = item.uri();
+                    let name = item.name();
+                    let location = if let Some(path) = item.path() {
+                        Some(if item.is_remote() {
+                            Location::Network(uri, name, Some(path))
+                        } else {
+                            Location::Path(path)
+                        })
+                    } else if !uri.is_empty() {
+                        Some(Location::Network(uri, name, None))
+                    } else {
+                        None
+                    };
+                    if let Some(location) = location {
+                        return self.update(Message::TabMessage(
+                            None,
+                            tab::Message::Location(location),
+                        ));
+                    }
+                } else if let Some(mounter) = MOUNTERS.get(&mounter_key) {
+                    return mounter
+                        .mount(item)
+                        .map(|()| cosmic::action::none());
+                }
+            }
+            Message::MounterUnmount(mounter_key, item) => {
+                if let Some(mounter) = MOUNTERS.get(&mounter_key) {
+                    return mounter
+                        .unmount(item)
+                        .map(|()| cosmic::action::none());
                 }
             }
             Message::MounterItems(mounter_key, mounter_items) => {

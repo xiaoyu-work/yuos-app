@@ -10,6 +10,7 @@ folder-read-error = This folder couldn't be read
 filesystem = Filesystem
 home = Home
 networks = Networks
+devices = Devices
 notification-in-progress = File operations are in progress
 trash = Trash
 recents = Recents
