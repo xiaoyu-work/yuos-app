@@ -370,6 +370,8 @@ pub struct PanelSettings {
     pub edge_gap: u32,
     pub magnify: bool,
     pub live_island: bool,
+    pub liquid_glass: bool,
+    pub genie: bool,
     pub alignment: String,
     pub height: u32,
     pub icon_size: String,
@@ -393,6 +395,8 @@ impl Default for PanelSettings {
             edge_gap: 10,
             magnify: true,
             live_island: true,
+            liquid_glass: true,
+            genie: true,
             alignment: "left".into(),
             height: 48,
             icon_size: "medium".into(),
@@ -467,6 +471,12 @@ pub fn read_panel_settings_sync() -> PanelSettings {
     if let Some(v) = val.get("barLiveIsland").and_then(|v| v.as_bool()) {
         out.live_island = v;
     }
+    if let Some(v) = val.get("barLiquidGlass").and_then(|v| v.as_bool()) {
+        out.liquid_glass = v;
+    }
+    if let Some(v) = val.get("barGenie").and_then(|v| v.as_bool()) {
+        out.genie = v;
+    }
     if let Some(align) = val.get("barAlignment").and_then(|v| v.as_str()) {
         if align.eq_ignore_ascii_case("center") {
             out.alignment = "center".into();
@@ -536,6 +546,8 @@ pub async fn sync_panel_settings(settings: PanelSettings) {
         obj.insert("barEdgeGap".into(), serde_json::Value::from(settings.edge_gap.clamp(0, 24)));
         obj.insert("barMagnify".into(), serde_json::Value::Bool(settings.magnify));
         obj.insert("barLiveIsland".into(), serde_json::Value::Bool(settings.live_island));
+        obj.insert("barLiquidGlass".into(), serde_json::Value::Bool(settings.liquid_glass));
+        obj.insert("barGenie".into(), serde_json::Value::Bool(settings.genie));
         obj.insert("barAlignment".into(), serde_json::Value::String(settings.alignment.clone()));
         obj.insert("barHeight".into(), serde_json::Value::from(settings.height.clamp(36, 64)));
         obj.insert("barIconSize".into(), serde_json::Value::String(settings.icon_size.clone()));

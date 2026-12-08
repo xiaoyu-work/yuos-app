@@ -477,7 +477,9 @@ panel-style = Size and appearance
     .height = Panel height
     .edge-gap = Edge margin
     .icon-size = Icon size
+    .liquid-glass = Liquid Glass refraction
     .magnify = Hover magnification
+    .genie = Genie minimize animation
     .live-island = Live Island notifications
     .background-opacity = Background opacity
 

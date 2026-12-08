@@ -425,6 +425,8 @@ pub enum Message {
     PanelEdgeGap(u32),
     PanelMagnify(bool),
     PanelLiveIsland(bool),
+    PanelLiquidGlass(bool),
+    PanelGenie(bool),
     PanelAlignment(usize),
     PanelHeight(u32),
     PanelIconSize(usize),
@@ -633,6 +635,8 @@ impl PageInner {
             | Message::PanelEdgeGap(_)
             | Message::PanelMagnify(_)
             | Message::PanelLiveIsland(_)
+            | Message::PanelLiquidGlass(_)
+            | Message::PanelGenie(_)
             | Message::PanelAlignment(_)
             | Message::PanelHeight(_)
             | Message::PanelIconSize(_)

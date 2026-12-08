@@ -78,6 +78,14 @@ impl Page {
                 self.bar.live_island = enabled;
                 sync_bar_task(self.bar.clone(), false)
             }
+            inner::Message::PanelLiquidGlass(enabled) => {
+                self.bar.liquid_glass = enabled;
+                sync_bar_task(self.bar.clone(), false)
+            }
+            inner::Message::PanelGenie(enabled) => {
+                self.bar.genie = enabled;
+                sync_bar_task(self.bar.clone(), false)
+            }
             inner::Message::PanelAlignment(i) => {
                 self.bar.alignment = if i == 1 { "center" } else { "left" }.to_string();
                 sync_bar_task(self.bar.clone(), true)
@@ -340,7 +348,9 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
         height = fl!("panel-style", "height");
         edge_gap = fl!("panel-style", "edge-gap");
         icon_size = fl!("panel-style", "icon-size");
+        liquid_glass = fl!("panel-style", "liquid-glass");
         magnify = fl!("panel-style", "magnify");
+        genie = fl!("panel-style", "genie");
         live_island = fl!("panel-style", "live-island");
         appearance = fl!("panel-style", "appearance");
         opacity = fl!("panel-style", "background-opacity");
@@ -405,7 +415,7 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
                         )
                 }));
             }
-            sec.add(settings::item(
+            let mut sec = sec.add(settings::item(
                 &d[icon_size],
                 dropdown::popup_dropdown(
                     page.icon_sizes.as_slice(),
@@ -417,10 +427,20 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
                         crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a)))
                     },
                 ),
-            ))
-            .add(
+            ));
+            if page.bar.floating {
+                sec = sec.add(
+                    settings::item::builder(&d[liquid_glass])
+                        .toggler(page.bar.liquid_glass, inner::Message::PanelLiquidGlass),
+                );
+            }
+            sec.add(
                 settings::item::builder(&d[magnify])
                     .toggler(page.bar.magnify, inner::Message::PanelMagnify),
+            )
+            .add(
+                settings::item::builder(&d[genie])
+                    .toggler(page.bar.genie, inner::Message::PanelGenie),
             )
             .add(
                 settings::item::builder(&d[live_island])
