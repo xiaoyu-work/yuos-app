@@ -167,9 +167,11 @@ def validate_index(index, *, now=None, allow_expired=False):
         if artifact["file"] != f"yuos-app-snapshot-{checksum}.tar.gz":
             raise ValueError("App Store downloads must be immutable SHA256-named snapshots")
         display, web = record["display"], record["web_ui"]
-        if not isinstance(display, dict) or set(display) != {
+        if not isinstance(display, dict) or set(display) - {"desktop"} != {
             "name", "description", "source_kind", "source_name",
-        } or display["source_kind"] not in ("product", "capability") or (
+        } or type(display.get("desktop", False)) is not bool or (
+            display["source_kind"] not in ("product", "capability")
+        ) or (
             not isinstance(display["source_name"], str)
             or not re.fullmatch(r"[a-z][a-z0-9-]*", display["source_name"])
             or not isinstance(display["name"], str) or not 0 < len(display["name"]) <= 256
@@ -254,6 +256,7 @@ def snapshot_records(directory, provenance, signing, *, inventories=None):
                     "name": label(descriptor["title"], record["app_id"]),
                     "description": label(descriptor["description"], ""),
                     "source_kind": descriptor["source_kind"], "source_name": descriptor["source_name"],
+                    "desktop": "desktop" in manifest,
                 },
                 "web_ui": {"path": DESCRIPTOR, "sha256": digest(root / DESCRIPTOR),
                            "entry": descriptor["entry"]},
