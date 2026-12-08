@@ -389,7 +389,7 @@ impl Default for PanelSettings {
             auto_hide: false,
             show_all_displays: true,
             opacity: 0.94,
-            appearance: "match".into(),
+            appearance: "light".into(),
             show_agent: true,
             show_media: true,
             show_badges: true,
@@ -550,8 +550,24 @@ pub fn read_panel_settings_sync() -> PanelSettings {
     }
     if let Some(a) = val.get("barAppearance").and_then(|v| v.as_str()) {
         let lower = a.to_lowercase();
-        if matches!(lower.as_str(), "match" | "light" | "dark") {
+        if matches!(lower.as_str(), "light" | "dark") {
             out.appearance = lower;
+        } else {
+            let preset = val
+                .get("themePreset")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_lowercase();
+            let app_mode = val
+                .get("appearance")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_lowercase();
+            out.appearance = if preset == "daylight" || preset == "light" || app_mode == "light" {
+                "light".into()
+            } else {
+                "dark".into()
+            };
         }
     }
     if let Some(v) = val.get("barShowAgent").and_then(|v| v.as_bool()) {
@@ -601,7 +617,14 @@ pub async fn sync_panel_settings(settings: PanelSettings) {
         obj.insert("barShowAllDisplays".into(), serde_json::Value::Bool(settings.show_all_displays));
         let opacity_rounded = ((settings.opacity.clamp(0.5, 1.0) * 100.0).round() / 100.0) as f64;
         obj.insert("barOpacity".into(), serde_json::Value::from(opacity_rounded));
-        obj.insert("barAppearance".into(), serde_json::Value::String(settings.appearance.clone()));
+        let theme_mode = if settings.appearance.eq_ignore_ascii_case("dark") {
+            "dark"
+        } else {
+            "light"
+        };
+        obj.insert("barAppearance".into(), serde_json::Value::String(theme_mode.into()));
+        obj.insert("appearance".into(), serde_json::Value::String(theme_mode.into()));
+        obj.insert("themePreset".into(), serde_json::Value::String(theme_mode.into()));
         obj.insert("barShowAgent".into(), serde_json::Value::Bool(settings.show_agent));
         obj.insert("barShowMedia".into(), serde_json::Value::Bool(settings.show_media));
         obj.insert("barShowBadges".into(), serde_json::Value::Bool(settings.show_badges));

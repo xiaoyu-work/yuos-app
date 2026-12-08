@@ -114,11 +114,8 @@ impl Page {
                 Task::none()
             }
             inner::Message::Appearance(i) => {
-                if let Some(&a) = ["match", "light", "dark"].get(i) {
-                    self.bar.appearance = a.to_string();
-                    return sync_bar_task(self.bar.clone(), true);
-                }
-                Task::none()
+                self.bar.appearance = if i == 1 { "dark" } else { "light" }.to_string();
+                sync_bar_task(self.bar.clone(), true)
             }
             inner::Message::OpacityRequest(opacity) => {
                 self.bar.opacity = opacity.clamp(0.5, 1.0);
@@ -251,7 +248,6 @@ impl Default for Page {
                 fl!("large"),
             ],
             appearances: vec![
-                fl!("panel-appearance", "match"),
                 fl!("panel-appearance", "light"),
                 fl!("panel-appearance", "dark"),
             ],
@@ -366,11 +362,7 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
                 "large" => 2,
                 _ => 1,
             };
-            let appearance_idx = match page.bar.appearance.as_str() {
-                "light" => 1,
-                "dark" => 2,
-                _ => 0,
-            };
+            let appearance_idx = usize::from(page.bar.appearance == "dark");
             let height_px = page.bar.height;
             let edge_gap_px = page.bar.edge_gap;
             let opacity_pct = (page.bar.opacity * 100.0).round() as i32;
