@@ -144,9 +144,9 @@
     create.append(icon("plus"), node("span", "New workspace", "menu-label"));
     const remove = button("", "menu-item danger", async () => {
       setMenu(false);
-      if (!window.confirm("Delete this workspace and its contents? This can't be undone.")) return;
+      if (!window.confirm("Archive this workspace? Its shared files stay in the OS and it can be restored from Workspace settings.")) return;
       try {
-        await call("space_delete", { id: state.space });
+        await call("space_archive", { id: state.space });
         state.space = "";
         state.chat = "";
         state.messages = [];
@@ -155,7 +155,7 @@
     });
     remove.setAttribute("role", "menuitem");
     remove.disabled = state.spaces.length < 2;
-    remove.append(icon("trash"), node("span", "Delete workspace", "menu-label"));
+    remove.append(icon("trash"), node("span", "Archive workspace", "menu-label"));
     menu.append(create, remove);
   }
 
@@ -344,13 +344,17 @@
     if (item.tags.length) tile.append(tagList(item.tags, "tile-tags"));
     return tile;
   }
+  function noteSourceLabel(note) {
+    return note.source === "agent_report" ? "Agent report" : "Shared note";
+  }
   function noteTile(note) {
     const tile = button("", "frame tile", () => editNote(note));
     const top = node("span", undefined, "tile-top");
     top.append(kindIcon("note"));
     tile.append(top, node("div", note.title, "tile-title"));
     if (note.body) tile.append(node("div", note.body, "tile-preview"));
-    if (note.tags.length) tile.append(tagList(note.tags, "tile-tags"));
+    const labels = note.readonly ? [noteSourceLabel(note), ...note.tags] : note.tags;
+    if (labels.length) tile.append(tagList(labels, "tile-tags"));
     return tile;
   }
   function boardSection(label, tiles) {
@@ -579,16 +583,22 @@
     $("add-dialog").showModal();
     try { await loadCandidates(); } catch (error) { showError(error); }
   }
+  function setNoteReadonly(readonly) {
+    ["note-title", "note-body", "note-tags"].forEach((id) => { $(id).readOnly = readonly; });
+    $("save-note").hidden = readonly;
+  }
   function editNote(note) {
-    $("note-dialog-title").textContent = note ? "Edit note" : "New note";
+    setNoteReadonly(Boolean(note?.readonly));
+    $("note-dialog-title").textContent = note?.readonly ? noteSourceLabel(note) : note ? "Edit note" : "New note";
     $("note-id").value = note?.id || "";
     $("note-title").value = note?.title || "";
     $("note-body").value = note?.body || "";
     $("note-tags").value = note?.tags?.join(", ") || "";
-    $("delete-note").hidden = !note;
+    $("delete-note").hidden = !note || note.readonly;
     $("note-dialog").showModal();
   }
   function saveAnswerAsNote(body) {
+    setNoteReadonly(false);
     $("note-dialog-title").textContent = "Save chat as a note";
     $("note-id").value = "";
     $("note-title").value = `Chat excerpt · ${new Date().toLocaleDateString("en-US")}`;
@@ -611,7 +621,7 @@
     $("tags-dialog").showModal();
   }
   async function removeItem(id) {
-    try { await call("remove", { id }); await refresh(); notice("Removed from workspace"); }
+    try { await call("remove", { space: state.space, id }); await refresh(); notice("Removed from workspace"); }
     catch (error) { showError(error); }
   }
   function closeOn(buttonId, dialogId) {
@@ -701,7 +711,7 @@
   $("tags-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      await call("tag", { id: $("tags-id").value, tags: $("tags-value").value });
+      await call("tag", { space: state.space, id: $("tags-id").value, tags: $("tags-value").value });
       $("tags-dialog").close();
       await refresh();
     } catch (error) { showError(error); }

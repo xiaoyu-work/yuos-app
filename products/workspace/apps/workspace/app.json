@@ -41,24 +41,24 @@
     "tools": [
       {
         "name": "workspace.spaces",
-        "summary": {"en": "List the owner's Workspace collections."},
+        "summary": {"en": "List the owner's active Workspaces."},
         "args": [],
-        "effects": [{"kind": "read", "label": {"en": "Read Workspace collections."}, "recovery": "not_applicable"}]
+        "effects": [{"kind": "read", "label": {"en": "Read the owner's Workspaces."}, "recovery": "not_applicable"}]
       },
       {
         "name": "workspace.space_save",
-        "summary": {"en": "Create or rename a Workspace collection."},
+        "summary": {"en": "Create or rename a Workspace."},
         "args": [
           {"name": "name", "kind": "text", "required": true},
           {"name": "id", "kind": "name", "required": false}
         ],
-        "effects": [{"kind": "update", "label": {"en": "Create or rename a Workspace collection."}, "recovery": "unknown"}]
+        "effects": [{"kind": "update", "label": {"en": "Create or rename a Workspace."}, "recovery": "unknown"}]
       },
       {
-        "name": "workspace.space_delete",
-        "summary": {"en": "Delete a Workspace collection and its saved references, notes and conversations."},
+        "name": "workspace.space_archive",
+        "summary": {"en": "Archive a Workspace; its shared files stay in the OS and it can be restored."},
         "args": [{"name": "id", "kind": "name", "required": true}],
-        "effects": [{"kind": "delete", "label": {"en": "Delete the selected Workspace collection and its data."}, "recovery": "unknown", "target_arg": "id"}]
+        "effects": [{"kind": "update", "label": {"en": "Archive the selected Workspace."}, "recovery": "unknown", "target_arg": "id"}]
       },
       {
         "name": "workspace.overview",
@@ -68,7 +68,7 @@
       },
       {
         "name": "workspace.add",
-        "summary": {"en": "Add a file, email or local calendar event to a Workspace."},
+        "summary": {"en": "Share a file with the Workspace, or save an email or local calendar event in it."},
         "args": [
           {"name": "space", "kind": "name", "required": true},
           {"name": "kind", "kind": "name", "required": true, "choices": ["file", "mail", "event"]},
@@ -77,19 +77,20 @@
         ],
         "effects": [
           {"kind": "read", "label": {"en": "Resolve the selected source item through its owning App."}, "recovery": "unknown"},
-          {"kind": "create", "label": {"en": "Save a reference and tags in the selected Workspace."}, "recovery": "unknown"}
+          {"kind": "create", "label": {"en": "Share the file with the Workspace, or save the reference and tags."}, "recovery": "unknown"}
         ]
       },
       {
         "name": "workspace.remove",
-        "summary": {"en": "Remove a saved reference from a Workspace without deleting the source item."},
-        "args": [{"name": "id", "kind": "name", "required": true}],
+        "summary": {"en": "Remove a shared file or saved reference from a Workspace without deleting the source item."},
+        "args": [{"name": "space", "kind": "name", "required": true}, {"name": "id", "kind": "name", "required": true}],
         "effects": [{"kind": "delete", "label": {"en": "Remove a Workspace reference; the original item is unchanged."}, "recovery": "unknown", "target_arg": "id"}]
       },
       {
         "name": "workspace.tag",
         "summary": {"en": "Replace the user-defined tags on a saved item or note."},
         "args": [
+          {"name": "space", "kind": "name", "required": true},
           {"name": "id", "kind": "name", "required": true},
           {"name": "tags", "kind": "text", "required": true}
         ],

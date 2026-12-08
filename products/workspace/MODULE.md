@@ -1,16 +1,21 @@
 # Workspace Product
 
-Own Workspace collections, custom tags, notes, scoped AI conversations, MCP
-tools, Web UI and desktop launcher.
+A workbench over the OS Workspaces: shared files, custom tags, notes, scoped AI
+conversations, MCP tools, Web UI and desktop launcher.
 
 | Path | Responsibility |
 | --- | --- |
 | `apps/workspace/app.json` | App identity, AI policy, App Gateway calls and MCP effects |
-| `apps/workspace/main.py` | Owner-partitioned SQLite collections and source-item handling |
+| `apps/workspace/main.py` | OS Workspaces and shared files via `yuos_sdk.workspaces`; SQLite for mail/event entries, labels, notes and conversations keyed by Workspace id |
 | `apps/workspace/server.py` | Authenticated MCP bindings |
 | `web/` | Navigator, canvas and inspector Web UI |
 | `desktop/` | Launcher, desktop entry and icon |
 | `package.json` | Product staging and installed assets |
+
+A Workspace and the files shared with it are OS data (`system.workspace.control`),
+so the Agent and Files see the same Workspace. Archiving here archives it in the
+OS; the Agent's and OS notes appear read-only. Deleting, owner notes and
+Activity membership stay with the owner surfaces.
 
 Files, Email and Calendar remain authoritative for their content. Workspace
 uses only declared `app_calls` and the owning App's `app_access` allowlist; it

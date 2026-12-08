@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pathlib
+import uuid
 
 import pytest
 
@@ -9,9 +10,64 @@ from test_support import load_local_module
 workspace = load_local_module(pathlib.Path(__file__).resolve().parent / "main.py", "workspace_main")
 
 
+class FakeOs:
+    """In-memory stand-in for the OS Workspaces behind `yuos_sdk.workspaces`."""
+
+    def __init__(self):
+        self.items = {}
+
+    def _view(self, id):
+        if id not in self.items:
+            raise ValueError("Workspace not found")
+        return self.items[id]
+
+    def list_workspaces(self):
+        return [view["workspace"] for view in self.items.values()]
+
+    def get(self, id):
+        return self._view(id)
+
+    def create(self, name, description="", context=""):
+        id = str(uuid.uuid4())
+        view = {
+            "workspace": {
+                "id": id, "name": name, "state": "active", "revision": 1,
+                "created_at": f"2026-01-01T00:00:{len(self.items):02d}Z",
+            },
+            "tags": [], "notes": [],
+        }
+        self.items[id] = view
+        return view
+
+    def update(self, id, *, name=None, **_):
+        self._view(id)["workspace"]["name"] = name
+        return self._view(id)
+
+    def archive(self, id, archived=True):
+        self._view(id)["workspace"]["state"] = "archived" if archived else "active"
+        return self._view(id)
+
+    def share(self, id, path):
+        view = self._view(id)
+        view["tags"].append({
+            "id": str(uuid.uuid4()), "path": path, "kind": "file",
+            "created_at": "2026-01-01T00:00:00Z",
+        })
+        return view
+
+    def unshare(self, id, share_id):
+        view = self._view(id)
+        view["tags"] = [tag for tag in view["tags"] if tag["id"] != share_id]
+        return view
+
+
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, "_DB_PATH", tmp_path / "workspace.db")
+    fake = FakeOs()
+    for name in ("list_workspaces", "get", "create", "update", "archive", "share", "unshare"):
+        monkeypatch.setattr(workspace.os_workspaces, name, getattr(fake, name))
+    workspace.os = fake
     return workspace
 
 
@@ -20,7 +76,7 @@ def test_custom_tags_and_notes_are_scoped_to_workspace(store):
     second = store.space_save("另一工作区")["id"]
     note = store.note_save(first, "计划", "下周完成", tags="项目, 自定义")
 
-    store.tag(note["id"], "已确认, 项目")
+    store.tag(first, note["id"], "已确认, 项目")
 
     first_overview = store.overview(first)
     second_overview = store.overview(second)
@@ -66,10 +122,36 @@ def test_ai_context_uses_only_the_selected_workspace(store, monkeypatch):
     assert "/docs/second.txt" not in prompts[0]
 
 
-def test_cannot_delete_the_last_workspace(store):
+def test_cannot_archive_the_last_workspace(store):
     only_space = store.spaces()["spaces"][0]["id"]
     with pytest.raises(ValueError, match="At least one workspace is required"):
-        store.space_delete(only_space)
+        store.space_archive(only_space)
+
+
+def test_files_shared_elsewhere_appear_and_unsharing_removes_them(store):
+    space = store.spaces()["spaces"][0]["id"]
+    store.os.share(space, "/home/user/from-files-app.txt")
+
+    shared = store.overview(space)["items"]
+    assert [item["title"] for item in shared] == ["from-files-app.txt"]
+
+    store.tag(space, shared[0]["id"], "keep")
+    assert store.overview(space)["items"][0]["tags"] == ["keep"]
+    store.remove(space, shared[0]["id"])
+    assert store.overview(space)["items"] == []
+
+
+def test_os_notes_are_read_only_in_the_workbench(store):
+    space = store.spaces()["spaces"][0]["id"]
+    store.os.get(space)["notes"].append({
+        "id": "n1", "title": "Findings", "content": "from the agent",
+        "source": "agent_report", "updated_at": "2026-01-02T00:00:00Z",
+    })
+
+    note = store.overview(space)["notes"][0]
+    assert note["readonly"] and note["source"] == "agent_report"
+    with pytest.raises(ValueError, match="read-only"):
+        store.tag(space, "n1", "x")
 
 
 def test_saved_ai_document_is_added_to_its_workspace(store, monkeypatch):

@@ -26,9 +26,9 @@ def space_save(name: str, id: str | None = None) -> ToolResult:
     return _run(workspace.space_save, name, id)
 
 
-@app.tool("workspace.space_delete")
-def space_delete(id: str) -> ToolResult:
-    return _run(workspace.space_delete, id)
+@app.tool("workspace.space_archive")
+def space_archive(id: str) -> ToolResult:
+    return _run(workspace.space_archive, id)
 
 
 @app.tool("workspace.overview")
@@ -42,13 +42,13 @@ def add(space: str, kind: str, ref: str, tags: str = "") -> ToolResult:
 
 
 @app.tool("workspace.remove")
-def remove(id: str) -> ToolResult:
-    return _run(workspace.remove, id)
+def remove(space: str, id: str) -> ToolResult:
+    return _run(workspace.remove, space, id)
 
 
 @app.tool("workspace.tag")
-def tag(id: str, tags: str) -> ToolResult:
-    return _run(workspace.tag, id, tags)
+def tag(space: str, id: str, tags: str) -> ToolResult:
+    return _run(workspace.tag, space, id, tags)
 
 
 @app.tool("workspace.candidates")

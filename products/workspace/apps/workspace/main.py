@@ -1,4 +1,9 @@
-"""Workspace collections, notes and scoped AI conversations."""
+"""A workbench over the OS Workspaces: shared files, notes and scoped AI conversations.
+
+A Workspace and the files shared with it live in the OS, so the Agent and Files
+see the same thing. Mail and calendar entries, labels, and this App's own notes
+and conversations stay in the App's database, keyed by the Workspace id.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +15,7 @@ import sqlite3
 import uuid
 
 from yuos_sdk import ai, app_calls
+from yuos_sdk import workspaces as os_workspaces
 from yuos_sdk.app import data_dir
 from yuos_sdk.gui import owner_home
 
@@ -33,14 +39,9 @@ def _db():
 
 def _init_db(connection: sqlite3.Connection) -> None:
     connection.executescript("""
-        CREATE TABLE IF NOT EXISTS spaces (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            created TEXT NOT NULL
-        );
         CREATE TABLE IF NOT EXISTS items (
             id TEXT PRIMARY KEY,
-            space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+            space TEXT NOT NULL,
             kind TEXT NOT NULL CHECK(kind IN ('file', 'mail', 'event')),
             ref TEXT NOT NULL,
             title TEXT NOT NULL,
@@ -51,7 +52,7 @@ def _init_db(connection: sqlite3.Connection) -> None:
         );
         CREATE TABLE IF NOT EXISTS notes (
             id TEXT PRIMARY KEY,
-            space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+            space TEXT NOT NULL,
             title TEXT NOT NULL,
             body TEXT NOT NULL,
             tags TEXT NOT NULL,
@@ -59,7 +60,7 @@ def _init_db(connection: sqlite3.Connection) -> None:
         );
         CREATE TABLE IF NOT EXISTS chats (
             id TEXT PRIMARY KEY,
-            space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+            space TEXT NOT NULL,
             title TEXT NOT NULL,
             updated TEXT NOT NULL
         );
@@ -71,11 +72,6 @@ def _init_db(connection: sqlite3.Connection) -> None:
             created TEXT NOT NULL
         );
     """)
-    if not connection.execute("SELECT 1 FROM spaces LIMIT 1").fetchone():
-        connection.execute(
-            "INSERT INTO spaces(id, name, created) VALUES (?, ?, ?)",
-            (str(uuid.uuid4()), "My Workspace", _now()),
-        )
 
 
 def _now() -> str:
@@ -86,11 +82,12 @@ def _id() -> str:
     return str(uuid.uuid4())
 
 
-def _space(connection: sqlite3.Connection, space_id: str) -> sqlite3.Row:
-    row = connection.execute("SELECT * FROM spaces WHERE id = ?", (space_id,)).fetchone()
-    if row is None:
+def _space(space_id: str) -> dict:
+    """The OS view of an active Workspace."""
+    view = os_workspaces.get(space_id)
+    if view["workspace"]["state"] != "active":
         raise ValueError("Workspace not found")
-    return row
+    return view
 
 
 def _tags(value: str | list[str]) -> list[str]:
@@ -131,70 +128,119 @@ def _call(app_id: str, tool: str, arguments: dict) -> dict:
     return value
 
 
+def _active() -> list[dict]:
+    found = [w for w in os_workspaces.list_workspaces() if w["state"] == "active"]
+    return sorted(found, key=lambda w: w["created_at"])
+
+
 def spaces() -> dict:
-    with _db() as connection:
-        rows = connection.execute(
-            "SELECT id, name, created FROM spaces ORDER BY created"
-        ).fetchall()
-        return {"spaces": [dict(row) for row in rows]}
+    found = _active()
+    if not found:
+        os_workspaces.create("My Workspace")
+        found = _active()
+    return {"spaces": [
+        {"id": w["id"], "name": w["name"], "created": w["created_at"]} for w in found
+    ]}
 
 
 def space_save(name: str, id: str | None = None) -> dict:
     name = name.strip()
     if not name or len(name) > 80:
         raise ValueError("Workspace name must be between 1 and 80 characters.")
-    with _db() as connection:
-        if id:
-            _space(connection, id)
-            connection.execute("UPDATE spaces SET name = ? WHERE id = ?", (name, id))
-        else:
-            id = _id()
-            connection.execute(
-                "INSERT INTO spaces(id, name, created) VALUES (?, ?, ?)",
-                (id, name, _now()),
-            )
-        return {"id": id, "name": name}
+    view = os_workspaces.update(id, name=name) if id else os_workspaces.create(name)
+    return {"id": view["workspace"]["id"], "name": name}
 
 
-def space_delete(id: str) -> dict:
-    with _db() as connection:
-        count = connection.execute("SELECT COUNT(*) FROM spaces").fetchone()[0]
-        if count <= 1:
-            raise ValueError("At least one workspace is required.")
-        cursor = connection.execute("DELETE FROM spaces WHERE id = ?", (id,))
-        if cursor.rowcount == 0:
-            raise ValueError("Workspace not found")
-        return {"deleted": id}
+def space_archive(id: str) -> dict:
+    if len(_active()) <= 1:
+        raise ValueError("At least one workspace is required.")
+    os_workspaces.archive(id)
+    return {"archived": id}
+
+
+def _basename(path: str) -> str:
+    return path.rstrip("/").rsplit("/", 1)[-1] or path
+
+
+def _file_items(space: str, view: dict, connection: sqlite3.Connection) -> list[dict]:
+    """Shared paths from the OS, carrying the labels this App keeps for them."""
+    labels = {
+        row["ref"]: json.loads(row["tags"])
+        for row in connection.execute(
+            "SELECT ref, tags FROM items WHERE space = ? AND kind = 'file'", (space,)
+        )
+    }
+    return [
+        {
+            "id": tag["id"],
+            "space": space,
+            "kind": "file",
+            "ref": tag["path"],
+            "title": _basename(tag["path"]),
+            "meta": {"path": tag["path"], "directory": tag["kind"] == "directory"},
+            "tags": labels.get(tag["path"], []),
+            "added": tag["created_at"],
+        }
+        for tag in view["tags"]
+    ]
+
+
+def _items(space: str, view: dict, connection: sqlite3.Connection) -> list[dict]:
+    mail_and_events = [
+        _item_dict(row)
+        for row in connection.execute(
+            "SELECT * FROM items WHERE space = ? AND kind != 'file'", (space,)
+        )
+    ]
+    items = _file_items(space, view, connection) + mail_and_events
+    return sorted(items, key=lambda item: item["added"], reverse=True)
+
+
+def _os_notes(space: str, view: dict) -> list[dict]:
+    return [
+        {
+            "id": note["id"],
+            "space": space,
+            "title": note["title"],
+            "body": note["content"],
+            "tags": [],
+            "updated": note["updated_at"],
+            "readonly": True,
+            "source": note["source"],
+        }
+        for note in view["notes"]
+    ]
 
 
 def overview(space: str) -> dict:
+    view = _space(space)
     with _db() as connection:
-        _space(connection, space)
-        items = connection.execute(
-            "SELECT * FROM items WHERE space = ? ORDER BY added DESC", (space,)
-        ).fetchall()
-        notes = connection.execute(
-            "SELECT * FROM notes WHERE space = ? ORDER BY updated DESC", (space,)
-        ).fetchall()
+        items = _items(space, view, connection)
+        local_notes = [
+            _note_dict(row)
+            for row in connection.execute("SELECT * FROM notes WHERE space = ?", (space,))
+        ]
+        notes = sorted(
+            _os_notes(space, view) + local_notes, key=lambda note: note["updated"], reverse=True
+        )
         chats = connection.execute(
             "SELECT * FROM chats WHERE space = ? ORDER BY updated DESC", (space,)
         ).fetchall()
-        all_tags = {
-            tag
-            for row in [*items, *notes]
-            for tag in json.loads(row["tags"])
-        }
+        all_tags = {tag for entry in [*items, *notes] for tag in entry["tags"]}
+        workspace = view["workspace"]
         return {
-            "space": dict(_space(connection, space)),
-            "items": [_item_dict(row) for row in items],
-            "notes": [_note_dict(row) for row in notes],
+            "space": {
+                "id": workspace["id"], "name": workspace["name"], "created": workspace["created_at"],
+            },
+            "items": items,
+            "notes": notes,
             "chats": [dict(row) for row in chats],
             "tags": sorted(all_tags, key=str.casefold),
             "counts": {
                 "items": len(items),
-                "files": sum(row["kind"] == "file" for row in items),
-                "mail": sum(row["kind"] == "mail" for row in items),
-                "events": sum(row["kind"] == "event" for row in items),
+                "files": sum(item["kind"] == "file" for item in items),
+                "mail": sum(item["kind"] == "mail" for item in items),
+                "events": sum(item["kind"] == "event" for item in items),
                 "notes": len(notes),
                 "chats": len(chats),
             },
@@ -212,8 +258,7 @@ def _note_dict(row: sqlite3.Row) -> dict:
 def _save_item(
     connection: sqlite3.Connection, space: str, kind: str, ref: str,
     title: str, meta: dict, tags: list[str],
-) -> dict:
-    _space(connection, space)
+) -> sqlite3.Row:
     connection.execute(
         """INSERT INTO items(id, space, kind, ref, title, meta, tags, added)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -222,11 +267,22 @@ def _save_item(
         (_id(), space, kind, ref, title, json.dumps(meta, ensure_ascii=False),
          json.dumps(tags, ensure_ascii=False), _now()),
     )
-    row = connection.execute(
+    return connection.execute(
         "SELECT * FROM items WHERE space = ? AND kind = ? AND ref = ?",
         (space, kind, ref),
     ).fetchone()
-    return _item_dict(row)
+
+
+def _share_file(space: str, path: str, title: str, tags: list[str]) -> dict:
+    """Share a file with the Workspace in the OS unless it already is."""
+    view = _space(space)
+    if not any(tag["path"] == path for tag in view["tags"]):
+        view = os_workspaces.share(space, path)
+    with _db() as connection:
+        _save_item(connection, space, "file", path, title, {"path": path}, tags)
+        return next(
+            item for item in _file_items(space, view, connection) if item["ref"] == path
+        )
 
 
 def _describe(kind: str, ref: str) -> tuple[str, dict]:
@@ -253,25 +309,54 @@ def add(space: str, kind: str, ref: str, tags: str = "") -> dict:
     if not ref:
         raise ValueError("Select an item to add.")
     title, meta = _describe(kind, ref)
+    if kind == "file":
+        return _share_file(space, ref, title, _tags(tags))
+    _space(space)
     with _db() as connection:
-        return _save_item(connection, space, kind, ref, title, meta, _tags(tags))
+        return _item_dict(_save_item(connection, space, kind, ref, title, meta, _tags(tags)))
 
 
-def remove(id: str) -> dict:
+def remove(space: str, id: str) -> dict:
+    view = _space(space)
+    shared = next((tag for tag in view["tags"] if tag["id"] == id), None)
+    if shared:
+        os_workspaces.unshare(space, id)
+        removed = 1
+        with _db() as connection:
+            connection.execute(
+                "DELETE FROM items WHERE space = ? AND kind = 'file' AND ref = ?",
+                (space, shared["path"]),
+            )
+    else:
+        with _db() as connection:
+            removed = connection.execute(
+                "DELETE FROM items WHERE id = ? AND space = ?", (id, space)
+            ).rowcount
+    if not removed:
+        raise ValueError("Item not found")
+    return {"removed": id}
+
+
+def tag(space: str, id: str, tags: str) -> dict:
+    view = _space(space)
+    labels = _tags(tags)
+    encoded = json.dumps(labels, ensure_ascii=False)
+    shared = next((entry for entry in view["tags"] if entry["id"] == id), None)
+    if any(note["id"] == id for note in view["notes"]):
+        raise ValueError("Shared notes are read-only here.")
     with _db() as connection:
-        cursor = connection.execute("DELETE FROM items WHERE id = ?", (id,))
-        if cursor.rowcount == 0:
-            raise ValueError("Item not found")
-        return {"removed": id}
-
-
-def tag(id: str, tags: str) -> dict:
-    encoded = json.dumps(_tags(tags), ensure_ascii=False)
-    with _db() as connection:
+        if shared:
+            _save_item(
+                connection, space, "file", shared["path"], _basename(shared["path"]),
+                {"path": shared["path"]}, labels,
+            )
+            return {"id": id, "tags": labels}
         for table in ("items", "notes"):
-            cursor = connection.execute(f"UPDATE {table} SET tags = ? WHERE id = ?", (encoded, id))
+            cursor = connection.execute(
+                f"UPDATE {table} SET tags = ? WHERE id = ? AND space = ?", (encoded, id, space)
+            )
             if cursor.rowcount:
-                return {"id": id, "tags": json.loads(encoded)}
+                return {"id": id, "tags": labels}
         raise ValueError("Item or note not found")
 
 
@@ -322,8 +407,8 @@ def note_save(space: str, title: str, body: str, id: str | None = None, tags: st
     if len(body.encode("utf-8")) > 256_000:
         raise ValueError("Note content must not exceed 256 KB.")
     now = _now()
+    _space(space)
     with _db() as connection:
-        _space(connection, space)
         note_id = id or _id()
         if id:
             cursor = connection.execute(
@@ -367,9 +452,12 @@ def chat_delete(id: str) -> dict:
         return {"deleted": id}
 
 
-def _item_context(item: sqlite3.Row) -> str:
-    meta = json.loads(item["meta"])
-    if item["kind"] == "file":
+def _item_context(item: dict) -> str:
+    meta = item["meta"]
+    if item["kind"] == "file" and meta.get("directory"):
+        listing = _call("fs", "fs.ls", {"path": item["ref"]})
+        content = "\n".join(entry["name"] for entry in listing.get("files", []))
+    elif item["kind"] == "file":
         value = _call("fs", "fs.read", {"path": item["ref"], "limit": 48_000})
         content = value.get("content", "")
     elif item["kind"] == "mail":
@@ -387,8 +475,8 @@ def ask(space: str, prompt: str, chat: str | None = None, items: str = "") -> di
     if not prompt or len(prompt.encode("utf-8")) > 16_000:
         raise ValueError("Prompt must be between 1 byte and 16 KB.")
     selected_ids = set(_tags(items))
+    view = _space(space)
     with _db() as connection:
-        _space(connection, space)
         if chat:
             chat_row = connection.execute(
                 "SELECT * FROM chats WHERE id=? AND space=?", (chat, space)
@@ -406,9 +494,7 @@ def ask(space: str, prompt: str, chat: str | None = None, items: str = "") -> di
             "SELECT role, content FROM messages WHERE chat=? ORDER BY rowid DESC LIMIT 12",
             (chat,),
         ).fetchall()
-        context_items = connection.execute(
-            "SELECT * FROM items WHERE space=? ORDER BY added DESC", (space,)
-        ).fetchall()
+        context_items = _items(space, view, connection)
         if selected_ids:
             context_items = [item for item in context_items if item["id"] in selected_ids]
         history = list(reversed(history))
@@ -470,9 +556,5 @@ def save_document(space: str, title: str, body: str, path: str) -> dict:
     _call("fs", "fs.mkdir", {"path": parent})
     result = _call("fs", "fs.write", {"path": path, "content": body})
     path = result.get("path", path)
-    with _db() as connection:
-        item = _save_item(
-            connection, space, "file", path, title, {"path": path, "size": len(body.encode("utf-8"))},
-            ["AI Generated"],
-        )
+    item = _share_file(space, path, title, ["AI Generated"])
     return {"path": path, "title": title, "item": item}
