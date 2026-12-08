@@ -24,6 +24,7 @@ pub struct Page {
     inner: PageInner,
     bar: PanelSettings,
     opacity_pending: bool,
+    styles: Vec<String>,
     positions: Vec<String>,
     alignments: Vec<String>,
     icon_sizes: Vec<String>,
@@ -56,6 +57,26 @@ impl Page {
                     return sync_bar_task(self.bar.clone(), true);
                 }
                 Task::none()
+            }
+            inner::Message::PanelFloating(i) => {
+                self.bar.floating = i == 0;
+                sync_bar_task(self.bar.clone(), true)
+            }
+            inner::Message::PanelEdgeGap(px) => {
+                let clamped = px.clamp(0, 24);
+                if self.bar.edge_gap != clamped {
+                    self.bar.edge_gap = clamped;
+                    return sync_bar_task(self.bar.clone(), false);
+                }
+                Task::none()
+            }
+            inner::Message::PanelMagnify(enabled) => {
+                self.bar.magnify = enabled;
+                sync_bar_task(self.bar.clone(), false)
+            }
+            inner::Message::PanelLiveIsland(enabled) => {
+                self.bar.live_island = enabled;
+                sync_bar_task(self.bar.clone(), false)
             }
             inner::Message::PanelAlignment(i) => {
                 self.bar.alignment = if i == 1 { "center" } else { "left" }.to_string();
@@ -202,6 +223,10 @@ impl Default for Page {
             },
             bar,
             opacity_pending: false,
+            styles: vec![
+                fl!("panel-layout", "floating-dock"),
+                fl!("panel-layout", "full-width"),
+            ],
             positions: vec![
                 fl!("panel-top"),
                 fl!("panel-bottom"),
@@ -228,6 +253,7 @@ impl Default for Page {
 
 fn behavior_section() -> Section<crate::pages::Message> {
     crate::slab!(descriptions {
+        layout = fl!("panel-behavior-and-position", "layout");
         position = fl!("panel-behavior-and-position", "position");
         alignment = fl!("panel-behavior-and-position", "alignment");
         autohide = fl!("panel-behavior-and-position", "autohide");
@@ -239,6 +265,7 @@ fn behavior_section() -> Section<crate::pages::Message> {
         .descriptions(descriptions)
         .view::<Page>(move |_binder, page, section| {
             let d = &section.descriptions;
+            let style_idx = usize::from(!page.bar.floating);
             let pos_idx = match page.bar.position.as_str() {
                 "bottom" => 1,
                 "left" => 2,
@@ -246,8 +273,23 @@ fn behavior_section() -> Section<crate::pages::Message> {
                 _ => 0,
             };
             let align_idx = usize::from(page.bar.alignment == "center");
-            crate::widget::yuos_section()
+            let mut sec = crate::widget::yuos_section()
                 .title(&section.title)
+                .add(settings::item(
+                    &d[layout],
+                    dropdown::popup_dropdown(
+                        page.styles.as_slice(),
+                        Some(style_idx),
+                        inner::Message::PanelFloating,
+                        cosmic::iced::window::Id::RESERVED,
+                        inner::Message::Surface,
+                        |a| {
+                            crate::app::Message::PageMessage(crate::pages::Message::Panel(
+                                Message(a),
+                            ))
+                        },
+                    ),
+                ))
                 .add(settings::item(
                     &d[position],
                     dropdown::popup_dropdown(
@@ -256,10 +298,15 @@ fn behavior_section() -> Section<crate::pages::Message> {
                         inner::Message::PanelAnchor,
                         cosmic::iced::window::Id::RESERVED,
                         inner::Message::Surface,
-                        |a| crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a))),
+                        |a| {
+                            crate::app::Message::PageMessage(crate::pages::Message::Panel(
+                                Message(a),
+                            ))
+                        },
                     ),
-                ))
-                .add(settings::item(
+                ));
+            if !page.bar.floating {
+                sec = sec.add(settings::item(
                     &d[alignment],
                     dropdown::popup_dropdown(
                         page.alignments.as_slice(),
@@ -267,26 +314,34 @@ fn behavior_section() -> Section<crate::pages::Message> {
                         inner::Message::PanelAlignment,
                         cosmic::iced::window::Id::RESERVED,
                         inner::Message::Surface,
-                        |a| crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a))),
+                        |a| {
+                            crate::app::Message::PageMessage(crate::pages::Message::Panel(
+                                Message(a),
+                            ))
+                        },
                     ),
-                ))
-                .add(
-                    settings::item::builder(&d[autohide])
-                        .toggler(page.bar.auto_hide, inner::Message::AutoHidePanel),
-                )
-                .add(
-                    settings::item::builder(&d[all_displays])
-                        .toggler(page.bar.show_all_displays, inner::Message::ShowAllDisplays),
-                )
-                .apply(Element::from)
-                .map(|m| crate::pages::Message::Panel(Message(m)))
+                ));
+            }
+            sec.add(
+                settings::item::builder(&d[autohide])
+                    .toggler(page.bar.auto_hide, inner::Message::AutoHidePanel),
+            )
+            .add(
+                settings::item::builder(&d[all_displays])
+                    .toggler(page.bar.show_all_displays, inner::Message::ShowAllDisplays),
+            )
+            .apply(Element::from)
+            .map(|m| crate::pages::Message::Panel(Message(m)))
         })
 }
 
 fn size_and_appearance_section() -> Section<crate::pages::Message> {
     crate::slab!(descriptions {
         height = fl!("panel-style", "height");
+        edge_gap = fl!("panel-style", "edge-gap");
         icon_size = fl!("panel-style", "icon-size");
+        magnify = fl!("panel-style", "magnify");
+        live_island = fl!("panel-style", "live-island");
         appearance = fl!("panel-style", "appearance");
         opacity = fl!("panel-style", "background-opacity");
     });
@@ -307,9 +362,10 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
                 _ => 0,
             };
             let height_px = page.bar.height;
+            let edge_gap_px = page.bar.edge_gap;
             let opacity_pct = (page.bar.opacity * 100.0).round() as i32;
 
-            crate::widget::yuos_section()
+            let mut sec = crate::widget::yuos_section()
                 .title(&section.title)
                 .add(settings::item::builder(&d[height]).flex_control({
                     row::with_capacity(2)
@@ -328,50 +384,82 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
                                 .apply(container)
                                 .max_width(240),
                         )
-                }))
-                .add(settings::item(
-                    &d[icon_size],
-                    dropdown::popup_dropdown(
-                        page.icon_sizes.as_slice(),
-                        Some(icon_idx),
-                        inner::Message::PanelIconSize,
-                        cosmic::iced::window::Id::RESERVED,
-                        inner::Message::Surface,
-                        |a| crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a))),
-                    ),
-                ))
-                .add(settings::item(
-                    &d[appearance],
-                    dropdown::popup_dropdown(
-                        page.appearances.as_slice(),
-                        Some(appearance_idx),
-                        inner::Message::Appearance,
-                        cosmic::iced::window::Id::RESERVED,
-                        inner::Message::Surface,
-                        |a| crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a))),
-                    ),
-                ))
-                .add(settings::item::builder(&d[opacity]).flex_control({
+                }));
+            if page.bar.floating {
+                sec = sec.add(settings::item::builder(&d[edge_gap]).flex_control({
                     row::with_capacity(2)
                         .align_y(Alignment::Center)
                         .spacing(10)
                         .width(Length::Fill)
                         .push(
-                            text::body(format!("{opacity_pct}%"))
+                            text::body(format!("{edge_gap_px} px"))
                                 .width(Length::Fixed(46.0))
                                 .align_x(Alignment::End),
                         )
                         .push(
-                            slider(50..=100, opacity_pct, |v| {
-                                inner::Message::OpacityRequest(v as f32 / 100.0)
-                            })
-                            .width(Length::Fill)
-                            .apply(container)
-                            .max_width(240),
+                            slider(0..=24, edge_gap_px, inner::Message::PanelEdgeGap)
+                                .step(2u32)
+                                .width(Length::Fill)
+                                .apply(container)
+                                .max_width(240),
                         )
-                }))
-                .apply(Element::from)
-                .map(|m| crate::pages::Message::Panel(Message(m)))
+                }));
+            }
+            sec.add(settings::item(
+                &d[icon_size],
+                dropdown::popup_dropdown(
+                    page.icon_sizes.as_slice(),
+                    Some(icon_idx),
+                    inner::Message::PanelIconSize,
+                    cosmic::iced::window::Id::RESERVED,
+                    inner::Message::Surface,
+                    |a| {
+                        crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a)))
+                    },
+                ),
+            ))
+            .add(
+                settings::item::builder(&d[magnify])
+                    .toggler(page.bar.magnify, inner::Message::PanelMagnify),
+            )
+            .add(
+                settings::item::builder(&d[live_island])
+                    .toggler(page.bar.live_island, inner::Message::PanelLiveIsland),
+            )
+            .add(settings::item(
+                &d[appearance],
+                dropdown::popup_dropdown(
+                    page.appearances.as_slice(),
+                    Some(appearance_idx),
+                    inner::Message::Appearance,
+                    cosmic::iced::window::Id::RESERVED,
+                    inner::Message::Surface,
+                    |a| {
+                        crate::app::Message::PageMessage(crate::pages::Message::Panel(Message(a)))
+                    },
+                ),
+            ))
+            .add(settings::item::builder(&d[opacity]).flex_control({
+                row::with_capacity(2)
+                    .align_y(Alignment::Center)
+                    .spacing(10)
+                    .width(Length::Fill)
+                    .push(
+                        text::body(format!("{opacity_pct}%"))
+                            .width(Length::Fixed(46.0))
+                            .align_x(Alignment::End),
+                    )
+                    .push(
+                        slider(50..=100, opacity_pct, |v| {
+                            inner::Message::OpacityRequest(v as f32 / 100.0)
+                        })
+                        .width(Length::Fill)
+                        .apply(container)
+                        .max_width(240),
+                    )
+            }))
+            .apply(Element::from)
+            .map(|m| crate::pages::Message::Panel(Message(m)))
         })
 }
 

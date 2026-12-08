@@ -366,6 +366,10 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanelSettings {
     pub position: String,
+    pub floating: bool,
+    pub edge_gap: u32,
+    pub magnify: bool,
+    pub live_island: bool,
     pub alignment: String,
     pub height: u32,
     pub icon_size: String,
@@ -385,8 +389,12 @@ impl Default for PanelSettings {
     fn default() -> Self {
         Self {
             position: "top".into(),
+            floating: true,
+            edge_gap: 10,
+            magnify: true,
+            live_island: true,
             alignment: "left".into(),
-            height: 44,
+            height: 48,
             icon_size: "medium".into(),
             auto_hide: false,
             show_all_displays: true,
@@ -412,6 +420,23 @@ fn quiet_desktop_paths() -> Vec<PathBuf> {
     ]
 }
 
+pub fn take_pending_settings_page() -> Option<String> {
+    for path in quiet_desktop_paths() {
+        let Some(dir) = path.parent() else {
+            continue;
+        };
+        let trigger = dir.join("settings-page");
+        if let Ok(raw) = std::fs::read_to_string(&trigger) {
+            let _ = std::fs::remove_file(&trigger);
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 pub fn read_panel_settings_sync() -> PanelSettings {
     let mut out = PanelSettings::default();
     let Some(val) = quiet_desktop_paths()
@@ -429,6 +454,18 @@ pub fn read_panel_settings_sync() -> PanelSettings {
         if matches!(lower.as_str(), "top" | "bottom" | "left" | "right") {
             out.position = lower;
         }
+    }
+    if let Some(v) = val.get("barFloating").and_then(|v| v.as_bool()) {
+        out.floating = v;
+    }
+    if let Some(g) = val.get("barEdgeGap").and_then(|v| v.as_u64()) {
+        out.edge_gap = (g as u32).clamp(0, 24);
+    }
+    if let Some(v) = val.get("barMagnify").and_then(|v| v.as_bool()) {
+        out.magnify = v;
+    }
+    if let Some(v) = val.get("barLiveIsland").and_then(|v| v.as_bool()) {
+        out.live_island = v;
     }
     if let Some(align) = val.get("barAlignment").and_then(|v| v.as_str()) {
         if align.eq_ignore_ascii_case("center") {
@@ -495,6 +532,10 @@ pub async fn sync_panel_settings(settings: PanelSettings) {
             .and_then(|val| val.as_object().cloned())
             .unwrap_or_default();
         obj.insert("barPosition".into(), serde_json::Value::String(settings.position.clone()));
+        obj.insert("barFloating".into(), serde_json::Value::Bool(settings.floating));
+        obj.insert("barEdgeGap".into(), serde_json::Value::from(settings.edge_gap.clamp(0, 24)));
+        obj.insert("barMagnify".into(), serde_json::Value::Bool(settings.magnify));
+        obj.insert("barLiveIsland".into(), serde_json::Value::Bool(settings.live_island));
         obj.insert("barAlignment".into(), serde_json::Value::String(settings.alignment.clone()));
         obj.insert("barHeight".into(), serde_json::Value::from(settings.height.clamp(36, 64)));
         obj.insert("barIconSize".into(), serde_json::Value::String(settings.icon_size.clone()));

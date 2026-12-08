@@ -421,6 +421,10 @@ pub enum Message {
     // panel messages
     AutoHidePanel(bool),
     PanelAnchor(usize),
+    PanelFloating(usize),
+    PanelEdgeGap(u32),
+    PanelMagnify(bool),
+    PanelLiveIsland(bool),
     PanelAlignment(usize),
     PanelHeight(u32),
     PanelIconSize(usize),
@@ -625,6 +629,10 @@ impl PageInner {
                 }
             }
             Message::PanelAnchor(_)
+            | Message::PanelFloating(_)
+            | Message::PanelEdgeGap(_)
+            | Message::PanelMagnify(_)
+            | Message::PanelLiveIsland(_)
             | Message::PanelAlignment(_)
             | Message::PanelHeight(_)
             | Message::PanelIconSize(_)

@@ -530,6 +530,7 @@ impl SettingsApp {
 #[derive(Clone, Debug)]
 pub enum Message {
     AskYu,
+    CheckPendingPage,
     #[cfg(feature = "wayland")]
     DesktopInfo,
     Error(String),
@@ -636,10 +637,13 @@ impl cosmic::Application for SettingsApp {
 
         let active_id = match flags.sub_command {
             Some(p) => app.subtask_to_page(&p),
-            None => app
-                .pages
-                .find_page_by_id(&app.last_active_page)
-                .map(|(id, _info)| id),
+            None => crate::display_settings::take_pending_settings_page()
+                .and_then(|page_id| app.pages.find_page_by_id(&page_id).map(|(id, _)| id))
+                .or_else(|| {
+                    app.pages
+                        .find_page_by_id(&app.last_active_page)
+                        .map(|(id, _info)| id)
+                }),
         }
         .unwrap_or(desktop_id);
 
@@ -712,6 +716,7 @@ impl cosmic::Application for SettingsApp {
                 iced::Event::PlatformSpecific(PlatformSpecific::Wayland(
                     wayland::Event::Output(wayland::OutputEvent::Removed, o),
                 )) => Some(Message::OutputRemoved(o)),
+                iced::Event::Window(window::Event::Focused) => Some(Message::CheckPendingPage),
                 iced::Event::Keyboard(keyboard::Event::KeyPressed {
                     key: keyboard::Key::Character(c),
                     modifiers: m,
@@ -767,6 +772,20 @@ impl cosmic::Application for SettingsApp {
                 let page_info = &self.pages.info[self.active_page];
                 if let Err(err) = crate::yuos_glue::ask_yu_page(&page_info.id, &page_info.title) {
                     tracing::error!(?err, "failed to open Ask Yu OS overlay");
+                }
+            }
+            Message::CheckPendingPage => {
+                if let Some(page_id) = crate::display_settings::take_pending_settings_page() {
+                    if let Some((id, _)) = self.pages.find_page_by_id(&page_id) {
+                        return self.activate_page(id);
+                    }
+                }
+                if self.pages.info[self.active_page].id.as_ref() == "panel" {
+                    return self
+                        .pages
+                        .on_enter(self.active_page)
+                        .map(Message::PageMessage)
+                        .map(Into::into);
                 }
             }
 

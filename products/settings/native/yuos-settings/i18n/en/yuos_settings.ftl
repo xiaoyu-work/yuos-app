@@ -448,12 +448,17 @@ panel-appearance = Appearance
     .dark = Dark
 
 panel-behavior-and-position = Behavior and position
+    .layout = Panel style
     .autohide = Automatically hide panel
     .dock-autohide = Automatically hide dock
     .position = Position on screen
     .alignment = Panel alignment
     .all-displays = Show panel on all displays
     .display = Show on display
+
+panel-layout = Panel style
+    .floating-dock = Floating dock
+    .full-width = Full-width panel
 
 panel-alignment = Alignment
     .left = Left
@@ -470,7 +475,10 @@ panel-style = Size and appearance
     .appearance = Appearance
     .size = Size
     .height = Panel height
+    .edge-gap = Edge margin
     .icon-size = Icon size
+    .magnify = Hover magnification
+    .live-island = Live Island notifications
     .background-opacity = Background opacity
 
 panel-items = Panel items
