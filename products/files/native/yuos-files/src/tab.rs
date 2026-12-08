@@ -2351,12 +2351,20 @@ impl Item {
     /// Text widget for a filename in grid/icon view: word-or-glyph wrapping, middle-ellipsized to 3 lines.
     fn grid_display_name<'a>(
         name: impl Into<Cow<'a, str>> + 'a,
+        desktop: bool,
     ) -> widget::Text<'a, cosmic::Theme, cosmic::Renderer> {
-        widget::text::body(name)
-            .wrapping(text::Wrapping::WordOrGlyph)
-            .ellipsize(text::Ellipsize::Middle(text::EllipsizeHeightLimit::Lines(
+        let text = widget::text::body(name).wrapping(text::Wrapping::WordOrGlyph);
+        if desktop {
+            text.size(12)
+                .line_height(text::LineHeight::Absolute(16.0.into()))
+                .ellipsize(text::Ellipsize::Middle(text::EllipsizeHeightLimit::Lines(
+                    2,
+                )))
+        } else {
+            text.ellipsize(text::Ellipsize::Middle(text::EllipsizeHeightLimit::Lines(
                 3,
             )))
+        }
     }
 
     /// Text widget for a filename in list view: single-line, explicit white on selection.
@@ -5682,7 +5690,9 @@ impl Tab {
             grid_spacing = desktop_config.grid_spacing_for(space_xxs);
         }
 
-        let text_height = 3 * 20; // 3 lines of text
+        let is_desktop = matches!(self.mode, Mode::Desktop);
+        // Desktop labels: 2 lines of 16px, like Windows/macOS; otherwise 3 lines of 20px
+        let text_height = if is_desktop { 2 * 16 } else { 3 * 20 };
         let item_width = (3 * space_xxs + icon_sizes.grid() + 3 * space_xxs) as usize;
         let item_height =
             (space_xxxs + icon_sizes.grid() + space_xxxs + text_height + space_xxxs) as usize;
@@ -5741,7 +5751,6 @@ impl Tab {
         let mut drag_e_i = 0;
         let mut drag_s_i = 0;
 
-        let is_desktop = matches!(self.mode, Mode::Desktop);
         if is_desktop {
             self.desktop_grid.set(Some(DesktopGrid {
                 cell_width: (item_width + column_spacing as usize) as f64,
@@ -5833,7 +5842,10 @@ impl Tab {
                         ))
                         .into(),
                         widget::tooltip(
-                            widget::button::custom(Item::grid_display_name(&item.display_name))
+                            widget::button::custom(Item::grid_display_name(
+                                &item.display_name,
+                                is_desktop,
+                            ))
                                 .id(item.button_id.clone())
                                 .padding([0, space_xxxs])
                                 .class(button_style(
@@ -6022,6 +6034,7 @@ impl Tab {
                             )),
                             widget::button::custom(Item::grid_display_name(
                                 item.display_name.clone(),
+                                is_desktop,
                             ))
                             .id(item.button_id.clone())
                             .on_press(Message::Click(Some(*i)))

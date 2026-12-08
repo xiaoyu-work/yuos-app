@@ -261,7 +261,8 @@ impl Default for DesktopConfig {
     fn default() -> Self {
         Self {
             grid_spacing: 100.try_into().unwrap(),
-            icon_size: 100.try_into().unwrap(),
+            // 48px icons, matching the Windows medium and macOS default desktop scale
+            icon_size: 75.try_into().unwrap(),
             show_content: true,
             show_mounted_drives: false,
             show_trash: false,
