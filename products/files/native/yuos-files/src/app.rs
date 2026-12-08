@@ -2886,6 +2886,7 @@ impl App {
                 "pictures" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.8" fill="#ffffff"/><path d="M21 15l-5-5L5 21"/></svg>"##,
                 "videos" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="#ffffff"/></svg>"##,
                 "disk" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><line x1="3" y1="14" x2="21" y2="14"/><circle cx="17" cy="16.5" r="1" fill="#ffffff"/></svg>"##,
+                "phone" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><line x1="10.5" y1="18.5" x2="13.5" y2="18.5"/></svg>"##,
                 "network" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>"##,
                 "trash" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>"##,
                 _ => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#ffffff"/></svg>"##,
@@ -2905,6 +2906,7 @@ impl App {
                 "videos" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.0" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="#f97316" stroke="none"/></svg>"##,
                 "developer" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#0d9488"/></svg>"##,
                 "disk" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><line x1="3" y1="14" x2="21" y2="14"/><circle cx="17" cy="16.5" r="1.3" fill="#10b981" stroke="none"/></svg>"##,
+                "phone" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><line x1="10.5" y1="18.5" x2="13.5" y2="18.5"/></svg>"##,
                 "network" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0891b2" stroke-width="2.0"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>"##,
                 "trash" => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>"##,
                 _ => br##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#2b88ff"/></svg>"##,
@@ -3086,10 +3088,10 @@ impl App {
         );
 
         let sidebar_row = |indent: u16,
-                           chev: Option<(bool, Message)>,
+                           accessory: Option<(&'static str, Message)>,
                            icon: widget::Icon,
                            label: String,
-                           target: &Location,
+                           on_press: Message,
                            active: bool| {
             let mut row = widget::row::with_capacity(4)
                 .height(Length::Fill)
@@ -3121,16 +3123,15 @@ impl App {
                     ))
                     .width(Length::Fill),
             );
-            if let Some((expanded, message)) = chev {
+            if let Some((accessory_icon, message)) = accessory {
                 let chev_fg = if active {
                     cosmic::iced::Color::WHITE
                 } else {
                     cosmic::iced::Color::from_rgb8(0x7c, 0x89, 0x9c)
                 };
-                let chev_icon = if expanded { "pan-down-symbolic" } else { "pan-end-symbolic" };
                 row = row.push(
                     widget::button::custom(
-                        widget::icon::from_name(chev_icon)
+                        widget::icon::from_name(accessory_icon)
                             .size(12)
                             .icon()
                             .class(theme::Svg::custom(move |_| cosmic::iced::widget::svg::Style {
@@ -3147,11 +3148,13 @@ impl App {
                 .height(Length::Fixed(26.0))
                 .padding([0, 6])
                 .class(crate::glass::sidebar_item_button(active))
-                .on_press(Message::TabMessage(
-                    None,
-                    tab::Message::Location(target.clone()),
-                ))
+                .on_press(on_press)
         };
+        let chevron = |expanded: bool, message: Message| {
+            (if expanded { "pan-down-symbolic" } else { "pan-end-symbolic" }, message)
+        };
+        let open_location =
+            |target: &Location| Message::TabMessage(None, tab::Message::Location(target.clone()));
         let nav_row =
             |indent, chev, icon_kind, label, target: Location, active| -> Element<'_, Message> {
                 cosmic::widget::context_menu::context_menu(
@@ -3160,7 +3163,7 @@ impl App {
                         chev,
                         Self::sidebar_svg_icon(icon_kind, active, 15),
                         label,
-                        &target,
+                        open_location(&target),
                         active,
                     ),
                     self.finder_sidebar_context_menu(&target, None),
@@ -3189,7 +3192,7 @@ impl App {
             .filter(|data| self.config.show_recents && !data.recents.is_empty());
         list = list.push(nav_row(
             0,
-            recents.map(|_| (self.sidebar_recents_expanded, Message::SidebarToggleRecents)),
+            recents.map(|_| chevron(self.sidebar_recents_expanded, Message::SidebarToggleRecents)),
             "recents",
             fl!("recents"),
             Location::Recents,
@@ -3207,7 +3210,7 @@ impl App {
                         None,
                         icon::icon(recent.icon.clone()).size(15),
                         recent.display_name.clone(),
-                        &target,
+                        open_location(&target),
                         active,
                     ),
                     self.finder_sidebar_context_menu(&target, Some(recent)),
@@ -3221,7 +3224,7 @@ impl App {
         let home_active = active_path.as_ref() == Some(&home);
         list = list.push(nav_row(
             0,
-            Some((home_expanded, Message::SidebarToggleExpand(home.clone()))),
+            Some(chevron(home_expanded, Message::SidebarToggleExpand(home.clone()))),
             "home",
             fl!("home"),
             Location::Path(home.clone()),
@@ -3285,7 +3288,7 @@ impl App {
                 list = list.push(nav_row(
                     10,
                     has_grandchildren
-                        .then(|| (child_expanded, Message::SidebarToggleExpand(child.clone()))),
+                        .then(|| chevron(child_expanded, Message::SidebarToggleExpand(child.clone()))),
                     child_ico,
                     child_name,
                     Location::Path(child.clone()),
@@ -3348,7 +3351,42 @@ impl App {
             root_active,
         ));
 
-        let net_active = matches!(active_loc, Some(Location::Network(..)));
+        let mut devices: Vec<_> = self
+            .mounter_items
+            .iter()
+            .flat_map(|(key, items)| items.iter().map(|item| (*key, item.clone())))
+            .collect();
+        devices.sort_by(|a, b| LANGUAGE_SORTER.compare(&a.1.name(), &b.1.name()));
+        for (key, item) in devices {
+            let uri = item.uri();
+            let active = item.path().is_some_and(|path| {
+                active_loc.as_ref().is_some_and(|location| {
+                    location.path_opt().is_some_and(|active| active.starts_with(&path))
+                })
+            }) || matches!(
+                &active_loc,
+                Some(Location::Network(active_uri, _, _)) if !uri.is_empty() && active_uri.starts_with(&uri)
+            );
+            let is_phone = ["gphoto2:", "mtp:", "afc:"]
+                .iter()
+                .any(|scheme| uri.starts_with(scheme));
+            let eject = item
+                .is_mounted()
+                .then(|| ("media-eject-symbolic", Message::MounterUnmount(key, item.clone())));
+            list = list.push(sidebar_row(
+                0,
+                eject,
+                Self::sidebar_svg_icon(if is_phone { "phone" } else { "disk" }, active, 15),
+                item.name(),
+                Message::MounterActivate(key, item),
+                active,
+            ));
+        }
+
+        let net_active = matches!(
+            &active_loc,
+            Some(Location::Network(uri, _, _)) if uri.starts_with("network:")
+        );
         list = list.push(nav_row(
             0,
             None,
@@ -3367,89 +3405,6 @@ impl App {
             Location::Trash,
             trash_active,
         ));
-
-        let mut devices: Vec<_> = self
-            .mounter_items
-            .iter()
-            .flat_map(|(key, items)| items.iter().map(|item| (*key, item.clone())))
-            .collect();
-        devices.sort_by(|a, b| LANGUAGE_SORTER.compare(&a.1.name(), &b.1.name()));
-        if !devices.is_empty() {
-            list = list.push(
-                widget::container(
-                    widget::text::text(fl!("devices"))
-                        .size(11.0)
-                        .font(cosmic::font::semibold())
-                        .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(
-                            0x73, 0x80, 0x94,
-                        ))),
-                )
-                .padding([10, 6, 3, 6]),
-            );
-
-            for (key, item) in devices {
-                let active = item.path().is_some_and(|path| {
-                    active_path.as_ref() == Some(&path)
-                        || active_loc.as_ref().is_some_and(|location| {
-                            location.path_opt().is_some_and(|active| active.starts_with(&path))
-                        })
-                }) || matches!(
-                    &active_loc,
-                    Some(Location::Network(uri, _, _)) if uri == &item.uri()
-                );
-                let device_icon = item
-                    .icon(true)
-                    .map(|icon| icon::icon(icon).size(15))
-                    .unwrap_or_else(|| Self::sidebar_svg_icon("disk", active, 15));
-                let device_label = widget::row::with_children([
-                    device_icon.into(),
-                    widget::text::text(item.name())
-                        .size(12.5)
-                        .line_height(cosmic::iced::widget::text::LineHeight::Absolute(
-                            16.0.into(),
-                        ))
-                        .font(if active {
-                            cosmic::font::semibold()
-                        } else {
-                            cosmic::font::default()
-                        })
-                        .class(theme::Text::Color(if active {
-                            cosmic::iced::Color::WHITE
-                        } else {
-                            cosmic::iced::Color::from_rgb8(0x25, 0x30, 0x41)
-                        }))
-                        .wrapping(cosmic::iced::core::text::Wrapping::None)
-                        .ellipsize(cosmic::iced::core::text::Ellipsize::End(
-                            cosmic::iced::core::text::EllipsizeHeightLimit::Lines(1),
-                        ))
-                        .width(Length::Fill)
-                        .into(),
-                ])
-                .align_y(Alignment::Center)
-                .spacing(6);
-                let open = widget::button::custom(device_label)
-                    .width(Length::Fill)
-                    .height(Length::Fixed(26.0))
-                    .padding([0, 6])
-                    .class(crate::glass::sidebar_item_button(active))
-                    .on_press(Message::MounterActivate(key, item.clone()));
-                let mut device_row = widget::row::with_capacity(2)
-                    .align_y(Alignment::Center)
-                    .spacing(2)
-                    .push(open);
-                if item.is_mounted() {
-                    device_row = device_row.push(
-                        widget::button::custom(
-                            widget::icon::from_name("media-eject-symbolic").size(14),
-                        )
-                        .padding([4, 5])
-                        .class(crate::glass::toolbar_icon_button(false))
-                        .on_press(Message::MounterUnmount(key, item)),
-                    );
-                }
-                list = list.push(device_row);
-            }
-        }
 
         let sb_width = if self.core.is_condensed() {
             Length::Fill
@@ -6332,12 +6287,16 @@ impl Application for App {
                 Ok(true) => {
                     log::info!("connected to {item:?}");
                     // Automatically navigate to the mounted location
-                    if let Some(path) = item.path() {
-                        let location = if item.is_remote() {
-                            Location::Network(item.uri(), item.name(), Some(path))
-                        } else {
-                            Location::Path(path)
-                        };
+                    let uri = item.uri();
+                    let location = match item.path() {
+                        Some(path) if item.is_remote() => {
+                            Some(Location::Network(uri, item.name(), Some(path)))
+                        }
+                        Some(path) => Some(Location::Path(path)),
+                        None if !uri.is_empty() => Some(Location::Network(uri, item.name(), None)),
+                        None => None,
+                    };
+                    if let Some(location) = location {
                         let message = Message::TabMessage(None, tab::Message::Location(location));
                         return self.update(message);
                     }

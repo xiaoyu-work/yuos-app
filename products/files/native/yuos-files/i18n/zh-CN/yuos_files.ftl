@@ -8,7 +8,6 @@ folder-read-error = 无法读取此文件夹
 filesystem = 文件系统
 home = 主页
 networks = 网络
-devices = 设备
 notification-in-progress = 文件操作正在进行中
 trash = 回收站
 recents = 最近访问
