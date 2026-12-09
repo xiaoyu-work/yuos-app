@@ -34,7 +34,7 @@ class FakeOs:
                 "id": id, "name": name, "state": "active", "revision": 1,
                 "created_at": f"2026-01-01T00:00:{len(self.items):02d}Z",
             },
-            "tags": [], "notes": [],
+            "tags": [], "objects": [], "notes": [],
         }
         self.items[id] = view
         return view
@@ -60,12 +60,30 @@ class FakeOs:
         view["tags"] = [tag for tag in view["tags"] if tag["id"] != share_id]
         return view
 
+    def share_object(self, id, obj):
+        view = self._view(id)
+        view["objects"].append({
+            "id": str(uuid.uuid4()),
+            "workspace_id": id,
+            "object": dict(obj),
+            "created_at": "2026-01-01T00:00:00Z",
+        })
+        return view
+
+    def unshare_object(self, id, member_id):
+        view = self._view(id)
+        view["objects"] = [m for m in view["objects"] if m["id"] != member_id]
+        return view
+
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(workspace, "_DB_PATH", tmp_path / "workspace.db")
     fake = FakeOs()
-    for name in ("list_workspaces", "get", "create", "update", "archive", "share", "unshare"):
+    for name in (
+        "list_workspaces", "get", "create", "update", "archive",
+        "share", "unshare", "share_object", "unshare_object",
+    ):
         monkeypatch.setattr(workspace.os_workspaces, name, getattr(fake, name))
     workspace.os = fake
     return workspace
@@ -139,6 +157,22 @@ def test_files_shared_elsewhere_appear_and_unsharing_removes_them(store):
     assert store.overview(space)["items"][0]["tags"] == ["keep"]
     store.remove(space, shared[0]["id"])
     assert store.overview(space)["items"] == []
+
+
+def test_mail_and_events_shared_via_os_objects_appear_and_sync(store, monkeypatch):
+    space = store.spaces()["spaces"][0]["id"]
+    monkeypatch.setattr(
+        workspace, "_describe",
+        lambda kind, ref: ("Partner update", {"id": ref, "subject": "Partner update", "from": "Maya"}),
+    )
+    store.os.share_object(space, {"app_id": "email", "object_type": "mail-message", "object_id": "msg-42"})
+
+    items = store.overview(space)["items"]
+    assert len(items) == 1 and items[0]["kind"] == "mail" and items[0]["title"] == "Partner update"
+    store.tag(space, items[0]["id"], "Legal")
+    assert store.overview(space)["items"][0]["tags"] == ["Legal"]
+    store.remove(space, items[0]["id"])
+    assert store.os.get(space)["objects"] == []
 
 
 def test_os_notes_are_read_only_in_the_workbench(store):

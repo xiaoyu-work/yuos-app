@@ -490,18 +490,78 @@ def _ensure_layout(
     return rows
 
 
-def _items(space: str, view: dict, connection: sqlite3.Connection) -> list[dict]:
-    mail_and_events = [
-        _item_dict(row)
+def _object_kind(obj: dict) -> str | None:
+    app_id = obj.get("app_id")
+    otype = obj.get("object_type")
+    if app_id == "email" and otype == "mail-message":
+        return "mail"
+    if app_id == "calendar" and otype in ("local-event", "google-event", "outlook-event"):
+        return "event"
+    return None
+
+
+def _kind_to_object_ref(kind: str, ref: str) -> dict:
+    if kind == "mail":
+        return {"app_id": "email", "object_type": "mail-message", "object_id": ref}
+    if kind == "event":
+        return {"app_id": "calendar", "object_type": "local-event", "object_id": ref}
+    raise ValueError(f"Unsupported object kind: {kind}")
+
+
+def _object_items(space: str, view: dict, connection: sqlite3.Connection) -> list[dict]:
+    saved = {
+        (row["kind"], row["ref"]): row
         for row in connection.execute(
             "SELECT * FROM items WHERE space = ? AND kind != 'file'", (space,)
         )
-    ]
+    }
+    seen_pairs: set[tuple[str, str]] = set()
+    results: list[dict] = []
+    for member in view.get("objects", []):
+        obj = member.get("object", {})
+        kind = _object_kind(obj)
+        ref = obj.get("object_id", "")
+        if not kind or not ref:
+            continue
+        seen_pairs.add((kind, ref))
+        row = saved.get((kind, ref))
+        if row is not None:
+            meta = json.loads(row["meta"])
+            labels = json.loads(row["tags"])
+            title = row["title"]
+        else:
+            try:
+                title, meta = _describe(kind, ref)
+            except Exception:
+                title, meta = ref, {"id": ref}
+            labels = []
+            _save_item(connection, space, kind, ref, title, meta, labels)
+        modified = (meta.get("date") if kind == "mail" else meta.get("start")) or member["created_at"]
+        results.append({
+            "id": member["id"],
+            "space": space,
+            "kind": kind,
+            "subtype": kind,
+            "ext": "",
+            "ref": ref,
+            "title": title,
+            "meta": meta,
+            "tags": labels,
+            "added": member["created_at"],
+            "modified": modified,
+        })
+    for (kind, ref), row in saved.items():
+        if (kind, ref) not in seen_pairs:
+            results.append(_item_dict(row))
+    return results
+
+
+def _items(space: str, view: dict, connection: sqlite3.Connection) -> list[dict]:
     artifacts = [
         _artifact_dict(row)
         for row in connection.execute("SELECT * FROM artifacts WHERE space = ?", (space,))
     ]
-    items = _file_items(space, view, connection) + mail_and_events + artifacts
+    items = _file_items(space, view, connection) + _object_items(space, view, connection) + artifacts
     return sorted(items, key=lambda item: item["added"], reverse=True)
 
 
@@ -644,6 +704,30 @@ def _share_file(
         return item
 
 
+def _share_object_item(
+    space: str, kind: str, ref: str, title: str, meta: dict, tags: list[str],
+    x: int | None = None, y: int | None = None,
+) -> dict:
+    view = _space(space)
+    obj_ref = _kind_to_object_ref(kind, ref)
+    already = any(
+        m.get("object", {}).get("app_id") == obj_ref["app_id"]
+        and m.get("object", {}).get("object_type") == obj_ref["object_type"]
+        and m.get("object", {}).get("object_id") == obj_ref["object_id"]
+        for m in view.get("objects", [])
+    )
+    if not already:
+        view = os_workspaces.share_object(space, obj_ref)
+    with _db() as connection:
+        _save_item(connection, space, kind, ref, title, meta, tags)
+        item = next(
+            entry for entry in _object_items(space, view, connection)
+            if entry["kind"] == kind and entry["ref"] == ref
+        )
+        _place_if_given(connection, space, item["id"], item, x, y)
+        return item
+
+
 def add(
     space: str, kind: str, ref: str, tags: str = "",
     x: int | None = None, y: int | None = None,
@@ -655,11 +739,7 @@ def add(
     labels = _tags(tags)
     if kind == "file":
         return _share_file(space, ref, title, labels, meta, x=x, y=y)
-    _space(space)
-    with _db() as connection:
-        item = _item_dict(_save_item(connection, space, kind, ref, title, meta, labels))
-        _place_if_given(connection, space, item["id"], item, x, y)
-        return item
+    return _share_object_item(space, kind, ref, title, meta, labels, x=x, y=y)
 
 
 def _default_artifact_payload(kind: str, title: str, content: str) -> tuple[str, dict]:
@@ -943,6 +1023,7 @@ def open_item(space: str, id: str) -> dict:
     if shared:
         payload = _open_file_payload(shared["path"], shared["kind"] == "directory")
         return {"id": id, **payload}
+    obj_member = next((m for m in view.get("objects", []) if m["id"] == id), None)
     os_note = next((n for n in view["notes"] if n["id"] == id), None)
     if os_note:
         return {
@@ -950,40 +1031,53 @@ def open_item(space: str, id: str) -> dict:
             "title": os_note["title"], "body": os_note["content"], "source": os_note["source"],
         }
     with _db() as connection:
-        art = connection.execute(
-            "SELECT * FROM artifacts WHERE id = ? AND space = ?", (id, space)
-        ).fetchone()
-        if art:
-            meta = json.loads(art["meta"])
-            kind = art["kind"]
-            ext_app = {"doc": "wordcraft", "deck": "deckcraft", "sheet": "gridcraft"}.get(kind, "")
-            return {
-                "id": id, "viewer": kind, "editable": True, "deliverable": True,
-                "title": art["title"], "body": art["body"], "external_app": ext_app, **meta,
-            }
-        note = connection.execute(
-            "SELECT * FROM notes WHERE id = ? AND space = ?", (id, space)
-        ).fetchone()
-        if note:
-            return {
-                "id": id, "viewer": "note", "editable": True, "readonly": False,
-                "title": note["title"], "body": note["body"], "tags": json.loads(note["tags"]),
-            }
-        item = connection.execute(
-            "SELECT * FROM items WHERE id = ? AND space = ?", (id, space)
-        ).fetchone()
-        if item is None:
-            raise ValueError("Item not found")
-        meta = json.loads(item["meta"])
-        if item["kind"] == "mail":
+        if obj_member is not None:
+            item_kind = _object_kind(obj_member["object"]) or "mail"
+            item_ref = obj_member["object"]["object_id"]
+            row = connection.execute(
+                "SELECT * FROM items WHERE space = ? AND kind = ? AND ref = ?",
+                (space, item_kind, item_ref),
+            ).fetchone()
+            meta = json.loads(row["meta"]) if row else {"id": item_ref}
+            item_title = row["title"] if row else item_ref
+        else:
+            art = connection.execute(
+                "SELECT * FROM artifacts WHERE id = ? AND space = ?", (id, space)
+            ).fetchone()
+            if art:
+                meta = json.loads(art["meta"])
+                kind = art["kind"]
+                ext_app = {"doc": "wordcraft", "deck": "deckcraft", "sheet": "gridcraft"}.get(kind, "")
+                return {
+                    "id": id, "viewer": kind, "editable": True, "deliverable": True,
+                    "title": art["title"], "body": art["body"], "external_app": ext_app, **meta,
+                }
+            note = connection.execute(
+                "SELECT * FROM notes WHERE id = ? AND space = ?", (id, space)
+            ).fetchone()
+            if note:
+                return {
+                    "id": id, "viewer": "note", "editable": True, "readonly": False,
+                    "title": note["title"], "body": note["body"], "tags": json.loads(note["tags"]),
+                }
+            item = connection.execute(
+                "SELECT * FROM items WHERE id = ? AND space = ?", (id, space)
+            ).fetchone()
+            if item is None:
+                raise ValueError("Item not found")
+            meta = json.loads(item["meta"])
+            item_kind = item["kind"]
+            item_ref = item["ref"]
+            item_title = item["title"]
+        if item_kind == "mail":
             try:
-                raw = _call("email", "email.native_message", {"id": item["ref"]})
+                raw = _call("email", "email.native_message", {"id": item_ref})
                 msg = raw.get("message", raw)
             except Exception:
                 msg = meta
             return {
-                "id": id, "viewer": "mail", "ref": item["ref"],
-                "title": msg.get("subject") or item["title"],
+                "id": id, "viewer": "mail", "ref": item_ref,
+                "title": msg.get("subject") or item_title,
                 "from": msg.get("from") or meta.get("from", ""),
                 "to": msg.get("to") or meta.get("to", ""),
                 "date": msg.get("date") or meta.get("date", ""),
@@ -992,8 +1086,8 @@ def open_item(space: str, id: str) -> dict:
                 "external_app": "mail",
             }
         return {
-            "id": id, "viewer": "event", "ref": item["ref"],
-            "title": meta.get("title") or item["title"],
+            "id": id, "viewer": "event", "ref": item_ref,
+            "title": meta.get("title") or item_title,
             "start": meta.get("start", ""),
             "end": meta.get("end", ""),
             "location": meta.get("location", ""),
@@ -1035,6 +1129,7 @@ def launch_external(target: str, path: str = "") -> dict:
 def remove(space: str, id: str) -> dict:
     view = _space(space)
     shared = next((tag for tag in view["tags"] if tag["id"] == id), None)
+    obj_member = next((m for m in view.get("objects", []) if m["id"] == id), None)
     with _db() as connection:
         if shared:
             os_workspaces.unshare(space, id)
@@ -1042,6 +1137,15 @@ def remove(space: str, id: str) -> dict:
                 "DELETE FROM items WHERE space = ? AND kind = 'file' AND ref = ?",
                 (space, shared["path"]),
             )
+            removed = 1
+        elif obj_member:
+            os_workspaces.unshare_object(space, id)
+            kind = _object_kind(obj_member["object"])
+            if kind:
+                connection.execute(
+                    "DELETE FROM items WHERE space = ? AND kind = ? AND ref = ?",
+                    (space, kind, obj_member["object"]["object_id"]),
+                )
             removed = 1
         else:
             removed = 0
@@ -1060,6 +1164,7 @@ def tag(space: str, id: str, tags: str, color: str = "") -> dict:
     labels = _tags(tags)
     encoded = json.dumps(labels, ensure_ascii=False)
     shared = next((entry for entry in view["tags"] if entry["id"] == id), None)
+    obj_member = next((m for m in view.get("objects", []) if m["id"] == id), None)
     if any(note["id"] == id for note in view["notes"]):
         raise ValueError("Shared notes are read-only here.")
     with _db() as connection:
@@ -1073,6 +1178,17 @@ def tag(space: str, id: str, tags: str, color: str = "") -> dict:
             _save_item(
                 connection, space, "file", shared["path"], _basename(shared["path"]), meta, labels,
             )
+            return {"id": id, "tags": labels}
+        if obj_member:
+            kind = _object_kind(obj_member["object"]) or "mail"
+            ref = obj_member["object"]["object_id"]
+            row = connection.execute(
+                "SELECT title, meta FROM items WHERE space = ? AND kind = ? AND ref = ?",
+                (space, kind, ref),
+            ).fetchone()
+            title = row["title"] if row else ref
+            meta = json.loads(row["meta"]) if row else {"id": ref}
+            _save_item(connection, space, kind, ref, title, meta, labels)
             return {"id": id, "tags": labels}
         for table in ("items", "artifacts", "notes"):
             cursor = connection.execute(
@@ -1493,12 +1609,11 @@ def execute_action(space: str, action: str, payload: str) -> dict:
         event = created.get("event", created)
         event_id = event.get("id") if isinstance(event, dict) else None
         if event_id:
-            with _db() as connection:
-                _save_item(connection, space, "event", str(event_id), title, {
-                    "id": str(event_id), "title": title, "start": start,
-                    "end": args.get("end", ""), "location": args["location"],
-                    "description": args["description"],
-                }, ["Scheduled"])
+            _share_object_item(space, "event", str(event_id), title, {
+                "id": str(event_id), "title": title, "start": start,
+                "end": args.get("end", ""), "location": args["location"],
+                "description": args["description"],
+            }, ["Scheduled"])
         return {"action": action, "created": created}
     if action == "calendar_task":
         title = str(data.get("title", "")).strip()
