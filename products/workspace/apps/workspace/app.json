@@ -6,8 +6,8 @@
     "zh-CN": "Workspace"
   },
   "summary": {
-    "en": "Collect and organize files, mail and calendar events with scoped AI conversations.",
-    "zh-CN": "Collect and organize files, mail and calendar events with scoped AI conversations."
+    "en": "Project canvas for files, deliverables, mail, events and scoped AI actions.",
+    "zh-CN": "Project canvas for files, deliverables, mail, events and scoped AI actions."
   },
   "icon": "▦",
   "runtime": "python",
@@ -25,11 +25,16 @@
     "email/email.list",
     "email/email.search",
     "email/email.native_message",
+    "email/email.draft_save",
     "calendar/calendar.list",
     "calendar/calendar.local_event",
+    "calendar/calendar.create",
+    "calendar/calendar.tasks",
+    "calendar/calendar.task_create",
     "fs/fs.ls",
     "fs/fs.stat",
     "fs/fs.read",
+    "fs/fs.read_bytes",
     "fs/fs.mkdir",
     "fs/fs.write"
   ],
@@ -62,43 +67,132 @@
       },
       {
         "name": "workspace.overview",
-        "summary": {"en": "Read the saved content, notes, conversations and tags in a Workspace."},
+        "summary": {"en": "Read the canvas items, deliverables, sections, layout, notes, conversations and tags in a Workspace."},
         "args": [{"name": "space", "kind": "name", "required": true}],
-        "effects": [{"kind": "read", "label": {"en": "Read the selected Workspace collection."}, "recovery": "not_applicable", "target_arg": "space"}]
+        "effects": [{"kind": "read", "label": {"en": "Read the selected Workspace project state."}, "recovery": "not_applicable", "target_arg": "space"}]
       },
       {
         "name": "workspace.add",
-        "summary": {"en": "Share a file with the Workspace, or save an email or local calendar event in it."},
+        "summary": {"en": "Share a file or folder with the Workspace, or save an email or local calendar event in it."},
         "args": [
           {"name": "space", "kind": "name", "required": true},
           {"name": "kind", "kind": "name", "required": true, "choices": ["file", "mail", "event"]},
           {"name": "ref", "kind": "text", "required": true},
-          {"name": "tags", "kind": "text", "required": false, "default": ""}
+          {"name": "tags", "kind": "text", "required": false, "default": ""},
+          {"name": "x", "kind": "integer", "required": false},
+          {"name": "y", "kind": "integer", "required": false}
         ],
         "effects": [
           {"kind": "read", "label": {"en": "Resolve the selected source item through its owning App."}, "recovery": "unknown"},
-          {"kind": "create", "label": {"en": "Share the file with the Workspace, or save the reference and tags."}, "recovery": "unknown"}
+          {"kind": "create", "label": {"en": "Share the path with the Workspace, or save the reference and tags."}, "recovery": "unknown"}
         ]
       },
       {
+        "name": "workspace.artifact_save",
+        "summary": {"en": "Create or update a document, slide deck, spreadsheet, project widget or note on the canvas."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "kind", "kind": "name", "required": true, "choices": ["doc", "deck", "sheet", "widget", "note"]},
+          {"name": "title", "kind": "text", "required": true},
+          {"name": "content", "kind": "text", "required": false, "default": ""},
+          {"name": "tags", "kind": "text", "required": false, "default": ""},
+          {"name": "id", "kind": "name", "required": false},
+          {"name": "x", "kind": "integer", "required": false},
+          {"name": "y", "kind": "integer", "required": false}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Save a project deliverable or widget in the selected Workspace."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.open_item",
+        "summary": {"en": "Open a Workspace item, file, folder, email, event or deliverable for in-canvas reading and editing."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "id", "kind": "name", "required": true}
+        ],
+        "effects": [{"kind": "read", "label": {"en": "Read the selected Workspace item through its owning App."}, "recovery": "not_applicable", "target_arg": "id"}]
+      },
+      {
+        "name": "workspace.save_file",
+        "summary": {"en": "Save edits made in the Workspace editor back to a shared file in this Workspace."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "path", "kind": "path", "required": true},
+          {"name": "content", "kind": "text", "required": true}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Write updated text content to the shared file."}, "recovery": "unknown", "target_arg": "path"}]
+      },
+      {
+        "name": "workspace.launch_external",
+        "summary": {"en": "Open a native Yu OS desktop application for deeper editing or source inspection."},
+        "args": [
+          {"name": "target", "kind": "name", "required": true, "choices": ["files", "mail", "calendar", "wordcraft", "deckcraft", "gridcraft", "editor"]},
+          {"name": "path", "kind": "text", "required": false, "default": ""}
+        ],
+        "effects": [{"kind": "execute", "label": {"en": "Launch the selected desktop application."}, "recovery": "not_applicable"}]
+      },
+      {
         "name": "workspace.remove",
-        "summary": {"en": "Remove a shared file or saved reference from a Workspace without deleting the source item."},
+        "summary": {"en": "Remove a shared path, saved reference, deliverable or note from a Workspace without deleting source files."},
         "args": [{"name": "space", "kind": "name", "required": true}, {"name": "id", "kind": "name", "required": true}],
-        "effects": [{"kind": "delete", "label": {"en": "Remove a Workspace reference; the original item is unchanged."}, "recovery": "unknown", "target_arg": "id"}]
+        "effects": [{"kind": "delete", "label": {"en": "Remove a Workspace item; external source files remain intact."}, "recovery": "unknown", "target_arg": "id"}]
       },
       {
         "name": "workspace.tag",
-        "summary": {"en": "Replace the user-defined tags on a saved item or note."},
+        "summary": {"en": "Replace the user-defined tags on a Workspace item, deliverable or note."},
         "args": [
           {"name": "space", "kind": "name", "required": true},
           {"name": "id", "kind": "name", "required": true},
-          {"name": "tags", "kind": "text", "required": true}
+          {"name": "tags", "kind": "text", "required": true},
+          {"name": "color", "kind": "name", "required": false}
         ],
         "effects": [{"kind": "update", "label": {"en": "Update tags on a Workspace item or note."}, "recovery": "unknown", "target_arg": "id"}]
       },
       {
+        "name": "workspace.tag_color",
+        "summary": {"en": "Set the display color for a tag in a Workspace."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "tag", "kind": "text", "required": true},
+          {"name": "color", "kind": "name", "required": true, "choices": ["blue", "green", "amber", "red", "purple", "pink", "teal", "slate"]}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Update the color of a Workspace tag."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.layout_save",
+        "summary": {"en": "Save canvas coordinates, dimensions, section assignment and AI-readability flags for cards."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "updates", "kind": "text", "required": true}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Save canvas layout state for the selected Workspace."}, "recovery": "unknown", "target_arg": "space"}]
+      },
+      {
+        "name": "workspace.section_save",
+        "summary": {"en": "Create or update a visual section frame on the Workspace canvas."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "title", "kind": "text", "required": true},
+          {"name": "color", "kind": "name", "required": false, "default": "blue", "choices": ["blue", "emerald", "amber", "violet", "rose", "slate"]},
+          {"name": "x", "kind": "integer", "required": false, "default": 80},
+          {"name": "y", "kind": "integer", "required": false, "default": 80},
+          {"name": "w", "kind": "integer", "required": false, "default": 540},
+          {"name": "h", "kind": "integer", "required": false, "default": 380},
+          {"name": "id", "kind": "name", "required": false}
+        ],
+        "effects": [{"kind": "update", "label": {"en": "Create or update a canvas section frame."}, "recovery": "unknown"}]
+      },
+      {
+        "name": "workspace.section_delete",
+        "summary": {"en": "Remove a visual section frame from the canvas while keeping cards inside."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "id", "kind": "name", "required": true}
+        ],
+        "effects": [{"kind": "delete", "label": {"en": "Delete the selected canvas section frame."}, "recovery": "unknown", "target_arg": "id"}]
+      },
+      {
         "name": "workspace.candidates",
-        "summary": {"en": "Browse available files, emails or local calendar events to add."},
+        "summary": {"en": "Browse available files, folders, emails or local calendar events to add."},
         "args": [
           {"name": "kind", "kind": "name", "required": true, "choices": ["file", "mail", "event"]},
           {"name": "query", "kind": "text", "required": false, "default": ""},
@@ -138,22 +232,35 @@
       },
       {
         "name": "workspace.ask",
-        "summary": {"en": "Ask a question using the saved items in the selected Workspace."},
+        "summary": {"en": "Ask the project assistant to analyze sources, draft deliverables or propose follow-up actions."},
         "args": [
           {"name": "space", "kind": "name", "required": true},
           {"name": "prompt", "kind": "text", "required": true},
           {"name": "chat", "kind": "name", "required": false},
-          {"name": "items", "kind": "text", "required": false, "default": ""}
+          {"name": "items", "kind": "text", "required": false, "default": ""},
+          {"name": "mode", "kind": "name", "required": false, "default": "auto", "choices": ["auto", "doc", "deck", "sheet", "checklist", "email", "schedule"]}
         ],
         "effects": [
-          {"kind": "read", "label": {"en": "Read selected Workspace context and conversation history."}, "recovery": "unknown"},
-          {"kind": "external", "label": {"en": "Send the question and selected context to the configured AI service."}, "recovery": "unknown"},
-          {"kind": "create", "label": {"en": "Save the user question and AI response in a Workspace conversation."}, "recovery": "unknown"}
+          {"kind": "read", "label": {"en": "Read AI-enabled Workspace context and conversation history."}, "recovery": "unknown"},
+          {"kind": "external", "label": {"en": "Send the prompt and allowed context to the configured AI service."}, "recovery": "unknown"},
+          {"kind": "create", "label": {"en": "Save the user prompt, AI reply and structured proposals in the conversation."}, "recovery": "unknown"}
+        ]
+      },
+      {
+        "name": "workspace.execute_action",
+        "summary": {"en": "Execute an owner-confirmed derivative action such as saving a Yu Mail draft or adding a Calendar event or task."},
+        "args": [
+          {"name": "space", "kind": "name", "required": true},
+          {"name": "action", "kind": "name", "required": true, "choices": ["email_draft", "calendar_event", "calendar_task"]},
+          {"name": "payload", "kind": "text", "required": true}
+        ],
+        "effects": [
+          {"kind": "create", "label": {"en": "Create the confirmed draft, calendar event or task in its owning App."}, "recovery": "unknown"}
         ]
       },
       {
         "name": "workspace.save_document",
-        "summary": {"en": "Save explicit document text through the Files App."},
+        "summary": {"en": "Save explicit document text through the Files App and share it with the Workspace."},
         "args": [
           {"name": "space", "kind": "name", "required": true},
           {"name": "title", "kind": "text", "required": true},

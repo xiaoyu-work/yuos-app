@@ -241,7 +241,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         }
       },
       {
@@ -296,7 +298,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         }
       },
       {
@@ -312,7 +316,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         },
         "summary": {
           "en": "Write explicit text content to a file. Empty content creates or truncates a file.",
@@ -384,7 +390,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         }
       },
       {
@@ -400,7 +408,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         },
         "summary": {
           "en": "Show file info and tags from its sibling metadata sidecar",
@@ -630,7 +640,12 @@
             "recovery": "not_applicable",
             "target_arg": "path"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": [
+            "workspace"
+          ]
+        }
       },
       {
         "name": "fs.write_bytes",

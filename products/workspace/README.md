@@ -1,9 +1,11 @@
 # Workspace
 
-Workspace is the workbench for your OS Workspaces. It shares files with a
-Workspace and collects Yu Mail messages and local Calendar events beside them.
-Each Workspace has custom tags, notes and AI conversations scoped to its saved
-content; the Agent manages the same Workspaces with its own tool.
+Workspace is the project studio for your OS Workspaces. It brings shared files
+and folders together with Yu Mail messages, local Calendar events, and native
+project deliverables—documents, slide decks, spreadsheets and checklists—on an
+infinite canvas with in-place split-pane editing, colored tags, filtering,
+sorting and confirmed AI follow-up actions (saving mail drafts, scheduling
+events and adding tasks).
 
 The interface is a Yu OS-managed Web App, not a standalone website. Source items
 remain in their owning Apps; Workspace reads and saves files through the

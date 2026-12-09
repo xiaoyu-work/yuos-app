@@ -168,3 +168,52 @@ def test_saved_ai_document_is_added_to_its_workspace(store, monkeypatch):
     assert [tool for tool, _ in calls] == ["fs.mkdir", "fs.write"]
     assert result["item"]["tags"] == ["AI Generated"]
     assert store.overview(space)["counts"]["files"] == 1
+
+
+def test_deliverables_open_in_canvas_and_respect_ai_lock(store, monkeypatch):
+    space = store.spaces()["spaces"][0]["id"]
+    deck = store.artifact_save(space, "deck", "Launch Deck", tags="Q1")
+    secret_doc = store.artifact_save(space, "doc", "Confidential Terms", "# Do not share")
+
+    opened = store.open_item(space, deck["id"])
+    assert opened["viewer"] == "deck" and len(opened["slides"]) == 3
+
+    store.layout_save(space, f'[{{"id": "{secret_doc["id"]}", "ai_enabled": false}}]')
+    prompts = []
+    monkeypatch.setattr(
+        workspace.ai, "chat",
+        lambda prompt, **kwargs: prompts.append(prompt) or SimpleNamespace(
+            output=SimpleNamespace(
+                text='Summary ready.\n```yuos-proposal\n{"type":"calendar_task","title":"Send deck","due":"2026-12-12"}\n```'
+            )
+        ),
+    )
+
+    reply = store.ask(space, "Prepare tasks")
+    assert "Launch Deck" in prompts[0]
+    assert "Confidential Terms" not in prompts[0]
+    assert reply["proposals"] == [{"type": "calendar_task", "title": "Send deck", "due": "2026-12-12"}]
+
+
+def test_confirmed_derivative_actions_call_mail_and_calendar(store, monkeypatch):
+    space = store.spaces()["spaces"][0]["id"]
+    recorded = []
+
+    def fake_gateway(app_id, tool, args):
+        recorded.append((app_id, tool, args))
+        if tool == "email.accounts":
+            return {"accounts": [{"id": "work"}]}
+        return {"id": "created-1", **args}
+
+    monkeypatch.setattr(workspace, "_call", fake_gateway)
+    store.execute_action(
+        space, "email_draft",
+        '{"to": "maya@northwind.co", "subject": "Re: Launch", "body": "Confirmed."}',
+    )
+    store.execute_action(
+        space, "calendar_event",
+        '{"title": "Dry run", "start": "2026-12-12T10:00:00"}',
+    )
+
+    assert [tool for _, tool, _ in recorded] == ["email.accounts", "email.draft_save", "calendar.create"]
+    assert store.overview(space)["counts"]["events"] == 1

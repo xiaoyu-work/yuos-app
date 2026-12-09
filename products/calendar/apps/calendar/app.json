@@ -1108,7 +1108,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         }
       },
       {
@@ -1215,7 +1217,9 @@
           }
         ],
         "app_access": {
-          "callers": ["workspace"]
+          "callers": [
+            "workspace"
+          ]
         }
       },
       {
@@ -1277,7 +1281,12 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": [
+            "workspace"
+          ]
+        }
       },
       {
         "name": "calendar.update",
@@ -1466,7 +1475,12 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": [
+            "workspace"
+          ]
+        }
       },
       {
         "name": "calendar.task",
@@ -1567,7 +1581,12 @@
             },
             "recovery": "unknown"
           }
-        ]
+        ],
+        "app_access": {
+          "callers": [
+            "workspace"
+          ]
+        }
       },
       {
         "name": "calendar.task_update",

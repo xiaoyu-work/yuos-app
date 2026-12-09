@@ -6,9 +6,9 @@ conversations, MCP tools, Web UI and desktop launcher.
 | Path | Responsibility |
 | --- | --- |
 | `apps/workspace/app.json` | App identity, AI policy, App Gateway calls and MCP effects |
-| `apps/workspace/main.py` | OS Workspaces and shared files via `yuos_sdk.workspaces`; SQLite for mail/event entries, labels, notes and conversations keyed by Workspace id |
+| `apps/workspace/main.py` | OS Workspaces and shared files via `yuos_sdk.workspaces`; SQLite for deliverables (`doc`, `deck`, `sheet`, `widget`), canvas layout, section frames, colored tags, mail/event references, notes and AI conversations |
 | `apps/workspace/server.py` | Authenticated MCP bindings |
-| `web/` | Navigator, canvas and inspector Web UI |
+| `web/` | Infinite project canvas, detail list view, multi-tab split workbench (documents, slides, spreadsheets, file/mail/event readers) and scoped AI action drawer |
 | `desktop/` | Launcher, desktop entry and icon |
 | `package.json` | Product staging and installed assets |
 

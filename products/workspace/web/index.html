@@ -7,159 +7,367 @@
   <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
-  <div class="app">
-    <header class="titlebar">
-      <div class="titlebar-start">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div class="space-switch">
-          <button id="space-button" class="space-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="space-menu">
+  <div id="app-root" class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="toggle-nav" class="icon-btn" type="button" title="Toggle sidebar" aria-label="Toggle sidebar">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9 5v14"/></svg>
+        </button>
+        <div class="pop-wrap">
+          <button id="space-button" class="space-pill" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="space-dot" aria-hidden="true"></span>
             <span id="space-label">Workspace</span>
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg>
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
           </button>
-          <div id="space-menu" class="menu" role="menu" hidden></div>
+          <div id="space-menu" class="pop-menu" role="menu" hidden></div>
+        </div>
+        <div class="seg" role="tablist" aria-label="View">
+          <button id="view-canvas" class="seg-btn active" type="button" role="tab" aria-selected="true" data-view="canvas">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+            Canvas
+          </button>
+          <button id="view-list" class="seg-btn" type="button" role="tab" aria-selected="false" data-view="list">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            List
+          </button>
         </div>
       </div>
-      <h1 id="view-title" class="titlebar-title">New chat</h1>
-      <div class="titlebar-end">
-        <button id="add-content" class="btn primary" type="button">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-          Add to workspace
+
+      <div class="topbar-center">
+        <label class="search-box">
+          <svg class="ic sm" viewBox="0 0 24 24"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.2 4.2"/></svg>
+          <input id="search-input" type="search" placeholder="Search project…" aria-label="Search project" autocomplete="off">
+        </label>
+
+        <div class="pop-wrap">
+          <button id="filter-type-btn" class="filter-pill" type="button">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            <span id="filter-type-label">Type</span>
+          </button>
+          <div id="filter-type-menu" class="pop-menu wide" hidden></div>
+        </div>
+
+        <div class="pop-wrap">
+          <button id="filter-tag-btn" class="filter-pill" type="button">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9zM8.5 8.5h.01"/></svg>
+            <span id="filter-tag-label">Tags</span>
+          </button>
+          <div id="filter-tag-menu" class="pop-menu" hidden></div>
+        </div>
+
+        <select id="filter-time" class="filter-select" aria-label="Time filter">
+          <option value="">Any time</option>
+          <option value="1">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+
+        <div class="pop-wrap">
+          <button id="sort-btn" class="filter-pill" type="button" title="Sort order">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg>
+            <span id="sort-label">Modified</span>
+          </button>
+          <div id="sort-menu" class="pop-menu" hidden></div>
+        </div>
+
+        <button id="clear-filters" class="ghost-chip" type="button" hidden>Reset</button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="tidy-btn" class="btn subtle" type="button" title="Arrange cards neatly">
+          <svg class="ic sm" viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 13h6v6h-6z"/></svg>
+          Tidy
+        </button>
+        <button id="open-import" class="btn primary" type="button">
+          <svg class="ic sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Import
+        </button>
+        <button id="toggle-ai" class="btn subtle active-toggle" type="button" title="Toggle AI assistant">
+          <svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3l2.1 5.4L19.5 10.5l-5.4 2.1L12 18l-2.1-5.4L4.5 10.5l5.4-2.1z"/></svg>
+          AI
+          <span id="ai-context-badge" class="pill-count" hidden>0</span>
         </button>
       </div>
     </header>
 
-    <aside class="layers" aria-label="Workspace navigator">
-      <div class="panel-tabs" role="tablist">
-        <button class="ptab active" type="button" role="tab" aria-selected="true" data-tab="chat">Chats <span id="chat-count" class="ptab-count">0</span></button>
-        <button class="ptab" type="button" role="tab" aria-selected="false" data-tab="content">Library <span id="library-count" class="ptab-count">0</span></button>
-        <button class="ptab" type="button" role="tab" aria-selected="false" data-tab="notes">Notes <span id="note-count" class="ptab-count">0</span></button>
-      </div>
-      <section id="chat-list" class="panel-body" role="tabpanel"></section>
-      <section id="side-content" class="panel-body" role="tabpanel" hidden>
-        <div class="search-row">
-          <label class="search">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z M16 16l4.5 4.5"></path></svg>
-            <input id="content-search" type="search" placeholder="Search library" aria-label="Search library" autocomplete="off">
-          </label>
-          <button id="content-sort" class="sort-button" type="button" title="Change sort order">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"></path></svg>
-            <span id="sort-label">Recent</span>
+    <div class="workspace-shell">
+      <aside id="navigator" class="navigator" aria-label="Project navigator">
+        <div class="nav-scroll">
+          <section class="nav-group">
+            <div class="nav-head">
+              <span>Deliverables</span>
+              <button id="nav-new-doc" class="icon-btn xs" type="button" title="New document" aria-label="New document">
+                <svg class="ic xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+            <div id="nav-deliverables" class="nav-list"></div>
+          </section>
+
+          <section class="nav-group">
+            <div class="nav-head">
+              <span>Tags</span>
+            </div>
+            <div id="nav-tags" class="nav-tags"></div>
+          </section>
+
+          <section class="nav-group">
+            <div class="nav-head">
+              <span>Sources</span>
+              <span id="nav-source-count" class="nav-count">0</span>
+            </div>
+            <div id="nav-sources" class="nav-list"></div>
+          </section>
+        </div>
+      </aside>
+
+      <main id="main-stage" class="main-stage">
+        <div id="tool-rail" class="tool-rail" role="toolbar" aria-label="Canvas tools">
+          <button class="rail-btn active" type="button" data-tool="select" title="Select & move (V)" aria-label="Select">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M5 4l13 8-6 1.8L9.2 20z"/></svg>
+          </button>
+          <button class="rail-btn" type="button" data-tool="pan" title="Pan canvas (Space)" aria-label="Pan">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M9 11V6a1.5 1.5 0 0 1 3 0v5M12 10V5a1.5 1.5 0 0 1 3 0v6M15 11V7a1.5 1.5 0 0 1 3 0v8a5 5 0 0 1-5 5h-2a5 5 0 0 1-4.2-2.3L4.5 14a1.5 1.5 0 0 1 2.4-1.8L9 14z"/></svg>
+          </button>
+          <button id="rail-section" class="rail-btn" type="button" title="New section frame" aria-label="New section">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16v13H4zM4 4h7v3H4z"/></svg>
+          </button>
+          <span class="rail-sep" aria-hidden="true"></span>
+          <button class="rail-btn" type="button" data-create="doc" title="New document" aria-label="New document">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M6 3.5h8L18.5 8v12.5H6zM14 3.5V8h4.5M9 12h6M9 15.5h6"/></svg>
+          </button>
+          <button class="rail-btn" type="button" data-create="deck" title="New slide deck" aria-label="New slide deck">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M3.5 5.5h17v11h-17zM8.5 20h7M12 16.5V20M7.5 9.5h5M7.5 12.5h9"/></svg>
+          </button>
+          <button class="rail-btn" type="button" data-create="sheet" title="New spreadsheet" aria-label="New spreadsheet">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14"/></svg>
+          </button>
+          <button class="rail-btn" type="button" data-create="widget" title="New checklist" aria-label="New checklist">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M5 7.5l2 2 3.5-3.5M13 8h6M5 15.5l2 2 3.5-3.5M13 16h6"/></svg>
+          </button>
+          <button class="rail-btn" type="button" data-create="note" title="New sticky note" aria-label="New note">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M5 4.5h14v11l-4 4H5zM15 15.5v4"/></svg>
           </button>
         </div>
-        <div id="tag-filters" class="tag-bar"></div>
-        <div id="content-list" class="content-list"></div>
+
+        <div id="canvas-viewport" class="canvas-viewport">
+          <div id="canvas-plane" class="canvas-plane">
+            <div id="canvas-sections" class="canvas-sections"></div>
+            <div id="canvas-cards" class="canvas-cards"></div>
+          </div>
+          <div id="marquee" class="marquee" hidden></div>
+        </div>
+
+        <div id="list-viewport" class="list-viewport" hidden>
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input id="select-all-rows" type="checkbox" aria-label="Select all"></th>
+                <th data-sort-col="name">Name</th>
+                <th data-sort-col="type">Type</th>
+                <th>Tags</th>
+                <th data-sort-col="modified">Modified</th>
+                <th data-sort-col="size">Size / Source</th>
+                <th class="col-ai" title="AI access">AI</th>
+                <th class="col-act"></th>
+              </tr>
+            </thead>
+            <tbody id="list-tbody"></tbody>
+          </table>
+          <div id="list-empty" class="list-empty" hidden></div>
+        </div>
+
+        <div id="selection-bar" class="selection-bar" hidden>
+          <span id="selection-count" class="sel-count">0 selected</span>
+          <button id="sel-ask" class="sel-btn accent" type="button">Ask AI</button>
+          <button id="sel-section" class="sel-btn" type="button">Group in section</button>
+          <button id="sel-tag" class="sel-btn" type="button">Tag</button>
+          <button id="sel-tidy" class="sel-btn" type="button">Align</button>
+          <button id="sel-remove" class="sel-btn danger" type="button">Remove</button>
+          <button id="sel-clear" class="icon-btn xs" type="button" aria-label="Clear selection">
+            <svg class="ic xs" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div id="zoom-hud" class="zoom-hud">
+          <button id="zoom-out" class="icon-btn xs" type="button" title="Zoom out" aria-label="Zoom out">
+            <svg class="ic xs" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="zoom-reset" class="zoom-readout" type="button" title="Reset zoom">100%</button>
+          <button id="zoom-in" class="icon-btn xs" type="button" title="Zoom in" aria-label="Zoom in">
+            <svg class="ic xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <button id="zoom-fit" class="icon-btn xs" type="button" title="Fit to screen" aria-label="Fit to screen">
+            <svg class="ic xs" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
+        </div>
+
+        <div id="drop-overlay" class="drop-overlay" hidden>
+          <div class="drop-box">Drop onto project canvas</div>
+        </div>
+      </main>
+
+      <section id="split-stage" class="split-stage" aria-label="Open item workbench" hidden>
+        <div id="stage-resizer" class="stage-resizer" role="separator" aria-orientation="vertical"></div>
+        <div class="stage-inner">
+          <div class="stage-topbar">
+            <div id="stage-tabs" class="stage-tabs" role="tablist"></div>
+            <div class="stage-topbar-end">
+              <div id="stage-actions" class="stage-actions"></div>
+              <button id="stage-close-all" class="icon-btn xs" type="button" title="Close workbench" aria-label="Close workbench">
+                <svg class="ic xs" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="stage-body" class="stage-body"></div>
+        </div>
       </section>
-      <section id="side-notes" class="panel-body" role="tabpanel" hidden></section>
-    </aside>
 
-    <main class="canvas">
-      <div id="thread" class="thread"></div>
-      <form id="composer" class="composer">
-        <textarea id="prompt" rows="1" placeholder="Ask about this workspace" aria-label="Message" required></textarea>
-        <div class="composer-row">
-          <span class="scope"><i aria-hidden="true"></i><span id="scope-count"></span></span>
-          <button id="send" class="send" type="submit" aria-label="Send message">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"></path></svg>
-          </button>
+      <aside id="ai-drawer" class="ai-drawer" aria-label="Project AI assistant">
+        <div class="ai-head">
+          <select id="chat-select" class="chat-select" aria-label="Conversation"></select>
+          <div class="ai-head-actions">
+            <button id="new-chat-btn" class="icon-btn xs" type="button" title="New conversation" aria-label="New conversation">
+              <svg class="ic xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <button id="del-chat-btn" class="icon-btn xs" type="button" title="Delete conversation" aria-label="Delete conversation" hidden>
+              <svg class="ic xs" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4.5h6V7M7 7l1 12.5h8L17 7"/></svg>
+            </button>
+          </div>
         </div>
-      </form>
-      <div id="notice" class="notice" role="status" aria-live="polite"></div>
-    </main>
 
-    <aside class="inspector" aria-label="Workspace overview">
-      <div class="inspector-head">
-        <span id="inspector-title">Overview</span>
-        <button id="inspector-close" class="icon-btn" type="button" aria-label="Close selection" hidden>
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-        </button>
-      </div>
-      <div id="overview-view">
-        <section class="isec">
-          <h2>Contents</h2>
-          <div id="source-mix"></div>
-        </section>
-        <section class="isec">
-          <h2>Upcoming</h2>
-          <div id="upcoming"></div>
-        </section>
-        <section class="isec">
-          <h2>Tags</h2>
-          <div id="overview-tags" class="tag-cloud"></div>
-        </section>
-      </div>
-      <div id="selection-view" hidden></div>
-    </aside>
+        <div id="ai-messages" class="ai-messages"></div>
+
+        <form id="composer" class="composer">
+          <div id="context-strip" class="context-strip"></div>
+          <div id="mode-strip" class="mode-strip" role="radiogroup" aria-label="Output mode">
+            <button type="button" class="mode-chip active" data-mode="auto">Auto</button>
+            <button type="button" class="mode-chip" data-mode="doc">Doc</button>
+            <button type="button" class="mode-chip" data-mode="deck">Slides</button>
+            <button type="button" class="mode-chip" data-mode="sheet">Table</button>
+            <button type="button" class="mode-chip" data-mode="checklist">Checklist</button>
+            <button type="button" class="mode-chip" data-mode="email">Email</button>
+            <button type="button" class="mode-chip" data-mode="schedule">Schedule</button>
+          </div>
+          <div class="composer-box">
+            <textarea id="prompt" rows="2" placeholder="Write a doc, build slides, or draft follow-ups…" aria-label="Prompt" required></textarea>
+            <button id="send-btn" class="send-btn" type="submit" aria-label="Send">
+              <svg class="ic sm" viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg>
+            </button>
+          </div>
+        </form>
+      </aside>
+    </div>
   </div>
 
-  <dialog id="add-dialog" class="dialog">
-    <form id="add-form" method="dialog">
-      <div class="dialog-head"><h2>Add to workspace</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-      <div class="dialog-body">
-        <label class="field">Content type
-          <select id="candidate-kind">
-            <option value="file">Files</option>
-            <option value="mail">Emails</option>
-            <option value="event">Events</option>
-          </select>
-        </label>
-        <div id="file-location-wrap"><label class="field">Folder
-          <span class="inline-field"><input id="file-location" value="." autocomplete="off"><button id="browse-files" type="button" class="btn">Browse</button></span>
-        </label></div>
-        <label class="field">Search<input id="candidate-query" type="search" placeholder="Filter by name" autocomplete="off"></label>
-        <label class="field">Tags<input id="new-item-tags" placeholder="Separate tags with commas" autocomplete="off"></label>
-        <div id="candidate-results" class="candidate-results"></div>
-      </div>
-    </form>
-  </dialog>
+  <div id="ctx-menu" class="ctx-menu" role="menu" hidden></div>
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
-  <dialog id="note-dialog" class="dialog">
-    <form id="note-form">
-      <div class="dialog-head"><h2 id="note-dialog-title">New note</h2><button id="close-note" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-      <div class="dialog-body">
-        <input id="note-id" type="hidden">
-        <label class="field">Title<input id="note-title" maxlength="160" required></label>
-        <label class="field">Note<textarea id="note-body" rows="9"></textarea></label>
-        <label class="field">Tags<input id="note-tags" placeholder="Separate tags with commas" autocomplete="off"></label>
+  <dialog id="import-dialog" class="dialog wide-dialog">
+    <div class="dialog-head">
+      <div class="seg" role="tablist">
+        <button type="button" class="seg-btn active" data-import-kind="file">Files &amp; Folders</button>
+        <button type="button" class="seg-btn" data-import-kind="mail">Mail</button>
+        <button type="button" class="seg-btn" data-import-kind="event">Calendar</button>
       </div>
-      <div class="dialog-actions"><button id="delete-note" type="button" class="btn danger" hidden>Delete note</button><span class="action-spacer"></span><button id="cancel-note" type="button" class="btn">Cancel</button><button id="save-note" class="btn primary" type="submit">Save note</button></div>
-    </form>
+      <button id="close-import" type="button" class="icon-btn" aria-label="Close">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="import-bar">
+        <div id="import-path-bar" class="path-bar">
+          <button id="import-up" type="button" class="icon-btn sm" title="Parent folder" aria-label="Parent folder">
+            <svg class="ic sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <input id="file-location" class="path-input" value="." aria-label="Folder path" autocomplete="off">
+          <button id="browse-files" type="button" class="btn subtle">Go</button>
+        </div>
+        <label class="search-box flex-1">
+          <svg class="ic sm" viewBox="0 0 24 24"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.2 4.2"/></svg>
+          <input id="candidate-query" type="search" placeholder="Filter…" aria-label="Filter items" autocomplete="off">
+        </label>
+        <input id="new-item-tags" class="tag-inline-input" placeholder="Tags (optional)" aria-label="Tags" autocomplete="off">
+      </div>
+      <div id="candidate-results" class="candidate-results"></div>
+    </div>
   </dialog>
 
   <dialog id="space-dialog" class="dialog compact">
     <form id="space-form">
-      <div class="dialog-head"><h2>New workspace</h2><button id="close-space" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
-      <div class="dialog-body">
-        <label class="field">Name<input id="space-name" maxlength="80" required autocomplete="off"></label>
+      <div class="dialog-head">
+        <h2 id="space-dialog-title">New workspace</h2>
+        <button id="close-space" type="button" class="icon-btn" aria-label="Close">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </div>
-      <div class="dialog-actions"><button id="cancel-space" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Create</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="document-dialog" class="dialog">
-    <form id="document-form">
-      <div class="dialog-head"><h2>Save as document</h2><button id="close-document" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
       <div class="dialog-body">
-        <input id="document-chat" type="hidden">
-        <input id="document-message" type="hidden">
-        <label class="field">Title<input id="document-title" maxlength="160" required></label>
-        <label class="field">Save location<input id="document-path" required></label>
+        <input id="space-edit-id" type="hidden">
+        <input id="space-name" class="text-input" maxlength="80" placeholder="Project name" aria-label="Project name" required autocomplete="off">
       </div>
-      <div class="dialog-actions"><button id="cancel-document" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Save document</button></div>
+      <div class="dialog-actions">
+        <button id="cancel-space" type="button" class="btn subtle">Cancel</button>
+        <button id="submit-space" class="btn primary" type="submit">Save</button>
+      </div>
     </form>
   </dialog>
 
   <dialog id="tags-dialog" class="dialog compact">
     <form id="tags-form">
-      <div class="dialog-head"><h2>Edit tags</h2><button id="close-tags" type="button" class="icon-btn" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="dialog-head">
+        <h2>Tags</h2>
+        <button id="close-tags" type="button" class="icon-btn" aria-label="Close">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
       <div class="dialog-body">
         <input id="tags-id" type="hidden">
-        <label class="field">Tags<input id="tags-value" placeholder="Separate tags with commas" autocomplete="off"></label>
+        <div id="tags-pill-editor" class="tags-pill-editor"></div>
+        <input id="tags-value" class="text-input" placeholder="Add tag and press Enter…" aria-label="Add tag" autocomplete="off">
+        <div id="tags-color-row" class="swatch-row"></div>
       </div>
-      <div class="dialog-actions"><button id="cancel-tags" type="button" class="btn">Cancel</button><button class="btn primary" type="submit">Save tags</button></div>
+      <div class="dialog-actions">
+        <button id="cancel-tags" type="button" class="btn subtle">Cancel</button>
+        <button class="btn primary" type="submit">Apply</button>
+      </div>
     </form>
   </dialog>
 
+  <dialog id="export-dialog" class="dialog compact">
+    <form id="export-form">
+      <div class="dialog-head">
+        <h2>Save to Files</h2>
+        <button id="close-export" type="button" class="icon-btn" aria-label="Close">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <input id="export-body" type="hidden">
+        <input id="export-title" class="text-input" maxlength="160" placeholder="Title" aria-label="Title" required>
+        <input id="export-path" class="text-input" placeholder="~/Documents/project-brief.md" aria-label="File path" required>
+      </div>
+      <div class="dialog-actions">
+        <button id="cancel-export" type="button" class="btn subtle">Cancel</button>
+        <button class="btn primary" type="submit">Save file</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="presenter" class="presenter" hidden>
+    <div class="presenter-bar">
+      <span id="presenter-title">Presentation</span>
+      <div class="presenter-controls">
+        <button id="pres-prev" type="button" class="btn subtle">Prev</button>
+        <span id="pres-index" class="pres-index">1 / 1</span>
+        <button id="pres-next" type="button" class="btn subtle">Next</button>
+        <button id="pres-exit" type="button" class="btn primary">Exit</button>
+      </div>
+    </div>
+    <div id="presenter-stage" class="presenter-stage"></div>
+  </div>
+
   <script src="shared/client.js"></script>
+  <script src="shared/ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
