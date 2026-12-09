@@ -103,6 +103,12 @@ related-apps = 相关应用程序
 ## Permanently delete Dialog
 
 selected-items = 选中的 { $items } 个项目
+uninstall-app = 卸载
+uninstall-app-question = 卸载“{$name}”？
+uninstall-app-warning = “{$name}”将从这台电脑上移除，且无法从废纸篓恢复。
+uninstall-app-failed = 无法卸载“{$name}”
+uninstall-app-unknown = 这个应用不是通过软件包安装的，无法在这里卸载。
+uninstall-app-protected = 这个应用是系统的一部分，无法卸载。
 permanently-delete-question = 永久删除？
 delete = 删除
 permanently-delete-warning = { $target } 将被永久删除。此操作无法撤销。
@@ -498,3 +504,4 @@ ai-rewrite-copy = 复制
 
 ## AI 查找相似
 ai-find-similar = AI 查找相似
+close = 关闭

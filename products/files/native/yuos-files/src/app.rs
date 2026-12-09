@@ -502,6 +502,7 @@ pub enum Message {
     PendingPause(u64, bool),
     PendingPauseAll(bool),
     PermanentlyDelete(Option<Entity>),
+    AppUninstalled(String, Result<(), String>),
     Preview(Option<Entity>),
     ReorderTab(ReorderEvent),
     RescanRecents,
@@ -854,6 +855,11 @@ pub enum DialogPage {
     },
     PermanentlyDelete {
         paths: Box<[PathBuf]>,
+    },
+    UninstallApp {
+        path: PathBuf,
+        name: String,
+        error: Option<String>,
     },
     DeleteTrash {
         items: Vec<TrashItem>,
@@ -1551,8 +1557,22 @@ impl App {
     fn delete(&mut self, paths: impl IntoIterator<Item = PathBuf>) -> Task<Message> {
         let mut dialog_paths = Vec::new();
         let mut trash_paths = Vec::new();
+        let mut tasks = Vec::new();
 
         for path in paths {
+            // Like macOS, moving an App out of Applications uninstalls it.
+            if self.applications_dir.is_some() && path.parent() == self.applications_dir.as_deref() {
+                let locales = cosmic::desktop::fde::get_languages_from_env();
+                let name = cosmic::desktop::fde::DesktopEntry::from_path(&path, Some(&locales))
+                    .ok()
+                    .and_then(|entry| entry.name(&locales).map(|name| name.into_owned()))
+                    .unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+                tasks.push(self.update(Message::DialogPush(
+                    DialogPage::UninstallApp { path, name, error: None },
+                    None,
+                )));
+                continue;
+            }
             //TODO: is there a smarter way to check this? (like checking for trash folders)
             let can_trash = match path.metadata() {
                 Ok(metadata) => matches!(tab::fs_kind(&metadata), tab::FsKind::Local),
@@ -1568,7 +1588,6 @@ impl App {
             }
         }
 
-        let mut tasks = Vec::new();
         if !dialog_paths.is_empty() {
             tasks.push(self.update(Message::DialogPush(
                 DialogPage::PermanentlyDelete {
@@ -6060,6 +6079,25 @@ impl Application for App {
                         DialogPage::PermanentlyDelete { paths } => {
                             tasks.push(self.operation(Operation::PermanentlyDelete { paths }));
                         }
+                        DialogPage::UninstallApp { error: Some(_), .. } => {}
+                        DialogPage::UninstallApp { path, name, error: None } => {
+                            tasks.push(Task::future(async move {
+                                let result = tokio::task::spawn_blocking(move || {
+                                    let target = fs::read_link(&path).unwrap_or(path);
+                                    let package = yuos_sdk::packages::owners(&[target])
+                                        .into_values()
+                                        .next()
+                                        .ok_or_else(|| fl!("uninstall-app-unknown"))?;
+                                    if yuos_sdk::packages::removable(&[package.clone()]).is_empty() {
+                                        return Err(fl!("uninstall-app-protected"));
+                                    }
+                                    yuos_sdk::packages::remove(&[package])
+                                })
+                                .await
+                                .unwrap_or_else(|error| Err(error.to_string()));
+                                cosmic::action::app(Message::AppUninstalled(name, result))
+                            }));
+                        }
                         DialogPage::DeleteTrash { items } => {
                             tasks.push(self.operation(Operation::DeleteTrash { items }));
                         }
@@ -6998,6 +7036,26 @@ impl Application for App {
                     }
                 }
             }
+            Message::AppUninstalled(name, Err(error)) => {
+                return self.update(Message::DialogPush(
+                    DialogPage::UninstallApp { path: PathBuf::new(), name, error: Some(error) },
+                    None,
+                ));
+            }
+            Message::AppUninstalled(_, Ok(())) => {
+                if let Err(error) = crate::applications::prepare_directory() {
+                    log::warn!("failed to refresh Applications folder: {error}");
+                }
+                let location = self.applications_dir.clone().map(Location::Path);
+                let tabs: Vec<_> = self.tab_model.iter()
+                    .filter(|&entity| {
+                        self.tab_model.data::<Tab>(entity).map(|tab| Some(&tab.location)) == Some(location.as_ref())
+                    })
+                    .collect();
+                return Task::batch(tabs.into_iter().filter_map(|entity| {
+                    Some(self.rescan_tab(entity, location.clone()?, None))
+                }).collect::<Vec<_>>());
+            }
             Message::PermanentlyDelete(entity_opt) => {
                 let paths: Box<[_]> = self.selected_paths(entity_opt).collect();
                 if !paths.is_empty() {
@@ -7780,7 +7838,13 @@ impl Application for App {
                                 paths: data.paths,
                             },
                         )),
-                        Location::Trash if matches!(action, DndAction::Move) => {
+                        Location::Trash
+                            if matches!(action, DndAction::Move)
+                                || data.paths.iter().all(|path| {
+                                    self.applications_dir.is_some()
+                                        && path.parent() == self.applications_dir.as_deref()
+                                }) =>
+                        {
                             self.delete(data.paths)
                         }
                         _ => {
@@ -7835,7 +7899,13 @@ impl Application for App {
                         _ => ClipboardKind::Copy,
                     };
                     let ret = match &tab.location {
-                        Location::Trash if matches!(action, DndAction::Move) => {
+                        Location::Trash
+                            if matches!(action, DndAction::Move)
+                                || data.paths.iter().all(|path| {
+                                    self.applications_dir.is_some()
+                                        && path.parent() == self.applications_dir.as_deref()
+                                }) =>
+                        {
                             self.delete(data.paths)
                         }
                         _ => {
@@ -9090,6 +9160,22 @@ impl Application for App {
                         target = target
                     )))
             }
+            DialogPage::UninstallApp { name, error: None, .. } => widget::dialog()
+                .title(fl!("uninstall-app-question", name = name.as_str()))
+                .primary_action(
+                    widget::button::destructive(fl!("uninstall-app"))
+                        .on_press(Message::DialogComplete),
+                )
+                .secondary_action(
+                    widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                )
+                .control(widget::text(fl!("uninstall-app-warning", name = name.as_str()))),
+            DialogPage::UninstallApp { name, error: Some(error), .. } => widget::dialog()
+                .title(fl!("uninstall-app-failed", name = name.as_str()))
+                .primary_action(
+                    widget::button::standard(fl!("close")).on_press(Message::DialogCancel),
+                )
+                .control(widget::text(error.as_str())),
             DialogPage::DeleteTrash { items } => {
                 let target = if items.len() == 1 {
                     format!("\"{}\"", items[0].name.to_string_lossy())

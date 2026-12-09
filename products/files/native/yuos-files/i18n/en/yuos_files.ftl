@@ -140,6 +140,12 @@ run = Run
 
 ## Permanently delete Dialog
 selected-items = The {$items} selected items
+uninstall-app = Uninstall
+uninstall-app-question = Uninstall "{$name}"?
+uninstall-app-warning = "{$name}" will be removed from this computer. It can't be restored from the Trash.
+uninstall-app-failed = Couldn't uninstall "{$name}"
+uninstall-app-unknown = This app wasn't installed by a package, so it can't be uninstalled here.
+uninstall-app-protected = This app is part of the system and can't be uninstalled.
 permanently-delete-question = Permanently delete?
 delete = Delete
 permanently-delete-warning = {$target} will be permanently deleted. This action can't be undone.
