@@ -1,6 +1,0 @@
-#!/bin/sh
-set -eu
-if [ -x /usr/local/bin/yu ]; then
-    exec /usr/local/bin/yu app workspace --gui "$@"
-fi
-exec yu app workspace --gui "$@"

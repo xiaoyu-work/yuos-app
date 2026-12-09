@@ -7,13 +7,16 @@ infinite canvas with in-place split-pane editing, colored tags, filtering,
 sorting and confirmed AI follow-up actions (saving mail drafts, scheduling
 events and adding tasks).
 
-The interface is a Yu OS-managed Web App, not a standalone website. Source items
-remain in their owning Apps; Workspace reads and saves files through the
-authenticated App Gateway. AI requests use the configured Yu OS AI service.
+Workspace ships as a native Yu OS desktop window (`native/yuos-workspace`,
+rendering the local `web/` Studio interface over `QWebChannel` without opening
+an external browser or network port) and also embeds directly in the Agent Web
+`Workspaces -> Studio` tab. Source items remain in their owning Apps; Workspace
+reads and saves files through the authenticated App Gateway, and AI requests use
+the configured Yu OS AI service.
 
-From the repository root, validate and stage with:
+From the repository root, validate and build with:
 
 ```bash
 python3 tools/test.py workspace
-python3 tools/stage.py workspace --root build/workspace-stage
+python3 tools/native_build.py workspace build --release --install-root build/workspace-install
 ```

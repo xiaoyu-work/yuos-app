@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.5
+Type=Application
+Name=Workspace
+Name[zh_CN]=工作区
+GenericName=Workspace
+GenericName[zh_CN]=工作区
+Comment=Project studio for files, deliverables, mail and events
+Comment[zh_CN]=面向项目推进的文件、文档、幻灯片、邮件与日程工作台
+Exec=yuos-workspace %F
+TryExec=yuos-workspace
+Icon=com.yuos.Workspace
+Terminal=false
+Categories=YuOS;Office;
+StartupNotify=true
+StartupWMClass=com.yuos.Workspace

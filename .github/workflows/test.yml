@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        product: [launcher, editor, files, mail, calendar, terminal, store, settings, capture, media-player, notifications, wordcraft, gridcraft, deckcraft]
+        product: [launcher, editor, files, mail, calendar, terminal, store, settings, capture, media-player, notifications, wordcraft, gridcraft, deckcraft, workspace]
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
@@ -110,7 +110,11 @@ jobs:
       - name: Install Craft Office native dependencies
         if: matrix.product == 'wordcraft' || matrix.product == 'gridcraft' || matrix.product == 'deckcraft'
         run: sudo apt-get install -y libgtk-3-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libasound2-dev
+      - name: Install Workspace native WebEngine dependencies
+        if: matrix.product == 'workspace'
+        run: sudo apt-get install -y ninja-build qt6-base-dev qt6-webchannel-dev qt6-webengine-dev libgl-dev libvulkan-dev
       - run: python3 tools/native_build.py ${{ matrix.product }} test
+        if: matrix.product != 'workspace'
       - name: Build native executable
         run: python3 tools/native_build.py ${{ matrix.product }} build
       - name: Check native Notifications no-default-features build

@@ -25,6 +25,7 @@
     "settings": ["xkb-data"],
     "store": ["appstream", "flatpak", "gir1.2-flatpak-1.0", "packagekit"],
     "terminal": ["bash", "nodejs (>= 22)", "ripgrep"],
+    "workspace": ["libqt6webenginewidgets6", "libqt6webchannel6", "qt6-wayland"],
     "document-engine": [],
     "http": ["curl", "ca-certificates"]
   },

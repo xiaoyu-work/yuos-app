@@ -253,35 +253,13 @@ def test_confirmed_derivative_actions_call_mail_and_calendar(store, monkeypatch)
     assert store.overview(space)["counts"]["events"] == 1
 
 
-def test_desktop_window_server_enforces_session_token(store):
+def test_stdio_bridge_dispatches_tools_without_network_sockets(store):
     import json
-    import threading
-    import urllib.error
-    import urllib.request
 
-    server = store._build_desktop_server("secret-tok")
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    port = server.server_address[1]
-    try:
-        html = urllib.request.urlopen(f"http://127.0.0.1:{port}/s/secret-tok/").read().decode("utf-8")
-        assert "<title>Workspace</title>" in html
+    raw = store._dispatch_bridge_line('{"id":"req-1","name":"workspace.spaces","args":{}}')
+    reply = json.loads(raw)
+    assert reply["id"] == "req-1" and reply["ok"] is True
+    assert reply["result"]["spaces"][0]["name"] == "My Workspace"
 
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/s/secret-tok/rpc",
-            data=b'{"name":"workspace.spaces","args":{}}',
-            headers={"X-Workspace-Token": "secret-tok", "Content-Type": "application/json"},
-        )
-        reply = json.loads(urllib.request.urlopen(req).read())
-        assert reply["result"]["spaces"][0]["name"] == "My Workspace"
-
-        bad_req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/s/secret-tok/rpc",
-            data=b'{"name":"workspace.spaces","args":{}}',
-        )
-        with pytest.raises(urllib.error.HTTPError) as exc:
-            urllib.request.urlopen(bad_req)
-        assert exc.value.code == 403
-    finally:
-        server.shutdown()
-        server.server_close()
+    bad = json.loads(store._dispatch_bridge_line('{"id":"req-2","name":"workspace.nope","args":{}}'))
+    assert bad["id"] == "req-2" and bad["ok"] is False
