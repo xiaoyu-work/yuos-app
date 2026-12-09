@@ -3357,28 +3357,91 @@ impl App {
             .flat_map(|(key, items)| items.iter().map(|item| (*key, item.clone())))
             .collect();
         devices.sort_by(|a, b| LANGUAGE_SORTER.compare(&a.1.name(), &b.1.name()));
+        let afc_location = |uri: &str| {
+            let authority = uri.strip_prefix("afc://")?.split('/').next()?;
+            let device_id = authority.split(':').next()?;
+            Some((
+                device_id.replace('-', "").to_ascii_lowercase(),
+                format!("afc://{device_id}/"),
+                !authority.contains(':'),
+            ))
+        };
+        let gphoto_device_id = |uri: &str| {
+            let authority = uri.strip_prefix("gphoto2://")?.split('/').next()?;
+            Some(
+                authority
+                    .rsplit('_')
+                    .next()?
+                    .replace('-', "")
+                    .to_ascii_lowercase(),
+            )
+        };
+        let afc_device_ids: Vec<_> = devices
+            .iter()
+            .filter_map(|(_, item)| afc_location(&item.uri()).map(|(id, _, _)| id))
+            .collect();
+        let afc_root_ids: Vec<_> = devices
+            .iter()
+            .filter_map(|(_, item)| {
+                afc_location(&item.uri())
+                    .and_then(|(id, _, is_root)| is_root.then_some(id))
+            })
+            .collect();
         for (key, item) in devices {
             let uri = item.uri();
+            let afc = afc_location(&uri);
+            let paired_gphoto_id = gphoto_device_id(&uri);
+            if paired_gphoto_id
+                .as_ref()
+                .is_some_and(|id| afc_device_ids.contains(id))
+                || afc.as_ref().is_some_and(|(id, _, is_root)| {
+                    !is_root && afc_root_ids.contains(id)
+                })
+            {
+                continue;
+            }
+            let target_uri = afc
+                .as_ref()
+                .map(|(_, root_uri, _)| root_uri.clone())
+                .unwrap_or_else(|| uri.clone());
+            let item_name = item.name();
+            let label = item_name
+                .strip_prefix("Documents on ")
+                .unwrap_or(&item_name);
             let active = item.path().is_some_and(|path| {
                 active_loc.as_ref().is_some_and(|location| {
                     location.path_opt().is_some_and(|active| active.starts_with(&path))
                 })
             }) || matches!(
                 &active_loc,
-                Some(Location::Network(active_uri, _, _)) if !uri.is_empty() && active_uri.starts_with(&uri)
+                Some(Location::Network(active_uri, _, _)) if !target_uri.is_empty() && active_uri.starts_with(&target_uri)
             );
-            let is_phone = ["gphoto2:", "mtp:", "afc:"]
-                .iter()
-                .any(|scheme| uri.starts_with(scheme));
+            let is_phone = afc.is_some() || paired_gphoto_id.is_some() || uri.starts_with("mtp:");
             let eject = item
                 .is_mounted()
                 .then(|| ("media-eject-symbolic", Message::MounterUnmount(key, item.clone())));
+            let on_press = if afc.is_some() {
+                let path = afc
+                    .as_ref()
+                    .filter(|(_, _, is_root)| *is_root)
+                    .and_then(|_| item.path());
+                Message::TabMessage(
+                    None,
+                    tab::Message::Location(Location::Network(
+                        target_uri,
+                        label.to_string(),
+                        path,
+                    )),
+                )
+            } else {
+                Message::MounterActivate(key, item.clone())
+            };
             list = list.push(sidebar_row(
                 0,
                 eject,
                 Self::sidebar_svg_icon(if is_phone { "phone" } else { "disk" }, active, 15),
-                item.name(),
-                Message::MounterActivate(key, item),
+                label.to_string(),
+                on_press,
                 active,
             ));
         }
