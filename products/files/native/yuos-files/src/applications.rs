@@ -106,10 +106,11 @@ pub(crate) fn prepare_directory() -> io::Result<PathBuf> {
                 seen.insert(id);
                 continue;
             }
-            if desktop_entry
-                .desktop_entry("NoDisplay")
-                .is_some_and(|value| value.eq_ignore_ascii_case("true"))
-                || desktop_entry.exec().is_none()
+            if ["NoDisplay", "Terminal"].into_iter().any(|key| {
+                desktop_entry
+                    .desktop_entry(key)
+                    .is_some_and(|value| value.eq_ignore_ascii_case("true"))
+            }) || desktop_entry.exec().is_none()
             {
                 seen.insert(id);
                 continue;
