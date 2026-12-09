@@ -3662,7 +3662,7 @@ impl App {
             None => address_text(folder_title).into(),
         };
         let address_box = widget::container(address_content)
-            .width(if editing { Length::Fill } else { Length::Shrink })
+            .width(Length::Fill)
             .height(Length::Fixed(28.0))
             .align_y(Alignment::Center)
             .padding([0, 10])
@@ -3678,7 +3678,11 @@ impl App {
             address_box.into()
         };
         let drag_space = widget::space::horizontal()
-            .width(if editing { Length::Fixed(0.0) } else { Length::Fill })
+            .width(if editing {
+                Length::Fixed(0.0)
+            } else {
+                Length::Fixed(24.0)
+            })
             .height(Length::Fixed(28.0));
         let title_drag: Element<'_, Message> = widget::row::with_children([
             widget::space::horizontal().width(Length::Fixed(4.0)).into(),
