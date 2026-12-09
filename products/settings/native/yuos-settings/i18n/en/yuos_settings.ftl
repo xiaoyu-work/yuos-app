@@ -1070,6 +1070,16 @@ default-apps = Default Applications
 
 ## Applications: Startup applications
 
+installed-apps = Installed apps
+    .description = See and uninstall every app on this computer
+installed-apps-loading = Loading apps…
+installed-apps-uninstall = Uninstall
+installed-apps-uninstalling = Uninstalling…
+installed-apps-confirm = Uninstall { $name }?
+installed-apps-confirm-body = { $name } and its files will be removed from this computer.
+installed-apps-also = This also removes: { $names }
+installed-apps-failed = Could not uninstall { $name }: { $reason }
+
 startup-apps = Startup applications
     .add = Add app
     .user = Applications launched when you log in

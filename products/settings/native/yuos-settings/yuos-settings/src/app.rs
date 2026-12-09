@@ -498,6 +498,7 @@ impl SettingsApp {
             PageCommands::RegionLanguage => self.pages.page_id::<time::region::Page>(),
             #[cfg(feature = "page-sound")]
             PageCommands::Sound => self.pages.page_id::<sound::Page>(),
+            PageCommands::InstalledApps => self.pages.page_id::<applications::installed_apps::Page>(),
             PageCommands::StartupApps => self.pages.page_id::<applications::startup_apps::Page>(),
             PageCommands::System => self.pages.page_id::<system::Page>(),
             PageCommands::Time => self.pages.page_id::<time::Page>(),
@@ -1111,6 +1112,12 @@ impl cosmic::Application for SettingsApp {
                 #[cfg(feature = "page-sound")]
                 crate::pages::Message::SoundDeviceProfiles(message) => {
                     if let Some(page) = self.pages.page_mut::<sound::device_profiles::Page>() {
+                        return page.update(message).map(Into::into);
+                    }
+                }
+
+                crate::pages::Message::InstalledApps(message) => {
+                    if let Some(page) = self.pages.page_mut::<applications::installed_apps::Page>() {
                         return page.update(message).map(Into::into);
                     }
                 }

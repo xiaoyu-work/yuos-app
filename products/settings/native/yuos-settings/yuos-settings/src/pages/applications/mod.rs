@@ -4,6 +4,7 @@
 #[cfg(feature = "page-default-apps")]
 pub mod default_apps;
 
+pub mod installed_apps;
 pub mod startup_apps;
 mod permissions;
 
@@ -53,6 +54,7 @@ impl page::AutoBind<crate::pages::Message> for Page {
             page = page.sub_page::<default_apps::Page>();
         }
 
+        page = page.sub_page::<installed_apps::Page>();
         page = page.sub_page::<startup_apps::Page>();
 
         #[cfg(feature = "page-legacy-applications")]

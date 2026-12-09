@@ -169,6 +169,8 @@ pub enum PageCommands {
     /// Sound settings page
     #[cfg(feature = "page-sound")]
     Sound,
+    /// Installed applications settings page
+    InstalledApps,
     /// Startup applications settings page
     StartupApps,
     /// System & Accounts settings page

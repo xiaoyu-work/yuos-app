@@ -102,6 +102,7 @@ pub enum Message {
     Sound(sound::Message),
     #[cfg(feature = "page-sound")]
     SoundDeviceProfiles(sound::device_profiles::Message),
+    InstalledApps(applications::installed_apps::Message),
     StartupApps(applications::startup_apps::Message),
     #[cfg(feature = "page-users")]
     User(system::users::Message),
