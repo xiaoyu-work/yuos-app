@@ -6,19 +6,26 @@ import base64
 from contextlib import contextmanager
 import csv
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import mimetypes
+import os
+from pathlib import Path
 import posixpath
 import re
+import secrets
+import shutil
 import sqlite3
+import subprocess
+import threading
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
-from yuos_sdk import ai, app_calls
+from yuos_sdk import ai, app_calls, gui
 from yuos_sdk import workspaces as os_workspaces
-from yuos_sdk.app import data_dir, launch_app
+from yuos_sdk.app import data_dir, desktop, launch_app, run
 from yuos_sdk.gui import owner_home
 
 
@@ -1529,3 +1536,155 @@ def save_document(space: str, title: str, body: str, path: str) -> dict:
         {"path": path, "size": len(body.encode("utf-8")), "preview": body[:320], "probed": True},
     )
     return {"path": path, "title": title, "item": item}
+
+
+_DESKTOP_TOOLS = {
+    "spaces": spaces,
+    "space_save": space_save,
+    "space_archive": space_archive,
+    "overview": overview,
+    "add": add,
+    "artifact_save": artifact_save,
+    "open_item": open_item,
+    "save_file": save_file,
+    "launch_external": launch_external,
+    "remove": remove,
+    "tag": tag,
+    "tag_color": tag_color,
+    "layout_save": layout_save,
+    "section_save": section_save,
+    "section_delete": section_delete,
+    "candidates": candidates,
+    "note_save": note_save,
+    "note_delete": note_delete,
+    "messages": messages,
+    "chat_delete": chat_delete,
+    "ask": ask,
+    "execute_action": execute_action,
+    "save_document": save_document,
+}
+
+
+def _resolve_web_dirs() -> tuple[Path, Path]:
+    here = Path(__file__).resolve().parent
+    staged = here / "web"
+    if (staged / "index.html").is_file():
+        return staged, staged / "shared"
+    dev_web = here.parents[1] / "web"
+    dev_shared = here.parents[3] / "shared" / "web"
+    return dev_web, dev_shared
+
+
+def _build_desktop_server(token: str) -> ThreadingHTTPServer:
+    web_dir, shared_dir = _resolve_web_dirs()
+    manifest = json.loads((Path(__file__).resolve().parent / "app.json").read_text())
+    prefix = f"/s/{token}"
+    shim = (
+        f"window.YuOsApp = {{"
+        f" ready: Promise.resolve({{ id: 'workspace', name: 'Workspace', tools: {json.dumps(manifest['mcp']['tools'])} }}),"
+        f" tool(app, name) {{ return app.tools.find(t => t.name === name) || null; }},"
+        f" async call(name, args) {{"
+        f"   const r = await fetch('{prefix}/rpc', {{ method: 'POST', headers: {{ 'X-Workspace-Token': '{token}' }},"
+        f"     body: JSON.stringify({{ name, args: args || {{}} }}) }});"
+        f"   const j = await r.json(); if (j.error) throw new Error(j.error); return j.result;"
+        f" }}"
+        f"}};"
+    ).encode("utf-8")
+
+    class _Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def _reply(self, code: int, body: bytes, ctype: str) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            raw = self.path.split("?", 1)[0]
+            if not raw.startswith(prefix + "/"):
+                self._reply(404, b"", "text/plain")
+                return
+            rel = raw[len(prefix) + 1:] or "index.html"
+            if ".." in rel.split("/"):
+                self._reply(403, b"", "text/plain")
+                return
+            if rel == "shared/client.js":
+                self._reply(200, shim, "text/javascript; charset=utf-8")
+                return
+            target = (shared_dir / rel.removeprefix("shared/")) if rel.startswith("shared/") else (web_dir / rel)
+            if not target.is_file():
+                self._reply(404, b"", "text/plain")
+                return
+            ctype = {
+                ".html": "text/html", ".js": "text/javascript",
+                ".css": "text/css", ".svg": "image/svg+xml",
+            }.get(target.suffix, "application/octet-stream")
+            self._reply(200, target.read_bytes(), f"{ctype}; charset=utf-8")
+
+        def do_POST(self) -> None:
+            if self.path.split("?", 1)[0] != f"{prefix}/rpc" or self.headers.get("X-Workspace-Token") != token:
+                self._reply(403, b'{"error":"Forbidden"}', "application/json")
+                return
+            length = min(int(self.headers.get("Content-Length", "0")), 2_097_152)
+            req = json.loads(self.rfile.read(length))
+            short = str(req.get("name", "")).removeprefix("workspace.")
+            fn = _DESKTOP_TOOLS.get(short)
+            if fn is None:
+                self._reply(400, b'{"error":"Unknown tool"}', "application/json")
+                return
+            try:
+                result = fn(**(req.get("args") or {}))
+                self._reply(200, json.dumps({"result": result}).encode("utf-8"), "application/json")
+            except (ValueError, ai.AiError) as err:
+                self._reply(200, json.dumps({"error": str(err)}).encode("utf-8"), "application/json")
+
+    return ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+
+
+@desktop
+def open_window() -> None:
+    ctx = gui.context()
+    if ctx.files:
+        active_id = spaces()["spaces"][0]["id"]
+        for file_path in ctx.files:
+            if os.path.isabs(file_path):
+                try:
+                    add(active_id, "file", file_path)
+                except ValueError:
+                    pass
+    token = secrets.token_urlsafe(24)
+    server = _build_desktop_server(token)
+    port = server.server_address[1]
+    url = f"http://127.0.0.1:{port}/s/{token}/"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    profile = data_dir() / "window-profile"
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        browser = next(
+            (b for b in ("/usr/bin/helium", shutil.which("helium"), shutil.which("chromium"), shutil.which("google-chrome")) if b and os.path.isfile(b)),
+            None,
+        )
+        if browser:
+            proc = subprocess.Popen([
+                browser,
+                f"--app={url}",
+                "--class=com.yuos.Workspace",
+                f"--user-data-dir={profile}",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ])
+            proc.wait()
+        else:
+            subprocess.run(["xdg-open", url], check=False)
+            thread.join()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    run()

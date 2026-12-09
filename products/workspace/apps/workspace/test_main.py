@@ -217,3 +217,37 @@ def test_confirmed_derivative_actions_call_mail_and_calendar(store, monkeypatch)
 
     assert [tool for _, tool, _ in recorded] == ["email.accounts", "email.draft_save", "calendar.create"]
     assert store.overview(space)["counts"]["events"] == 1
+
+
+def test_desktop_window_server_enforces_session_token(store):
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+
+    server = store._build_desktop_server("secret-tok")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        html = urllib.request.urlopen(f"http://127.0.0.1:{port}/s/secret-tok/").read().decode("utf-8")
+        assert "<title>Workspace</title>" in html
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/s/secret-tok/rpc",
+            data=b'{"name":"workspace.spaces","args":{}}',
+            headers={"X-Workspace-Token": "secret-tok", "Content-Type": "application/json"},
+        )
+        reply = json.loads(urllib.request.urlopen(req).read())
+        assert reply["result"]["spaces"][0]["name"] == "My Workspace"
+
+        bad_req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/s/secret-tok/rpc",
+            data=b'{"name":"workspace.spaces","args":{}}',
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(bad_req)
+        assert exc.value.code == 403
+    finally:
+        server.shutdown()
+        server.server_close()

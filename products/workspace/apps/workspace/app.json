@@ -11,9 +11,18 @@
   },
   "icon": "▦",
   "runtime": "python",
+  "entry": "main.py",
   "permissions": [
     "ai"
   ],
+  "desktop": {
+    "exec": "--gui",
+    "needs": [],
+    "categories": [
+      "Office"
+    ],
+    "single_instance": true
+  },
   "ai": {
     "safety": "strict",
     "origins": [
