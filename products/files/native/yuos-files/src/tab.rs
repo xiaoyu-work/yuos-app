@@ -1723,7 +1723,7 @@ impl Location {
             Self::Recents => {
                 fl!("recents")
             }
-            Self::Network(display_name, ..) => display_name.clone(),
+            Self::Network(_, display_name, _) => display_name.clone(),
         }
     }
 

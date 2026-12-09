@@ -3591,6 +3591,10 @@ impl App {
         let address_text = |text: String| {
             widget::text::text(text)
                 .size(13.0)
+                .wrapping(cosmic::iced::core::text::Wrapping::None)
+                .ellipsize(cosmic::iced::core::text::Ellipsize::End(
+                    cosmic::iced::core::text::EllipsizeHeightLimit::Lines(1),
+                ))
                 .class(theme::Text::Color(cosmic::iced::Color::from_rgb8(
                     0x1b, 0x24, 0x32,
                 )))
@@ -3644,6 +3648,7 @@ impl App {
             .height(Length::Fixed(28.0))
             .align_y(Alignment::Center)
             .padding([0, 10])
+            .clip(true)
             .class(theme::Container::custom(crate::glass::address_box_surface(
                 editing,
             )));
