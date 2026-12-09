@@ -279,6 +279,12 @@ public:
         m_worker.setProcessEnvironment(env);
         m_worker.setWorkingDirectory(paths.appDir);
         connect(&m_worker, &QProcess::readyReadStandardOutput, this, &WorkspaceBridge::onStdout);
+        connect(&m_worker, &QProcess::readyReadStandardError, this, [this]() {
+            m_stderr.append(m_worker.readAllStandardError());
+            if (m_stderr.size() > 4096) {
+                m_stderr = m_stderr.right(4096);
+            }
+        });
         m_worker.start("/usr/bin/python3", {"-B", "-u", paths.appDir + "/main.py", "--stdio-bridge"});
     }
 
@@ -294,7 +300,8 @@ public:
 
     Q_INVOKABLE void invoke(const QString &id, const QString &name, const QString &argsJson) {
         if (m_worker.state() != QProcess::Running) {
-            emit settled(id, false, "Workspace backend process is not running");
+            const QString detail = QString::fromUtf8(m_stderr).trimmed();
+            emit settled(id, false, detail.isEmpty() ? "Workspace backend process is not running" : detail);
             return;
         }
         QJsonObject envelope;
@@ -339,6 +346,7 @@ private slots:
 private:
     QProcess m_worker;
     QByteArray m_buffer;
+    QByteArray m_stderr;
 };
 
 int main(int argc, char *argv[]) {
