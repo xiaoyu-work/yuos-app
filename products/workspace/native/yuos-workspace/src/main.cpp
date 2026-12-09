@@ -119,6 +119,7 @@ QString buildPythonPath(const AppPaths &paths) {
     const QByteArray pyPath = buildPythonPath(paths).toUtf8();
     ::setenv("PYTHONPATH", pyPath.constData(), 1);
     ::setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
+    ::setenv("PYTHONNOUSERSITE", "1", 1);
 
     const QByteArray appDirBytes = paths.appDir.toUtf8();
     if (::chdir(appDirBytes.constData()) != 0) {
@@ -268,6 +269,7 @@ public:
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert("PYTHONPATH", buildPythonPath(paths));
         env.insert("PYTHONDONTWRITEBYTECODE", "1");
+        env.insert("PYTHONNOUSERSITE", "1");
         env.insert("PYTHONUNBUFFERED", "1");
         if (!initialFiles.isEmpty()) {
             QJsonArray arr;
