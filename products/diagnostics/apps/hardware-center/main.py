@@ -99,3 +99,25 @@ COMMANDS = {
 def inspect(command):
     pass
     return {command: COMMANDS[command]()}
+
+def widget_status() -> dict:
+    import shutil
+
+    memory = _memory()
+    total = int(memory["MemTotal"].split()[0])
+    available = int(memory["MemAvailable"].split()[0])
+    disk = shutil.disk_usage("/")
+    temperatures = [sensor["celsius"] for sensor in _thermal()]
+    items = [
+        {"title": "CPU load", "detail": " / ".join(f"{load:.2f}" for load in os.getloadavg())},
+        {"title": "Memory", "detail": f"{(total - available) / 1048576:.1f} / {total / 1048576:.1f} GiB"},
+        {"title": "Disk /", "detail": f"{disk.used / 2**30:.0f} / {disk.total / 2**30:.0f} GiB"},
+    ]
+    if temperatures:
+        items.append({"title": "Temperature", "detail": f"{max(temperatures):.0f} °C"})
+    return {
+        "title": "System status",
+        "detail": f"Memory {round((total - available) * 100 / total)}% · Disk {round(disk.used * 100 / disk.total)}%",
+        "items": items,
+        "refresh_seconds": 30,
+    }

@@ -11,11 +11,39 @@
   "runtime": "python",
   "permissions": [],
   "schema_version": 2,
+  "widgets": {
+    "status": {
+      "label": {
+        "en": "System status"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "hardware-center.widget_status"
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "hardware-center.widget_status",
+        "summary": {
+          "en": "Read CPU, memory, temperature and disk usage for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read CPU, memory, temperature and disk usage for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "hardware-center.summary",
         "summary": {

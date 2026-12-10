@@ -119,3 +119,32 @@ def activate_vpn(profile: str) -> dict:
 def deactivate_vpn(profile: str) -> dict:
     pass
     return {"profile": profile, "result": _nmcli("connection", "down", profile).strip()}
+
+
+def widget_status() -> dict:
+    current = status()
+    signal = {
+        network["ssid"]: network["signal"]
+        for network in list_wifi()["networks"]
+        if network["in_use"] == "*"
+    } if current["wifi"] == "enabled" else {}
+    items = [
+        {
+            "title": device["connection"][:120],
+            "detail": " · ".join(
+                value for value in (
+                    device["type"], device["device"],
+                    f"{signal[device['connection']]}%" if device["connection"] in signal else "",
+                ) if value
+            ),
+        }
+        for device in current["devices"]
+        if device["connection"] and device["type"] != "loopback"
+    ][:12]
+    return {
+        "title": "Network",
+        "detail": f"{current['connectivity']} · Wi-Fi {current['wifi']}",
+        "items": items,
+        "actions": [{"id": "wifi", "arguments": {"state": "off" if current["wifi"] == "enabled" else "on"}}],
+        "refresh_seconds": 60,
+    }

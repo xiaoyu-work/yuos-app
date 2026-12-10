@@ -48,11 +48,24 @@
     "fs/fs.write"
   ],
   "schema_version": 2,
+  "widgets": {
+    "recent": {
+      "label": {"en": "Recent workspace items"},
+      "sizes": ["medium", "large"],
+      "provider": "workspace.widget_recent"
+    }
+  },
   "mcp": {
     "entry": "bin/yuos-workspace",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "workspace.widget_recent",
+        "summary": {"en": "Read recently added workspace items for the desktop widget"},
+        "args": [],
+        "effects": [{"kind": "read", "label": {"en": "Read recently added workspace items."}, "recovery": "not_applicable"}]
+      },
       {
         "name": "workspace.spaces",
         "summary": {"en": "List the owner's active Workspaces."},

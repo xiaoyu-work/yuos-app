@@ -1,5 +1,7 @@
 from yuos_sdk.mcp import App
 
+from main import widget_sound
+
 from main import (
     input_default,
     input_mute,
@@ -15,6 +17,11 @@ from main import (
 
 
 app = App.from_manifest()
+
+
+@app.tool("audio-manager.widget_sound")
+def widget_sound_tool() -> dict:
+    return widget_sound()
 
 
 @app.tool("audio-manager.status")

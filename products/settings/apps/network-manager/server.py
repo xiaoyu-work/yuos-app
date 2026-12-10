@@ -1,5 +1,7 @@
 from yuos_sdk.mcp import App
 
+from main import widget_status
+
 from main import (
     activate_vpn,
     connect_wifi,
@@ -16,6 +18,11 @@ from main import (
 
 
 app = App.from_manifest()
+
+
+@app.tool("network-manager.widget_status")
+def widget_status_tool() -> dict:
+    return widget_status()
 
 
 @app.tool("network-manager.status")

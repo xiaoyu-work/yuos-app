@@ -16,6 +16,28 @@ def _run(handler, *args, **kwargs):
         return ToolResult.error(str(error))
 
 
+@app.tool("workspace.widget_recent")
+def widget_recent() -> dict:
+    entries = []
+    with workspace._db() as connection:
+        for space in workspace._active():
+            view = workspace._space(space["id"])
+            entries += [
+                (item["added"], item["title"], f"{space['name']} · {item['kind']}")
+                for item in workspace._items(space["id"], view, connection)
+            ]
+    entries.sort(reverse=True)
+    return {
+        "title": "Recent workspace items",
+        "detail": "Nothing added yet" if not entries else f"{len(entries)} items",
+        "items": [
+            {"title": (title or "Untitled")[:120], "detail": detail[:240]}
+            for _, title, detail in entries[:8]
+        ],
+        "refresh_seconds": 300,
+    }
+
+
 @app.tool("workspace.spaces")
 def spaces() -> ToolResult:
     return _run(workspace.spaces)

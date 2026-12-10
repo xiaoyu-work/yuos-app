@@ -169,3 +169,7 @@ This source consumes the coordinated generic multi-GUI contract for platform
 manifest fields. Publication, real artifact adoption, both native builds and
 installed Files display/resource/intent acceptance remain separate gates. See
 [native payloads](../../docs/native-payloads.md).
+
+## Desktop widgets
+
+The `fs` `recent` desktop widget uses read-only `fs.widget_recent`: the eight most recently modified files under `/workspace`. It returns a bounded declarative snapshot that the OS validates and renders.

@@ -31,3 +31,26 @@ def request_power(action: str, confirm: bool) -> dict:
     pass
     _run("systemctl", action)
     return {"action": action, "requested": True}
+
+
+def widget_battery() -> dict:
+    batteries = [device for device in status()["devices"] if "/battery_" in device["object"]]
+    items = [
+        {
+            "title": f"{battery.get('native_path', 'Battery')} {battery.get('percentage', '')}".strip(),
+            "detail": " · ".join(
+                value for value in (
+                    battery.get("state", ""),
+                    battery.get("time_to_empty") or battery.get("time_to_full") or "",
+                ) if value
+            ),
+        }
+        for battery in batteries[:12]
+    ]
+    return {
+        "title": "Battery",
+        "detail": batteries[0].get("percentage", "") if batteries else "No battery",
+        "items": items,
+        "actions": [{"id": "sleep", "arguments": {"confirm": True}}],
+        "refresh_seconds": 60,
+    }

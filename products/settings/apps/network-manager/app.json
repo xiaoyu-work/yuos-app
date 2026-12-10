@@ -13,11 +13,47 @@
     "network"
   ],
   "schema_version": 2,
+  "widgets": {
+    "status": {
+      "label": {
+        "en": "Network"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "network-manager.widget_status",
+      "actions": {
+        "wifi": {
+          "label": {
+            "en": "Toggle Wi-Fi"
+          },
+          "tool": "network-manager.wifi-toggle"
+        }
+      }
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "network-manager.widget_status",
+        "summary": {
+          "en": "Read active network connections for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read active network connections for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "network-manager.status",
         "summary": {

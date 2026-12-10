@@ -1,9 +1,16 @@
 from yuos_sdk.mcp import App
 
+from main import widget_status
+
 from main import inspect
 
 
 app = App.from_manifest()
+
+
+@app.tool("hardware-center.widget_status")
+def widget_status_tool() -> dict:
+    return widget_status()
 
 
 @app.tool("hardware-center.summary")

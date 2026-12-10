@@ -27,3 +27,7 @@ content is treated as untrusted input.
 python3 tools/test.py workspace
 python3 tools/native_build.py workspace build --release --install-root build/workspace-install
 ```
+
+## Desktop widgets
+
+The `recent` desktop widget uses read-only `workspace.widget_recent`: the eight most recently added items across active Workspaces. It returns a bounded declarative snapshot that the OS validates and renders.

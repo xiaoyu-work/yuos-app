@@ -159,3 +159,28 @@ def profile(device_id: int, profile_index: int) -> dict:
     pass
     _run("wpctl", "set-profile", str(device_id), str(profile_index))
     return {"device_id": device_id, "profile_index": profile_index}
+
+
+def widget_sound() -> dict:
+    current = status()
+
+    def default(nodes: list[dict]) -> dict | None:
+        return next((node for node in nodes if node["default"]), None)
+
+    output = default(current["outputs"])
+    source = default(current["inputs"])
+    items = [
+        {
+            "title": (node["description"] or node["name"] or "Unknown")[:120],
+            "detail": f"{label} · {'Muted' if node['muted'] else str(node['volume']) + '%'}",
+        }
+        for label, node in (("Output", output), ("Input", source))
+        if node
+    ]
+    return {
+        "title": "Sound",
+        "detail": ("Muted" if output["muted"] else f"{output['volume']}%") if output else "No output",
+        "items": items,
+        "actions": [{"id": "mute", "arguments": {"state": "toggle"}}],
+        "refresh_seconds": 30,
+    }

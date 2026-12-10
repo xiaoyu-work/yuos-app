@@ -63,6 +63,8 @@ failures preserve the original result without repeating the calendar effect.
 The `today` desktop widget uses `calendar.widget_agenda`, a read-only MCP tool
 that returns at most twelve local events as a bounded declarative snapshot. The
 OS validates the snapshot and renders it; Calendar does not supply UI markup.
+The `tasks` widget uses `calendar.widget_tasks` the same way for today's and
+overdue open tasks.
 
 `invite` explicitly creates a Google/Outlook meeting with 1..100 distinct
 attendee addresses and requests provider delivery. `respond` accepts,

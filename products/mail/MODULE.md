@@ -46,3 +46,7 @@ signed `web/` interface with zero GUI dependencies. `yuos-app-mail-desktop`
 product SVG icon without requiring Thunderbird.
 
 From the repository root, run `python3 tools/test.py mail`.
+
+## Desktop widgets
+
+The `unread` desktop widget uses read-only `email.widget_unread`: the inbox unread count and the eight newest unread subjects. It returns a bounded declarative snapshot that the OS validates and renders.

@@ -46,6 +46,8 @@ def create_app() -> App:
                 return _tool_result(run(_op_name, _operation_argv(_op_decl, arguments)))
             return invoke
         app.tool(tool_name)(_bind())
+    from main import widget_unread
+    app.tool("email.widget_unread")(widget_unread)
     app.tool("email.summarize")(_mcp_result(mail.summarize))
     app.tool("email.smart_reply")(_mcp_result(mail.smart_reply))
     app.tool("email.smart_compose")(_mcp_result(mail.smart_compose))

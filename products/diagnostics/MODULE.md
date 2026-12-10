@@ -24,3 +24,7 @@ probe scopes.
 ```bash
 python3 tools/stage.py diagnostics --root build/diagnostics-stage
 ```
+
+## Desktop widgets
+
+The `hardware-center` `status` desktop widget uses read-only `hardware-center.widget_status`: load average, memory, root disk usage and the hottest thermal zone. It returns a bounded declarative snapshot that the OS validates and renders.

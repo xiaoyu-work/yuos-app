@@ -1,9 +1,16 @@
 from yuos_sdk.mcp import App
 
+from main import widget_volumes
+
 from main import check, eject, health, mount, status, unmount
 
 
 app = App.from_manifest()
+
+
+@app.tool("storage-manager.widget_volumes")
+def widget_volumes_tool() -> dict:
+    return widget_volumes()
 
 
 @app.tool("storage-manager.status")

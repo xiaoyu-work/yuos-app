@@ -11,11 +11,39 @@
   "runtime": "python",
   "permissions": [],
   "schema_version": 2,
+  "widgets": {
+    "volumes": {
+      "label": {
+        "en": "Storage"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "storage-manager.widget_volumes"
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "storage-manager.widget_volumes",
+        "summary": {
+          "en": "Read mounted volume usage for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read mounted volume usage for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "storage-manager.status",
         "summary": {

@@ -56,3 +56,30 @@ def unmount(device: str) -> dict:
 def eject(device: str) -> dict:
     pass
     return {"device": device, "output": _run(["udisksctl", "power-off", "--block-device", device]).strip()}
+
+def widget_volumes() -> dict:
+    import shutil
+
+    volumes = []
+
+    def walk(devices: list[dict]) -> None:
+        for device in devices:
+            for mountpoint in device.get("mountpoints") or []:
+                if mountpoint and mountpoint != "[SWAP]" and not mountpoint.startswith("/snap/"):
+                    volumes.append((device, mountpoint))
+            walk(device.get("children") or [])
+
+    walk(status()["devices"])
+    items = []
+    for device, mountpoint in volumes[:12]:
+        usage = shutil.disk_usage(mountpoint)
+        items.append({
+            "title": (device.get("label") or mountpoint)[:120],
+            "detail": f"{usage.free / 2**30:.0f} GiB free of {usage.total / 2**30:.0f} GiB · {device['path']}",
+        })
+    return {
+        "title": "Storage",
+        "detail": f"{len(volumes)} mounted volumes",
+        "items": items,
+        "refresh_seconds": 120,
+    }

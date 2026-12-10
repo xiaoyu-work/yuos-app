@@ -49,11 +49,39 @@
     ]
   },
   "schema_version": 2,
+  "widgets": {
+    "recent": {
+      "label": {
+        "en": "Recent files"
+      },
+      "sizes": [
+        "medium",
+        "large"
+      ],
+      "provider": "fs.widget_recent"
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "fs.widget_recent",
+        "summary": {
+          "en": "Read recently modified files for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read recently modified files for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "fs.plan_write",
         "summary": {

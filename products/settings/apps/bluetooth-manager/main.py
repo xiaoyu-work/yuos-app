@@ -149,3 +149,31 @@ def forget(adapter: str, device: str) -> dict:
     device_path = f"{path}/dev_{device.upper().replace(':', '_')}"
     _call(path, "org.bluez.Adapter1", "RemoveDevice", "o", device_path)
     return {"adapter": adapter, "device": device, "forgotten": True}
+
+
+def widget_devices() -> dict:
+    current = status()
+    adapter = current["adapters"][0] if current["adapters"] else None
+    devices = sorted(
+        (device for device in current["devices"] if device.get("paired")),
+        key=lambda device: not device.get("connected"),
+    )
+    items = [
+        {
+            "title": (device.get("alias") or device.get("name") or device["address"])[:120],
+            "detail": "Connected" if device.get("connected") else "Not connected",
+        }
+        for device in devices[:12]
+    ]
+    snapshot = {
+        "title": "Bluetooth",
+        "detail": ("On" if adapter["powered"] else "Off") if adapter else "No adapter",
+        "items": items,
+        "refresh_seconds": 60,
+    }
+    if adapter:
+        snapshot["actions"] = [{
+            "id": "power",
+            "arguments": {"adapter": adapter["address"], "state": "off" if adapter["powered"] else "on"},
+        }]
+    return snapshot

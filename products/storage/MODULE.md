@@ -19,3 +19,7 @@ scope `diagnose`, and mount/unmount/eject use the device path under
 ```bash
 python3 tools/stage.py storage --root build/storage-stage
 ```
+
+## Desktop widgets
+
+The `storage-manager` `volumes` desktop widget uses read-only `storage-manager.widget_volumes`: free and total space of mounted volumes. It returns a bounded declarative snapshot that the OS validates and renders.

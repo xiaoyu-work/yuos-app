@@ -6,6 +6,7 @@ import os
 import shutil
 import stat as file_stat
 import subprocess
+import time
 import sys
 
 from yuos_sdk.atomic import atomic_write_bytes, atomic_write_json  # noqa: E402
@@ -433,3 +434,25 @@ def _open_desktop_gui():
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip())
     return {"launched": True, "app_id": "com.yuos.Files"}
+
+
+def widget_recent() -> dict:
+    root = _abs(WORKSPACE)
+    files = recent(8)["files"]
+    return {
+        "title": "Recent files",
+        "detail": "No files yet" if not files else f"{len(files)} recently modified",
+        "items": [
+            {
+                "title": os.path.basename(entry["path"])[:120],
+                "detail": " · ".join(
+                    part for part in (
+                        time.strftime("%b %d %H:%M", time.localtime(entry["modified"])),
+                        os.path.relpath(os.path.dirname(entry["path"]), root).lstrip("."),
+                    ) if part
+                )[:240],
+            }
+            for entry in files
+        ],
+        "refresh_seconds": 300,
+    }

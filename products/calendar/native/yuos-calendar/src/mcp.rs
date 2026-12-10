@@ -80,6 +80,49 @@ fn widget_snapshot(value: Value) -> ToolResult {
     }))
 }
 
+struct WidgetTasks;
+
+#[async_trait]
+impl Tool for WidgetTasks {
+    fn name(&self) -> &str {
+        "calendar.widget_tasks"
+    }
+
+    async fn handle(&self, _input: Value, context: CallContext) -> ToolResult {
+        if let Err(error) = context.check_cancelled() {
+            return ToolResult::error(error.to_string());
+        }
+        let options = match service::options_from_json(&serde_json::json!({"view": "today"})) {
+            Ok(options) => options,
+            Err(error) => return ToolResult::error(error),
+        };
+        let value = match tokio::task::spawn_blocking(move || service::run("tasks", options)).await {
+            Ok(value) => value,
+            Err(error) => return ToolResult::error(error.to_string()),
+        };
+        if value.get("error").is_some() || value.get("ok") == Some(&Value::Bool(false)) {
+            return result(value);
+        }
+        let tasks = value.get("tasks").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        let items = tasks
+            .iter()
+            .take(12)
+            .map(|task| {
+                serde_json::json!({
+                    "title": task["title"].as_str().filter(|title| !title.is_empty()).unwrap_or("Untitled task"),
+                    "detail": task["due"].as_str().unwrap_or("")
+                })
+            })
+            .collect::<Vec<_>>();
+        result(serde_json::json!({
+            "title": "Today's tasks",
+            "detail": if tasks.is_empty() { "All done".to_string() } else { format!("{} open", tasks.len()) },
+            "items": items,
+            "refresh_seconds": 120
+        }))
+    }
+}
+
 #[async_trait]
 impl Tool for Operation {
     fn name(&self) -> &str {
@@ -158,6 +201,7 @@ pub fn run() -> Result<(), String> {
                 }))?;
             }
             app.bind(Arc::new(WidgetAgenda))?;
+            app.bind(Arc::new(WidgetTasks))?;
             app.bind(Arc::new(ImportInvite))?;
             app.serve_stdio().await
         })

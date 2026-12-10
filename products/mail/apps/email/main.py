@@ -736,6 +736,24 @@ def cmd_list(args: list[str]) -> dict:
         }
 
 
+def widget_unread() -> dict:
+    with _mailbox_ro() as conn:
+        unread = "FROM messages WHERE folder_id = 'INBOX' AND unread != 0"
+        count = conn.execute(f"SELECT COUNT(*) {unread}").fetchone()[0]
+        rows = conn.execute(
+            f"SELECT sender, subject {unread} ORDER BY date_ms DESC, seq DESC LIMIT 8"
+        ).fetchall()
+    return {
+        "title": "Unread mail",
+        "detail": f"{count} unread" if count else "Inbox zero",
+        "items": [
+            {"title": (row["subject"] or "(no subject)")[:120], "detail": row["sender"][:240]}
+            for row in rows
+        ],
+        "refresh_seconds": 120,
+    }
+
+
 def cmd_search(args: list[str]) -> dict:
     parser = _account_parser("search")
     parser.add_argument("--query", required=True)

@@ -78,6 +78,16 @@
         "medium"
       ],
       "provider": "calendar.widget_agenda"
+    },
+    "tasks": {
+      "label": {
+        "en": "Today's tasks"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "calendar.widget_tasks"
     }
   },
   "operations": {
@@ -910,6 +920,22 @@
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "calendar.widget_tasks",
+        "summary": {
+          "en": "Read today's and overdue tasks for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read today's and overdue tasks for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "calendar.widget_agenda",
         "summary": {

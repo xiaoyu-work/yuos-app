@@ -13,11 +13,46 @@
     "microphone"
   ],
   "schema_version": 2,
+  "widgets": {
+    "sound": {
+      "label": {
+        "en": "Sound"
+      },
+      "sizes": [
+        "small"
+      ],
+      "provider": "audio-manager.widget_sound",
+      "actions": {
+        "mute": {
+          "label": {
+            "en": "Mute"
+          },
+          "tool": "audio-manager.output-mute"
+        }
+      }
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "audio-manager.widget_sound",
+        "summary": {
+          "en": "Read default audio devices and volume for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read default audio devices and volume for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "audio-manager.status",
         "summary": {

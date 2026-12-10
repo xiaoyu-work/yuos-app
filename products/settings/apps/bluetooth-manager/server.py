@@ -1,5 +1,7 @@
 from yuos_sdk.mcp import App
 
+from main import widget_devices
+
 from main import (
     connect,
     disconnect,
@@ -17,6 +19,11 @@ from main import (
 
 
 app = App.from_manifest()
+
+
+@app.tool("bluetooth-manager.widget_devices")
+def widget_devices_tool() -> dict:
+    return widget_devices()
 
 
 @app.tool("bluetooth-manager.status")

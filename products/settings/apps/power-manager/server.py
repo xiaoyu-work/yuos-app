@@ -1,9 +1,14 @@
 from yuos_sdk.mcp import App
 
-from main import request_power, status
+from main import request_power, status, widget_battery
 
 
 app = App.from_manifest()
+
+
+@app.tool("power-manager.widget_battery")
+def battery_widget() -> dict:
+    return widget_battery()
 
 
 @app.tool("power-manager.status")

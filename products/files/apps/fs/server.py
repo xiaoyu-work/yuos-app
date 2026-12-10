@@ -126,6 +126,11 @@ def tag(path: str, tags: list[str]) -> dict:
     return _changed(main.tag(path, tags, session_id=current_context().session_id), path, "tag")
 
 
+@app.tool("fs.widget_recent")
+def widget_recent() -> dict:
+    return main.widget_recent()
+
+
 @app.tool("fs.recent")
 def recent(n: int = 10) -> dict:
     return main.recent(n)

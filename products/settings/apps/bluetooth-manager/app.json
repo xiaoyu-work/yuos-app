@@ -13,11 +13,47 @@
     "bluetooth"
   ],
   "schema_version": 2,
+  "widgets": {
+    "devices": {
+      "label": {
+        "en": "Bluetooth"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "bluetooth-manager.widget_devices",
+      "actions": {
+        "power": {
+          "label": {
+            "en": "Toggle Bluetooth"
+          },
+          "tool": "bluetooth-manager.power"
+        }
+      }
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "bluetooth-manager.widget_devices",
+        "summary": {
+          "en": "Read paired Bluetooth devices for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read paired Bluetooth devices for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "bluetooth-manager.status",
         "summary": {

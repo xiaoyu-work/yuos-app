@@ -710,11 +710,39 @@
     }
   },
   "schema_version": 2,
+  "widgets": {
+    "unread": {
+      "label": {
+        "en": "Unread mail"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "email.widget_unread"
+    }
+  },
   "mcp": {
     "entry": "server.py",
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "email.widget_unread",
+        "summary": {
+          "en": "Read unread inbox messages for the desktop widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read unread inbox messages for the desktop widget"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "email.accounts",
         "summary": {
