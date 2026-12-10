@@ -24,8 +24,8 @@ prompts; adding or editing a profile opens `nm-connection-editor`, and VPN
 import, username and fallback-cipher changes use `nmcli`. Bluetooth uses BlueZ
 (`org.bluez`) and starts `bluetooth.service` with `systemctl`. Sound uses
 PipeWire. Power reads UPower, sets profiles through power-profiles-daemon (or
-system76-power), and saves AC/battery lid-close choices in `com.yuos.Idle`;
-the desktop shell handles the selected action. Accessibility uses AT-SPI, the
+system76-power), and saves AC/battery lid-close and power-button choices in `com.yuos.Idle`;
+the Hyprland session config performs the selected action. Accessibility uses AT-SPI, the
 COSMIC accessibility Wayland protocol and the Settings Daemon config. Date,
 time zone and NTP use
 timedated; locale and the login keyboard layout use localed; the per-user

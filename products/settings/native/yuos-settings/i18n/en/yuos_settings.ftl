@@ -700,13 +700,16 @@ power-saving = Power saving options
     .auto-suspend-ac = Automatic suspend when plugged in
     .auto-suspend-battery = Automatic suspend on battery power
 
-lid-close = When the lid is closed
-    .battery = On battery power
-    .ac = When plugged in
+power-action = Lid & power button controls
+    .button-battery = On battery, pressing the power button will
+    .button-ac = Plugged in, pressing the power button will
+    .lid-battery = On battery, closing the lid will
+    .lid-ac = Plugged in, closing the lid will
+    .nothing = Do nothing
     .suspend = Sleep
     .hibernate = Hibernate
-    .lock = Lock screen
-    .nothing = Do nothing
+    .poweroff = Shut down
+    .display = Turn off the display
 
 ## Input
 

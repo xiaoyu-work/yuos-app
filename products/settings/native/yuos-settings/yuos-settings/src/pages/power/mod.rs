@@ -44,7 +44,7 @@ static SUSPEND_TIMES: &[Duration] = &[
     Duration::from_secs(2 * 60 * 60),
 ];
 
-static LID_ACTIONS: &[&str] = &["suspend", "hibernate", "lock", "nothing"];
+static POWER_ACTIONS: &[&str] = &["nothing", "suspend", "hibernate", "poweroff", "display"];
 
 fn format_time(duration: Duration) -> String {
     let m = duration.as_secs() / 60;
@@ -64,9 +64,11 @@ pub struct Page {
     suspend_labels: Vec<String>,
     idle_config: Config,
     idle_conf: CosmicIdleConfig,
-    lid_labels: Vec<String>,
+    power_labels: Vec<String>,
     lid_on_ac: usize,
     lid_on_battery: usize,
+    button_on_ac: usize,
+    button_on_battery: usize,
     backend: Option<backend::PowerBackendEnum>,
     current_power_profile: Option<PowerProfile>,
     error: Option<String>,
@@ -76,12 +78,14 @@ impl Default for Page {
     fn default() -> Self {
         let idle_config = Config::new("com.yuos.Idle", 1).unwrap();
         let idle_conf = CosmicIdleConfig::get_entry(&idle_config).unwrap_or_else(|(_, conf)| conf);
-        let lid = |key| {
+        let action = |key| {
             let action = idle_config.get::<String>(key).unwrap_or_default();
-            LID_ACTIONS.iter().position(|a| *a == action).unwrap_or(0)
+            POWER_ACTIONS.iter().position(|a| *a == action).unwrap_or(1)
         };
-        let lid_on_ac = lid("lid_close_on_ac");
-        let lid_on_battery = lid("lid_close_on_battery");
+        let lid_on_ac = action("lid_close_on_ac");
+        let lid_on_battery = action("lid_close_on_battery");
+        let button_on_ac = action("power_button_on_ac");
+        let button_on_battery = action("power_button_on_battery");
 
         Self {
             entity: Default::default(),
@@ -102,14 +106,17 @@ impl Default for Page {
                 .collect(),
             idle_config,
             idle_conf,
-            lid_labels: vec![
-                fl!("lid-close", "suspend"),
-                fl!("lid-close", "hibernate"),
-                fl!("lid-close", "lock"),
-                fl!("lid-close", "nothing"),
+            power_labels: vec![
+                fl!("power-action", "nothing"),
+                fl!("power-action", "suspend"),
+                fl!("power-action", "hibernate"),
+                fl!("power-action", "poweroff"),
+                fl!("power-action", "display"),
             ],
             lid_on_ac,
             lid_on_battery,
+            button_on_ac,
+            button_on_battery,
             backend: None,
             current_power_profile: None,
             error: None,
@@ -338,6 +345,8 @@ pub enum Message {
     SuspendOnBatteryTimeChange(Option<Duration>),
     LidCloseOnAcChange(usize),
     LidCloseOnBatteryChange(usize),
+    PowerButtonOnAcChange(usize),
+    PowerButtonOnBatteryChange(usize),
     BackendAvailabilityCheck(Option<backend::PowerBackendEnum>),
     CurrentPowerProfileUpdate(PowerProfile),
     Surface(surface::Action),
@@ -356,6 +365,12 @@ impl From<Message> for crate::pages::Message {
 }
 
 impl Page {
+    fn set_action(&self, key: &str, i: usize) {
+        if let Err(err) = self.idle_config.set(key, POWER_ACTIONS[i]) {
+            tracing::error!("failed to set {key}: {err}");
+        }
+    }
+
     pub fn update(&mut self, message: Message) -> Task<crate::app::Message> {
         match message {
             Message::PowerProfileChange(p) => {
@@ -414,15 +429,19 @@ impl Page {
             }
             Message::LidCloseOnAcChange(i) => {
                 self.lid_on_ac = i;
-                if let Err(err) = self.idle_config.set("lid_close_on_ac", LID_ACTIONS[i]) {
-                    tracing::error!("failed to set lid close action: {}", err)
-                }
+                self.set_action("lid_close_on_ac", i);
             }
             Message::LidCloseOnBatteryChange(i) => {
                 self.lid_on_battery = i;
-                if let Err(err) = self.idle_config.set("lid_close_on_battery", LID_ACTIONS[i]) {
-                    tracing::error!("failed to set lid close action: {}", err)
-                }
+                self.set_action("lid_close_on_battery", i);
+            }
+            Message::PowerButtonOnAcChange(i) => {
+                self.button_on_ac = i;
+                self.set_action("power_button_on_ac", i);
+            }
+            Message::PowerButtonOnBatteryChange(i) => {
+                self.button_on_battery = i;
+                self.set_action("power_button_on_battery", i);
             }
             Message::DeviceDisconnect(device_path) => self
                 .connected_devices
@@ -717,26 +736,41 @@ fn lid_close_row<'a>(
 fn lid_close() -> Section<crate::pages::Message> {
     let mut descriptions = Slab::new();
 
-    let ac_desc = descriptions.insert(fl!("lid-close", "ac"));
-    let battery_desc = descriptions.insert(fl!("lid-close", "battery"));
+    let button_battery = descriptions.insert(fl!("power-action", "button-battery"));
+    let button_ac = descriptions.insert(fl!("power-action", "button-ac"));
+    let lid_battery = descriptions.insert(fl!("power-action", "lid-battery"));
+    let lid_ac = descriptions.insert(fl!("power-action", "lid-ac"));
 
     Section::default()
-        .title(fl!("lid-close"))
+        .title(fl!("power-action"))
         .descriptions(descriptions)
         .show_while::<Page>(|page| page.battery.is_present)
         .view::<Page>(move |_binder, page, section| {
             let descriptions = &section.descriptions;
+            let lid_labels = &page.power_labels[..4];
             crate::widget::yuos_section()
                 .title(&section.title)
                 .add(lid_close_row(
-                    &descriptions[battery_desc],
-                    &page.lid_labels,
+                    &descriptions[button_battery],
+                    &page.power_labels,
+                    page.button_on_battery,
+                    Message::PowerButtonOnBatteryChange,
+                ))
+                .add(lid_close_row(
+                    &descriptions[button_ac],
+                    &page.power_labels,
+                    page.button_on_ac,
+                    Message::PowerButtonOnAcChange,
+                ))
+                .add(lid_close_row(
+                    &descriptions[lid_battery],
+                    lid_labels,
                     page.lid_on_battery,
                     Message::LidCloseOnBatteryChange,
                 ))
                 .add(lid_close_row(
-                    &descriptions[ac_desc],
-                    &page.lid_labels,
+                    &descriptions[lid_ac],
+                    lid_labels,
                     page.lid_on_ac,
                     Message::LidCloseOnAcChange,
                 ))

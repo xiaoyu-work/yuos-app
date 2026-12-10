@@ -560,13 +560,16 @@ power-saving = 节能选项
     .auto-suspend-ac = 接通电源时自动挂起
     .auto-suspend-battery = 使用电池时自动挂起
 
-lid-close = 合上盖子时
-    .battery = 使用电池时
-    .ac = 接通电源时
+power-action = 盖子和电源按钮控制
+    .button-battery = 使用电池时，按电源按钮将
+    .button-ac = 接通电源时，按电源按钮将
+    .lid-battery = 使用电池时，合上盖子将
+    .lid-ac = 接通电源时，合上盖子将
+    .nothing = 不执行任何操作
     .suspend = 睡眠
     .hibernate = 休眠
-    .lock = 锁定屏幕
-    .nothing = 不执行任何操作
+    .poweroff = 关机
+    .display = 关闭显示器
 
 ## Input
 
