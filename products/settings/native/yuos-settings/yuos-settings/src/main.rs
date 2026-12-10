@@ -41,6 +41,10 @@ use tracing_subscriber::prelude::*;
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
 pub struct Args {
+    /// Import an image, apply it as the desktop wallpaper, and exit.
+    #[arg(long, value_name = "IMAGE")]
+    #[serde(default)]
+    set_wallpaper: Option<PathBuf>,
     #[command(subcommand)]
     sub_command: Option<PageCommands>,
 }
@@ -276,6 +280,10 @@ pub fn main() -> color_eyre::Result<()> {
 
     if std::env::var("RUST_SPANTRACE").is_err() {
         unsafe { std::env::set_var("RUST_SPANTRACE", "0") };
+    }
+
+    if let Some(path) = args.set_wallpaper.as_deref() {
+        return display_settings::set_wallpaper_file(path);
     }
 
     init_logger();

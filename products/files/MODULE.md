@@ -172,6 +172,11 @@ installed Files display/resource/intent acceptance remain separate gates. See
 
 ## Desktop widgets
 
+The single-image context menu's **Set as Wallpaper** action passes the selected
+path to the managed Settings launcher with `--set-wallpaper`. Settings imports
+and applies the image without opening a page. Files reports the process result
+in a toast; it never writes Settings or desktop-shell state itself.
+
 The `fs` `recent` desktop widget uses read-only `fs.widget_recent`: the eight
 most recently modified files under `/workspace`. It returns a bounded
 declarative snapshot that the OS validates and renders. Each row links to its

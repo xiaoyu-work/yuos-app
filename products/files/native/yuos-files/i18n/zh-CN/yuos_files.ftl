@@ -131,6 +131,9 @@ keep-both = 保留两者
 skip = 跳过
 
 ## Set as Executable and Launch Dialog
+set-wallpaper = 设为壁纸
+wallpaper-applied = 壁纸已设置并保存
+wallpaper-failed = 无法设置壁纸：{ $error }
 
 set-executable-and-launch = 设置为可执行文件并启动
 set-executable-and-launch-description = 您想要将 “{ $name }” 设置为可执行文件并启动它吗？

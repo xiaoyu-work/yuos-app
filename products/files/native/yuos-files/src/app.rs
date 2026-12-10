@@ -146,6 +146,7 @@ pub enum Action {
     YuOsSettingsDesktop,
     YuOsSettingsDisplays,
     YuOsSettingsWallpaper,
+    SetWallpaper,
     DesktopViewOptions,
     Delete,
     EditHistory,
@@ -226,6 +227,7 @@ impl Action {
             Self::YuOsSettingsDesktop => Message::YuOsSettings("desktop"),
             Self::YuOsSettingsDisplays => Message::YuOsSettings("displays"),
             Self::YuOsSettingsWallpaper => Message::YuOsSettings("wallpaper"),
+            Self::SetWallpaper => Message::SetWallpaper(entity_opt),
             Self::Delete => Message::Delete(entity_opt),
             Self::DesktopViewOptions => Message::DesktopViewOptions,
             Self::EditHistory => Message::ToggleContextPage(ContextPage::EditHistory),
@@ -420,6 +422,8 @@ pub enum Message {
     CopyTo(Option<Entity>),
     CopyToResult(DialogResult),
     YuOsSettings(&'static str),
+    SetWallpaper(Option<Entity>),
+    WallpaperResult(Result<(), String>),
     Cut(Option<Entity>),
     Delete(Option<Entity>),
     DesktopConfig(DesktopConfig),
@@ -589,6 +593,7 @@ impl Message {
                 | Self::CopyPath(_)
                 | Self::CopyTo(_)
                 | Self::Cut(_)
+                | Self::SetWallpaper(_)
                 | Self::Delete(_)
                 | Self::ExtractHere(_)
                 | Self::ExtractTo(_)
@@ -6263,6 +6268,48 @@ impl Application for App {
                         log::warn!("failed to run yuos-settings {arg}: {err}");
                     }
                 }
+            }
+            Message::SetWallpaper(entity_opt) => {
+                let paths: Vec<_> = self.selected_paths(entity_opt).collect();
+                if paths.len() != 1 {
+                    log::warn!("setting wallpaper requires exactly one selected image");
+                    return Task::none();
+                }
+                let path = paths.into_iter().next().expect("checked above");
+                return Task::perform(
+                    async move {
+                        let output = tokio::process::Command::new("yuos-settings")
+                            .arg("--set-wallpaper")
+                            .arg(&path)
+                            .stdin(process::Stdio::null())
+                            .output()
+                            .await
+                            .map_err(|error| error.to_string())?;
+                        if output.status.success() {
+                            Ok(())
+                        } else {
+                            Err(format!(
+                                "{}: {}",
+                                output.status,
+                                String::from_utf8_lossy(&output.stderr).trim(),
+                            ))
+                        }
+                    },
+                    |result| cosmic::Action::App(Message::WallpaperResult(result)),
+                );
+            }
+            Message::WallpaperResult(result) => {
+                let description = match result {
+                    Ok(()) => fl!("wallpaper-applied"),
+                    Err(error) => {
+                        log::warn!("failed to set wallpaper: {error}");
+                        fl!("wallpaper-failed", error = error)
+                    }
+                };
+                return self
+                    .toasts
+                    .push(widget::toaster::Toast::new(description))
+                    .map(cosmic::Action::App);
             }
             Message::Delete(entity_opt) => {
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());

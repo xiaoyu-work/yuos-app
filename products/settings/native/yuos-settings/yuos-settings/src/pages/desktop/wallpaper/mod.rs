@@ -243,6 +243,7 @@ impl page::Page<crate::pages::Message> for Page {
             return Task::none();
         }
 
+        self.config = Config::new();
         let (task, on_enter_handle) = Task::future(async move {
             let helper = crate::owner_config::Config::new(cosmic_bg_config::NAME, 1)
                 .expect("fixed background preference namespace");
@@ -920,7 +921,9 @@ impl Page {
                 self.config_apply();
                 if let Some(path) = self.selection.paths.get(id).cloned() {
                     return cosmic::Task::future(async move {
-                        crate::display_settings::sync_wallpaper_path(path).await;
+                        if let Err(error) = crate::display_settings::sync_wallpaper_path(path).await {
+                            tracing::error!(%error, "could not apply selected wallpaper");
+                        }
                         crate::app::Message::None
                     });
                 }

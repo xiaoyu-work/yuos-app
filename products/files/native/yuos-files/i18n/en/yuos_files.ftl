@@ -168,6 +168,9 @@ skip = Skip
 
 ## Set as Executable and Launch Dialog
 set-executable-and-launch = Set as executable and launch
+set-wallpaper = Set as Wallpaper
+wallpaper-applied = Wallpaper set and saved
+wallpaper-failed = Could not set wallpaper: { $error }
 set-executable-and-launch-description = Do you want to set "{$name}" as executable and launch it?
 set-and-launch = Set and launch
 

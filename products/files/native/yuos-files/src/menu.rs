@@ -429,6 +429,11 @@ pub fn context_menu<'a>(
                 }
                 if selected == 1 {
                     children.push(menu_item(fl!("menu-open-with"), Action::OpenWith));
+                    if selected_dir == 0
+                        && selected_types.iter().any(|mime| mime.type_() == "image")
+                    {
+                        children.push(menu_item(fl!("set-wallpaper"), Action::SetWallpaper));
+                    }
                     if selected_dir == 1 {
                         children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal));
                     }

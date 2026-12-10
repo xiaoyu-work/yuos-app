@@ -283,15 +283,66 @@ const SHELL_WALLPAPER_STATE_DIRS: [&str; 3] = [
     ".local/state/caelestia/wallpaper",
 ];
 
-fn write_shell_wallpaper_state(home: &std::path::Path, name: &str, contents: &str) {
+fn write_shell_wallpaper_state(
+    home: &std::path::Path,
+    name: &str,
+    contents: &str,
+) -> std::io::Result<()> {
     for dir in SHELL_WALLPAPER_STATE_DIRS {
         let dir = home.join(dir);
-        let _ = std::fs::create_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
         let tmp = dir.join(format!(".{name}.tmp"));
-        if std::fs::write(&tmp, contents).is_ok() {
-            let _ = std::fs::rename(&tmp, dir.join(name));
-        }
+        std::fs::write(&tmp, contents)?;
+        std::fs::rename(&tmp, dir.join(name))?;
     }
+    Ok(())
+}
+
+pub fn set_wallpaper_file(path: &std::path::Path) -> color_eyre::Result<()> {
+    use cosmic::cosmic_config::{ConfigGet, ConfigSet};
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let bytes = std::fs::read(path)?;
+    let format = image::guess_format(&bytes)?;
+    image::load_from_memory_with_format(&bytes, format)?;
+
+    let home = owner_home().ok_or_else(|| color_eyre::eyre::eyre!("Home directory is unavailable"))?;
+    let directory = home.join(".local/share/yuos/wallpapers");
+    std::fs::create_dir_all(&directory)?;
+    let mut hash = DefaultHasher::new();
+    bytes.hash(&mut hash);
+    let saved = directory.join(format!(
+        "imported-{:016x}.{}",
+        hash.finish(),
+        format.extensions_str()[0],
+    ));
+    let temporary = saved.with_extension("tmp");
+    std::fs::write(&temporary, &bytes)?;
+    std::fs::rename(&temporary, &saved)?;
+
+    let images_config = crate::owner_config::Config::new("com.yuos.Settings.Wallpaper", 1)?;
+    let mut images: Vec<PathBuf> = match images_config.get("custom-images") {
+        Ok(images) => images,
+        Err(cosmic::cosmic_config::Error::NotFound
+            | cosmic::cosmic_config::Error::NoConfigDirectory) => Vec::new(),
+        Err(cosmic::cosmic_config::Error::GetKey(_, cause))
+            if cause.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    if !images.contains(&saved) {
+        images.push(saved.clone());
+        images_config.set("custom-images", images)?;
+    }
+
+    let background = crate::owner_config::Config::new(cosmic_bg_config::NAME, 1)?;
+    let entry = cosmic_bg_config::Entry::new(
+        "all".to_owned(),
+        cosmic_bg_config::Source::Path(saved.clone()),
+    );
+    background.set("all", entry)?;
+    background.set("same-on-all", true)?;
+    write_shell_wallpaper_state(&home, "path.txt", &format!("{}\n", saved.display()))?;
+    Ok(())
 }
 
 /// The path the desktop shell uses for a selected wallpaper.
@@ -312,22 +363,22 @@ fn shell_wallpaper_path(home: &std::path::Path, selected_path: &std::path::Path)
     }
 }
 
-pub async fn sync_wallpaper_path(selected_path: PathBuf) {
-    let Some(home) = owner_home() else {
-        return;
-    };
+pub async fn sync_wallpaper_path(selected_path: PathBuf) -> std::io::Result<()> {
+    let home = owner_home().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory is unavailable")
+    })?;
     let target_in_shell = shell_wallpaper_path(&home, &selected_path);
     if selected_path.is_file() && selected_path != target_in_shell {
         if let Some(parent) = target_in_shell.parent() {
-            let _ = std::fs::create_dir_all(parent);
+            std::fs::create_dir_all(parent)?;
         }
-        let _ = std::fs::copy(&selected_path, &target_in_shell);
+        std::fs::copy(&selected_path, &target_in_shell)?;
     }
     write_shell_wallpaper_state(
         &home,
         "path.txt",
         &format!("{}\n", target_in_shell.to_string_lossy()),
-    );
+    )
 }
 
 /// Video wallpaper playback shared with the desktop shell: sound and per-video clip ranges in seconds.
@@ -364,7 +415,9 @@ impl VideoWallpaper {
 
     pub fn save(&self) {
         if let (Some(home), Ok(json)) = (owner_home(), serde_json::to_string(self)) {
-            write_shell_wallpaper_state(&home, "video.json", &json);
+            if let Err(error) = write_shell_wallpaper_state(&home, "video.json", &json) {
+                tracing::error!(%error, "could not save video wallpaper settings");
+            }
         }
     }
 }
@@ -397,11 +450,13 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
         let _ = std::fs::create_dir_all(parent);
     }
     write_gradient_wallpaper(&target_in_shell, rgb, rgb, rgb);
-    write_shell_wallpaper_state(
+    if let Err(error) = write_shell_wallpaper_state(
         &home,
         "path.txt",
         &format!("{}\n", target_in_shell.to_string_lossy()),
-    );
+    ) {
+        tracing::error!(%error, "could not apply wallpaper color");
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

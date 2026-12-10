@@ -65,6 +65,12 @@ Pages declared through `pages/extra.rs` read live state on entry and apply
 each change immediately. Desktop behaviour is written to the shell's
 `~/.config/caelestia/shell.json`, which the shell watches.
 
+`yuos-settings --set-wallpaper IMAGE` validates and imports the image into
+`~/.local/share/yuos/wallpapers`, registers it in the wallpaper page's custom
+images, persists the background choice and updates the shell's watched path.
+It exits after applying, without opening Settings. The saved copy is independent
+of the original file and duplicate imports reuse the same content-based name.
+
 **Power & battery → Battery** shows capacity health, cycle count and status
 from `/sys/class/power_supply`, and sets the shell's low-battery warning level
 and charger toasts.
