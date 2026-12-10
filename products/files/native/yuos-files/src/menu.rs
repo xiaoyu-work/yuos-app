@@ -154,12 +154,24 @@ fn build_tags_menu_section<'a>(
             ])
             .align_y(Alignment::Center)
             .spacing(6);
+            let edit_name = tag.name.clone();
+            let toggle_btn = button::custom(row)
+                .width(Length::Fill)
+                .padding([3, 8, 3, 12])
+                .class(crate::glass::menu_item_button())
+                .on_press(tab::Message::ContextToggleTag(tag.name));
+            let edit_btn = button::custom(
+                widget::text("✎")
+                    .size(12)
+                    .line_height(LineHeight::Absolute(17.0.into())),
+            )
+            .padding([3, 7])
+            .class(crate::glass::menu_item_button())
+            .on_press(tab::Message::ContextEditTag(edit_name));
             out.push(
-                button::custom(row)
-                    .width(Length::Fill)
-                    .padding([3, 12])
-                    .class(crate::glass::menu_item_button())
-                    .on_press(tab::Message::ContextToggleTag(tag.name))
+                widget::row::with_children([toggle_btn.into(), edit_btn.into()])
+                    .align_y(Alignment::Center)
+                    .spacing(2)
                     .into(),
             );
         }

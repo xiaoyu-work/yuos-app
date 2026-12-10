@@ -1862,6 +1862,7 @@ pub enum Command {
     SetSort(String, HeadingOptions, bool),
     ToggleTag(Vec<PathBuf>, String),
     PromptNewTag(Vec<PathBuf>),
+    PromptEditTag(String),
     ToggleWorkspace(String, Vec<PathBuf>),
     PromptNewWorkspace(Vec<PathBuf>),
     OpenWorkspaceApp(Vec<PathBuf>),
@@ -1888,6 +1889,7 @@ pub enum Message {
     ContextToggleSubmenu(ContextSubmenu),
     ContextToggleTag(String),
     ContextNewTag,
+    ContextEditTag(String),
     ContextToggleWorkspace(String),
     ContextNewWorkspace,
     ContextOpenWorkspace,
@@ -3853,6 +3855,13 @@ impl Tab {
                 self.context_hovered_tag = None;
                 commands.push(Command::ContextMenu(None, self.window_id));
                 commands.push(Command::PromptNewTag(paths));
+            }
+            Message::ContextEditTag(tag_name) => {
+                self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
+                commands.push(Command::ContextMenu(None, self.window_id));
+                commands.push(Command::PromptEditTag(tag_name));
             }
             Message::ContextToggleWorkspace(ws_id) => {
                 let paths = self.selected_local_paths();

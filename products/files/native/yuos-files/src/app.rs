@@ -564,10 +564,12 @@ pub enum Message {
     DndDropNav(Entity, Option<ClipboardPaste>, DndAction),
     Recents,
     SidebarToggleTags,
+    SidebarTagMenu(String, Option<cosmic::iced::Point>),
     SidebarPromptNewTag,
     SidebarPromptRenameTag(String),
     SidebarSetTagColor(String, crate::yuos_glue::tags::TagColor),
     SidebarDeleteTag(String),
+    DialogDeleteTag(String),
     WorkspacesRefresh,
     WorkspacesLoaded(Vec<crate::yuos_glue::workspace::WorkspaceEntry>),
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -608,6 +610,7 @@ impl Message {
                         | tab::Message::ContextAction(_)
                         | tab::Message::ContextToggleTag(_)
                         | tab::Message::ContextNewTag
+                        | tab::Message::ContextEditTag(_)
                         | tab::Message::ContextToggleWorkspace(_)
                         | tab::Message::ContextNewWorkspace
                         | tab::Message::ContextOpenWorkspace
@@ -1069,6 +1072,7 @@ pub struct App {
     sidebar_expanded: FxHashSet<PathBuf>,
     sidebar_recents_expanded: bool,
     sidebar_tags_expanded: bool,
+    sidebar_tag_menu: Option<(String, cosmic::iced::Point)>,
     workspaces_cache: Vec<crate::yuos_glue::workspace::WorkspaceEntry>,
     #[cfg(feature = "notify")]
     notification_opt: Option<Arc<Mutex<notify_rust::NotificationHandle>>>,
@@ -1995,17 +1999,20 @@ impl App {
         }
     }
 
-    fn finder_sidebar_tag_context_menu(
-        &self,
-        tag: &crate::yuos_glue::tags::TagDef,
-    ) -> Option<Vec<widget::menu::Tree<Message>>> {
-        use crate::yuos_glue::tags::TagColor;
+    fn sidebar_tag_popover(&self, tag_name: &str) -> Element<'_, Message> {
+        use crate::yuos_glue::tags::{self, TagColor};
+
+        let current_color = tags::all_tags()
+            .into_iter()
+            .find(|t| t.name == tag_name)
+            .map(|t| t.color)
+            .unwrap_or(TagColor::Blue);
 
         let mut swatches: Vec<Element<'_, Message>> = Vec::with_capacity(TagColor::ALL.len());
         for color in TagColor::ALL {
-            let is_current = tag.color == color;
+            let is_current = current_color == color;
             let mark = if is_current { "✓" } else { "" };
-            let target_name = tag.name.clone();
+            let target_name = tag_name.to_string();
             swatches.push(
                 widget::button::custom(
                     widget::container(widget::text::text(mark).size(9.5))
@@ -2014,8 +2021,8 @@ impl App {
                         .align_x(Alignment::Center)
                         .align_y(Alignment::Center),
                 )
-                .width(Length::Fixed(16.0))
-                .height(Length::Fixed(16.0))
+                .width(Length::Fixed(18.0))
+                .height(Length::Fixed(18.0))
                 .padding(0)
                 .class(crate::glass::tag_swatch_button(color.rgb(), is_current))
                 .on_press(Message::SidebarSetTagColor(target_name, color))
@@ -2027,50 +2034,54 @@ impl App {
                 .align_y(Alignment::Center)
                 .spacing(6),
         )
-        .padding([5, 8]);
+        .padding([6, 8, 4, 8]);
 
-        let divider = || {
-            let rule = widget::container(
+        let divider = || -> Element<'_, Message> {
+            widget::container(
                 cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule()),
             )
-            .padding([3, 6]);
-            widget::menu::Tree::new(Element::from(rule))
+            .padding([3, 6])
+            .into()
         };
 
-        let make_btn = |label: String, msg: Message| {
-            let button = widget::button::text(label)
-                .font_size(13)
-                .line_height(18)
-                .height(Length::Shrink)
-                .padding([4, 8])
-                .width(Length::Fill)
-                .class(crate::glass::menu_item_button())
-                .on_press(msg);
-            widget::menu::Tree::new(Element::from(button))
+        let make_btn = |label: String, msg: Message| -> Element<'_, Message> {
+            widget::button::custom(
+                widget::text::text(label)
+                    .size(13)
+                    .line_height(cosmic::iced::widget::text::LineHeight::Absolute(18.0.into())),
+            )
+            .width(Length::Fill)
+            .padding([4, 8])
+            .class(crate::glass::menu_item_button())
+            .on_press(msg)
+            .into()
         };
 
-        let items = vec![
-            widget::menu::Tree::new(Element::from(color_row)),
+        widget::container(widget::column::with_children([
+            color_row.into(),
+            divider(),
+            make_btn(
+                format!("Rename \"{tag_name}\"…"),
+                Message::SidebarPromptRenameTag(tag_name.to_string()),
+            ),
+            make_btn(
+                format!("Delete Tag \"{tag_name}\""),
+                Message::SidebarDeleteTag(tag_name.to_string()),
+            ),
             divider(),
             make_btn(
                 fl!("open-in-new-tab"),
                 Message::FinderSidebarAction(FinderSidebarAction {
-                    location: Location::Tag(tag.name.clone()),
+                    location: Location::Tag(tag_name.to_string()),
                     kind: FinderSidebarActionKind::OpenInNewTab,
                 }),
             ),
-            make_btn(
-                format!("Rename \"{}\"…", tag.name),
-                Message::SidebarPromptRenameTag(tag.name.clone()),
-            ),
-            make_btn(
-                format!("Delete Tag \"{}\"", tag.name),
-                Message::SidebarDeleteTag(tag.name.clone()),
-            ),
-            divider(),
             make_btn("New Tag…".to_string(), Message::SidebarPromptNewTag),
-        ];
-        Some(items)
+        ]))
+        .padding(5)
+        .style(crate::glass::menu)
+        .width(Length::Fixed(228.0))
+        .into()
     }
 
     fn refresh_home_dashboard(&self) -> Task<Message> {
@@ -2278,6 +2289,7 @@ impl App {
     }
 
     fn close_context_menus(&mut self) -> Task<Message> {
+        self.sidebar_tag_menu = None;
         let active = self.tab_model.active();
         if let Some(tab) = self.tab_model.data_mut::<Tab>(active) {
             tab.location_context_menu_index = None;
@@ -3313,9 +3325,10 @@ impl App {
         };
         let open_location =
             |target: &Location| Message::TabMessage(None, tab::Message::Location(target.clone()));
+        let main_win = self.core.main_window_id();
         let nav_row =
             |indent, chev, icon_kind, label, target: Location, active| -> Element<'_, Message> {
-                cosmic::widget::context_menu::context_menu(
+                let mut cm = cosmic::widget::context_menu::context_menu(
                     sidebar_row(
                         indent,
                         chev,
@@ -3325,8 +3338,12 @@ impl App {
                         active,
                     ),
                     self.finder_sidebar_context_menu(&target, None),
-                )
-                .into()
+                );
+                if let Some(win_id) = main_win {
+                    cm.window_id = win_id;
+                    cm = cm.on_surface_action(Message::Surface);
+                }
+                cm.into()
             };
 
         if let Some(applications_dir) = &self.applications_dir {
@@ -3688,6 +3705,12 @@ impl App {
                 } else {
                     cosmic::iced::Color::from_rgb8(0x25, 0x30, 0x41)
                 };
+                let edit_fg = if tag_active {
+                    cosmic::iced::Color::from_rgba(1.0, 1.0, 1.0, 0.85)
+                } else {
+                    cosmic::iced::Color::from_rgb8(0x88, 0x95, 0xa8)
+                };
+                let edit_target = tag_def.name.clone();
                 let tag_row_inner = widget::row::with_children([
                     widget::container(dot)
                         .width(Length::Fixed(15.0))
@@ -3709,23 +3732,38 @@ impl App {
                         ))
                         .width(Length::Fill)
                         .into(),
+                    widget::button::custom(
+                        widget::text::text("✎")
+                            .size(11.5)
+                            .class(theme::Text::Color(edit_fg)),
+                    )
+                    .padding([0, 3])
+                    .class(crate::glass::sidebar_chevron_button(tag_active))
+                    .on_press(Message::SidebarPromptRenameTag(edit_target))
+                    .into(),
                 ])
                 .height(Length::Fill)
                 .width(Length::Fill)
                 .align_y(Alignment::Center)
                 .spacing(6);
 
+                let click_msg = if tag_active {
+                    Message::SidebarPromptRenameTag(tag_def.name.clone())
+                } else {
+                    open_location(&Location::Tag(tag_def.name.clone()))
+                };
                 let tag_btn = widget::button::custom(tag_row_inner)
                     .width(Length::Fill)
                     .height(Length::Fixed(26.0))
                     .padding([0, 6])
                     .class(crate::glass::sidebar_item_button(tag_active))
-                    .on_press(open_location(&Location::Tag(tag_def.name.clone())));
+                    .on_press(click_msg);
 
-                list = list.push(cosmic::widget::context_menu::context_menu(
-                    tag_btn,
-                    self.finder_sidebar_tag_context_menu(&tag_def),
-                ));
+                let right_name = tag_def.name.clone();
+                let wrapped_tag = crate::mouse_area::MouseArea::new(tag_btn)
+                    .on_right_press_window_position()
+                    .on_right_press(move |pt| Message::SidebarTagMenu(right_name.clone(), pt));
+                list = list.push(wrapped_tag);
             }
         }
 
@@ -5179,6 +5217,7 @@ impl Application for App {
             },
             sidebar_recents_expanded: false,
             sidebar_tags_expanded: true,
+            sidebar_tag_menu: None,
             workspaces_cache: Vec::new(),
             #[cfg(feature = "notify")]
             notification_opt: None,
@@ -5771,6 +5810,21 @@ impl Application for App {
             Message::SidebarToggleTags => {
                 self.sidebar_tags_expanded = !self.sidebar_tags_expanded;
             }
+            Message::SidebarTagMenu(tag_name, point_opt) => {
+                if let Some(pt) = point_opt {
+                    let toggle_off = self
+                        .sidebar_tag_menu
+                        .as_ref()
+                        .is_some_and(|(cur, _)| cur == &tag_name);
+                    self.sidebar_tag_menu = if toggle_off {
+                        None
+                    } else {
+                        Some((tag_name, pt))
+                    };
+                } else {
+                    self.sidebar_tag_menu = None;
+                }
+            }
             Message::SidebarPromptNewTag => {
                 return Task::batch([
                     self.close_context_menus(),
@@ -5800,6 +5854,7 @@ impl Application for App {
                         },
                         Some(self.dialog_text_input.clone()),
                     ),
+                    widget::text_input::select_all(self.dialog_text_input.clone()),
                 ]);
             }
             Message::SidebarSetTagColor(tag_name, color) => {
@@ -5827,6 +5882,14 @@ impl Application for App {
                     self.tab_model.text_set(entity, home_loc.title());
                     tasks.push(self.update_tab(entity, home_loc, None));
                 }
+                return Task::batch(tasks);
+            }
+            Message::DialogDeleteTag(tag_name) => {
+                let mut tasks = Vec::new();
+                if let Some((_page, t)) = self.dialog_pages.pop_front() {
+                    tasks.push(t);
+                }
+                tasks.push(self.update(Message::SidebarDeleteTag(tag_name)));
                 return Task::batch(tasks);
             }
             Message::WorkspacesRefresh => {
@@ -7844,6 +7907,9 @@ impl Application for App {
                                 Some(self.dialog_text_input.clone()),
                             ));
                         }
+                        tab::Command::PromptEditTag(tag_name) => {
+                            commands.push(self.update(Message::SidebarPromptRenameTag(tag_name)));
+                        }
                         tab::Command::ToggleWorkspace(ws_id, paths) => {
                             commands.push(cosmic::Task::perform(
                                 async move {
@@ -9538,6 +9604,11 @@ impl Application for App {
                 let mut dialog = widget::dialog().title(format!("Edit Tag \"{old_name}\""));
                 if conflict {
                     dialog = dialog.tertiary_action(widget::text::body("Tag already exists"));
+                } else {
+                    dialog = dialog.tertiary_action(
+                        widget::button::destructive("Delete")
+                            .on_press(Message::DialogDeleteTag(old_name.clone())),
+                    );
                 }
                 let complete_maybe =
                     (!trimmed.is_empty() && !conflict).then_some(Message::DialogComplete);
@@ -10373,13 +10444,23 @@ impl Application for App {
         // The toaster is added on top of an empty element to ensure that it does not override context menus
         main_pane = main_pane.push(widget::toaster(&self.toasts, widget::space::horizontal()));
 
-        if matches!(self.mode, Mode::App) && self.core.nav_bar_active() {
-            widget::row::with_children([self.finder_sidebar(), main_pane.into()])
-                .width(Length::Fill)
-                .height(Length::Fill)
+        let root: Element<'_, Self::Message> =
+            if matches!(self.mode, Mode::App) && self.core.nav_bar_active() {
+                widget::row::with_children([self.finder_sidebar(), main_pane.into()])
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .into()
+            } else {
+                main_pane.into()
+            };
+
+        if let Some((ref tag_name, point)) = self.sidebar_tag_menu {
+            widget::popover(root)
+                .popup(self.sidebar_tag_popover(tag_name))
+                .position(widget::popover::Position::Point(point))
                 .into()
         } else {
-            main_pane.into()
+            root
         }
     }
 
