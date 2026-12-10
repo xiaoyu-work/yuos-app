@@ -3748,9 +3748,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-24T08:50:14Z",
-  "generation": "1796892614",
-  "issued_at": "2026-12-10T08:50:14Z",
+  "expires_at": "2026-12-24T23:00:47Z",
+  "generation": "1796943647",
+  "issued_at": "2026-12-10T23:00:47Z",
   "packages": [
     {
       "apps": [
@@ -3784,26 +3784,6 @@
       "sha256": "72a2e7c04dba52acdee81b4ce3ac0db98da2d2eba5581eea37debf0b58ccc9ff",
       "size": 33860,
       "version": "0.1.0.dev2026120209"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-calendar",
-      "sha256": "c8a676e71d701403f50cd522dfe681acdb10991e2cbf523e3626fc1e4c71af0a",
-      "size": 11656524,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-calendar",
-      "sha256": "02ab146008db4dbb7aa5d0856542ed29ce65063ac15d63e9beb505e8549fb0b1",
-      "size": 10382892,
-      "version": "0.1.0.dev2026121001"
     },
     {
       "apps": [
@@ -3938,30 +3918,6 @@
       "sha256": "51506bcb9cac2e00043afc4202a6f3e45ca136f0fd74a061cc66fc0a336874b7",
       "size": 407916,
       "version": "0.1.0.dev2026120101"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-files",
-      "sha256": "de8fa60f1e3acec9065285538b765e7acc945391b3504152ab419e846e7539c2",
-      "size": 15475688,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-files",
-      "sha256": "91c66e5ac4e457b7364223ad9efc3e398a31b17df396be4d95aea426ddef68d5",
-      "size": 13914312,
-      "version": "0.1.0.dev2026121001"
     },
     {
       "apps": [
@@ -4218,48 +4174,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-settings",
-      "sha256": "604f72fe9e401e712e4c472a0a80793605dc62c867d82ca16f0c63878add2c16",
-      "size": 13637812,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-settings",
-      "sha256": "5950d2987515435b0b4cf86ae3ac92e7c57882685fec78ca81e544cb17bf3254",
-      "size": 12203508,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-settings",
       "sha256": "baa7e298c590c8d5ccb3180541b7d2c12abee64b814113346a1c014776ebaba5",
       "size": 13668068,
       "version": "0.1.0.dev2026121003"
@@ -4386,26 +4300,6 @@
       "sha256": "ae2d083f2834f11555932628c0a14e2463fd1ff07ec3b20114dd24670aa3cc94",
       "size": 30968,
       "version": "0.1.0.dev2026120901"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-workspace",
-      "sha256": "c21212d3c9d9b58396cfbe2cbe34a87fbf17436a9e3bab408b8427c9cfcd3c32",
-      "size": 82092,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-workspace",
-      "sha256": "9054b0c1999fd79d9a18b0dc2ffcc34959663e87cca9378bef4cf7bc544e9f33",
-      "size": 79936,
-      "version": "0.1.0.dev2026121001"
     },
     {
       "apps": [
