@@ -10,7 +10,7 @@ use crate::{
     fl,
 };
 
-use super::{AccountsAction, FormField, Provider, SyncStatus};
+use super::{AccountsAction, FormField, SyncStatus};
 
 /// Accounts page rendered inside Calendar's dedicated context drawer.
 pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
@@ -88,17 +88,12 @@ pub fn accounts_view(app: &AppModel) -> Element<'_, Message> {
         content = content.push(section);
     }
 
-    let mut providers = widget::column::with_capacity(4).spacing(spacing.space_xs);
-    for provider in Provider::ALL {
-        if app.accounts().iter().any(|account| account.id == provider.account_id()) {
-            continue;
-        }
-        providers = providers.push(
-            widget::button::standard(fl!("accounts-sign-in", provider = provider.label()))
-                .width(Length::Fill)
-                .on_press(Message::Accounts(AccountsAction::SignIn(provider))),
-        );
-    }
+    let mut providers = widget::column::with_capacity(2).spacing(spacing.space_xs);
+    providers = providers.push(
+        widget::button::standard(fl!("accounts-system"))
+            .width(Length::Fill)
+            .on_press(Message::Accounts(AccountsAction::OpenSystemAccounts)),
+    );
     providers = providers.push(
         widget::button::standard(fl!("accounts-custom-caldav"))
             .width(Length::Fill)

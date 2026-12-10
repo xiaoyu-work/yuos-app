@@ -46,15 +46,15 @@ impl AppModel {
             }
             AccountsAction::OpenAccounts => {
                 self.account_adding = true;
-                return Task::none();
+                return rediscover();
             }
             AccountsAction::CloseAccounts => {
                 self.account_adding = false;
                 return Task::none();
             }
-            AccountsAction::SignIn(provider) => {
+            AccountsAction::OpenSystemAccounts => {
                 self.account_adding = false;
-                if let Err(error) = accounts_feature::sign_in(provider) {
+                if let Err(error) = accounts_feature::open_system_accounts() {
                     tasks.push(self.toast(fl!("account-action-error", error = error.text())));
                 }
             }

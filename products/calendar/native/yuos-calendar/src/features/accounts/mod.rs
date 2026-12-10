@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Calendar accounts backed by Yu OS credentials. Google and Microsoft use the
-//! OS OAuth tokens; CalDAV passwords live in Calendar's own credential namespace.
+//! system accounts from Settings › Online Accounts; CalDAV passwords live in Calendar's own credential namespace.
 
 mod dav;
 mod google;
@@ -37,13 +37,6 @@ impl Provider {
         match self {
             Self::Google => "google",
             Self::Microsoft => "microsoft",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Google => "Google",
-            Self::Microsoft => "Microsoft",
         }
     }
 
@@ -160,7 +153,7 @@ pub enum AccountsAction {
     SetLocallyEnabled(Uuid, bool),
     Sync(Uuid),
     Synced(Uuid, u64, Result<Snapshot, Error>),
-    SignIn(Provider),
+    OpenSystemAccounts,
     Remove(Uuid),
     Removed(Result<Uuid, String>),
     AddCalDav,
@@ -333,13 +326,9 @@ pub async fn remove(id: Uuid) -> Result<Uuid, Error> {
     .await
 }
 
-/// Starts the OS OAuth sign-in in a terminal, as Settings does.
-pub fn sign_in(provider: Provider) -> Result<(), Error> {
-    let command = format!(
-        "yuos-term -e sh -c 'yu credential oauth-login {}; printf \"\\n[Enter]\"; read _'",
-        provider.id()
-    );
-    hypr_exec(&command).map_err(Error::Authentication)
+/// Google and Microsoft accounts are signed in once, system-wide, in Settings.
+pub fn open_system_accounts() -> Result<(), Error> {
+    hypr_exec("yuos-settings online-accounts").map_err(Error::Authentication)
 }
 
 fn hypr_exec(command: &str) -> Result<(), String> {
