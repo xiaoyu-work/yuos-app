@@ -306,6 +306,28 @@ Size: 13914312
 SHA256: 91c66e5ac4e457b7364223ad9efc3e398a31b17df396be4d95aea426ddef68d5
 SHA512: 9c063beda905a8a538f0607f47f6f2f69adff4b00c7d2d1c73d12afb60b5ea87b34a51c8b09a9cf1f8f7012163f54e4dc36568e795642901aac73ea5e5d1179e
 
+Package: yuos-app-files
+Version: 0.1.0.dev2026121003
+Architecture: arm64
+Depends: coreutils, libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.36.0), libxkbcommon0 (>= 0.5.0), python3 (>= 3.11), python3-docx, python3-fitz, python3-lxml, python3-openpyxl, python3-pil, python3-typing-extensions (>= 4.9), python3-xlsxwriter, recollcmd, ripgrep, yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - files (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: fs, docs, yuos-files
+X-YuOS-Product: files
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: d35a4e80a1b30846ee0a6dbe026f65ccd9f8ec46
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-files/yuos-app-files_0.1.0.dev2026121003_arm64.deb
+Size: 13924460
+SHA256: c8a1c447a1900ca5d97934a5153b74f2359ada4d4c6040278f05f1ccdd121e54
+SHA512: 0185e11b88732b31def5fc71ce61e851107d3d0c96bd426b63f51ae8e66010d8846e6a67445d629f0601aec907a3dba3bfa3171507ed5c8192fd81eb2a151304
+
 Package: yuos-app-gridcraft
 Version: 0.1.0.dev2026120503
 Architecture: arm64
@@ -636,6 +658,28 @@ Size: 12203508
 SHA256: 5950d2987515435b0b4cf86ae3ac92e7c57882685fec78ca81e544cb17bf3254
 SHA512: b5c28a08536487f29fd3f506db2917f042cab7fd81c186421ef85914702303fc913953a045cd36dcc87dd83976e6e49343ac71dde10523f85c4cb01104d90824
 
+Package: yuos-app-settings
+Version: 0.1.0.dev2026121003
+Architecture: arm64
+Depends: libc6 (>= 2.39), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgstreamer-plugins-base1.0-0 (>= 1.0.0), libgstreamer1.0-0 (>= 1.0.0), libpipewire-0.3-0t64 (>= 0.3.1), libudev1 (>= 183), libxkbcommon0 (>= 1.0.0), python3 (>= 3.11), xkb-data, yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - settings (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: accessibility-manager, audio-manager, bluetooth-manager, camera-manager, display-manager, desktop-manager, location-manager, network-manager, power-manager, printer-manager, user-manager, yuos-settings
+X-YuOS-Product: settings
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: d35a4e80a1b30846ee0a6dbe026f65ccd9f8ec46
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-settings/yuos-app-settings_0.1.0.dev2026121003_arm64.deb
+Size: 12254812
+SHA256: 2db04efaca14f9be7ad840411696840102cef8b6df6b43d1534518abc45ff212
+SHA512: 51972767b7b10c0783f4f076dd52c57f5e345860031a91e0980eb444d36c598a18e5610991f8d78f8648b540a1d0a72ab698e7fac879845b7a7e8c52b4637c3b
+
 Package: yuos-app-storage
 Version: 0.1.0.dev2026121001
 Architecture: all
@@ -811,6 +855,28 @@ Filename: pool/main/yuos-app-workspace/yuos-app-workspace_0.1.0.dev2026121001_ar
 Size: 79936
 SHA256: 9054b0c1999fd79d9a18b0dc2ffcc34959663e87cca9378bef4cf7bc544e9f33
 SHA512: 808cb093b2809b6daba78e7db64841ee776c72e146c29183e652c4eecac1fbefb8daa7db31dbf1153ae75e960ce21748ce9b2d3cefd3753e102da0886170ee93
+
+Package: yuos-app-workspace
+Version: 0.1.0.dev2026121003
+Architecture: arm64
+Depends: libc6 (>= 2.34), libgcc-s1 (>= 3.0), libqt6core6t64 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6webchannel6, libqt6webchannel6 (>= 6.6.0), libqt6webenginecore6 (>= 6.6.0), libqt6webenginecore6-bin (>= 6.6.0), libqt6webenginewidgets6, libqt6webenginewidgets6 (>= 6.6.0), libqt6widgets6 (>= 6.1.2), libstdc++6 (>= 5), python3 (>= 3.11), qt6-wayland, yuos-core (>= 1:0.1.0+r20261205.03)
+Description: Yu OS Applications - workspace (unified)
+ Independently updated application payload; authority remains in Yu OS.
+ Installed App identities, grants and user data remain separate.
+Homepage: https://github.com/xiaoyu-work/yuos-app
+Maintainer: Yu OS Applications <noreply@github.com>
+Priority: optional
+Section: misc
+X-YuOS-App-Ids: workspace
+X-YuOS-Product: workspace
+X-YuOS-Runtime-ABI: 1
+X-YuOS-Source-Kind: product
+X-YuOS-Source-Revision: d35a4e80a1b30846ee0a6dbe026f65ccd9f8ec46
+X-YuOS-Variant: unified
+Filename: pool/main/yuos-app-workspace/yuos-app-workspace_0.1.0.dev2026121003_arm64.deb
+Size: 80024
+SHA256: 235a276183f60c47467fb531f51299dfc23af4d42721772c525f703b1da1b775
+SHA512: 2d42c87717fb91a498da5a6ab7c9d4e5b1eaa8c275a1a3cc9304066f7c7670e5cac11280ae997d2d845bbf4064010bf789e0e73fb68b66638847619e777c1378
 
 Package: yuos-apps-agent
 Version: 0.1.0.dev2026120601
