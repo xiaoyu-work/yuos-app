@@ -48,8 +48,230 @@ fn context_panel<'a>(
     container(column::with_children(children))
         .padding(5)
         .style(crate::glass::menu)
-        .width(Length::Fixed(224.0))
+        .width(Length::Fixed(236.0))
         .into()
+}
+
+fn build_tags_menu_section<'a>(
+    tab: &Tab,
+    selected_paths: &[ std::path::PathBuf],
+) -> Vec<Element<'a, tab::Message>> {
+    use cosmic::iced::Alignment;
+    use crate::yuos_glue::tags::{self, TagPresence};
+
+    let favs = tags::favorite_tags();
+    let mut dot_items: Vec<Element<'a, tab::Message>> = Vec::with_capacity(favs.len());
+    for tag in &favs {
+        let presence = tags::presence_for_paths(selected_paths, &tag.name);
+        let mark = match presence {
+            TagPresence::All => "✓",
+            TagPresence::Some => "–",
+            TagPresence::None => "",
+        };
+        let swatch = button::custom(
+            container(widget::text(mark).size(10))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(Alignment::Center)
+                .align_y(Alignment::Center),
+        )
+        .width(Length::Fixed(18.0))
+        .height(Length::Fixed(18.0))
+        .padding(0)
+        .class(crate::glass::tag_swatch_button(
+            tag.color.rgb(),
+            presence != TagPresence::None,
+        ))
+        .on_press(tab::Message::ContextToggleTag(tag.name.clone()));
+
+        let hover_name = tag.name.clone();
+        let hover_wrapped = crate::mouse_area::MouseArea::new(swatch)
+            .on_enter(move || tab::Message::ContextHoverTag(Some(hover_name.clone())))
+            .on_exit(|| tab::Message::ContextHoverTag(None));
+        dot_items.push(hover_wrapped.into());
+    }
+
+    let dots_row = container(
+        widget::row::with_children(dot_items)
+            .align_y(Alignment::Center)
+            .spacing(8),
+    )
+    .padding([5, 8, 3, 8]);
+
+    let expanded = tab.context_submenu == Some(tab::ContextSubmenu::Tags);
+    let label = if let Some(hovered) = &tab.context_hovered_tag {
+        match tags::presence_for_paths(selected_paths, hovered) {
+            TagPresence::All => format!("Remove \"{hovered}\""),
+            TagPresence::Some | TagPresence::None => format!("Add \"{hovered}\""),
+        }
+    } else {
+        "Tags…".to_string()
+    };
+    let chev = if expanded { "▾" } else { "▸" };
+    let tags_toggle = button::custom(
+        widget::row::with_children([
+            widget::text(label)
+                .size(13)
+                .line_height(LineHeight::Absolute(18.0.into()))
+                .width(Length::Fill)
+                .into(),
+            widget::text(chev).size(12).into(),
+        ])
+        .align_y(Alignment::Center),
+    )
+    .width(Length::Fill)
+    .padding([4, 8])
+    .class(crate::glass::menu_item_button())
+    .on_press(tab::Message::ContextToggleSubmenu(tab::ContextSubmenu::Tags));
+
+    let mut out: Vec<Element<'a, tab::Message>> = vec![dots_row.into(), tags_toggle.into()];
+
+    if expanded {
+        for tag in tags::all_tags() {
+            let presence = tags::presence_for_paths(selected_paths, &tag.name);
+            let check = match presence {
+                TagPresence::All => "✓",
+                TagPresence::Some => "–",
+                TagPresence::None => " ",
+            };
+            let dot = container(widget::space::horizontal().width(Length::Fixed(9.0)))
+                .width(Length::Fixed(9.0))
+                .height(Length::Fixed(9.0))
+                .class(theme::Container::custom(crate::glass::tag_dot_style(
+                    tag.color.rgb(),
+                    4.5,
+                )));
+            let row = widget::row::with_children([
+                container(widget::text(check).size(12))
+                    .width(Length::Fixed(14.0))
+                    .into(),
+                dot.into(),
+                widget::text(tag.name.clone())
+                    .size(12.5)
+                    .line_height(LineHeight::Absolute(17.0.into()))
+                    .width(Length::Fill)
+                    .into(),
+            ])
+            .align_y(Alignment::Center)
+            .spacing(6);
+            out.push(
+                button::custom(row)
+                    .width(Length::Fill)
+                    .padding([3, 12])
+                    .class(crate::glass::menu_item_button())
+                    .on_press(tab::Message::ContextToggleTag(tag.name))
+                    .into(),
+            );
+        }
+        out.push(
+            button::custom(
+                widget::text("+ New Tag…")
+                    .size(12.5)
+                    .line_height(LineHeight::Absolute(17.0.into())),
+            )
+            .width(Length::Fill)
+            .padding([4, 16])
+            .class(crate::glass::menu_item_button())
+            .on_press(tab::Message::ContextNewTag)
+            .into(),
+        );
+    }
+
+    out
+}
+
+fn build_workspaces_menu_section<'a>(
+    tab: &Tab,
+    selected_paths: &[std::path::PathBuf],
+) -> Vec<Element<'a, tab::Message>> {
+    use cosmic::iced::Alignment;
+    use crate::yuos_glue::workspace::WorkspaceMembership;
+
+    let expanded = tab.context_submenu == Some(tab::ContextSubmenu::Workspaces);
+    let matched_count = tab
+        .workspaces_cache
+        .iter()
+        .filter(|ws| ws.membership(selected_paths) != WorkspaceMembership::None)
+        .count();
+    let header_title = if matched_count > 0 {
+        format!("Add to Workspace ({matched_count})")
+    } else {
+        "Add to Workspace".to_string()
+    };
+    let chev = if expanded { "▾" } else { "▸" };
+    let header = button::custom(
+        widget::row::with_children([
+            widget::text(header_title)
+                .size(13)
+                .line_height(LineHeight::Absolute(18.0.into()))
+                .width(Length::Fill)
+                .into(),
+            widget::text(chev).size(12).into(),
+        ])
+        .align_y(Alignment::Center),
+    )
+    .width(Length::Fill)
+    .padding([4, 8])
+    .class(crate::glass::menu_item_button())
+    .on_press(tab::Message::ContextToggleSubmenu(
+        tab::ContextSubmenu::Workspaces,
+    ));
+
+    let mut out: Vec<Element<'a, tab::Message>> = vec![header.into()];
+    if expanded {
+        for ws in &tab.workspaces_cache {
+            let check = match ws.membership(selected_paths) {
+                WorkspaceMembership::All => "✓",
+                WorkspaceMembership::Some => "–",
+                WorkspaceMembership::None => " ",
+            };
+            let row = widget::row::with_children([
+                container(widget::text(check).size(12))
+                    .width(Length::Fixed(14.0))
+                    .into(),
+                widget::text(format!("▣  {}", ws.name))
+                    .size(12.5)
+                    .line_height(LineHeight::Absolute(17.0.into()))
+                    .width(Length::Fill)
+                    .into(),
+            ])
+            .align_y(Alignment::Center)
+            .spacing(4);
+            out.push(
+                button::custom(row)
+                    .width(Length::Fill)
+                    .padding([3, 12])
+                    .class(crate::glass::menu_item_button())
+                    .on_press(tab::Message::ContextToggleWorkspace(ws.id.clone()))
+                    .into(),
+            );
+        }
+        out.push(
+            button::custom(
+                widget::text("+ New Workspace…")
+                    .size(12.5)
+                    .line_height(LineHeight::Absolute(17.0.into())),
+            )
+            .width(Length::Fill)
+            .padding([4, 16])
+            .class(crate::glass::menu_item_button())
+            .on_press(tab::Message::ContextNewWorkspace)
+            .into(),
+        );
+        out.push(
+            button::custom(
+                widget::text("↗ Open in Workspace")
+                    .size(12.5)
+                    .line_height(LineHeight::Absolute(17.0.into())),
+            )
+            .width(Length::Fill)
+            .padding([4, 16])
+            .class(crate::glass::menu_item_button())
+            .on_press(tab::Message::ContextOpenWorkspace)
+            .into(),
+        );
+    }
+    out
 }
 
 const fn menu_button_optional(
@@ -154,6 +376,7 @@ pub fn context_menu<'a>(
             | Location::Search(SearchLocation::Path(..), ..)
             | Location::Search(SearchLocation::Recents, ..)
             | Location::Recents
+            | Location::Tag(..)
             | Location::Network(_, _, Some(_)),
         ) => {
             if selected_trash_only {
@@ -198,7 +421,10 @@ pub fn context_menu<'a>(
                         children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal));
                     }
                 }
-                if tab.location.is_recents() || matches!(tab.location, Location::Search(..)) {
+                if tab.location.is_recents()
+                    || tab.location.is_tag()
+                    || matches!(tab.location, Location::Search(..))
+                {
                     children.push(menu_item(
                         fl!("open-item-location"),
                         Action::OpenItemLocation,
@@ -229,6 +455,19 @@ pub fn context_menu<'a>(
                 }
                 children.push(menu_item(fl!("copy-to"), Action::CopyTo));
 
+                let can_organize = selected_mount_point == 0
+                    && !selected_trash_only
+                    && (1..=crate::yuos_glue::workspace::MAX_PATHS).contains(&selected);
+                let selected_paths = if can_organize {
+                    tab.selected_local_paths()
+                } else {
+                    Vec::new()
+                };
+                if can_organize && !selected_paths.is_empty() {
+                    children.push(context_divider());
+                    children.extend(build_tags_menu_section(tab, &selected_paths));
+                }
+
                 children.push(context_divider());
                 let supported_archive_types = crate::archive::SUPPORTED_ARCHIVE_TYPES;
                 selected_types.retain(|t| supported_archive_types.iter().copied().all(|m| *t != m));
@@ -241,17 +480,15 @@ pub fn context_menu<'a>(
                 if matches!(tab.mode, tab::Mode::App) {
                     children.push(menu_item(fl!("add-to-sidebar"), Action::AddToSidebar));
                 }
-                if selected_mount_point == 0
-                    && !selected_trash_only
-                    && (1..=crate::yuos_glue::workspace::MAX_PATHS).contains(&selected)
-                {
-                    children.push(menu_item(fl!("add-to-workspace"), Action::AddToWorkspace));
-                }
 
                 let action_items = context_action_items(selected, selected_dir);
                 let show_ai = selected == 1 && selected_dir == 0;
-                if show_ai || !action_items.is_empty() {
+                let show_ws = can_organize && !selected_paths.is_empty();
+                if show_ws || show_ai || !action_items.is_empty() {
                     children.push(context_divider());
+                    if show_ws {
+                        children.extend(build_workspaces_menu_section(tab, &selected_paths));
+                    }
                     if show_ai {
                         children.extend([
                             menu_item(fl!("ai-summarize"), Action::AiSummarize),
@@ -347,6 +584,7 @@ pub fn context_menu<'a>(
             | Location::Search(SearchLocation::Path(..), ..)
             | Location::Search(SearchLocation::Recents, ..)
             | Location::Recents
+            | Location::Tag(..)
             | Location::Network(_, _, Some(_)),
         ) => {
             if selected > 0 {

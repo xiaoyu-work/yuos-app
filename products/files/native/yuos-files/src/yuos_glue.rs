@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod ai;
 pub(crate) mod product;
+pub mod tags;
 pub mod workspace;
 
 use std::io;

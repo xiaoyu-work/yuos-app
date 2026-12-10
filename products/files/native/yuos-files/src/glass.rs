@@ -820,3 +820,92 @@ pub fn address_input() -> theme::TextInput {
         disabled: Box::new(appearance),
     }
 }
+
+pub fn tag_dot_style(rgb: Option<(u8, u8, u8)>, radius: f32) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let is_dark = theme.cosmic().is_dark;
+        match rgb {
+            Some((r, g, b)) => container::Style {
+                background: Some(Background::Color(Color::from_rgb8(r, g, b))),
+                border: Border {
+                    color: Color::from_rgba(0.0, 0.0, 0.0, if is_dark { 0.35 } else { 0.14 }),
+                    width: 0.75,
+                    radius: radius.into(),
+                },
+                snap: true,
+                ..Default::default()
+            },
+            None => container::Style {
+                background: None,
+                border: Border {
+                    color: if is_dark {
+                        Color::from_rgb8(0x8e, 0x99, 0xab)
+                    } else {
+                        Color::from_rgb8(0x7c, 0x89, 0x9c)
+                    },
+                    width: 1.5,
+                    radius: radius.into(),
+                },
+                snap: true,
+                ..Default::default()
+            },
+        }
+    }
+}
+
+pub fn tag_swatch_button(rgb: Option<(u8, u8, u8)>, selected: bool) -> theme::Button {
+    theme::Button::Custom {
+        active: Box::new(move |_focused, theme| tag_swatch_style(theme, rgb, selected, false)),
+        hovered: Box::new(move |_focused, theme| tag_swatch_style(theme, rgb, selected, true)),
+        pressed: Box::new(move |_focused, theme| tag_swatch_style(theme, rgb, selected, true)),
+        disabled: Box::new(move |theme| tag_swatch_style(theme, rgb, selected, false)),
+    }
+}
+
+fn tag_swatch_style(
+    theme: &Theme,
+    rgb: Option<(u8, u8, u8)>,
+    selected: bool,
+    hovered: bool,
+) -> button::Style {
+    let is_dark = theme.cosmic().is_dark;
+    let mut style = button::Style::new();
+    style.border_radius = 999.0.into();
+    match rgb {
+        Some((r, g, b)) => {
+            style.background = Some(Background::Color(Color::from_rgb8(r, g, b)));
+            style.text_color = Some(Color::WHITE);
+            style.icon_color = Some(Color::WHITE);
+            style.border_width = if selected || hovered { 2.0 } else { 1.0 };
+            style.border_color = if selected {
+                if is_dark {
+                    Color::WHITE
+                } else {
+                    Color::from_rgb8(0x0f, 0x17, 0x2a)
+                }
+            } else if hovered {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.85)
+            } else {
+                Color::from_rgba(0.0, 0.0, 0.0, 0.16)
+            };
+        }
+        None => {
+            style.background = Some(Background::Color(Color::TRANSPARENT));
+            let fg = if is_dark {
+                Color::from_rgb8(0xd8, 0xe0, 0xec)
+            } else {
+                Color::from_rgb8(0x47, 0x55, 0x69)
+            };
+            style.text_color = Some(fg);
+            style.icon_color = Some(fg);
+            style.border_width = if selected { 2.0 } else { 1.5 };
+            style.border_color = if selected {
+                Color::from_rgb8(0x00, 0x5c, 0xfe)
+            } else {
+                fg
+            };
+        }
+    }
+    style
+}
+

@@ -1111,6 +1111,7 @@ fn scan_path_checked(tab_path: &PathBuf, sizes: IconSizes) -> io::Result<Vec<Ite
     }
 
     if !remote_scannable {
+        crate::yuos_glue::tags::sync_directory_sidecar(tab_path);
         match fs::read_dir(tab_path) {
             Ok(entries) => {
                 items = entries
@@ -1357,6 +1358,49 @@ pub fn scan_recents(sizes: IconSizes) -> Vec<Item> {
     recents.into_iter().take(50).map(|(item, _)| item).collect()
 }
 
+pub fn scan_tag(tag_name: &str, sizes: IconSizes) -> Vec<Item> {
+    let mut tagged = Vec::new();
+    for path in crate::yuos_glue::tags::paths_for_tag(tag_name) {
+        let Some(file_name) = path.file_name() else {
+            continue;
+        };
+        let name = file_name.to_string_lossy().into_owned();
+        let Ok(metadata) = path.metadata() else {
+            continue;
+        };
+        tagged.push(item_from_entry(path, name, metadata, sizes));
+    }
+    tagged
+}
+
+fn item_tag_dots<'a>(item: &Item) -> Option<Element<'a, Message>> {
+    let path = item.path_opt()?;
+    let tags = crate::yuos_glue::tags::tags_for_path(path);
+    if tags.is_empty() {
+        return None;
+    }
+    let dots: Vec<Element<'a, Message>> = tags
+        .into_iter()
+        .take(3)
+        .map(|tag| {
+            widget::container(widget::space::horizontal().width(Length::Fixed(8.0)))
+                .width(Length::Fixed(8.0))
+                .height(Length::Fixed(8.0))
+                .class(theme::Container::custom(crate::glass::tag_dot_style(
+                    tag.color.rgb(),
+                    4.0,
+                )))
+                .into()
+        })
+        .collect();
+    Some(
+        widget::row::with_children(dots)
+            .align_y(Alignment::Center)
+            .spacing(3)
+            .into(),
+    )
+}
+
 pub fn scan_network(uri: &str, sizes: IconSizes) -> Vec<Item> {
     for mounter in MOUNTERS.values() {
         match mounter.network_scan(uri, sizes) {
@@ -1560,6 +1604,7 @@ pub enum Location {
     Path(PathBuf),
     Recents,
     Search(SearchLocation, String, bool, Instant),
+    Tag(String),
     Trash,
 }
 
@@ -1575,6 +1620,7 @@ impl std::fmt::Display for Location {
             Self::Search(location, term, ..) => {
                 write!(f, "search {} for {}", location, term)
             }
+            Self::Tag(tag) => write!(f, "tag:{tag}"),
             Self::Trash => write!(f, "trash"),
         }
     }
@@ -1681,6 +1727,7 @@ impl Location {
             }
             Self::Trash => Trash::scan(sizes),
             Self::Recents => scan_recents(sizes),
+            Self::Tag(tag) => scan_tag(tag, sizes),
             Self::Network(uri, _, _) => scan_network(uri, sizes),
         };
         let parent_item_opt = match self.path_opt() {
@@ -1723,6 +1770,7 @@ impl Location {
             Self::Recents => {
                 fl!("recents")
             }
+            Self::Tag(tag) => tag.clone(),
             Self::Network(_, display_name, _) => display_name.clone(),
         }
     }
@@ -1755,6 +1803,10 @@ impl Location {
             self,
             Location::Recents | Location::Search(SearchLocation::Recents, ..)
         )
+    }
+
+    pub fn is_tag(&self) -> bool {
+        matches!(self, Location::Tag(_))
     }
 
     /// Returns true if this location supports paste operations (not Trash)
@@ -1808,8 +1860,19 @@ pub enum Command {
     SetPermissions(PathBuf, u32),
     SetMultiplePermissions(Vec<(PathBuf, u32)>),
     SetSort(String, HeadingOptions, bool),
+    ToggleTag(Vec<PathBuf>, String),
+    PromptNewTag(Vec<PathBuf>),
+    ToggleWorkspace(String, Vec<PathBuf>),
+    PromptNewWorkspace(Vec<PathBuf>),
+    OpenWorkspaceApp(Vec<PathBuf>),
     WindowDrag,
     WindowToggleMaximize,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum ContextSubmenu {
+    Tags,
+    Workspaces,
 }
 
 #[derive(Clone, Debug)]
@@ -1821,6 +1884,13 @@ pub enum Message {
     ClickRelease(Option<usize>),
     Config(TabConfig),
     ContextAction(Action),
+    ContextHoverTag(Option<String>),
+    ContextToggleSubmenu(ContextSubmenu),
+    ContextToggleTag(String),
+    ContextNewTag,
+    ContextToggleWorkspace(String),
+    ContextNewWorkspace,
+    ContextOpenWorkspace,
     ContextMenu(Option<Point>, Option<window::Id>),
     LocationContextMenuPoint(Option<Point>),
     LocationContextMenuIndex(Option<Point>, Option<usize>),
@@ -2829,6 +2899,9 @@ pub struct Tab {
     pub location_context_menu_point: Option<Point>,
     pub location_context_menu_index: Option<usize>,
     pub context_menu: Option<Point>,
+    pub context_submenu: Option<ContextSubmenu>,
+    pub context_hovered_tag: Option<String>,
+    pub workspaces_cache: Vec<crate::yuos_glue::workspace::WorkspaceEntry>,
     pub mode: Mode,
     pub scroll_opt: Option<AbsoluteOffset>,
     pub size_opt: Cell<Option<Size>>,
@@ -2952,6 +3025,9 @@ impl Tab {
             location_ancestors,
             location_title,
             context_menu: None,
+            context_submenu: None,
+            context_hovered_tag: None,
+            workspaces_cache: Vec::new(),
             location_context_menu_point: None,
             location_context_menu_index: None,
             mode: Mode::App,
@@ -3060,6 +3136,13 @@ impl Tab {
         } else {
             Vec::new()
         }
+    }
+
+    pub fn selected_local_paths(&self) -> Vec<PathBuf> {
+        self.selected_locations()
+            .into_iter()
+            .filter_map(Location::into_path_opt)
+            .collect()
     }
 
     pub fn select_all(&mut self) {
@@ -3742,17 +3825,69 @@ impl Tab {
             Message::ContextAction(action) => {
                 // Close context menu
                 self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
 
                 commands.push(Command::Action(action));
             }
+            Message::ContextHoverTag(tag_opt) => {
+                self.context_hovered_tag = tag_opt;
+            }
+            Message::ContextToggleSubmenu(sub) => {
+                self.context_submenu = if self.context_submenu == Some(sub) {
+                    None
+                } else {
+                    Some(sub)
+                };
+            }
+            Message::ContextToggleTag(tag_name) => {
+                let paths = self.selected_local_paths();
+                if !paths.is_empty() {
+                    commands.push(Command::ToggleTag(paths, tag_name));
+                }
+            }
+            Message::ContextNewTag => {
+                let paths = self.selected_local_paths();
+                self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
+                commands.push(Command::ContextMenu(None, self.window_id));
+                commands.push(Command::PromptNewTag(paths));
+            }
+            Message::ContextToggleWorkspace(ws_id) => {
+                let paths = self.selected_local_paths();
+                if !paths.is_empty() {
+                    commands.push(Command::ToggleWorkspace(ws_id, paths));
+                }
+            }
+            Message::ContextNewWorkspace => {
+                let paths = self.selected_local_paths();
+                self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
+                commands.push(Command::ContextMenu(None, self.window_id));
+                commands.push(Command::PromptNewWorkspace(paths));
+            }
+            Message::ContextOpenWorkspace => {
+                let paths = self.selected_local_paths();
+                self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
+                commands.push(Command::ContextMenu(None, self.window_id));
+                commands.push(Command::OpenWorkspaceApp(paths));
+            }
             Message::RunContextAction(action) => {
                 self.context_menu = None;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
 
                 commands.push(Command::RunContextAction(action));
             }
             Message::ContextMenu(point_opt, _) => {
                 self.edit_location = None;
                 self.context_menu = point_opt;
+                self.context_submenu = None;
+                self.context_hovered_tag = None;
                 self.location_context_menu_index = None;
 
                 //TODO: hack for clearing selecting when right clicking empty space
@@ -5523,6 +5658,32 @@ impl Tab {
                         .into(),
                 );
             }
+            Location::Tag(tag) => {
+                let tag_rgb = crate::yuos_glue::tags::all_tags()
+                    .into_iter()
+                    .find(|t| &t.name == tag)
+                    .and_then(|t| t.color.rgb());
+                let dot = widget::container(widget::space::horizontal().width(Length::Fixed(10.0)))
+                    .width(Length::Fixed(10.0))
+                    .height(Length::Fixed(10.0))
+                    .class(theme::Container::custom(crate::glass::tag_dot_style(
+                        tag_rgb, 5.0,
+                    )));
+                children.push(
+                    widget::button::custom(
+                        widget::row::with_children([
+                            dot.into(),
+                            widget::text::heading(tag.clone()).into(),
+                        ])
+                        .align_y(Alignment::Center)
+                        .spacing(8),
+                    )
+                    .padding(space_xxxs)
+                    .on_press(Message::Location(Location::Tag(tag.clone())))
+                    .class(theme::Button::Text)
+                    .into(),
+                );
+            }
             Location::Network(uri, display_name, path) => {
                 children.push(
                     widget::button::custom(widget::text::heading(display_name))
@@ -5828,8 +5989,21 @@ impl Tab {
                         ))
                         .into(),
                         widget::tooltip(
-                            widget::button::custom(Item::grid_display_name(&item.display_name))
-                                .id(item.button_id.clone())
+                            widget::button::custom(
+                                if let Some(dots) = item_tag_dots(item) {
+                                    Element::from(
+                                        widget::row::with_children([
+                                            Item::grid_display_name(&item.display_name).into(),
+                                            dots,
+                                        ])
+                                        .align_y(Alignment::Center)
+                                        .spacing(4),
+                                    )
+                                } else {
+                                    Item::grid_display_name(&item.display_name).into()
+                                },
+                            )
+                            .id(item.button_id.clone())
                                 .padding([0, space_xxxs])
                                 .class(button_style(
                                     item.selected,
@@ -6088,7 +6262,7 @@ impl Tab {
         let condensed = size.width < 270.0;
         let show_size = size.width >= 390.0;
         let show_kind = size.width >= 540.0;
-        let is_search = matches!(self.location, Location::Search(..));
+        let is_search = matches!(self.location, Location::Search(..) | Location::Tag(..));
         let icon_size: u16 = 16;
         let row_height: u16 = 28;
 
@@ -6239,12 +6413,32 @@ impl Tab {
                             .size(icon_size)
                     };
 
+                    let name_with_dots = |selected: bool, fill_width: bool| -> Element<'_, Message> {
+                        let text_el = if fill_width {
+                            Item::list_display_name_styled(item.display_name.clone(), selected)
+                                .width(Length::Fill)
+                                .into()
+                        } else {
+                            Item::list_display_name_styled(item.display_name.clone(), selected)
+                                .into()
+                        };
+                        if let Some(dots) = item_tag_dots(item) {
+                            let mut r = widget::row::with_children([text_el, dots])
+                                .align_y(Alignment::Center)
+                                .spacing(6);
+                            if fill_width {
+                                r = r.width(Length::Fill);
+                            }
+                            r.into()
+                        } else {
+                            text_el
+                        }
+                    };
+
                     let row = if condensed {
                         widget::row::with_children([
                             row_icon.into(),
-                            Item::list_display_name_styled(item.display_name.clone(), row_selected)
-                                .width(Length::Fill)
-                                .into(),
+                            name_with_dots(row_selected, true),
                         ])
                         .height(Length::Fixed(f32::from(row_height)))
                         .align_y(Alignment::Center)
@@ -6255,11 +6449,7 @@ impl Tab {
                             widget::row::with_children([
                                 row_icon.into(),
                                 widget::column::with_children([
-                                    Item::list_display_name_styled(
-                                        item.display_name.clone(),
-                                        row_selected,
-                                    )
-                                    .into(),
+                                    name_with_dots(row_selected, false),
                                     cell_text(match item.path_opt() {
                                         Some(path) => path.display().to_string(),
                                         None => String::new(),
@@ -6312,12 +6502,7 @@ impl Tab {
                         let name_cell = widget::container(
                             widget::row::with_children([
                                 row_icon.into(),
-                                Item::list_display_name_styled(
-                                    item.display_name.clone(),
-                                    row_selected,
-                                )
-                                .width(Length::Fill)
-                                .into(),
+                                name_with_dots(row_selected, true),
                             ])
                             .align_y(Alignment::Center)
                             .spacing(8),

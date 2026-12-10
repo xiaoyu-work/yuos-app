@@ -563,6 +563,13 @@ pub enum Message {
     DndDropTab(Entity, Option<ClipboardPaste>, DndAction),
     DndDropNav(Entity, Option<ClipboardPaste>, DndAction),
     Recents,
+    SidebarToggleTags,
+    SidebarPromptNewTag,
+    SidebarPromptRenameTag(String),
+    SidebarSetTagColor(String, crate::yuos_glue::tags::TagColor),
+    SidebarDeleteTag(String),
+    WorkspacesRefresh,
+    WorkspacesLoaded(Vec<crate::yuos_glue::workspace::WorkspaceEntry>),
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
     OutputEvent(OutputEvent, WlOutput),
     Cosmic(app::Action),
@@ -599,6 +606,11 @@ impl Message {
                         | tab::Message::DoubleClick(_)
                         | tab::Message::ClickRelease(_)
                         | tab::Message::ContextAction(_)
+                        | tab::Message::ContextToggleTag(_)
+                        | tab::Message::ContextNewTag
+                        | tab::Message::ContextToggleWorkspace(_)
+                        | tab::Message::ContextNewWorkspace
+                        | tab::Message::ContextOpenWorkspace
                         | tab::Message::ContextMenu(_, _)
                         | tab::Message::Drag(_)
                         | tab::Message::DragEnd
@@ -843,6 +855,20 @@ pub enum DialogPage {
         name: String,
         dir: bool,
     },
+    NewTag {
+        name: String,
+        color: crate::yuos_glue::tags::TagColor,
+        apply_to: Vec<PathBuf>,
+    },
+    RenameTag {
+        old_name: String,
+        name: String,
+        color: crate::yuos_glue::tags::TagColor,
+    },
+    NewWorkspace {
+        name: String,
+        paths: Vec<PathBuf>,
+    },
     RunContextAction {
         action: usize,
         paths: Box<[PathBuf]>,
@@ -1042,6 +1068,8 @@ pub struct App {
     agent: AgentChat,
     sidebar_expanded: FxHashSet<PathBuf>,
     sidebar_recents_expanded: bool,
+    sidebar_tags_expanded: bool,
+    workspaces_cache: Vec<crate::yuos_glue::workspace::WorkspaceEntry>,
     #[cfg(feature = "notify")]
     notification_opt: Option<Arc<Mutex<notify_rust::NotificationHandle>>>,
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -1505,6 +1533,7 @@ impl App {
             scrollable_id,
             window_id,
         );
+        tab.workspaces_cache = self.workspaces_cache.clone();
         tab.mode = match self.mode {
             Mode::App => tab::Mode::App,
             Mode::Desktop => {
@@ -1932,6 +1961,116 @@ impl App {
         commands.push(self.refresh_home_dashboard());
 
         Task::batch(commands)
+    }
+
+    fn rescan_tag_tabs(&mut self) -> Task<Message> {
+        let needs_reload: Box<[_]> = self
+            .tab_model
+            .iter()
+            .filter_map(|entity| {
+                let tab = self.tab_model.data::<Tab>(entity)?;
+                tab.location
+                    .is_tag()
+                    .then_some((entity, tab.location.clone()))
+            })
+            .collect();
+
+        Task::batch(
+            needs_reload
+                .into_iter()
+                .map(|(entity, location)| self.update_tab(entity, location, None)),
+        )
+    }
+
+    fn apply_workspaces_cache(
+        &mut self,
+        entries: Vec<crate::yuos_glue::workspace::WorkspaceEntry>,
+    ) {
+        self.workspaces_cache = entries;
+        let entities: Vec<Entity> = self.tab_model.iter().collect();
+        for entity in entities {
+            if let Some(tab) = self.tab_model.data_mut::<Tab>(entity) {
+                tab.workspaces_cache = self.workspaces_cache.clone();
+            }
+        }
+    }
+
+    fn finder_sidebar_tag_context_menu(
+        &self,
+        tag: &crate::yuos_glue::tags::TagDef,
+    ) -> Option<Vec<widget::menu::Tree<Message>>> {
+        use crate::yuos_glue::tags::TagColor;
+
+        let mut swatches: Vec<Element<'_, Message>> = Vec::with_capacity(TagColor::ALL.len());
+        for color in TagColor::ALL {
+            let is_current = tag.color == color;
+            let mark = if is_current { "✓" } else { "" };
+            let target_name = tag.name.clone();
+            swatches.push(
+                widget::button::custom(
+                    widget::container(widget::text::text(mark).size(9.5))
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .align_x(Alignment::Center)
+                        .align_y(Alignment::Center),
+                )
+                .width(Length::Fixed(16.0))
+                .height(Length::Fixed(16.0))
+                .padding(0)
+                .class(crate::glass::tag_swatch_button(color.rgb(), is_current))
+                .on_press(Message::SidebarSetTagColor(target_name, color))
+                .into(),
+            );
+        }
+        let color_row = widget::container(
+            widget::row::with_children(swatches)
+                .align_y(Alignment::Center)
+                .spacing(6),
+        )
+        .padding([5, 8]);
+
+        let divider = || {
+            let rule = widget::container(
+                cosmic::iced::widget::rule::horizontal(1).class(crate::glass::divider_rule()),
+            )
+            .padding([3, 6]);
+            widget::menu::Tree::new(Element::from(rule))
+        };
+
+        let make_btn = |label: String, msg: Message| {
+            let button = widget::button::text(label)
+                .font_size(13)
+                .line_height(18)
+                .height(Length::Shrink)
+                .padding([4, 8])
+                .width(Length::Fill)
+                .class(crate::glass::menu_item_button())
+                .on_press(msg);
+            widget::menu::Tree::new(Element::from(button))
+        };
+
+        let items = vec![
+            widget::menu::Tree::new(Element::from(color_row)),
+            divider(),
+            make_btn(
+                fl!("open-in-new-tab"),
+                Message::FinderSidebarAction(FinderSidebarAction {
+                    location: Location::Tag(tag.name.clone()),
+                    kind: FinderSidebarActionKind::OpenInNewTab,
+                }),
+            ),
+            make_btn(
+                format!("Rename \"{}\"…", tag.name),
+                Message::SidebarPromptRenameTag(tag.name.clone()),
+            ),
+            make_btn(
+                format!("Delete Tag \"{}\"", tag.name),
+                Message::SidebarDeleteTag(tag.name.clone()),
+            ),
+            divider(),
+            make_btn("New Tag…".to_string(), Message::SidebarPromptNewTag),
+        ];
+        Some(items)
     }
 
     fn refresh_home_dashboard(&self) -> Task<Message> {
@@ -3488,6 +3627,108 @@ impl App {
             trash_active,
         ));
 
+        // macOS Finder-style Tags section
+        let tags_chev_fg = cosmic::iced::Color::from_rgb8(0x73, 0x80, 0x94);
+        let tags_header = widget::container(
+            widget::row::with_children([
+                widget::text::text("Tags")
+                    .size(11.0)
+                    .font(cosmic::font::semibold())
+                    .class(theme::Text::Color(tags_chev_fg))
+                    .width(Length::Fill)
+                    .into(),
+                widget::button::custom(
+                    widget::text::text("+")
+                        .size(13.5)
+                        .font(cosmic::font::semibold())
+                        .class(theme::Text::Color(tags_chev_fg)),
+                )
+                .padding([0, 4])
+                .class(crate::glass::sidebar_chevron_button(false))
+                .on_press(Message::SidebarPromptNewTag)
+                .into(),
+                widget::button::custom(
+                    widget::icon::from_name(if self.sidebar_tags_expanded {
+                        "pan-down-symbolic"
+                    } else {
+                        "pan-end-symbolic"
+                    })
+                    .size(12)
+                    .icon()
+                    .class(theme::Svg::custom(move |_| cosmic::iced::widget::svg::Style {
+                        color: Some(tags_chev_fg),
+                    })),
+                )
+                .padding([0, 2])
+                .class(crate::glass::sidebar_chevron_button(false))
+                .on_press(Message::SidebarToggleTags)
+                .into(),
+            ])
+            .align_y(Alignment::Center)
+            .spacing(2),
+        )
+        .padding([10, 6, 3, 6]);
+        list = list.push(tags_header);
+
+        if self.sidebar_tags_expanded {
+            for tag_def in crate::yuos_glue::tags::sidebar_tags() {
+                let tag_active = matches!(
+                    &active_loc,
+                    Some(Location::Tag(current)) if current == &tag_def.name
+                );
+                let dot = widget::container(widget::space::horizontal().width(Length::Fixed(10.0)))
+                    .width(Length::Fixed(10.0))
+                    .height(Length::Fixed(10.0))
+                    .class(theme::Container::custom(crate::glass::tag_dot_style(
+                        tag_def.color.rgb(),
+                        5.0,
+                    )));
+                let label_fg = if tag_active {
+                    cosmic::iced::Color::WHITE
+                } else {
+                    cosmic::iced::Color::from_rgb8(0x25, 0x30, 0x41)
+                };
+                let tag_row_inner = widget::row::with_children([
+                    widget::container(dot)
+                        .width(Length::Fixed(15.0))
+                        .align_x(Alignment::Center)
+                        .align_y(Alignment::Center)
+                        .into(),
+                    widget::text::text(tag_def.name.clone())
+                        .size(12.5)
+                        .line_height(cosmic::iced::widget::text::LineHeight::Absolute(16.0.into()))
+                        .font(if tag_active {
+                            cosmic::font::semibold()
+                        } else {
+                            cosmic::font::default()
+                        })
+                        .class(theme::Text::Color(label_fg))
+                        .wrapping(cosmic::iced::core::text::Wrapping::None)
+                        .ellipsize(cosmic::iced::core::text::Ellipsize::End(
+                            cosmic::iced::core::text::EllipsizeHeightLimit::Lines(1),
+                        ))
+                        .width(Length::Fill)
+                        .into(),
+                ])
+                .height(Length::Fill)
+                .width(Length::Fill)
+                .align_y(Alignment::Center)
+                .spacing(6);
+
+                let tag_btn = widget::button::custom(tag_row_inner)
+                    .width(Length::Fill)
+                    .height(Length::Fixed(26.0))
+                    .padding([0, 6])
+                    .class(crate::glass::sidebar_item_button(tag_active))
+                    .on_press(open_location(&Location::Tag(tag_def.name.clone())));
+
+                list = list.push(cosmic::widget::context_menu::context_menu(
+                    tag_btn,
+                    self.finder_sidebar_tag_context_menu(&tag_def),
+                ));
+            }
+        }
+
         let sb_width = if self.core.is_condensed() {
             Length::Fill
         } else {
@@ -4937,6 +5178,8 @@ impl Application for App {
                 set
             },
             sidebar_recents_expanded: false,
+            sidebar_tags_expanded: true,
+            workspaces_cache: Vec::new(),
             #[cfg(feature = "notify")]
             notification_opt: None,
             #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
@@ -4975,6 +5218,7 @@ impl Application for App {
             app.update_config(),
             app.update(Message::CheckClipboard),
             app.refresh_home_dashboard(),
+            app.update(Message::WorkspacesRefresh),
         ];
 
         for location in flags.locations {
@@ -5524,6 +5768,76 @@ impl Application for App {
             Message::SidebarToggleRecents => {
                 self.sidebar_recents_expanded = !self.sidebar_recents_expanded;
             }
+            Message::SidebarToggleTags => {
+                self.sidebar_tags_expanded = !self.sidebar_tags_expanded;
+            }
+            Message::SidebarPromptNewTag => {
+                return Task::batch([
+                    self.close_context_menus(),
+                    self.push_dialog(
+                        DialogPage::NewTag {
+                            name: String::new(),
+                            color: crate::yuos_glue::tags::TagColor::Blue,
+                            apply_to: Vec::new(),
+                        },
+                        Some(self.dialog_text_input.clone()),
+                    ),
+                ]);
+            }
+            Message::SidebarPromptRenameTag(old_name) => {
+                let current_color = crate::yuos_glue::tags::all_tags()
+                    .into_iter()
+                    .find(|t| t.name == old_name)
+                    .map(|t| t.color)
+                    .unwrap_or(crate::yuos_glue::tags::TagColor::Blue);
+                return Task::batch([
+                    self.close_context_menus(),
+                    self.push_dialog(
+                        DialogPage::RenameTag {
+                            name: old_name.clone(),
+                            old_name,
+                            color: current_color,
+                        },
+                        Some(self.dialog_text_input.clone()),
+                    ),
+                ]);
+            }
+            Message::SidebarSetTagColor(tag_name, color) => {
+                if let Err(err) = crate::yuos_glue::tags::set_tag_color(&tag_name, color) {
+                    log::warn!("failed to set tag color: {err}");
+                }
+                return self.close_context_menus();
+            }
+            Message::SidebarDeleteTag(tag_name) => {
+                if let Err(err) = crate::yuos_glue::tags::delete_tag(&tag_name) {
+                    log::warn!("failed to delete tag: {err}");
+                }
+                let affected: Vec<Entity> = self
+                    .tab_model
+                    .iter()
+                    .filter(|&entity| {
+                        self.tab_model.data::<Tab>(entity).is_some_and(
+                            |t| matches!(&t.location, Location::Tag(cur) if cur == &tag_name),
+                        )
+                    })
+                    .collect();
+                let mut tasks = vec![self.close_context_menus(), self.rescan_tag_tabs()];
+                for entity in affected {
+                    let home_loc = Location::Path(home_dir());
+                    self.tab_model.text_set(entity, home_loc.title());
+                    tasks.push(self.update_tab(entity, home_loc, None));
+                }
+                return Task::batch(tasks);
+            }
+            Message::WorkspacesRefresh => {
+                return cosmic::Task::perform(
+                    async { crate::yuos_glue::workspace::list_active().unwrap_or_default() },
+                    |entries| cosmic::Action::App(Message::WorkspacesLoaded(entries)),
+                );
+            }
+            Message::WorkspacesLoaded(entries) => {
+                self.apply_workspaces_cache(entries);
+            }
             Message::WindowDrag => {
                 if let Some(window_id) = self.core.main_window_id() {
                     return window::drag(window_id);
@@ -6035,6 +6349,61 @@ impl Application for App {
                             } else {
                                 Operation::NewFile { path }
                             }));
+                        }
+                        DialogPage::NewTag {
+                            name,
+                            color,
+                            apply_to,
+                        } => {
+                            if let Err(err) =
+                                crate::yuos_glue::tags::create_tag(&name, color, &apply_to)
+                            {
+                                log::warn!("failed to create tag: {err}");
+                            }
+                            self.sidebar_tags_expanded = true;
+                            tasks.push(self.rescan_tag_tabs());
+                        }
+                        DialogPage::RenameTag {
+                            old_name,
+                            name,
+                            color,
+                        } => {
+                            match crate::yuos_glue::tags::rename_tag(&old_name, &name, color) {
+                                Ok(final_name) => {
+                                    let viewing: Vec<Entity> = self
+                                        .tab_model
+                                        .iter()
+                                        .filter(|&entity| {
+                                            self.tab_model.data::<Tab>(entity).is_some_and(|t| {
+                                                matches!(&t.location, Location::Tag(cur) if cur == &old_name)
+                                            })
+                                        })
+                                        .collect();
+                                    for entity in viewing {
+                                        let next_loc = Location::Tag(final_name.clone());
+                                        self.tab_model.text_set(entity, next_loc.title());
+                                        tasks.push(self.update_tab(entity, next_loc, None));
+                                    }
+                                    tasks.push(self.rescan_tag_tabs());
+                                }
+                                Err(err) => log::warn!("failed to rename tag: {err}"),
+                            }
+                        }
+                        DialogPage::NewWorkspace { name, paths } => {
+                            tasks.push(cosmic::Task::perform(
+                                async move {
+                                    crate::yuos_glue::workspace::create_and_share(&name, &paths)
+                                },
+                                |res| match res {
+                                    Ok(entries) => {
+                                        cosmic::Action::App(Message::WorkspacesLoaded(entries))
+                                    }
+                                    Err(err) => {
+                                        log::warn!("failed to create Workspace: {err}");
+                                        cosmic::Action::App(Message::WorkspacesRefresh)
+                                    }
+                                },
+                            ));
                         }
                         DialogPage::RunContextAction { action, paths } => {
                             context_action::run(&self.config.context_actions, action, &paths);
@@ -7449,7 +7818,62 @@ impl Application for App {
                         }
                         tab::Command::ContextMenu(point_opt, _parent_id) => {
                             if point_opt.is_some() {
+                                if let Some(tab) = self.tab_model.data_mut::<Tab>(entity) {
+                                    tab.workspaces_cache = self.workspaces_cache.clone();
+                                }
                                 commands.push(self.update(Message::CheckClipboard));
+                                commands.push(self.update(Message::WorkspacesRefresh));
+                            }
+                        }
+                        tab::Command::ToggleTag(paths, tag_name) => {
+                            if let Err(err) =
+                                crate::yuos_glue::tags::toggle_tag_on_paths(&paths, &tag_name)
+                            {
+                                log::warn!("failed to toggle tag `{tag_name}`: {err}");
+                            }
+                            commands.push(self.rescan_tag_tabs());
+                        }
+                        tab::Command::PromptNewTag(paths) => {
+                            commands.push(self.close_context_menus());
+                            commands.push(self.push_dialog(
+                                DialogPage::NewTag {
+                                    name: String::new(),
+                                    color: crate::yuos_glue::tags::TagColor::Blue,
+                                    apply_to: paths,
+                                },
+                                Some(self.dialog_text_input.clone()),
+                            ));
+                        }
+                        tab::Command::ToggleWorkspace(ws_id, paths) => {
+                            commands.push(cosmic::Task::perform(
+                                async move {
+                                    crate::yuos_glue::workspace::toggle_membership(&ws_id, &paths)
+                                },
+                                |res| match res {
+                                    Ok(entries) => {
+                                        cosmic::Action::App(Message::WorkspacesLoaded(entries))
+                                    }
+                                    Err(err) => {
+                                        log::warn!("failed to toggle Workspace membership: {err}");
+                                        cosmic::Action::App(Message::WorkspacesRefresh)
+                                    }
+                                },
+                            ));
+                        }
+                        tab::Command::PromptNewWorkspace(paths) => {
+                            commands.push(self.close_context_menus());
+                            commands.push(self.push_dialog(
+                                DialogPage::NewWorkspace {
+                                    name: String::new(),
+                                    paths,
+                                },
+                                Some(self.dialog_text_input.clone()),
+                            ));
+                        }
+                        tab::Command::OpenWorkspaceApp(paths) => {
+                            commands.push(self.close_context_menus());
+                            if let Err(err) = crate::yuos_glue::workspace::open_app(&paths) {
+                                log::warn!("{err}");
                             }
                         }
                         tab::Command::Delete(paths) => commands.push(self.delete(paths)),
@@ -7776,7 +8200,7 @@ impl Application for App {
                         Some(Location::Trash | Location::Search(SearchLocation::Trash, ..)) => {
                             command.arg("--trash");
                         }
-                        None => {}
+                        Some(Location::Tag(_)) | None => {}
                     };
 
                     // spawn the new window
@@ -8022,6 +8446,9 @@ impl Application for App {
                             self.open_tab(Location::Path(path.clone()), false, None)
                         }
                         Location::Recents => self.open_tab(Location::Recents, false, None),
+                        Location::Tag(tag) => {
+                            self.open_tab(Location::Tag(tag.clone()), false, None)
+                        }
                         Location::Trash => self.open_tab(Location::Trash, false, None),
                         _ => Task::none(),
                     };
@@ -8213,6 +8640,9 @@ impl Application for App {
                             self.open_tab(Location::Path(path.clone()), false, None)
                         }
                         Some(Location::Recents) => self.open_tab(Location::Recents, false, None),
+                        Some(Location::Tag(tag)) => {
+                            self.open_tab(Location::Tag(tag.clone()), false, None)
+                        }
                         Some(Location::Trash) => self.open_tab(Location::Trash, false, None),
                         _ => Task::none(),
                     };
@@ -9012,6 +9442,192 @@ impl Application for App {
                                 .on_submit_maybe(complete_maybe.map(|maybe| move |_| maybe.clone()))
                                 .into(),
                         ])
+                        .spacing(space_xxs),
+                    )
+            }
+            DialogPage::NewTag {
+                name,
+                color,
+                apply_to,
+            } => {
+                use crate::yuos_glue::tags::{self, TagColor};
+
+                let trimmed = name.trim();
+                let duplicate = !trimmed.is_empty()
+                    && tags::all_tags()
+                        .iter()
+                        .any(|t| t.name.eq_ignore_ascii_case(trimmed));
+                let complete_maybe = (!trimmed.is_empty()).then_some(Message::DialogComplete);
+
+                let mut swatches: Vec<Element<'_, Message>> =
+                    Vec::with_capacity(TagColor::ALL.len());
+                for c in TagColor::ALL {
+                    let selected = *color == c;
+                    let mark = if selected { "✓" } else { "" };
+                    let cur_name = name.clone();
+                    let cur_paths = apply_to.clone();
+                    swatches.push(
+                        widget::button::custom(
+                            widget::container(widget::text::text(mark).size(10))
+                                .width(Length::Fill)
+                                .height(Length::Fill)
+                                .align_x(Alignment::Center)
+                                .align_y(Alignment::Center),
+                        )
+                        .width(Length::Fixed(20.0))
+                        .height(Length::Fixed(20.0))
+                        .padding(0)
+                        .class(crate::glass::tag_swatch_button(c.rgb(), selected))
+                        .on_press(Message::DialogUpdate(DialogPage::NewTag {
+                            name: cur_name,
+                            color: c,
+                            apply_to: cur_paths,
+                        }))
+                        .into(),
+                    );
+                }
+
+                let mut dialog = widget::dialog().title("New Tag");
+                if duplicate {
+                    dialog = dialog.tertiary_action(widget::text::body(
+                        "Updates existing tag color and applies it",
+                    ));
+                }
+                let cur_color = *color;
+                let cur_paths = apply_to.clone();
+                dialog
+                    .primary_action(
+                        widget::button::suggested(fl!("save"))
+                            .on_press_maybe(complete_maybe.clone()),
+                    )
+                    .secondary_action(
+                        widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                    )
+                    .control(
+                        widget::column::with_children([
+                            widget::text_input("Tag name", name.as_str())
+                                .id(self.dialog_text_input.clone())
+                                .on_input(move |next_name| {
+                                    Message::DialogUpdate(DialogPage::NewTag {
+                                        name: next_name,
+                                        color: cur_color,
+                                        apply_to: cur_paths.clone(),
+                                    })
+                                })
+                                .on_submit_maybe(complete_maybe.map(|maybe| move |_| maybe.clone()))
+                                .into(),
+                            widget::row::with_children(swatches)
+                                .align_y(Alignment::Center)
+                                .spacing(8)
+                                .into(),
+                        ])
+                        .spacing(12),
+                    )
+            }
+            DialogPage::RenameTag {
+                old_name,
+                name,
+                color,
+            } => {
+                use crate::yuos_glue::tags::{self, TagColor};
+
+                let trimmed = name.trim();
+                let conflict = !trimmed.is_empty()
+                    && trimmed != old_name
+                    && tags::all_tags().iter().any(|t| t.name == trimmed);
+                let mut dialog = widget::dialog().title(format!("Edit Tag \"{old_name}\""));
+                if conflict {
+                    dialog = dialog.tertiary_action(widget::text::body("Tag already exists"));
+                }
+                let complete_maybe =
+                    (!trimmed.is_empty() && !conflict).then_some(Message::DialogComplete);
+
+                let mut swatches: Vec<Element<'_, Message>> =
+                    Vec::with_capacity(TagColor::ALL.len());
+                for c in TagColor::ALL {
+                    let selected = *color == c;
+                    let mark = if selected { "✓" } else { "" };
+                    let orig = old_name.clone();
+                    let cur_name = name.clone();
+                    swatches.push(
+                        widget::button::custom(
+                            widget::container(widget::text::text(mark).size(10))
+                                .width(Length::Fill)
+                                .height(Length::Fill)
+                                .align_x(Alignment::Center)
+                                .align_y(Alignment::Center),
+                        )
+                        .width(Length::Fixed(20.0))
+                        .height(Length::Fixed(20.0))
+                        .padding(0)
+                        .class(crate::glass::tag_swatch_button(c.rgb(), selected))
+                        .on_press(Message::DialogUpdate(DialogPage::RenameTag {
+                            old_name: orig,
+                            name: cur_name,
+                            color: c,
+                        }))
+                        .into(),
+                    );
+                }
+
+                let orig = old_name.clone();
+                let cur_color = *color;
+                dialog
+                    .primary_action(
+                        widget::button::suggested(fl!("save"))
+                            .on_press_maybe(complete_maybe.clone()),
+                    )
+                    .secondary_action(
+                        widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                    )
+                    .control(
+                        widget::column::with_children([
+                            widget::text_input("Tag name", name.as_str())
+                                .id(self.dialog_text_input.clone())
+                                .on_input(move |next_name| {
+                                    Message::DialogUpdate(DialogPage::RenameTag {
+                                        old_name: orig.clone(),
+                                        name: next_name,
+                                        color: cur_color,
+                                    })
+                                })
+                                .on_submit_maybe(complete_maybe.map(|maybe| move |_| maybe.clone()))
+                                .into(),
+                            widget::row::with_children(swatches)
+                                .align_y(Alignment::Center)
+                                .spacing(8)
+                                .into(),
+                        ])
+                        .spacing(12),
+                    )
+            }
+            DialogPage::NewWorkspace { name, paths } => {
+                let trimmed = name.trim();
+                let complete_maybe = (!trimmed.is_empty()).then_some(Message::DialogComplete);
+                let cur_paths = paths.clone();
+                widget::dialog()
+                    .title("New Workspace")
+                    .primary_action(
+                        widget::button::suggested("Create")
+                            .on_press_maybe(complete_maybe.clone()),
+                    )
+                    .secondary_action(
+                        widget::button::standard(fl!("cancel")).on_press(Message::DialogCancel),
+                    )
+                    .control(
+                        widget::column::with_children([widget::text_input(
+                            "Workspace name",
+                            name.as_str(),
+                        )
+                        .id(self.dialog_text_input.clone())
+                        .on_input(move |next_name| {
+                            Message::DialogUpdate(DialogPage::NewWorkspace {
+                                name: next_name,
+                                paths: cur_paths.clone(),
+                            })
+                        })
+                        .on_submit_maybe(complete_maybe.map(|maybe| move |_| maybe.clone()))
+                        .into()])
                         .spacing(space_xxs),
                     )
             }

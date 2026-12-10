@@ -17,7 +17,7 @@ product tests. The OS owns filesystem authority, sandbox mounts and snapshots.
 | `apps/yuos-files/` | Seven native MCP tools and authority/staging regressions |
 | `native/yuos-files/` | Complete native UI/library and companion executable, original toolkit graph and resources |
 | `native/yuos-files/src/cli.rs`, `native/yuos-files/test/unit/cli.rs` | Primary Files argv parsing and path/URI regressions |
-| `native/yuos-files/src/yuos_glue/` | Shared product bridge, SDK AI, desktop-entry reveal and the "Add to Workspace…" offer, which hands paths to the OS Agent's Workspace center through Ask Yu; Files holds no Workspace authority |
+| `native/yuos-files/src/yuos_glue/` | Shared product bridge, SDK AI, desktop-entry reveal, macOS Finder-style file/folder Tags (`tags.rs` + `.yuos-meta.json` sync), and native OS Workspace membership/creation (`workspace.rs`) |
 | `native/yuos-files/product_bridge.py` | Private compiled-in adapter over canonical filesystem/Recoll/parser libraries |
 | `python/yuos_files/document.py` | Named shared descriptor-safe parsing/conversion export, also consumed by the Document Engine capability client |
 | `native/test_process.py` | Authenticated real-binary fixture against synthetic OS/model/Recoll services |
