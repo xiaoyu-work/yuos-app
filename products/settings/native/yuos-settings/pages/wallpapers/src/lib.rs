@@ -111,11 +111,10 @@ pub async fn load_each_from_path(
                         false
                     }
                 } else {
-                    eprintln!("is jxl");
                     true
                 };
 
-                if is_jxl || is_image {
+                if is_jxl || is_image || is_video(&path) {
                     load_image_with_thumbnail(path)
                 } else {
                     None
@@ -232,7 +231,44 @@ fn load_thumbnail(
     None
 }
 
+const VIDEO_FORMATS: &[&[u8]] = &[b"mp4", b"webm", b"mkv", b"mov", b"avi"];
+
+#[must_use]
+pub fn is_video(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| VIDEO_FORMATS.contains(&ext.to_ascii_lowercase().as_bytes()))
+}
+
+fn video_first_frame(path: &Path) -> Option<DynamicImage> {
+    let mut hasher = DefaultHasher::new();
+    path.hash(&mut hasher);
+    let frame = std::env::temp_dir().join(format!("yuos-wallpaper-{:x}.png", hasher.finish()));
+    let status = std::process::Command::new("gst-launch-1.0")
+        .arg("-q")
+        .arg("filesrc")
+        .arg(format!("location=\"{}\"", path.display()))
+        .args(["!", "decodebin", "!", "videoconvert", "!", "pngenc", "snapshot=true", "!", "filesink"])
+        .arg(format!("location=\"{}\"", frame.display()))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    let image = match status {
+        Ok(status) if status.success() => image::open(&frame).ok(),
+        _ => None,
+    };
+    let _ = std::fs::remove_file(&frame);
+    if image.is_none() {
+        tracing::error!(?path, "video frame extraction failed");
+    }
+    image
+}
+
 fn open_image(input_buffer: &mut Vec<u8>, path: &Path) -> Option<DynamicImage> {
+    if is_video(path) {
+        return video_first_frame(path);
+    }
+
     if path.extension().map(|ext| ext == "jxl").unwrap_or_default() {
         return match decode_jpegxl(path) {
             Ok(image) => Some(image),
