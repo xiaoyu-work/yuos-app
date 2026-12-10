@@ -178,15 +178,22 @@ pub fn transform_to_hyprland(transform: cosmic_randr_shell::Transform) -> u8 {
 /// Evaluates Lua in the running Hyprland.
 pub fn hypr_eval(code: &str) -> Result<(), String> {
     use std::io::{Read, Write};
-    let mut stream = std::os::unix::net::UnixStream::connect(hyprland_socket_path().map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let mut stream =
+        std::os::unix::net::UnixStream::connect(hyprland_socket_path().map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
     stream
         .write_all(format!("eval {code}").as_bytes())
         .map_err(|e| e.to_string())?;
     let _ = stream.shutdown(std::net::Shutdown::Write);
     let mut response = String::new();
-    stream.read_to_string(&mut response).map_err(|e| e.to_string())?;
-    if response.trim() == "ok" { Ok(()) } else { Err(response.trim().to_owned()) }
+    stream
+        .read_to_string(&mut response)
+        .map_err(|e| e.to_string())?;
+    if response.trim() == "ok" {
+        Ok(())
+    } else {
+        Err(response.trim().to_owned())
+    }
 }
 
 /// Applies a Hyprland monitor rule (`/keyword monitor <rule>`).
@@ -212,7 +219,10 @@ pub fn ensure_builtin_wallpapers_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join(".local/share/yuos/wallpapers");
     let _ = std::fs::create_dir_all(&dir);
-    for (i, name) in ["default", "daylight", "sage", "sand", "silk", "midnight"].iter().enumerate() {
+    for (i, name) in ["default", "daylight", "sage", "sand", "silk", "midnight"]
+        .iter()
+        .enumerate()
+    {
         let src = PathBuf::from(format!("/usr/share/backgrounds/yuos/yuos-{name}.jpg"));
         let dst = dir.join(format!("{i:02}-yuos-{name}.jpg"));
         if src.is_file() && !dst.exists() {
@@ -277,7 +287,10 @@ fn write_shell_wallpaper_state(home: &std::path::Path, name: &str, contents: &st
     for dir in SHELL_WALLPAPER_STATE_DIRS {
         let dir = home.join(dir);
         let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(dir.join(name), contents);
+        let tmp = dir.join(format!(".{name}.tmp"));
+        if std::fs::write(&tmp, contents).is_ok() {
+            let _ = std::fs::rename(&tmp, dir.join(name));
+        }
     }
 }
 
@@ -384,18 +397,11 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
         let _ = std::fs::create_dir_all(parent);
     }
     write_gradient_wallpaper(&target_in_shell, rgb, rgb, rgb);
-    let target_str = target_in_shell.to_string_lossy().into_owned();
-    for rel in [
-        ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
-        ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
-        ".local/state/caelestia/wallpaper/path.txt",
-    ] {
-        let p = home.join(rel);
-        if let Some(parent) = p.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(&p, format!("{target_str}\n"));
-    }
+    write_shell_wallpaper_state(
+        &home,
+        "path.txt",
+        &format!("{}\n", target_in_shell.to_string_lossy()),
+    );
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -538,14 +544,11 @@ pub fn watch_settings_page() -> cosmic::iced::Subscription<()> {
 
 pub fn read_panel_settings_sync() -> PanelSettings {
     let mut out = PanelSettings::default();
-    let Some(val) = quiet_desktop_paths()
-        .into_iter()
-        .find_map(|path| {
-            std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        })
-    else {
+    let Some(val) = quiet_desktop_paths().into_iter().find_map(|path| {
+        std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+    }) else {
         return out;
     };
     if let Some(pos) = val.get("barPosition").and_then(|v| v.as_str()) {
@@ -652,33 +655,93 @@ pub async fn sync_panel_settings(settings: PanelSettings) {
             .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
             .and_then(|val| val.as_object().cloned())
             .unwrap_or_default();
-        obj.insert("barPosition".into(), serde_json::Value::String(settings.position.clone()));
-        obj.insert("barFloating".into(), serde_json::Value::Bool(settings.floating));
-        obj.insert("barEdgeGap".into(), serde_json::Value::from(settings.edge_gap.clamp(0, 24)));
-        obj.insert("barMagnify".into(), serde_json::Value::Bool(settings.magnify));
-        obj.insert("barLiveIsland".into(), serde_json::Value::Bool(settings.live_island));
-        obj.insert("barLiquidGlass".into(), serde_json::Value::Bool(settings.liquid_glass));
+        obj.insert(
+            "barPosition".into(),
+            serde_json::Value::String(settings.position.clone()),
+        );
+        obj.insert(
+            "barFloating".into(),
+            serde_json::Value::Bool(settings.floating),
+        );
+        obj.insert(
+            "barEdgeGap".into(),
+            serde_json::Value::from(settings.edge_gap.clamp(0, 24)),
+        );
+        obj.insert(
+            "barMagnify".into(),
+            serde_json::Value::Bool(settings.magnify),
+        );
+        obj.insert(
+            "barLiveIsland".into(),
+            serde_json::Value::Bool(settings.live_island),
+        );
+        obj.insert(
+            "barLiquidGlass".into(),
+            serde_json::Value::Bool(settings.liquid_glass),
+        );
         obj.insert("barGenie".into(), serde_json::Value::Bool(settings.genie));
-        obj.insert("barAlignment".into(), serde_json::Value::String(settings.alignment.clone()));
-        obj.insert("barHeight".into(), serde_json::Value::from(settings.height.clamp(36, 64)));
-        obj.insert("barIconSize".into(), serde_json::Value::String(settings.icon_size.clone()));
-        obj.insert("barAutoHide".into(), serde_json::Value::Bool(settings.auto_hide));
-        obj.insert("barShowAllDisplays".into(), serde_json::Value::Bool(settings.show_all_displays));
+        obj.insert(
+            "barAlignment".into(),
+            serde_json::Value::String(settings.alignment.clone()),
+        );
+        obj.insert(
+            "barHeight".into(),
+            serde_json::Value::from(settings.height.clamp(36, 64)),
+        );
+        obj.insert(
+            "barIconSize".into(),
+            serde_json::Value::String(settings.icon_size.clone()),
+        );
+        obj.insert(
+            "barAutoHide".into(),
+            serde_json::Value::Bool(settings.auto_hide),
+        );
+        obj.insert(
+            "barShowAllDisplays".into(),
+            serde_json::Value::Bool(settings.show_all_displays),
+        );
         let opacity_rounded = ((settings.opacity.clamp(0.5, 1.0) * 100.0).round() / 100.0) as f64;
-        obj.insert("barOpacity".into(), serde_json::Value::from(opacity_rounded));
+        obj.insert(
+            "barOpacity".into(),
+            serde_json::Value::from(opacity_rounded),
+        );
         let theme_mode = if settings.appearance.eq_ignore_ascii_case("dark") {
             "dark"
         } else {
             "light"
         };
-        obj.insert("barAppearance".into(), serde_json::Value::String(theme_mode.into()));
-        obj.insert("appearance".into(), serde_json::Value::String(theme_mode.into()));
-        obj.insert("themePreset".into(), serde_json::Value::String(theme_mode.into()));
-        obj.insert("barShowAgent".into(), serde_json::Value::Bool(settings.show_agent));
-        obj.insert("barShowMedia".into(), serde_json::Value::Bool(settings.show_media));
-        obj.insert("barShowBadges".into(), serde_json::Value::Bool(settings.show_badges));
-        obj.insert("barShowSeconds".into(), serde_json::Value::Bool(settings.show_seconds));
-        obj.insert("barShowDate".into(), serde_json::Value::Bool(settings.show_date));
+        obj.insert(
+            "barAppearance".into(),
+            serde_json::Value::String(theme_mode.into()),
+        );
+        obj.insert(
+            "appearance".into(),
+            serde_json::Value::String(theme_mode.into()),
+        );
+        obj.insert(
+            "themePreset".into(),
+            serde_json::Value::String(theme_mode.into()),
+        );
+        obj.insert(
+            "barShowAgent".into(),
+            serde_json::Value::Bool(settings.show_agent),
+        );
+        obj.insert(
+            "barShowMedia".into(),
+            serde_json::Value::Bool(settings.show_media),
+        );
+        obj.insert(
+            "barShowBadges".into(),
+            serde_json::Value::Bool(settings.show_badges),
+        );
+        obj.insert(
+            "barShowSeconds".into(),
+            serde_json::Value::Bool(settings.show_seconds),
+        );
+        obj.insert(
+            "barShowDate".into(),
+            serde_json::Value::Bool(settings.show_date),
+        );
         obj.insert(
             "barShowBatteryPercent".into(),
             serde_json::Value::Bool(settings.show_battery_percent),

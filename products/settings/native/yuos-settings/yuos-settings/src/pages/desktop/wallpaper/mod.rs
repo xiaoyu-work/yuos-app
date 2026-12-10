@@ -14,6 +14,7 @@ use std::{
     sync::Arc,
 };
 
+use crate::widget::text;
 #[cfg(feature = "xdg-portal")]
 use cosmic::{
     Apply, Element, Task,
@@ -21,7 +22,6 @@ use cosmic::{
     widget::{ColorPickerModel, color_picker::ColorPickerUpdate, icon},
 };
 use cosmic::{app::ContextDrawer, iced::runtime::core::image::Handle as ImageHandle};
-use crate::widget::text;
 use cosmic::{
     iced::Subscription,
     widget::{
@@ -37,12 +37,12 @@ use cosmic::{
     surface,
 };
 use cosmic_bg_config::Source;
-use yuos_settings_page::Section;
-use yuos_settings_page::{self as page, section};
-use yuos_settings_wallpaper::{self as wallpaper, Entry, ScalingMode};
 use image::imageops::FilterType::Lanczos3;
 use image::{ImageBuffer, Rgba};
 use slotmap::{DefaultKey, Key, SecondaryMap, SlotMap};
+use yuos_settings_page::Section;
+use yuos_settings_page::{self as page, section};
+use yuos_settings_wallpaper::{self as wallpaper, Entry, ScalingMode};
 
 use crate::subscription::WallpaperEvent;
 
@@ -931,10 +931,9 @@ impl Page {
                 return cosmic::Task::future(async move {
                     let frames = wallpaper::video_frames(&path, trim::FRAMES, trim::FRAME_WIDTH);
                     match frames {
-                        Some((duration, frames)) if duration > 0.0 => Message::TrimLoaded(
-                            Arc::new((path, duration, frames)),
-                        )
-                        .into(),
+                        Some((duration, frames)) if duration > 0.0 => {
+                            Message::TrimLoaded(Arc::new((path, duration, frames))).into()
+                        }
                         _ => crate::app::Message::None,
                     }
                 });
@@ -1048,6 +1047,14 @@ impl Page {
                         tracing::error!(why, "dialog response error");
                         return Task::none();
                     }
+                };
+
+                let path = if path.starts_with("/run/user/") && path.is_file() {
+                    let dst = crate::display_settings::ensure_builtin_wallpapers_dir()
+                        .join(path.file_name().unwrap_or_default());
+                    if std::fs::copy(&path, &dst).is_ok() { dst } else { path }
+                } else {
+                    path
                 };
 
                 if wallpaper::is_video(&path) {
