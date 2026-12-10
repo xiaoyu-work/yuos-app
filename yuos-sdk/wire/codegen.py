@@ -1219,7 +1219,7 @@ def emit_ts(schemas: list[tuple[str, dict]], contract: dict) -> str:
             ts_interface(def_name, def_schema, {}, body)
     _emit_ts_validation(body, _validation_targets(schemas, contract), contract)
     body.append("")
-    return "\n".join(body) + "\n"
+    return "\n".join(body).rstrip() + "\n"
 
 
 def _emit_ts_validation(

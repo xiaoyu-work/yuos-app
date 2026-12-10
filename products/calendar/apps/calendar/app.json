@@ -68,6 +68,18 @@
       }
     }
   },
+  "widgets": {
+    "today": {
+      "label": {
+        "en": "Today's agenda"
+      },
+      "sizes": [
+        "small",
+        "medium"
+      ],
+      "provider": "calendar.widget_agenda"
+    }
+  },
   "operations": {
     "invite": {
       "label": {
@@ -898,6 +910,22 @@
     "transport": "stdio",
     "lifecycle": "lazy",
     "tools": [
+      {
+        "name": "calendar.widget_agenda",
+        "summary": {
+          "en": "Read today's local events for the desktop Calendar widget"
+        },
+        "args": [],
+        "effects": [
+          {
+            "kind": "read",
+            "label": {
+              "en": "Read today's local calendar events"
+            },
+            "recovery": "unknown"
+          }
+        ]
+      },
       {
         "name": "calendar.import_invite",
         "summary": {

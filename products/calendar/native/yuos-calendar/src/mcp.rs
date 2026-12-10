@@ -26,6 +26,60 @@ fn result(value: Value) -> ToolResult {
     ToolResult::structured(value).unwrap_or_else(|error| ToolResult::error(error.to_string()))
 }
 
+struct WidgetAgenda;
+
+#[async_trait]
+impl Tool for WidgetAgenda {
+    fn name(&self) -> &str {
+        "calendar.widget_agenda"
+    }
+
+    async fn handle(&self, _input: Value, context: CallContext) -> ToolResult {
+        if let Err(error) = context.check_cancelled() {
+            return ToolResult::error(error.to_string());
+        }
+        let options = match service::options_from_json(&serde_json::json!({"provider": "local"})) {
+            Ok(options) => options,
+            Err(error) => return ToolResult::error(error),
+        };
+        match tokio::task::spawn_blocking(move || service::run("today", options)).await {
+            Ok(value) => widget_snapshot(value),
+            Err(error) => ToolResult::error(error.to_string()),
+        }
+    }
+}
+
+fn widget_snapshot(value: Value) -> ToolResult {
+    if value.get("error").is_some() || value.get("ok") == Some(&Value::Bool(false)) {
+        return result(value);
+    }
+    let events = value
+        .get("events")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let items = events
+        .iter()
+        .take(12)
+        .map(|event| {
+            serde_json::json!({
+                "title": event["title"].as_str().filter(|title| !title.is_empty()).unwrap_or("Untitled event"),
+                "detail": event["start"].as_str().unwrap_or("")
+            })
+        })
+        .collect::<Vec<_>>();
+    let count = value
+        .get("count")
+        .and_then(Value::as_u64)
+        .unwrap_or(events.len() as u64);
+    result(serde_json::json!({
+        "title": "Today's agenda",
+        "detail": if count == 0 { "No events today".to_string() } else { format!("{count} events today") },
+        "items": items,
+        "refresh_seconds": 120
+    }))
+}
+
 #[async_trait]
 impl Tool for Operation {
     fn name(&self) -> &str {
@@ -103,6 +157,7 @@ pub fn run() -> Result<(), String> {
                     operation,
                 }))?;
             }
+            app.bind(Arc::new(WidgetAgenda))?;
             app.bind(Arc::new(ImportInvite))?;
             app.serve_stdio().await
         })

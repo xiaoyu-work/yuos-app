@@ -60,6 +60,10 @@ public SDK and exact named IPC grant. References remain reported data; an
 event does not prove guest delivery or supply task authority. Publication
 failures preserve the original result without repeating the calendar effect.
 
+The `today` desktop widget uses `calendar.widget_agenda`, a read-only MCP tool
+that returns at most twelve local events as a bounded declarative snapshot. The
+OS validates the snapshot and renders it; Calendar does not supply UI markup.
+
 `invite` explicitly creates a Google/Outlook meeting with 1..100 distinct
 attendee addresses and requests provider delivery. `respond` accepts,
 tentatively accepts or declines as the authorized calendar owner. Both require
