@@ -323,14 +323,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-29e7926e39a5556c4d26f864dc9872d9e24e227217cfcfe4392392bcd599a42d.tar.gz",
+        "file": "yuos-app-snapshot-7856c9ded40e74c2d1c7f87c8534986b7edacb14872c068ca76be1d122c11895.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "29e7926e39a5556c4d26f864dc9872d9e24e227217cfcfe4392392bcd599a42d",
-        "size": 18377899
+        "sha256": "7856c9ded40e74c2d1c7f87c8534986b7edacb14872c068ca76be1d122c11895",
+        "size": 18387000
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "c8a676e71d701403f50cd522dfe681acdb10991e2cbf523e3626fc1e4c71af0a"
+        "package_sha256": "7ed9c07598b42d8672dbc37a41299e38be6639b8620ac08e90c4025fb25f0840"
       },
       "display": {
         "description": "Calendar and tasks with optional Google, Outlook and CalDAV sync",
@@ -345,13 +345,13 @@
         "size": 41816
       },
       "provenance": {
-        "content_digest": "sha256:4803751fcd87ac5341e037682d8fed9a6a7745a440e1ed15b5ec5becac615fce",
+        "content_digest": "sha256:c84355c189416e83c7a9d24a3320d95e68248df0e64f7ea77cf4f28394d86687",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "1dd6ecdef3a14af6a008413edd203e245ab234bfd77a77d70c4db450b2020674"
+        "sha256": "e0d19d2dadfc73b6cad60ca5b53851c8071e913d01e8b0baff9ea7029409d596"
       },
-      "release_tag": "yuos-app-calendar-v0.1.0.dev2026121001",
-      "release_version": "0.1.0.dev2026121001",
+      "release_tag": "yuos-app-calendar-v0.1.0.dev2026121002",
+      "release_version": "0.1.0.dev2026121002",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -363,14 +363,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-342f599a0028d85349d68ca934a277bf01490d2b4ebc71330dc415e737726fe0.tar.gz",
+        "file": "yuos-app-snapshot-72e765df721b0c9d349e090c319553ad5d71c27a168083b7c772098dd2c94df5.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "342f599a0028d85349d68ca934a277bf01490d2b4ebc71330dc415e737726fe0",
-        "size": 17293454
+        "sha256": "72e765df721b0c9d349e090c319553ad5d71c27a168083b7c772098dd2c94df5",
+        "size": 17287183
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "02ab146008db4dbb7aa5d0856542ed29ce65063ac15d63e9beb505e8549fb0b1"
+        "package_sha256": "7f0f8ae76a9ecaab6749f3694cc635c30cf756a4b72eda4cf05d59a4632ffa0c"
       },
       "display": {
         "description": "Calendar and tasks with optional Google, Outlook and CalDAV sync",
@@ -385,13 +385,13 @@
         "size": 41816
       },
       "provenance": {
-        "content_digest": "sha256:53b76674c0c1260945526e6c6e257be7d3d2688115579f34b0f2336d1a74bd4c",
+        "content_digest": "sha256:165ca441fe8861f8b3deb7237b80011426c050cb8ae465570f4ec066a9cf5179",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "66f797f7495a8952dfd5943697e1c4d1c36d86e57ecdbf48ef1c7d8ae0494cba"
+        "sha256": "c01f80ed8d125d1059f94aa33b92eba8a3ccd011fec2210dc8c528914a0ac939"
       },
-      "release_tag": "yuos-app-calendar-v0.1.0.dev2026121001",
-      "release_version": "0.1.0.dev2026121001",
+      "release_tag": "yuos-app-calendar-v0.1.0.dev2026121002",
+      "release_version": "0.1.0.dev2026121002",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3748,9 +3748,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-24T07:37:49Z",
-  "generation": "1796888269",
-  "issued_at": "2026-12-10T07:37:49Z",
+  "expires_at": "2026-12-24T07:54:18Z",
+  "generation": "1796889258",
+  "issued_at": "2026-12-10T07:54:18Z",
   "packages": [
     {
       "apps": [
@@ -3791,26 +3791,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-calendar",
-      "sha256": "bd38d6ee8edf2fbe7cd65f53e04b249c3e6b9672be3d018015e33841d4693ddf",
-      "size": 11666860,
-      "version": "0.1.0.dev2026120902"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-calendar",
-      "sha256": "a97ef391689e565b275875b595297059ee3526341bb034ad91de79f7a4563ae8",
-      "size": 10381144,
-      "version": "0.1.0.dev2026120902"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-calendar",
       "sha256": "c8a676e71d701403f50cd522dfe681acdb10991e2cbf523e3626fc1e4c71af0a",
       "size": 11656524,
       "version": "0.1.0.dev2026121001"
@@ -3824,6 +3804,26 @@
       "sha256": "02ab146008db4dbb7aa5d0856542ed29ce65063ac15d63e9beb505e8549fb0b1",
       "size": 10382892,
       "version": "0.1.0.dev2026121001"
+    },
+    {
+      "apps": [
+        "calendar"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-calendar",
+      "sha256": "7ed9c07598b42d8672dbc37a41299e38be6639b8620ac08e90c4025fb25f0840",
+      "size": 11662472,
+      "version": "0.1.0.dev2026121002"
+    },
+    {
+      "apps": [
+        "calendar"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-calendar",
+      "sha256": "7f0f8ae76a9ecaab6749f3694cc635c30cf756a4b72eda4cf05d59a4632ffa0c",
+      "size": 10378868,
+      "version": "0.1.0.dev2026121002"
     },
     {
       "apps": [
@@ -3893,18 +3893,6 @@
       ],
       "architecture": "all",
       "package": "yuos-app-diagnostics",
-      "sha256": "7dd83d2c907fbe32eda1350b1ca7cd0ea0624278b9655fdff479376ec79f2f0f",
-      "size": 19624,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "crash-doctor",
-        "hardware-center",
-        "netdiag"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-diagnostics",
       "sha256": "4fe70f600b29a1349c9e4259b423eb20c6721712713a1fca227f405cc202d82a",
       "size": 20084,
       "version": "0.1.0.dev2026121001"
@@ -3950,30 +3938,6 @@
       "sha256": "51506bcb9cac2e00043afc4202a6f3e45ca136f0fd74a061cc66fc0a336874b7",
       "size": 407916,
       "version": "0.1.0.dev2026120101"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-files",
-      "sha256": "9338d87fb961ed93f099b0d60732b96be0d9374cde70338aea0c96e9c9c14b00",
-      "size": 15323536,
-      "version": "0.1.0.dev2026120902"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-files",
-      "sha256": "835af1fffe9f206f206895f25c15bd2c64234b5c96c56fb2acb9ccf34368e4d1",
-      "size": 13771780,
-      "version": "0.1.0.dev2026120902"
     },
     {
       "apps": [
@@ -4070,28 +4034,6 @@
       "sha256": "41bc0292fed64bacfe483b913bcaf9395336e9ee6bc7adecc9c0820941b8a8ca",
       "size": 46756,
       "version": "0.1.0.dev2026120209"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-mail",
-      "sha256": "d88c142ae437dcd282260326ff34b561f1fd8d3432a99938b099c1f061765d8c",
-      "size": 6982204,
-      "version": "0.1.0.dev2026120902"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-mail",
-      "sha256": "6a5d61eeb7139b902dbaff0859a590f37466c958a95b03ef747f455f0888460b",
-      "size": 6198740,
-      "version": "0.1.0.dev2026120902"
     },
     {
       "apps": [
@@ -4252,48 +4194,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-settings",
-      "sha256": "5ffb239f6e606bf6fe5866d682ef05ccdc6eae4f0acbac7ac04ad3707448aac4",
-      "size": 13605800,
-      "version": "0.1.0.dev2026120901"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-settings",
-      "sha256": "0c41a588e71476cefc5c1ed2f52f1f205e87e9e2fdd33aa1151bbd9c03f63f16",
-      "size": 12149856,
-      "version": "0.1.0.dev2026120901"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-settings",
       "sha256": "604f72fe9e401e712e4c472a0a80793605dc62c867d82ca16f0c63878add2c16",
       "size": 13637812,
       "version": "0.1.0.dev2026121001"
@@ -4318,16 +4218,6 @@
       "sha256": "5950d2987515435b0b4cf86ae3ac92e7c57882685fec78ca81e544cb17bf3254",
       "size": 12203508,
       "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "storage-manager"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-storage",
-      "sha256": "5971118c77f9e80a16241a6b9d89f782f0f2cc430194dbc96e2bde27aa2f6d5e",
-      "size": 15564,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4430,26 +4320,6 @@
       "sha256": "ae2d083f2834f11555932628c0a14e2463fd1ff07ec3b20114dd24670aa3cc94",
       "size": 30968,
       "version": "0.1.0.dev2026120901"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-workspace",
-      "sha256": "0d6b86d89b0633c4c9bef4b84fbcc935e7410620f5f1d12ff92efd09e8a95213",
-      "size": 81764,
-      "version": "0.1.0.dev2026120902"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-workspace",
-      "sha256": "61add05d82133cb4158ff97ab43dc2326b01825d0016c83959551fc32fa0aec2",
-      "size": 79568,
-      "version": "0.1.0.dev2026120902"
     },
     {
       "apps": [
