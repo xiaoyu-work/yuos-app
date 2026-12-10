@@ -535,7 +535,7 @@ pub fn context_menu<'a>(
                 }
             } else {
                 //TODO: have things like properties but they apply to the folder?
-                if tab.location != Location::Recents {
+                if tab.location != Location::Recents && !tab.location.is_tag() {
                     children.push(menu_item(fl!("new-folder"), Action::NewFolder));
                     children.push(menu_item(fl!("new-file"), Action::NewFile));
                     children.push(menu_item(fl!("open-in-terminal"), Action::OpenTerminal));

@@ -2057,7 +2057,7 @@ impl App {
             .into()
         };
 
-        widget::container(widget::column::with_children([
+        let panel = widget::container(widget::column::with_children([
             color_row.into(),
             divider(),
             make_btn(
@@ -2080,8 +2080,12 @@ impl App {
         ]))
         .padding(5)
         .style(crate::glass::menu)
-        .width(Length::Fixed(228.0))
-        .into()
+        .width(Length::Fixed(228.0));
+
+        crate::mouse_area::MouseArea::new(panel)
+            .on_press(|_| Message::None)
+            .on_right_press(|_| Message::None)
+            .into()
     }
 
     fn refresh_home_dashboard(&self) -> Task<Message> {
@@ -4109,7 +4113,11 @@ impl App {
 
     fn finder_action_strip(&self) -> Element<'_, Message> {
         let has_selection = self.selected_paths(None).next().is_some();
-        let can_paste = self.clipboard_has_content();
+        let in_real_dir = self
+            .tab_model
+            .active_data::<Tab>()
+            .is_some_and(|t| t.location.path_opt().is_some());
+        let can_paste = in_real_dir && self.clipboard_has_content();
 
         let act_btn = |icon_kind: &'static str, enabled: bool, msg: Message| -> Element<'_, Message> {
             let mut b = widget::button::custom(Self::toolbar_svg_icon(icon_kind, 15))
@@ -4135,13 +4143,10 @@ impl App {
             .class(crate::glass::toolbar_icon_button(self.ai_drawer_open))
             .on_press(Message::ToggleAiDrawer);
 
-        let term_btn = widget::button::custom(Self::toolbar_svg_icon("terminal", 15))
-            .padding([4, 6])
-            .class(crate::glass::toolbar_icon_button(false))
-            .on_press(Message::OpenTerminal(None));
+        let term_btn = act_btn("terminal", in_real_dir, Message::OpenTerminal(None));
 
         let row = widget::row::with_children([
-            act_btn("folder-new", true, Message::NewItem(None, true)),
+            act_btn("folder-new", in_real_dir, Message::NewItem(None, true)),
             act_btn("paste", can_paste, Message::Paste(None)),
             sep(),
             act_btn("trash", has_selection, Message::Delete(None)),
@@ -5620,6 +5625,36 @@ impl Application for App {
 
     /// Handle application events here.
     fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
+        if self.sidebar_tag_menu.is_some()
+            && !matches!(
+                message,
+                Message::None
+                    | Message::SidebarTagMenu(..)
+                    | Message::SidebarSetTagColor(..)
+                    | Message::SidebarPromptRenameTag(..)
+                    | Message::SidebarDeleteTag(..)
+                    | Message::SidebarPromptNewTag
+                    | Message::FinderSidebarAction(..)
+                    | Message::ModifiersChanged(..)
+                    | Message::WorkspacesRefresh
+                    | Message::WorkspacesLoaded(..)
+                    | Message::HomeDashboardRefresh
+                    | Message::HomeDashboardLoaded(..)
+                    | Message::CheckClipboard
+                    | Message::TabRescan(..)
+                    | Message::TabMessage(
+                        _,
+                        tab::Message::Scroll(..)
+                            | tab::Message::Thumbnail(..)
+                            | tab::Message::DirectorySize(..)
+                            | tab::Message::ImageDecoded(..)
+                            | tab::Message::HighlightActivate(..)
+                            | tab::Message::HighlightDeactivate(..)
+                    )
+            )
+        {
+            self.sidebar_tag_menu = None;
+        }
         // Helper for updating config values efficiently
         macro_rules! config_set {
             ($name: ident, $value: expr) => {
@@ -6624,6 +6659,15 @@ impl Application for App {
                 }
             }
             Message::Key(window_id, modifiers, key, text) => {
+                if self.sidebar_tag_menu.is_some()
+                    && matches!(
+                        key,
+                        Key::Named(cosmic::iced::keyboard::key::Named::Escape)
+                    )
+                {
+                    self.sidebar_tag_menu = None;
+                    return Task::none();
+                }
                 #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
                 let in_surface_ids = self.surface_ids.values().any(|id| *id == window_id);
                 #[cfg(not(all(feature = "wayland", feature = "desktop-applet")))]
@@ -7813,6 +7857,17 @@ impl Application for App {
                 return self.update_config();
             }
             Message::TabMessage(entity_opt, tab_message) => {
+                if matches!(
+                    tab_message,
+                    tab::Message::Click(_)
+                        | tab::Message::DoubleClick(_)
+                        | tab::Message::RightClick(..)
+                        | tab::Message::ContextMenu(..)
+                        | tab::Message::Location(_)
+                        | tab::Message::LocationContextMenuPoint(_)
+                ) {
+                    self.sidebar_tag_menu = None;
+                }
                 let entity = entity_opt.unwrap_or_else(|| self.tab_model.active());
 
                 // A condensed sidebar covers the content, so reveal the chosen location.
@@ -10454,14 +10509,13 @@ impl Application for App {
                 main_pane.into()
             };
 
+        let mut pop = widget::popover(root);
         if let Some((ref tag_name, point)) = self.sidebar_tag_menu {
-            widget::popover(root)
+            pop = pop
                 .popup(self.sidebar_tag_popover(tag_name))
-                .position(widget::popover::Position::Point(point))
-                .into()
-        } else {
-            root
+                .position(widget::popover::Position::Point(point));
         }
+        pop.into()
     }
 
     fn view_window(&self, id: WindowId) -> Element<'_, Self::Message> {
