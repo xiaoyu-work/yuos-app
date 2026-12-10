@@ -26,6 +26,7 @@ def test_manifest_and_handlers_are_mcp_only_and_aligned():
         for tool in manifest["mcp"]["tools"]
     }
     expected_names = {
+        "bluetooth-manager.widget_devices",
         "bluetooth-manager.status",
         "bluetooth-manager.power",
         "bluetooth-manager.scan",
