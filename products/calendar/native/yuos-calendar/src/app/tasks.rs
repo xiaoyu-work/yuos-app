@@ -172,13 +172,18 @@ impl AppModel {
 
     fn open_task(&mut self, id: EventId) {
         let storage = self.storage.lock().unwrap();
-        let Some(event) = storage.get_event(id).filter(|event| task_details(event).is_some())
+        let Some(event) = storage
+            .get_event(id)
+            .filter(|event| task_details(event).is_some())
         else {
             return;
         };
         let task = service::task_json(&storage, event);
         let text = |key: &str| task[key].as_str().unwrap_or_default().to_owned();
-        let reminder = event.reminders.first().map(|reminder| reminder.minutes_before);
+        let reminder = event
+            .reminders
+            .first()
+            .map(|reminder| reminder.minutes_before);
         let mut presets: Vec<i64> = ALERT_PRESETS_MINUTES.to_vec();
         if let Some(minutes) = reminder.filter(|minutes| !presets.contains(minutes)) {
             presets.push(minutes);
@@ -250,7 +255,10 @@ impl AppModel {
             TaskMessage::Toggle(id, completed) => {
                 return self.task_write(
                     "task_complete",
-                    vec![("id", id.0.to_string()), ("completed", completed.to_string())],
+                    vec![
+                        ("id", id.0.to_string()),
+                        ("completed", completed.to_string()),
+                    ],
                 );
             }
             TaskMessage::Favorite(id, favorite) => {
@@ -304,13 +312,19 @@ impl AppModel {
                     .reminder
                     .and_then(|index| index.checked_sub(1))
                     .and_then(|index| form.reminder_options.get(index));
-                options.push(("reminders", reminder.map(i64::to_string).unwrap_or_default()));
+                options.push((
+                    "reminders",
+                    reminder.map(i64::to_string).unwrap_or_default(),
+                ));
                 return self.task_write("task_update", options);
             }
             TaskMessage::Written(Ok(())) | TaskMessage::Reload => {
                 let reloaded = self.storage.lock().unwrap().reload();
                 if let Err(error) = reloaded {
-                    return self.toast(fl!("calendar-storage-write-error", error = error.to_string()));
+                    return self.toast(fl!(
+                        "calendar-storage-write-error",
+                        error = error.to_string()
+                    ));
                 }
                 if let Some(id) = self.tasks.form.as_ref().map(|form| form.id) {
                     let exists = self.storage.lock().unwrap().get_event(id).is_some();
@@ -396,7 +410,9 @@ impl AppModel {
 
         let body: Element<'_, Message> = if tasks.is_empty() {
             widget::column::with_children(vec![
-                widget::icon::from_name("task-past-due-symbolic").size(56).into(),
+                widget::icon::from_name("task-past-due-symbolic")
+                    .size(56)
+                    .into(),
                 widget::text::title3(fl!("no-tasks")).into(),
             ])
             .spacing(space.space_s)
@@ -454,7 +470,12 @@ impl AppModel {
         }
         content
             .max_width(800.)
-            .padding([space.space_none, space.space_l, space.space_m, space.space_l])
+            .padding([
+                space.space_none,
+                space.space_l,
+                space.space_m,
+                space.space_l,
+            ])
             .apply(widget::container)
             .width(Length::Fill)
             .height(Length::Fill)
@@ -479,9 +500,8 @@ impl AppModel {
             all.iter()
                 .copied()
                 .filter(|task| {
-                    task_details(task).is_some_and(|sub| {
-                        sub.parent == Some(id) && sub.deleted_at.is_none()
-                    })
+                    task_details(task)
+                        .is_some_and(|sub| sub.parent == Some(id) && sub.deleted_at.is_none())
                 })
                 .collect()
         } else {
@@ -599,7 +619,11 @@ impl AppModel {
             parts.push(priority_label(priority));
         }
         parts.extend(details.tags.iter().map(|tag| format!("#{tag}")));
-        if let Some(notes) = event.description.as_deref().and_then(|notes| notes.lines().next()) {
+        if let Some(notes) = event
+            .description
+            .as_deref()
+            .and_then(|notes| notes.lines().next())
+        {
             parts.push(notes.to_owned());
         }
         (!parts.is_empty()).then(|| widget::text::caption(parts.join(" · ")).into())
@@ -633,12 +657,14 @@ impl AppModel {
                     .on_input(|value| Message::Tasks(TaskMessage::Title(value))),
             )
             .add(
-                widget::settings::item::builder(fl!("favorite"))
-                    .toggler(form.favorite, |value| Message::Tasks(TaskMessage::FormFavorite(value))),
+                widget::settings::item::builder(fl!("favorite")).toggler(form.favorite, |value| {
+                    Message::Tasks(TaskMessage::FormFavorite(value))
+                }),
             )
             .add(
-                widget::settings::item::builder(fl!("my-day"))
-                    .toggler(form.today, |value| Message::Tasks(TaskMessage::FormToday(value))),
+                widget::settings::item::builder(fl!("my-day")).toggler(form.today, |value| {
+                    Message::Tasks(TaskMessage::FormToday(value))
+                }),
             )
             .add(widget::settings::item::builder(fl!("priority")).control(priority))
             .add(
@@ -683,10 +709,9 @@ impl AppModel {
                     .on_press(Message::Tasks(TaskMessage::Trash(id))),
             )
             .push(widget::Space::new().width(Length::Fill))
-            .push(
-                widget::button::suggested(fl!("save"))
-                    .on_press_maybe((!form.title.trim().is_empty()).then_some(Message::Tasks(TaskMessage::Save))),
-            );
+            .push(widget::button::suggested(fl!("save")).on_press_maybe(
+                (!form.title.trim().is_empty()).then_some(Message::Tasks(TaskMessage::Save)),
+            ));
 
         widget::column::with_capacity(2)
             .push(section)

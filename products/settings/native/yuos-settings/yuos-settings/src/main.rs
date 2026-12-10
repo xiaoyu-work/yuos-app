@@ -11,15 +11,15 @@ pub mod app;
 use std::str::FromStr;
 
 pub use app::{Message, SettingsApp};
-pub mod yuos_glue;
 pub mod config;
 pub mod mcp;
 pub mod permissions;
+pub mod yuos_glue;
 
 #[macro_use]
 pub mod localize;
-pub mod file_dialog;
 pub mod display_settings;
+pub mod file_dialog;
 pub mod owner_config;
 pub mod pages;
 pub mod shell_config;
@@ -234,11 +234,31 @@ where
         .filter_map(|(index, argument)| {
             if gui_launch && index == 1 && argument == std::ffi::OsStr::new("--gui") {
                 None
+            } else if gui_launch {
+                argument
+                    .to_str()
+                    .and_then(settings_widget_page)
+                    .map(std::ffi::OsString::from)
+                    .or(Some(argument))
             } else {
                 Some(argument)
             }
         })
         .collect()
+}
+
+fn settings_widget_page(uri: &str) -> Option<&'static str> {
+    let (_, route) = uri.strip_prefix("yuos-app://")?.split_once('/')?;
+    let page = route.strip_prefix("settings/")?.split('/').next()?;
+    match page {
+        "bluetooth" => Some("bluetooth"),
+        "network" => Some("network"),
+        "power" => Some("power"),
+        "sound" => Some("sound"),
+        "storage" => Some("storage"),
+        "system" => Some("system"),
+        _ => None,
+    }
 }
 
 /// # Errors
@@ -249,8 +269,7 @@ pub fn main() -> color_eyre::Result<()> {
         return mcp::run().map_err(|e| color_eyre::eyre::eyre!("{e}"));
     }
 
-    let is_gui =
-        yuos_sdk::gui::is_gui_launch() || std::env::args_os().any(|a| a == "--gui");
+    let is_gui = yuos_sdk::gui::is_gui_launch() || std::env::args_os().any(|a| a == "--gui");
     let args = Args::parse_from(normalize_gui_argv(std::env::args_os(), is_gui));
 
     color_eyre::install()?;

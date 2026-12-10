@@ -52,7 +52,8 @@
     "recent": {
       "label": {"en": "Recent workspace items"},
       "sizes": ["medium", "large"],
-      "provider": "workspace.widget_recent"
+      "provider": "workspace.widget_recent",
+      "desktop_id": "com.yuos.Workspace"
     }
   },
   "mcp": {

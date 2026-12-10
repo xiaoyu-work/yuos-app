@@ -22,6 +22,8 @@
         "small"
       ],
       "provider": "audio-manager.widget_sound",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://audio-manager/settings/sound",
       "actions": {
         "mute": {
           "label": {

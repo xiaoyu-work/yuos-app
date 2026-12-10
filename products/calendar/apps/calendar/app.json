@@ -77,7 +77,17 @@
         "small",
         "medium"
       ],
-      "provider": "calendar.widget_agenda"
+      "provider": "calendar.widget_agenda",
+      "desktop_id": "com.yuos.Calendar",
+      "home_uri": "yuos-app://calendar/agenda",
+      "actions": {
+        "new-event": {
+          "label": {
+            "en": "New event"
+          },
+          "uri": "yuos-app://calendar/new-event"
+        }
+      }
     },
     "tasks": {
       "label": {
@@ -87,7 +97,17 @@
         "small",
         "medium"
       ],
-      "provider": "calendar.widget_tasks"
+      "provider": "calendar.widget_tasks",
+      "desktop_id": "com.yuos.Calendar",
+      "home_uri": "yuos-app://calendar/tasks",
+      "actions": {
+        "new-task": {
+          "label": {
+            "en": "New task"
+          },
+          "uri": "yuos-app://calendar/new-task"
+        }
+      }
     }
   },
   "operations": {

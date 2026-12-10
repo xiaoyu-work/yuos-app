@@ -55,6 +55,10 @@ pub struct MessageSummary {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct FullMessage {
     pub id: String,
+    #[serde(default)]
+    pub account: String,
+    #[serde(default)]
+    pub folder: String,
     #[serde(default, alias = "from")]
     pub sender: String,
     #[serde(default, alias = "to")]
@@ -229,7 +233,10 @@ async fn invoke(action: &str, params: Value) -> Result<Value, String> {
         if !stderr.is_empty() {
             stderr.lines().last().unwrap_or(&stderr).to_string()
         } else {
-            format!("Email backend returned invalid response (exit {:?})", output.status.code())
+            format!(
+                "Email backend returned invalid response (exit {:?})",
+                output.status.code()
+            )
         }
     })?;
 
@@ -316,6 +323,16 @@ pub async fn read_message(account_id: String, id: String) -> Result<FullMessage,
     let data = invoke(
         "op",
         json!({ "command": "read", "args": ["--account", account_id, "--id", id] }),
+    )
+    .await?;
+    let obj = data.get("message").cloned().unwrap_or(data);
+    serde_json::from_value(obj).map_err(|e| format!("Invalid message payload: {e}"))
+}
+
+pub async fn read_message_reference(id: String) -> Result<FullMessage, String> {
+    let data = invoke(
+        "op",
+        json!({ "command": "native_message", "args": ["--id", id] }),
     )
     .await?;
     let obj = data.get("message").cloned().unwrap_or(data);

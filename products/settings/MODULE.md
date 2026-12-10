@@ -342,4 +342,10 @@ from that complete-package gate and actual GUI/provider admission; see
 
 ## Desktop widgets
 
-Desktop widgets: `network-manager` `status` (active connections, Wi-Fi toggle), `bluetooth-manager` `devices` (paired devices, power toggle), `power-manager` `battery` (charge, sleep) and `audio-manager` `sound` (default devices and volume, output mute). Each provider is a read-only `*.widget_*` tool that returns a bounded declarative snapshot that the OS validates and renders. Widget actions call the App's existing tools with snapshot-supplied arguments.
+Desktop widgets: `network-manager` `status` (active connections, Wi-Fi
+toggle), `bluetooth-manager` `devices` (paired devices, power toggle),
+`power-manager` `battery` (charge, sleep) and `audio-manager` `sound` (default
+devices and volume, output mute). Each provider is a read-only `*.widget_*`
+tool that returns a bounded declarative snapshot that the OS validates and
+renders. Widget actions call the App's existing tools with snapshot-supplied
+arguments; selecting a widget title opens its matching Settings page.

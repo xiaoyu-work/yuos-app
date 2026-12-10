@@ -719,7 +719,17 @@
         "small",
         "medium"
       ],
-      "provider": "email.widget_unread"
+      "provider": "email.widget_unread",
+      "desktop_id": "com.yuos.Mail",
+      "home_uri": "yuos-app://email/inbox",
+      "actions": {
+        "compose": {
+          "label": {
+            "en": "Compose email"
+          },
+          "uri": "yuos-app://email/compose"
+        }
+      }
     }
   },
   "mcp": {

@@ -20,7 +20,9 @@
         "small",
         "medium"
       ],
-      "provider": "storage-manager.widget_volumes"
+      "provider": "storage-manager.widget_volumes",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://storage-manager/settings/storage"
     }
   },
   "mcp": {

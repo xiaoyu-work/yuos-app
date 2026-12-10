@@ -49,4 +49,7 @@ From the repository root, run `python3 tools/test.py mail`.
 
 ## Desktop widgets
 
-The `unread` desktop widget uses read-only `email.widget_unread`: the inbox unread count and the eight newest unread subjects. It returns a bounded declarative snapshot that the OS validates and renders.
+The `unread` desktop widget uses read-only `email.widget_unread`: the inbox
+unread count and the eight newest unread subjects. It returns a bounded
+declarative snapshot that the OS validates and renders. Each row links to that
+message in the native Mail app, and the Compose action opens a new draft.

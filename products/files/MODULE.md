@@ -172,4 +172,8 @@ installed Files display/resource/intent acceptance remain separate gates. See
 
 ## Desktop widgets
 
-The `fs` `recent` desktop widget uses read-only `fs.widget_recent`: the eight most recently modified files under `/workspace`. It returns a bounded declarative snapshot that the OS validates and renders.
+The `fs` `recent` desktop widget uses read-only `fs.widget_recent`: the eight
+most recently modified files under `/workspace`. It returns a bounded
+declarative snapshot that the OS validates and renders. Each row links to its
+file in the native Files app; opening it still uses the normal GUI filesystem
+authority.

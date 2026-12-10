@@ -7,14 +7,14 @@ use crate::features::calendar::{
 };
 use crate::features::calendar_management::model::{CalendarKey, LocalCalendarMeta};
 use crate::features::calendar_management::{
-    state::CalendarForm, view as calendar_form, CalendarManagementMessage,
+    CalendarManagementMessage, state::CalendarForm, view as calendar_form,
 };
+use crate::features::event::EventMessage;
 use crate::features::event::location::{
-    photon_api_url, LocationSuggestions, PUBLIC_PHOTON_ENDPOINT,
+    LocationSuggestions, PUBLIC_PHOTON_ENDPOINT, photon_api_url,
 };
 use crate::features::event::model::{Event, EventKind, EventTime};
 use crate::features::event::state::EventEditorState;
-use crate::features::event::EventMessage;
 use crate::features::ics::IcsMessage;
 use crate::fl;
 use crate::shared::ids::{CalendarId, EventId};
@@ -22,7 +22,7 @@ use crate::shared::storage::LocalStorage;
 use cosmic::app::context_drawer;
 use cosmic::cosmic_config::{self, CosmicConfigEntry};
 use cosmic::iced::alignment::{Horizontal, Vertical};
-use cosmic::iced::{window, Alignment, Length, Subscription};
+use cosmic::iced::{Alignment, Length, Subscription, window};
 use cosmic::prelude::*;
 use cosmic::theme::spacing;
 use cosmic::widget::{self, about::About, menu, nav_bar};
@@ -42,7 +42,7 @@ mod tasks;
 pub use settings::*;
 mod update;
 
-use crate::features::event::notifications::{NotificationMessage, CHECK_INTERVAL};
+use crate::features::event::notifications::{CHECK_INTERVAL, NotificationMessage};
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 const APP_ICON: &[u8] = include_bytes!("../resources/icons/hicolor/scalable/apps/icon.svg");
@@ -332,6 +332,42 @@ impl cosmic::Application for AppModel {
         app.refresh_display_timezone();
         app.calendar.set_today();
 
+        if let Some(uri) = flags.open_uri.as_deref() {
+            if uri == "yuos-app://calendar/new-event" {
+                tasks.push(cosmic::task::message(Message::Event(
+                    EventMessage::AddEvent(app.calendar.current_date),
+                )));
+            } else if uri == "yuos-app://calendar/tasks" {
+                app.tasks_mode = true;
+            } else if uri == "yuos-app://calendar/new-task" {
+                app.tasks_mode = true;
+                tasks.push(cosmic::task::message(Message::Tasks(
+                    tasks::TaskMessage::Focus,
+                )));
+            } else if let Ok(reference) = yuos_sdk::objects::parse_reference(uri) {
+                if reference.app_id == "calendar" {
+                    if reference.object_type == "task" {
+                        if let Ok(id) = uuid::Uuid::parse_str(&reference.object_id) {
+                            app.tasks_mode = true;
+                            tasks.push(cosmic::task::message(Message::Tasks(
+                                tasks::TaskMessage::Open(EventId(id)),
+                            )));
+                        }
+                    } else if reference.object_type == "local-event" {
+                        if let Ok(id) = uuid::Uuid::parse_str(&reference.object_id) {
+                            tasks.push(cosmic::task::message(Message::Event(
+                                EventMessage::OpenEventEditor(
+                                    Some(EventId(id)),
+                                    app.calendar.current_date,
+                                    false,
+                                ),
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+
         (app, Task::batch(tasks))
     }
 
@@ -381,19 +417,25 @@ impl cosmic::Application for AppModel {
         } else {
             240.0
         };
-        vec![widget::search_input(fl!("search"), &self.search_query)
-            .id(shortcuts::search_id())
-            .on_input(|value| Message::Calendar(CalendarMessage::SearchChanged(value)))
-            .on_clear(Message::Calendar(CalendarMessage::SearchChanged(
-                String::new(),
-            )))
-            .width(Length::Fixed(width))
-            .into()]
+        vec![
+            widget::search_input(fl!("search"), &self.search_query)
+                .id(shortcuts::search_id())
+                .on_input(|value| Message::Calendar(CalendarMessage::SearchChanged(value)))
+                .on_clear(Message::Calendar(CalendarMessage::SearchChanged(
+                    String::new(),
+                )))
+                .width(Length::Fixed(width))
+                .into(),
+        ]
     }
 
     fn header_end<'a>(&'a self) -> Vec<Element<'a, Self::Message>> {
         let (icon_name, label, message) = if self.tasks_mode {
-            ("list-add-symbolic", fl!("new-task"), Message::Tasks(tasks::TaskMessage::Focus))
+            (
+                "list-add-symbolic",
+                fl!("new-task"),
+                Message::Tasks(tasks::TaskMessage::Focus),
+            )
         } else {
             (
                 "list-add-symbolic",
@@ -405,12 +447,14 @@ impl cosmic::Application for AppModel {
             .name(label.clone())
             .on_press(message);
 
-        vec![widget::tooltip(
-            action,
-            widget::text(label),
-            widget::tooltip::Position::Bottom,
-        )
-        .into()]
+        vec![
+            widget::tooltip(
+                action,
+                widget::text(label),
+                widget::tooltip::Position::Bottom,
+            )
+            .into(),
+        ]
     }
 
     fn footer<'a>(&'a self) -> Option<Element<'a, Self::Message>> {
@@ -779,7 +823,7 @@ impl cosmic::Application for AppModel {
             Message::Calendar(message) => return self.update_calendar(message),
             Message::Event(message) => return self.update_event(message),
             Message::CalendarManagement(message) => {
-                return self.update_calendar_management(message)
+                return self.update_calendar_management(message);
             }
             Message::Ics(message) => return self.update_ics(message),
             Message::Settings(message) => return self.update_settings(message),
@@ -1418,7 +1462,8 @@ impl AppModel {
     }
 
     pub(crate) fn event_is_visible(&self, storage: &LocalStorage, event: &Event) -> bool {
-        let trashed = matches!(&event.kind, EventKind::Task(details) if details.deleted_at.is_some());
+        let trashed =
+            matches!(&event.kind, EventKind::Task(details) if details.deleted_at.is_some());
         !trashed && self.calendar_is_visible(storage, event)
     }
 

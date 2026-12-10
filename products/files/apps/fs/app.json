@@ -58,7 +58,8 @@
         "medium",
         "large"
       ],
-      "provider": "fs.widget_recent"
+      "provider": "fs.widget_recent",
+      "desktop_id": "com.yuos.Files"
     }
   },
   "mcp": {

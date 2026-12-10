@@ -6,7 +6,9 @@ use cosmic::app::{Core, Task};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::core::text::{Ellipsize, EllipsizeHeightLimit};
 use cosmic::iced::keyboard::{Event as KeyEvent, Key};
-use cosmic::iced::widget::{Column, column, container, mouse_area, row, scrollable, stack, text_editor};
+use cosmic::iced::widget::{
+    Column, column, container, mouse_area, row, scrollable, stack, text_editor,
+};
 use cosmic::iced::{Alignment, Event, Length, Padding, Subscription, event, window};
 use cosmic::widget::space::{horizontal as horizontal_space, vertical as vertical_space};
 use cosmic::widget::{button, dropdown, icon, text, text_input};
@@ -168,6 +170,7 @@ pub enum Message {
     MessagesLoaded(Result<Vec<MessageSummary>, String>),
     MessageSelected(String),
     MessageLoaded(Result<FullMessage, String>),
+    DeepLinkMessageLoaded(Result<FullMessage, String>),
     MoveSelected(String),
     MoveFinished(Result<(), String>),
     OpenAddAccount,
@@ -346,7 +349,11 @@ impl MailApp {
         let win_btn = |bytes: &'static [u8], msg: Message, close: bool| {
             button::custom(sym_icon(bytes, 16))
                 .padding(8)
-                .class(if close { glass::close_tool() } else { glass::tool() })
+                .class(if close {
+                    glass::close_tool()
+                } else {
+                    glass::tool()
+                })
                 .on_press(msg)
         };
         row![
@@ -675,8 +682,7 @@ impl MailApp {
 
         if let Some(err) = &self.notice {
             outer = outer.push(
-                container(text::caption(err.clone()).class(glass::danger_text()))
-                    .padding([8, 20]),
+                container(text::caption(err.clone()).class(glass::danger_text())).padding([8, 20]),
             );
         }
 
@@ -791,16 +797,14 @@ impl MailApp {
                 content = content.push(card);
             }
 
-            content = content
-                .push(glass::hairline())
-                .push(
-                    text::body(if msg.body.trim().is_empty() {
-                        msg.snippet.clone()
-                    } else {
-                        msg.body.clone()
-                    })
-                    .size(14.0),
-                );
+            content = content.push(glass::hairline()).push(
+                text::body(if msg.body.trim().is_empty() {
+                    msg.snippet.clone()
+                } else {
+                    msg.body.clone()
+                })
+                .size(14.0),
+            );
 
             if self.active_folder == "Drafts" {
                 content = content.push(
@@ -871,9 +875,12 @@ impl MailApp {
                 icon::icon(icon::from_svg_bytes(APP_ICON_SVG)).size(64),
                 text::body("Email").size(20.0).font(font::semibold()),
                 button::custom(
-                    row![sym_icon(ICON_PLUS, 15), text::body("Add Account").size(14.0)]
-                        .spacing(8)
-                        .align_y(Alignment::Center),
+                    row![
+                        sym_icon(ICON_PLUS, 15),
+                        text::body("Add Account").size(14.0)
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
                 )
                 .padding([9, 18])
                 .class(glass::primary_button())
@@ -887,11 +894,15 @@ impl MailApp {
         .center_x(Length::Fill)
         .center_y(Length::Fill);
 
-        container(column![top_bar, center].width(Length::Fill).height(Length::Fill))
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .class(theme::Container::custom(glass::content))
-            .into()
+        container(
+            column![top_bar, center]
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .class(theme::Container::custom(glass::content))
+        .into()
     }
 
     fn add_account_modal<'a>(&'a self, state: &'a AddAccountState) -> Element<'a, Message> {
@@ -1005,26 +1016,29 @@ impl MailApp {
                 );
 
             if state.provider == Provider::Imap {
-                form = form
-                    .push(
-                        row![
-                            text_input::text_input("IMAP host:993", &state.imap)
-                                .on_input(Message::AddImapChanged)
-                                .width(Length::Fill),
-                            text_input::text_input("SMTP host:587", &state.smtp)
-                                .on_input(Message::AddSmtpChanged)
-                                .width(Length::Fill),
-                        ]
-                        .spacing(8),
-                    );
+                form = form.push(
+                    row![
+                        text_input::text_input("IMAP host:993", &state.imap)
+                            .on_input(Message::AddImapChanged)
+                            .width(Length::Fill),
+                        text_input::text_input("SMTP host:587", &state.smtp)
+                            .on_input(Message::AddSmtpChanged)
+                            .width(Length::Fill),
+                    ]
+                    .spacing(8),
+                );
             }
 
             form = form.push(
                 button::custom(
-                    text::body(if state.busy { "Connecting…" } else { "Connect" })
-                        .size(14.0)
-                        .align_x(Horizontal::Center)
-                        .width(Length::Fill),
+                    text::body(if state.busy {
+                        "Connecting…"
+                    } else {
+                        "Connect"
+                    })
+                    .size(14.0)
+                    .align_x(Horizontal::Center)
+                    .width(Length::Fill),
                 )
                 .width(Length::Fill)
                 .padding([9, 14])
@@ -1166,7 +1180,7 @@ impl MailApp {
 
 impl Application for MailApp {
     type Executor = cosmic::executor::Default;
-    type Flags = ();
+    type Flags = Option<String>;
     type Message = Message;
     const APP_ID: &'static str = "com.yuos.Mail";
 
@@ -1178,7 +1192,7 @@ impl Application for MailApp {
         &mut self.core
     }
 
-    fn init(mut core: Core, _flags: Self::Flags) -> (Self, Task<Self::Message>) {
+    fn init(mut core: Core, open_uri: Self::Flags) -> (Self, Task<Self::Message>) {
         core.window.show_headerbar = false;
         core.window.content_container = false;
         core.window.show_window_menu = false;
@@ -1218,6 +1232,22 @@ impl Application for MailApp {
             Task::perform(backend::oauth_statuses(), |res| {
                 action::app(Message::OAuthStatusesLoaded(res))
             }),
+            match open_uri.as_deref() {
+                Some("yuos-app://email/compose") => Task::done(action::app(Message::OpenCompose)),
+                Some(uri) => match yuos_sdk::objects::parse_reference(uri) {
+                    Ok(reference)
+                        if reference.app_id == "email"
+                            && reference.object_type == "mail-message" =>
+                    {
+                        Task::perform(
+                            backend::read_message_reference(reference.object_id),
+                            |res| action::app(Message::DeepLinkMessageLoaded(res)),
+                        )
+                    }
+                    _ => Task::none(),
+                },
+                None => Task::none(),
+            },
         ]);
         (app, init_tasks)
     }
@@ -1365,6 +1395,16 @@ impl Application for MailApp {
                 self.selected_message = Some(msg);
             }
             Message::MessageLoaded(Err(err)) => {
+                self.notice = Some(err);
+            }
+            Message::DeepLinkMessageLoaded(Ok(message)) => {
+                self.active_account = Some(message.account.clone());
+                self.active_folder = message.folder.clone();
+                self.selected_id = Some(message.id.clone());
+                self.selected_message = Some(message);
+                return self.reload_folders();
+            }
+            Message::DeepLinkMessageLoaded(Err(err)) => {
                 self.notice = Some(err);
             }
             Message::MoveSelected(folder) => {
@@ -1734,13 +1774,9 @@ impl Application for MailApp {
             self.empty_welcome_view()
         } else {
             let reader_pane = container(
-                column![
-                    self.reader_toolbar(),
-                    glass::hairline(),
-                    self.reader_body(),
-                ]
-                .width(Length::Fill)
-                .height(Length::Fill),
+                column![self.reader_toolbar(), glass::hairline(), self.reader_body(),]
+                    .width(Length::Fill)
+                    .height(Length::Fill),
             )
             .width(Length::Fill)
             .height(Length::Fill)

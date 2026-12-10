@@ -63,6 +63,19 @@ where
                         continue;
                     }
                 }
+                Some(url) if url.scheme() == "app" => {
+                    let Some(reference) = arg
+                        .to_str()
+                        .and_then(|arg| yuos_sdk::objects::parse_reference(arg).ok())
+                        .filter(|reference| {
+                            reference.app_id == "fs" && reference.object_type == "file"
+                        })
+                    else {
+                        log::warn!("unsupported App object reference {arg:?}");
+                        continue;
+                    };
+                    PathBuf::from(reference.object_id)
+                }
                 Some(url) => {
                     uris.push(url);
                     continue;

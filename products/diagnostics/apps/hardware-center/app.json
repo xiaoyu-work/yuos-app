@@ -20,7 +20,9 @@
         "small",
         "medium"
       ],
-      "provider": "hardware-center.widget_status"
+      "provider": "hardware-center.widget_status",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://hardware-center/settings/system"
     }
   },
   "mcp": {

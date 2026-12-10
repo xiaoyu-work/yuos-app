@@ -23,6 +23,8 @@
         "medium"
       ],
       "provider": "bluetooth-manager.widget_devices",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://bluetooth-manager/settings/bluetooth",
       "actions": {
         "power": {
           "label": {

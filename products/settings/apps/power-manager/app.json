@@ -20,6 +20,8 @@
         "small"
       ],
       "provider": "power-manager.widget_battery",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://power-manager/settings/power",
       "actions": {
         "sleep": {
           "label": {

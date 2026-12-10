@@ -64,7 +64,8 @@ fn widget_snapshot(value: Value) -> ToolResult {
         .map(|event| {
             serde_json::json!({
                 "title": event["title"].as_str().filter(|title| !title.is_empty()).unwrap_or("Untitled event"),
-                "detail": event["start"].as_str().unwrap_or("")
+                "detail": event["start"].as_str().unwrap_or(""),
+                "link": event["object"]
             })
         })
         .collect::<Vec<_>>();
@@ -76,6 +77,7 @@ fn widget_snapshot(value: Value) -> ToolResult {
         "title": "Today's agenda",
         "detail": if count == 0 { "No events today".to_string() } else { format!("{count} events today") },
         "items": items,
+        "actions": [{"id": "new-event", "arguments": {}}],
         "refresh_seconds": 120
     }))
 }
@@ -96,21 +98,27 @@ impl Tool for WidgetTasks {
             Ok(options) => options,
             Err(error) => return ToolResult::error(error),
         };
-        let value = match tokio::task::spawn_blocking(move || service::run("tasks", options)).await {
+        let value = match tokio::task::spawn_blocking(move || service::run("tasks", options)).await
+        {
             Ok(value) => value,
             Err(error) => return ToolResult::error(error.to_string()),
         };
         if value.get("error").is_some() || value.get("ok") == Some(&Value::Bool(false)) {
             return result(value);
         }
-        let tasks = value.get("tasks").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        let tasks = value
+            .get("tasks")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         let items = tasks
             .iter()
             .take(12)
             .map(|task| {
                 serde_json::json!({
                     "title": task["title"].as_str().filter(|title| !title.is_empty()).unwrap_or("Untitled task"),
-                    "detail": task["due"].as_str().unwrap_or("")
+                    "detail": task["due"].as_str().unwrap_or(""),
+                    "link": task["object"]
                 })
             })
             .collect::<Vec<_>>();
@@ -118,6 +126,7 @@ impl Tool for WidgetTasks {
             "title": "Today's tasks",
             "detail": if tasks.is_empty() { "All done".to_string() } else { format!("{} open", tasks.len()) },
             "items": items,
+            "actions": [{"id": "new-task", "arguments": {}}],
             "refresh_seconds": 120
         }))
     }
@@ -162,8 +171,12 @@ impl Tool for ImportInvite {
             return ToolResult::error("invite_not_applicable: only Email may import invitations");
         }
         let (Some(source), Some(organizer)) = (
-            context.assertion("source_mailbox").filter(|value| !value.is_empty()),
-            context.assertion("organizer").filter(|value| !value.is_empty()),
+            context
+                .assertion("source_mailbox")
+                .filter(|value| !value.is_empty()),
+            context
+                .assertion("organizer")
+                .filter(|value| !value.is_empty()),
         ) else {
             return ToolResult::error(
                 "invite_not_applicable: source_mailbox and organizer assertions are required",
@@ -172,7 +185,10 @@ impl Tool for ImportInvite {
         let Some(ics) = input.get("ics").and_then(Value::as_str).map(str::to_owned) else {
             return ToolResult::error("invalid_invitation: ics is required");
         };
-        let response = input.get("response").and_then(Value::as_str).map(str::to_owned);
+        let response = input
+            .get("response")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         let (source, organizer) = (source.to_owned(), organizer.to_owned());
         let outcome = tokio::task::spawn_blocking(move || {
             service::import_invite(&ics, response.as_deref(), &source, &organizer)

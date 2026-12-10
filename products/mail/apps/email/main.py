@@ -741,15 +741,23 @@ def widget_unread() -> dict:
         unread = "FROM messages WHERE folder_id = 'INBOX' AND unread != 0"
         count = conn.execute(f"SELECT COUNT(*) {unread}").fetchone()[0]
         rows = conn.execute(
-            f"SELECT sender, subject {unread} ORDER BY date_ms DESC, seq DESC LIMIT 8"
+            "SELECT account_id, folder_id, rfc_message_id, seq, sender, recipients, "
+            "cc, subject, snippet, date_iso, unread "
+            f"{unread} ORDER BY date_ms DESC, seq DESC LIMIT 8"
         ).fetchall()
+        messages = [_format_message(conn, row, full=False) for row in rows]
     return {
         "title": "Unread mail",
         "detail": f"{count} unread" if count else "Inbox zero",
         "items": [
-            {"title": (row["subject"] or "(no subject)")[:120], "detail": row["sender"][:240]}
-            for row in rows
+            {
+                "title": (message["subject"] or "(no subject)")[:120],
+                "detail": message["from"][:240],
+                "link": message["object"],
+            }
+            for message in messages
         ],
+        "actions": [{"id": "compose", "arguments": {}}],
         "refresh_seconds": 120,
     }
 

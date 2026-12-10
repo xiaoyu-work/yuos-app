@@ -23,6 +23,8 @@
         "medium"
       ],
       "provider": "network-manager.widget_status",
+      "desktop_id": "com.yuos.Settings",
+      "home_uri": "yuos-app://network-manager/settings/network",
       "actions": {
         "wifi": {
           "label": {

@@ -12,6 +12,7 @@ import sys
 from yuos_sdk.atomic import atomic_write_bytes, atomic_write_json  # noqa: E402
 from yuos_sdk.env_scrub import scrub_env  # noqa: E402
 from yuos_sdk.paths import safe_realpath  # noqa: E402
+from yuos_sdk.objects import format_reference  # noqa: E402
 from yuos_sdk import snapshot  # noqa: E402
 
 
@@ -451,6 +452,11 @@ def widget_recent() -> dict:
                         os.path.relpath(os.path.dirname(entry["path"]), root).lstrip("."),
                     ) if part
                 )[:240],
+                "link": format_reference({
+                    "app_id": "fs",
+                    "object_type": "file",
+                    "object_id": entry["path"],
+                }),
             }
             for entry in files
         ],
