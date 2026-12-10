@@ -22,3 +22,5 @@ jxl-oxide = { version = "0.12.5", features = ["image"] }
 tokio = { workspace = true, features = ["sync"] }
 tracing = "0.1.44"
 walkdir = "=2.5.0"
+gstreamer = "0.25"
+gstreamer-app = "0.25"

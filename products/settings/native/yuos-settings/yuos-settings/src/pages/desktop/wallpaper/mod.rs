@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 mod config;
+mod trim;
 pub mod widgets;
 
 pub use config::Config;
@@ -115,6 +116,17 @@ pub enum Message {
     /// State change from cosmic-bg
     UpdateState(cosmic_bg_config::state::State),
     Surface(surface::Action),
+    /// Opens the trim dialog for a video.
+    TrimOpen(PathBuf),
+    /// Decoded frames for the trim dialog.
+    TrimLoaded(Arc<(PathBuf, f64, Vec<Image>)>),
+    TrimMove(cosmic::iced::Point),
+    TrimPress,
+    TrimRelease,
+    TrimCancel,
+    TrimApply,
+    /// Plays video wallpaper sound.
+    VideoSound(bool),
 }
 
 impl From<Message> for crate::app::Message {
@@ -196,6 +208,15 @@ pub struct Page {
 
     /// When set, applys a config update after images are loaded.
     update_config: Option<(usize, HashMap<String, (String, (u32, u32))>)>,
+
+    /// Open video trim dialog.
+    trim: Option<trim::Trim>,
+
+    /// Video wallpaper playback shared with the desktop shell.
+    video: crate::display_settings::VideoWallpaper,
+
+    /// Custom image to select once it has been added.
+    select_after_add: Option<PathBuf>,
 }
 
 impl page::Page<crate::pages::Message> for Page {
@@ -275,6 +296,20 @@ impl page::Page<crate::pages::Message> for Page {
             )
             .title(fl!("color-picker"))
         })
+    }
+
+    fn dialog(&self) -> Option<Element<'_, crate::pages::Message>> {
+        let trim = self.trim.as_ref()?;
+        let element: Element<'_, Message> = cosmic::widget::dialog()
+            .title(fl!("video-wallpaper", "trim-title"))
+            .control(trim.view())
+            .primary_action(
+                button::suggested(fl!("video-wallpaper", "apply")).on_press(Message::TrimApply),
+            )
+            .secondary_action(button::standard(fl!("cancel")).on_press(Message::TrimCancel))
+            .width(Length::Fixed(600.0))
+            .into();
+        Some(element.map(crate::pages::Message::DesktopWallpaper))
     }
 
     /// Watch for state changes from the cosmic-bg session service.
@@ -367,6 +402,9 @@ impl Default for Page {
             selected_rotation,
             selection: Context::default(),
             update_config: None,
+            trim: None,
+            video: crate::display_settings::VideoWallpaper::load(),
+            select_after_add: None,
         };
 
         page.assign_recent_folders();
@@ -802,6 +840,12 @@ impl Page {
                     ),
                 );
 
+                if let Some(path) = self.select_after_add.take() {
+                    if let Some(key) = self.wallpaper_id_from_path(&path) {
+                        return self.update(Message::Select(key));
+                    }
+                }
+
                 // If an update was queued, apply it after all custom images have been added.
                 if let Some((mut remaining, displays)) = self.update_config.take() {
                     remaining -= 1;
@@ -883,6 +927,71 @@ impl Page {
                 return Task::none();
             }
 
+            Message::TrimOpen(path) => {
+                return cosmic::Task::future(async move {
+                    let frames = wallpaper::video_frames(&path, trim::FRAMES, trim::FRAME_WIDTH);
+                    match frames {
+                        Some((duration, frames)) if duration > 0.0 => Message::TrimLoaded(
+                            Arc::new((path, duration, frames)),
+                        )
+                        .into(),
+                        _ => crate::app::Message::None,
+                    }
+                });
+            }
+
+            Message::TrimLoaded(loaded) => {
+                let (path, duration, frames) = Arc::unwrap_or_clone(loaded);
+                let frames = frames
+                    .into_iter()
+                    .map(|f| ImageHandle::from_rgba(f.width(), f.height(), f.into_vec()))
+                    .collect();
+                let clip = self.video.clip(&path);
+                self.trim = Some(trim::Trim::new(path, duration, frames, clip));
+            }
+
+            Message::TrimMove(point) => {
+                if let Some(trim) = &mut self.trim {
+                    trim.moved(point);
+                }
+            }
+
+            Message::TrimPress => {
+                if let Some(trim) = &mut self.trim {
+                    trim.press();
+                }
+            }
+
+            Message::TrimRelease => {
+                if let Some(trim) = &mut self.trim {
+                    trim.release();
+                }
+            }
+
+            Message::TrimCancel => self.trim = None,
+
+            Message::TrimApply => {
+                let Some(trim) = self.trim.take() else {
+                    return Task::none();
+                };
+                self.video.set_clip(&trim.path, (trim.start, trim.end));
+                self.video.save();
+                if let Some(key) = self.wallpaper_id_from_path(&trim.path) {
+                    return self.update(Message::Select(key));
+                }
+                self.select_after_add = Some(trim.path.clone());
+                let path = trim.path;
+                return cosmic::Task::future(async move {
+                    Message::ImageAdd(wallpaper::load_image_with_thumbnail(path).map(Arc::new))
+                        .into()
+                });
+            }
+
+            Message::VideoSound(sound) => {
+                self.video.sound = sound;
+                self.video.save();
+            }
+
             Message::Slideshow(enable) => {
                 if enable {
                     self.selection.active = Choice::Slideshow;
@@ -940,6 +1049,10 @@ impl Page {
                         return Task::none();
                     }
                 };
+
+                if wallpaper::is_video(&path) {
+                    return self.update(Message::TrimOpen(path));
+                }
 
                 if path.is_file() {
                     tracing::info!(?path, "opening custom image");
@@ -1232,6 +1345,8 @@ pub fn settings() -> Section<crate::pages::Message> {
         fit_label = fl!("wallpaper", "fit");
         slide_label = fl!("wallpaper", "slide");
         change_label = fl!("wallpaper", "change");
+        sound_label = fl!("video-wallpaper", "sound");
+        trim_label = fl!("video-wallpaper", "trim");
     });
 
     Section::default()
@@ -1313,6 +1428,22 @@ pub fn settings() -> Section<crate::pages::Message> {
                         Message::SameWallpaper,
                     ))
                     .add(settings::item(&descriptions[fit_label], wallpaper_fit));
+
+                if let Choice::Wallpaper(key) = page.selection.active
+                    && let Some(path) = page.selection.paths.get(key)
+                    && wallpaper::is_video(path)
+                {
+                    column = column
+                        .add(
+                            settings::item::builder(&descriptions[sound_label])
+                                .toggler(page.video.sound, Message::VideoSound),
+                        )
+                        .add(settings::item(
+                            &descriptions[trim_label],
+                            button::standard(&descriptions[trim_label])
+                                .on_press(Message::TrimOpen(path.clone())),
+                        ));
+                }
 
                 if show_slideshow_toggle {
                     column = column.add(

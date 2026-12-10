@@ -239,34 +239,78 @@ pub fn is_video(path: &Path) -> bool {
         .is_some_and(|ext| VIDEO_FORMATS.contains(&ext.to_ascii_lowercase().as_bytes()))
 }
 
-fn video_first_frame(path: &Path) -> Option<DynamicImage> {
-    let mut hasher = DefaultHasher::new();
-    path.hash(&mut hasher);
-    let frame = std::env::temp_dir().join(format!("yuos-wallpaper-{:x}.png", hasher.finish()));
-    let status = std::process::Command::new("gst-launch-1.0")
-        .arg("-q")
-        .arg("filesrc")
-        .arg(format!("location=\"{}\"", path.display()))
-        .args(["!", "decodebin", "!", "videoconvert", "!", "pngenc", "snapshot=true", "!", "filesink"])
-        .arg(format!("location=\"{}\"", frame.display()))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-    let image = match status {
-        Ok(status) if status.success() => image::open(&frame).ok(),
-        _ => None,
+/// Decodes `count` evenly spaced frames scaled to `width`, returning the video duration in seconds.
+pub fn video_frames(path: &Path, count: usize, width: u32) -> Option<(f64, Vec<RgbaImage>)> {
+    use gstreamer::prelude::*;
+    use gstreamer_app::AppSink;
+
+    gstreamer::init().ok()?;
+    let uri = gstreamer::glib::filename_to_uri(path, None).ok()?;
+    let video_sink = gstreamer::parse::bin_from_description(
+        &format!(
+            "videoconvert ! videoscale ! appsink name=sink caps=video/x-raw,format=RGBA,width={width},pixel-aspect-ratio=1/1"
+        ),
+        true,
+    )
+    .ok()?;
+    let sink = video_sink.by_name("sink")?.downcast::<AppSink>().ok()?;
+    let audio_sink = gstreamer::ElementFactory::make("fakesink").build().ok()?;
+    let playbin = gstreamer::ElementFactory::make("playbin")
+        .property("uri", uri.as_str())
+        .property("video-sink", &video_sink)
+        .property("audio-sink", &audio_sink)
+        .build()
+        .ok()?;
+    let bus = playbin.bus()?;
+    let settle = || {
+        bus.timed_pop_filtered(
+            gstreamer::ClockTime::from_seconds(10),
+            &[gstreamer::MessageType::AsyncDone, gstreamer::MessageType::Error],
+        )
+        .is_some_and(|msg| msg.type_() == gstreamer::MessageType::AsyncDone)
     };
-    let _ = std::fs::remove_file(&frame);
-    if image.is_none() {
+    let grab = || -> Option<RgbaImage> {
+        let sample = sink.pull_preroll().ok()?;
+        let s = sample.caps()?.structure(0)?;
+        let (w, h) = (s.get::<i32>("width").ok()? as u32, s.get::<i32>("height").ok()? as u32);
+        let map = sample.buffer()?.map_readable().ok()?;
+        RgbaImage::from_raw(w, h, map.as_slice()[..(w * h * 4) as usize].to_vec())
+    };
+
+    let result = (|| {
+        playbin.set_state(gstreamer::State::Paused).ok()?;
+        if !settle() {
+            return None;
+        }
+        let duration = playbin
+            .query_duration::<gstreamer::ClockTime>()
+            .map_or(0.0, |d| d.seconds_f64());
+        let mut frames = vec![grab()?];
+        for i in 1..count {
+            let at = duration * i as f64 / count as f64;
+            playbin
+                .seek_simple(
+                    gstreamer::SeekFlags::FLUSH | gstreamer::SeekFlags::ACCURATE,
+                    gstreamer::ClockTime::from_seconds_f64(at),
+                )
+                .ok()?;
+            if !settle() {
+                return None;
+            }
+            frames.push(grab()?);
+        }
+        Some((duration, frames))
+    })();
+    let _ = playbin.set_state(gstreamer::State::Null);
+    if result.is_none() {
         tracing::error!(?path, "video frame extraction failed");
     }
-    image
+    result
 }
 
 fn open_image(input_buffer: &mut Vec<u8>, path: &Path) -> Option<DynamicImage> {
     if is_video(path) {
-        return video_first_frame(path);
+        return video_frames(path, 1, 960).and_then(|(_, mut f)| f.pop()).map(DynamicImage::from);
     }
 
     if path.extension().map(|ext| ext == "jxl").unwrap_or_default() {

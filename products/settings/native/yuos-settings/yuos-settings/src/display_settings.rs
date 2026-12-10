@@ -267,43 +267,92 @@ fn write_gradient_wallpaper(path: &std::path::Path, c1: [u8; 3], c2: [u8; 3], c3
     }
 }
 
-pub async fn sync_wallpaper_path(selected_path: PathBuf) {
-    let Some(home) = owner_home() else {
-        return;
-    };
+const SHELL_WALLPAPER_STATE_DIRS: [&str; 3] = [
+    ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper",
+    ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper",
+    ".local/state/caelestia/wallpaper",
+];
+
+fn write_shell_wallpaper_state(home: &std::path::Path, name: &str, contents: &str) {
+    for dir in SHELL_WALLPAPER_STATE_DIRS {
+        let dir = home.join(dir);
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join(name), contents);
+    }
+}
+
+/// The path the desktop shell uses for a selected wallpaper.
+fn shell_wallpaper_path(home: &std::path::Path, selected_path: &std::path::Path) -> PathBuf {
     let file_name = selected_path
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("00-yuos-default.jpg");
-    let target_in_shell = if file_name == "00-yuos-default.jpg"
+    if file_name == "00-yuos-default.jpg"
         && std::path::Path::new("/usr/share/backgrounds/yuos/yuos-default.jpg").is_file()
     {
         PathBuf::from("/usr/share/backgrounds/yuos/yuos-default.jpg")
     } else if selected_path.is_file() && !selected_path.starts_with("/run/user/") {
-        selected_path
+        selected_path.to_path_buf()
     } else {
-        let dst = home
-            .join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers")
-            .join(file_name);
-        if selected_path.is_file() && selected_path != dst {
-            if let Some(parent) = dst.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::copy(&selected_path, &dst);
-        }
-        dst
+        home.join(".local/share/yuos/apps/desktop-shell/desktop-shell/wallpapers")
+            .join(file_name)
+    }
+}
+
+pub async fn sync_wallpaper_path(selected_path: PathBuf) {
+    let Some(home) = owner_home() else {
+        return;
     };
-    let target_str = target_in_shell.to_string_lossy().into_owned();
-    for rel in [
-        ".local/share/yuos/apps/desktop-shell/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
-        ".local/share/yuos/apps/desktop-shell/.local/state/caelestia/wallpaper/path.txt",
-        ".local/state/caelestia/wallpaper/path.txt",
-    ] {
-        let p = home.join(rel);
-        if let Some(parent) = p.parent() {
+    let target_in_shell = shell_wallpaper_path(&home, &selected_path);
+    if selected_path.is_file() && selected_path != target_in_shell {
+        if let Some(parent) = target_in_shell.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let _ = std::fs::write(&p, format!("{target_str}\n"));
+        let _ = std::fs::copy(&selected_path, &target_in_shell);
+    }
+    write_shell_wallpaper_state(
+        &home,
+        "path.txt",
+        &format!("{}\n", target_in_shell.to_string_lossy()),
+    );
+}
+
+/// Video wallpaper playback shared with the desktop shell: sound and per-video clip ranges in seconds.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct VideoWallpaper {
+    #[serde(default)]
+    pub sound: bool,
+    #[serde(default)]
+    pub clips: std::collections::HashMap<String, (f64, f64)>,
+}
+
+impl VideoWallpaper {
+    pub fn load() -> Self {
+        owner_home()
+            .and_then(|home| {
+                std::fs::read(home.join(SHELL_WALLPAPER_STATE_DIRS[2]).join("video.json")).ok()
+            })
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn clip(&self, video: &std::path::Path) -> Option<(f64, f64)> {
+        let home = owner_home()?;
+        let key = shell_wallpaper_path(&home, video);
+        self.clips.get(key.to_string_lossy().as_ref()).copied()
+    }
+
+    pub fn set_clip(&mut self, video: &std::path::Path, clip: (f64, f64)) {
+        if let Some(home) = owner_home() {
+            let key = shell_wallpaper_path(&home, video);
+            self.clips.insert(key.to_string_lossy().into_owned(), clip);
+        }
+    }
+
+    pub fn save(&self) {
+        if let (Some(home), Ok(json)) = (owner_home(), serde_json::to_string(self)) {
+            write_shell_wallpaper_state(&home, "video.json", &json);
+        }
     }
 }
 

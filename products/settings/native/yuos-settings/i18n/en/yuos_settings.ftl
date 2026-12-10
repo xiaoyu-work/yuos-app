@@ -319,6 +319,11 @@ wallpaper = Wallpaper
     .same = Same wallpaper on all displays
     .slide = Slideshow
 
+video-wallpaper = Video wallpaper
+    .sound = Video wallpaper sound
+    .trim = Trim
+    .trim-title = Trim Video Wallpaper
+    .apply = Set as Wallpaper
 add-color = Add color
 add-image = Add image
 all-displays = All displays

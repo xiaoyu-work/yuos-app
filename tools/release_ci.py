@@ -23,7 +23,8 @@ EXTRA_NATIVE = {
     "deckcraft": ["libgtk-3-dev", "libx11-dev", "libxcursor-dev", "libxrandr-dev", "libxi-dev", "libasound2-dev"],
     "media-player": ["libgstreamer1.0-dev", "libgstreamer-plugins-base1.0-dev", "libglib2.0-dev"],
     "settings": ["libpipewire-0.3-dev", "libpulse-dev", "libxkbregistry-dev", "libclang-dev",
-                 "gettext", "libglib2.0-dev"],
+                 "gettext", "libglib2.0-dev", "libgstreamer1.0-dev",
+                 "libgstreamer-plugins-base1.0-dev"],
     "workspace": ["ninja-build", "qt6-base-dev", "qt6-webchannel-dev", "qt6-webengine-dev", "libgl-dev", "libvulkan-dev"],
 }
 

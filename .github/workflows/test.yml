@@ -106,7 +106,7 @@ jobs:
         run: sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libglib2.0-dev
       - name: Install Settings native backend dependencies
         if: matrix.product == 'settings'
-        run: sudo apt-get install -y libpipewire-0.3-dev libpulse-dev libxkbregistry-dev libclang-dev gettext libglib2.0-dev
+        run: sudo apt-get install -y libpipewire-0.3-dev libpulse-dev libxkbregistry-dev libclang-dev gettext libglib2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - name: Install Craft Office native dependencies
         if: matrix.product == 'wordcraft' || matrix.product == 'gridcraft' || matrix.product == 'deckcraft'
         run: sudo apt-get install -y libgtk-3-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libasound2-dev
