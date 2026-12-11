@@ -587,6 +587,23 @@ scrolling = 滚动
     .natural = 自然滚动
     .natural-desc = 滚动内容而不是视图
 
+long-right-press = 长按右键
+    .action = 操作
+    .desc = 选中文字后按住右键，结果显示在鼠标旁边
+    .off = 关闭
+    .translate = 翻译
+    .rewrite = 重写
+    .language = 翻译成
+translate-language = 语言
+    .zh-hans = 简体中文
+    .zh-hant = 繁體中文
+    .en = 英语
+    .ja = 日语
+    .ko = 韩语
+    .fr = 法语
+    .de = 德语
+    .es = 西班牙语
+
 ## Input: Keyboard
 
 slow = 慢

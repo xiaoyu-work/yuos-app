@@ -140,6 +140,8 @@ pub enum Message {
     MissionControlSelected(cosmic::widget::segmented_button::Entity),
     SwitchSpacesSelected(cosmic::widget::segmented_button::Entity),
     LauncherPinch(bool),
+    LongRightPressAction(usize),
+    LongRightPressLanguage(usize),
 }
 
 pub struct Page {
@@ -151,6 +153,10 @@ pub struct Page {
 
     // Mouse
     primary_button: cosmic::widget::segmented_button::SingleSelectModel,
+    long_right_press_actions: Vec<String>,
+    long_right_press_action: usize,
+    long_right_press_languages: Vec<String>,
+    long_right_press_language: usize,
 
     // Touchpad
     touchpad_primary_button: cosmic::widget::segmented_button::SingleSelectModel,
@@ -191,6 +197,9 @@ impl Default for Page {
         let idx = input_touchpad.left_handed.unwrap_or(false) as u16;
         touchpad_primary_button.activate_position(idx);
 
+        let action = crate::display_settings::read_shell_pref("longRightPress");
+        let language = crate::display_settings::read_shell_pref("longRightPressLanguage");
+
         let mission_control_model = gesture_fingers_model(touchpad_gestures.mission_control);
         let switch_spaces_model = gesture_fingers_model(touchpad_gestures.switch_spaces);
 
@@ -202,6 +211,16 @@ impl Default for Page {
 
             // Mouse
             primary_button,
+            long_right_press_actions: mouse::long_right_press_action_labels(),
+            long_right_press_action: mouse::LONG_RIGHT_PRESS_ACTIONS
+                .iter()
+                .position(|a| Some(*a) == action.as_deref())
+                .unwrap_or(1),
+            long_right_press_languages: mouse::long_right_press_language_labels(),
+            long_right_press_language: mouse::LONG_RIGHT_PRESS_LANGUAGES
+                .iter()
+                .position(|l| Some(*l) == language.as_deref())
+                .unwrap_or(0),
 
             // Touchpad
             touchpad_primary_button,
@@ -361,6 +380,23 @@ impl Page {
 
             Message::LauncherPinch(enabled) => {
                 self.update_gestures(|g| g.launcher_pinch = enabled);
+            }
+
+            Message::LongRightPressAction(idx) => {
+                self.long_right_press_action = idx;
+                crate::display_settings::write_shell_pref(
+                    "longRightPress",
+                    mouse::LONG_RIGHT_PRESS_ACTIONS[idx],
+                );
+                reload_hyprland_input();
+            }
+
+            Message::LongRightPressLanguage(idx) => {
+                self.long_right_press_language = idx;
+                crate::display_settings::write_shell_pref(
+                    "longRightPressLanguage",
+                    mouse::LONG_RIGHT_PRESS_LANGUAGES[idx],
+                );
             }
         }
 

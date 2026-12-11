@@ -12,6 +12,41 @@ use slotmap::SlotMap;
 
 use super::Message;
 
+/// Values the desktop shell reads from `longRightPress`.
+pub const LONG_RIGHT_PRESS_ACTIONS: [&str; 3] = ["off", "translate", "rewrite"];
+/// Target languages, stored as the name the model is asked to translate into.
+pub const LONG_RIGHT_PRESS_LANGUAGES: [&str; 8] = [
+    "Simplified Chinese",
+    "Traditional Chinese",
+    "English",
+    "Japanese",
+    "Korean",
+    "French",
+    "German",
+    "Spanish",
+];
+
+pub fn long_right_press_action_labels() -> Vec<String> {
+    vec![
+        fl!("long-right-press", "off"),
+        fl!("long-right-press", "translate"),
+        fl!("long-right-press", "rewrite"),
+    ]
+}
+
+pub fn long_right_press_language_labels() -> Vec<String> {
+    vec![
+        fl!("translate-language", "zh-hans"),
+        fl!("translate-language", "zh-hant"),
+        fl!("translate-language", "en"),
+        fl!("translate-language", "ja"),
+        fl!("translate-language", "ko"),
+        fl!("translate-language", "fr"),
+        fl!("translate-language", "de"),
+        fl!("translate-language", "es"),
+    ]
+}
+
 pub fn default_primary_button() -> cosmic::widget::segmented_button::SingleSelectModel {
     let mut model = cosmic::widget::segmented_button::SingleSelectModel::builder()
         .insert(|b| b.text(fl!("primary-button", "left")))
@@ -35,7 +70,11 @@ impl page::Page<crate::pages::Message> for Page {
         &self,
         sections: &mut SlotMap<section::Entity, Section<crate::pages::Message>>,
     ) -> Option<page::Content> {
-        Some(vec![sections.insert(mouse()), sections.insert(scrolling())])
+        Some(vec![
+            sections.insert(mouse()),
+            sections.insert(scrolling()),
+            sections.insert(long_right_press()),
+        ])
     }
 
     fn info(&self) -> page::Info {
@@ -180,6 +219,45 @@ fn scrolling() -> Section<crate::pages::Message> {
                             |x| Message::SetNaturalScroll(x, false),
                         ),
                 )
+                .apply(Element::from)
+                .map(crate::pages::Message::Input)
+        })
+}
+
+fn long_right_press() -> Section<crate::pages::Message> {
+    crate::slab!(descriptions {
+        action = fl!("long-right-press", "action");
+        action_desc = fl!("long-right-press", "desc");
+        language = fl!("long-right-press", "language");
+    });
+
+    Section::default()
+        .title(fl!("long-right-press"))
+        .descriptions(descriptions)
+        .view::<Page>(move |binder, _page, section| {
+            let descriptions = &section.descriptions;
+            let input = binder.page::<super::Page>().expect("input page not found");
+
+            let mut column = crate::widget::yuos_section().title(&section.title).add(
+                settings::item::builder(&descriptions[action])
+                    .description(&descriptions[action_desc])
+                    .control(widget::dropdown(
+                        &input.long_right_press_actions,
+                        Some(input.long_right_press_action),
+                        Message::LongRightPressAction,
+                    )),
+            );
+            if LONG_RIGHT_PRESS_ACTIONS[input.long_right_press_action] == "translate" {
+                column = column.add(settings::item(
+                    &descriptions[language],
+                    widget::dropdown(
+                        &input.long_right_press_languages,
+                        Some(input.long_right_press_language),
+                        Message::LongRightPressLanguage,
+                    ),
+                ));
+            }
+            column
                 .apply(Element::from)
                 .map(crate::pages::Message::Input)
         })

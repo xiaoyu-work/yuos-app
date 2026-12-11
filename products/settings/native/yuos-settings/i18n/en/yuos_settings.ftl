@@ -732,6 +732,23 @@ scrolling = Scrolling
     .natural = Natural scrolling
     .natural-desc = Scroll the content, instead of the view
 
+long-right-press = Long press right button
+    .action = Action
+    .desc = Hold the right button on selected text to show the result beside the cursor
+    .off = Off
+    .translate = Translate
+    .rewrite = Rewrite
+    .language = Translate to
+translate-language = Language
+    .zh-hans = Simplified Chinese
+    .zh-hant = Traditional Chinese
+    .en = English
+    .ja = Japanese
+    .ko = Korean
+    .fr = French
+    .de = German
+    .es = Spanish
+
 ## Input: Keyboard
 
 slow = Slow
