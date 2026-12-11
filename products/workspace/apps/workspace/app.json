@@ -151,7 +151,7 @@
           {"name": "target", "kind": "name", "required": true, "choices": ["files", "mail", "calendar", "wordcraft", "deckcraft", "gridcraft", "editor"]},
           {"name": "path", "kind": "text", "required": false, "default": ""}
         ],
-        "effects": [{"kind": "execute", "label": {"en": "Launch the selected desktop application."}, "recovery": "not_applicable"}]
+        "effects": [{"kind": "execute", "label": {"en": "Launch the selected desktop application."}, "recovery": "unknown"}]
       },
       {
         "name": "workspace.remove",
