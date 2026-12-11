@@ -31,7 +31,7 @@ def test_manifest_is_valid_json():
         assert "id" in json.loads(p.read_text(encoding="utf-8"))
 
 
-def test_invite_response_calls_calendar_with_mailbox_and_sender_assertions():
+def test_invite_response_requests_os_calendar_write_with_mailbox_and_organizer():
     ics = (
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n"
         "UID:invite-test\r\nDTSTART:20261213T180000Z\r\n"
@@ -58,23 +58,21 @@ def test_invite_response_calls_calendar_with_mailbox_and_sender_assertions():
                 DEFAULT_ACCOUNT, "INBOX", "<invite-test@yuos.local>",
             )
             with patch.object(
-                email.app_calls,
-                "call",
-                return_value={"structuredContent": {"id": "evt-invite-test"}},
-            ) as app_call:
+                email.calendar,
+                "apply_invitation",
+                return_value={"status": "approval_required", "approval_id": "ap-test"},
+            ) as apply:
                 result = email.cmd_invite_respond([
                     f"--account={DEFAULT_ACCOUNT}",
                     f"--id={message_id}",
                     "--response=accept",
                 ])
 
-    assert result == {"id": "evt-invite-test"}
-    app_call.assert_called_once_with(
-        "calendar",
-        "calendar.import_invite",
-        {"ics": ics, "response": "accept"},
-        assertions={
-            "source_mailbox": "local@yuos.local",
-            "organizer": "organizer@example.com",
-        },
+    assert result == {"status": "approval_required", "approval_id": "ap-test"}
+    apply.assert_called_once_with(
+        ics,
+        source_mailbox="local@yuos.local",
+        organizer="organizer@example.com",
+        response="accept",
+        approval_id=None,
     )

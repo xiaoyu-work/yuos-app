@@ -114,11 +114,14 @@ assertion against the iCalendar organizer; the arguments contain no authority
 or caller bindings. Calendar does not add a CLI operation or a desktop entry
 for this tool.
 
-The shipped `yuos-core` App-call contract binds the caller to its signed package
-and authorizes the target from its own needs, without inheriting Mail grants.
-Built-in App calls do not show an additional OS prompt. Actual end-to-end use
-requires the matching SDK/runtime, Mail's `app_calls` declaration and confirmed
-invitation action, and signed packages with these manifests installed.
+Email does not call this tool through the generic App-call route. Its
+`email.invite_respond` MCP tool uses the OS `calendar-invitations` broker
+(`yuos_sdk.calendar.apply_invitation`): the first call returns
+`approval_required` with an `approval_id`; after the owner chooses Allow Once
+in the protected OS review, Email repeats the identical call with that ID, and
+the OS invokes this signed handler with the two assertions. The approval is
+single-use, expires five minutes after proposal, and is bound to the owner,
+both signed packages, the ICS bytes, mailbox, organizer, and response.
 
 From the repository root:
 

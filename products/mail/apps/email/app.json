@@ -14,7 +14,8 @@
   "permissions": [
     "ai",
     "files",
-    "network"
+    "network",
+    "calendar-invitations"
   ],
   "objects": {
     "mail-message": {
@@ -61,9 +62,6 @@
       "external-content"
     ]
   },
-  "app_calls": [
-    "calendar/calendar.import_invite"
-  ],
   "operations": {
     "accounts": {
       "label": {
@@ -571,12 +569,18 @@
         {
           "name": "response",
           "kind": "name",
-          "required": true,
+          "required": false,
           "choices": [
             "accept",
             "tentative",
             "decline"
           ],
+          "binding": "flag"
+        },
+        {
+          "name": "approval-id",
+          "kind": "text",
+          "required": false,
           "binding": "flag"
         }
       ],
@@ -1292,12 +1296,17 @@
           {
             "name": "response",
             "kind": "name",
-            "required": true,
+            "required": false,
             "choices": [
               "accept",
               "tentative",
               "decline"
             ]
+          },
+          {
+            "name": "approval-id",
+            "kind": "text",
+            "required": false
           }
         ],
         "effects": [

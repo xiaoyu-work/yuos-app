@@ -53,3 +53,14 @@ The `unread` desktop widget uses read-only `email.widget_unread`: the inbox
 unread count and the eight newest unread subjects. It returns a bounded
 declarative snapshot that the OS validates and renders. Each row links to that
 message in the native Mail app, and the Compose action opens a new draft.
+
+## Calendar invitations
+
+`email.invite_respond` declares the `calendar-invitations` permission and calls
+`yuos_sdk.calendar.apply_invitation` with the message's calendar attachment,
+the selected mailbox address, and the message sender as organizer. `response`
+is `accept`, `tentative`, or `decline` for requests and omitted for cancels.
+The first call returns `{"status":"approval_required","approval_id":...}`;
+after the owner chooses Allow Once, repeat the same call with `approval-id`.
+Success returns `{"status":"applied","event_id":...,"response":...}`. Email
+never sends RSVP, reads Calendar, or retries an indeterminate outcome.

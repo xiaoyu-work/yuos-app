@@ -62,7 +62,7 @@ FORBIDDEN_AI_IMPORTS = (
 GRANTED_PERMISSIONS = frozenset({"network", "background", "usb", "printing"})
 PROMPT_PERMISSIONS = frozenset({
     "files", "camera", "microphone", "location", "bluetooth", "contacts", "calendar",
-    "screen", "notifications", "apps", "clipboard", "ai", "browser",
+    "calendar-invitations", "screen", "notifications", "apps", "clipboard", "ai", "browser",
 })
 SETTINGS_ONLY_PERMISSIONS = frozenset({"full-disk", "accessibility", "input-monitoring"})
 VALID_PERMISSIONS = GRANTED_PERMISSIONS | PROMPT_PERMISSIONS | SETTINGS_ONLY_PERMISSIONS
