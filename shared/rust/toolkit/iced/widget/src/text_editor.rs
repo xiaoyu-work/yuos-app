@@ -540,6 +540,7 @@ pub struct State<Highlighter: text::Highlighter> {
     last_click: Option<mouse::Click>,
     drag_click: Option<mouse::click::Kind>,
     partial_scroll: f32,
+    primary_selection: String,
     last_theme: RefCell<Option<String>>,
     highlighter: RefCell<Highlighter>,
     highlighter_settings: Highlighter::Settings,
@@ -615,6 +616,7 @@ where
             last_click: None,
             drag_click: None,
             partial_scroll: 0.0,
+            primary_selection: String::new(),
             last_theme: RefCell::default(),
             highlighter: RefCell::new(Highlighter::new(
                 &self.highlighter_settings,
@@ -704,6 +706,16 @@ where
         };
 
         let state = tree.state.downcast_mut::<State<Highlighter>>();
+
+        // Publish selected text as the Wayland primary selection, like other toolkits.
+        if state.focus.is_some()
+            && let Some(selected) = self.content.selection()
+            && state.primary_selection != selected
+        {
+            clipboard.write(clipboard::Kind::Primary, selected.clone());
+            state.primary_selection = selected;
+        }
+
         let is_redraw = matches!(
             event,
             Event::Window(window::Event::RedrawRequested(_now)),

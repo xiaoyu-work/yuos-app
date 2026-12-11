@@ -988,6 +988,17 @@ where
             &value,
             state,
         );
+
+        // Publish selected text as the Wayland primary selection, like other toolkits.
+        if !self.is_secure && state.is_focused.is_some_and(|f| f.focused) {
+            if let Some((start, end)) = state.cursor.selection(&self.value) {
+                let selected = self.value.select(start, end).to_string();
+                if state.primary_selection != selected {
+                    clipboard.write(iced_core::clipboard::Kind::Primary, selected.clone());
+                    state.primary_selection = selected;
+                }
+            }
+        }
     }
 
     #[inline]
@@ -2921,6 +2932,7 @@ pub struct State {
     preedit: Option<Preedit>,
     keyboard_modifiers: keyboard::Modifiers,
     scroll_offset: f32,
+    primary_selection: String,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -3002,6 +3014,7 @@ impl State {
             preedit: None,
             keyboard_modifiers: keyboard::Modifiers::default(),
             scroll_offset: 0.0,
+            primary_selection: String::new(),
             dirty: false,
         }
     }

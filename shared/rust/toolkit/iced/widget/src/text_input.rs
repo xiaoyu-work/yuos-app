@@ -729,6 +729,21 @@ where
             );
         };
 
+        // Publish selected text as the Wayland primary selection, like other toolkits.
+        {
+            let state = state::<Renderer>(tree);
+            if !self.is_secure
+                && state.is_focused.is_some()
+                && let Some((start, end)) = state.cursor.selection(&self.value)
+            {
+                let selected = self.value.select(start, end).to_string();
+                if state.primary_selection != selected {
+                    clipboard.write(clipboard::Kind::Primary, selected.clone());
+                    state.primary_selection = selected;
+                }
+            }
+        }
+
         match &event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
             | Event::Touch(touch::Event::FingerPressed { .. }) => {
@@ -1518,6 +1533,7 @@ pub struct State<P: text::Paragraph> {
     cursor: Cursor,
     keyboard_modifiers: keyboard::Modifiers,
     scroll_offset: f32,
+    primary_selection: String,
 }
 
 fn state<Renderer: text::Renderer>(
