@@ -159,7 +159,7 @@ def plan(product):
     )
     return NativePlan(
         product, app_id, app, source / "native/LICENSE",
-        Path("usr/lib/yuos/apps") / app.relative_to(source / "apps"),
+        Path("usr/lib/yuos/apps") / app_id,
         program, tuple(auxiliary), entries, selector, gui_entries, manifest_bytes,
         tuple(private_resources), tuple(private_executables),
     )

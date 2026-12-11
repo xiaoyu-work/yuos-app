@@ -759,12 +759,11 @@ def test_mail_stage_contains_matching_app_and_ui_without_os_runtime(tmp_path):
 def test_home_integration_stages_only_adapter_payload(tmp_path):
     assert stage.stage("home-integration", tmp_path) == ["gateway-homeassistant"]
     source = ROOT / "products/home-integration/apps/gateway/homeassistant"
-    installed = tmp_path / "usr/lib/yuos/apps/gateway/homeassistant"
+    installed = tmp_path / "usr/lib/yuos/apps/gateway-homeassistant"
     assert {path.name for path in installed.iterdir()} == {"app.json", "main.py", "server.py", "web", "web-ui.json"}
     for filename in ("app.json", "main.py", "server.py"):
         assert (installed / filename).read_bytes() == (source / filename).read_bytes()
-    assert not (tmp_path / "usr/lib/yuos/apps/gateway-homeassistant").exists()
-    assert not (tmp_path / "usr/lib/yuos/apps/gateway/_shared").exists()
+    assert not (tmp_path / "usr/lib/yuos/apps/gateway").exists()
     assert not (tmp_path / "var/lib").exists()
 
 
@@ -772,25 +771,23 @@ def test_notification_delivery_stages_only_product_payload(tmp_path):
     assert stage.stage("notification-delivery", tmp_path) == ["gateway-ntfy", "gateway-pushover", "gateway-webhook"]
     for channel in ("ntfy", "pushover", "webhook"):
         source = ROOT / "products/notification-delivery/apps/gateway" / channel
-        installed = tmp_path / "usr/lib/yuos/apps/gateway" / channel
+        installed = tmp_path / "usr/lib/yuos/apps" / f"gateway-{channel}"
         assert {path.name for path in installed.iterdir()} == {"app.json", "main.py", "server.py", "web", "web-ui.json"}
         for filename in ("app.json", "main.py", "server.py"):
             assert (installed / filename).read_bytes() == (source / filename).read_bytes()
-        assert not (tmp_path / "usr/lib/yuos/apps" / f"gateway-{channel}").exists()
-    assert not (tmp_path / "usr/lib/yuos/apps/gateway/_shared").exists()
+    assert not (tmp_path / "usr/lib/yuos/apps/gateway").exists()
     assert not (tmp_path / "var/lib").exists()
 
 
-def test_messaging_channels_stage_nested_connector_without_shared_runtime_or_state(tmp_path):
+def test_messaging_channels_stage_connectors_by_identity_without_shared_runtime_or_state(tmp_path):
     assert stage.stage("messaging-channels", tmp_path) == ["gateway-discord", "gateway-slack", "gateway-telegram", "gateway-whatsapp"]
     for channel in ("discord", "slack", "telegram", "whatsapp"):
         source = ROOT / "products/messaging-channels/apps/gateway" / channel
-        installed = tmp_path / "usr/lib/yuos/apps/gateway" / channel
+        installed = tmp_path / "usr/lib/yuos/apps" / f"gateway-{channel}"
         for filename in ("app.json", "main.py", "server.py"):
             assert (installed / filename).read_bytes() == (source / filename).read_bytes()
         assert not (installed / "test_main.py").exists()
-        assert not (tmp_path / "usr/lib/yuos/apps" / f"gateway-{channel}").exists()
-    assert not (tmp_path / "usr/lib/yuos/apps/gateway/_shared").exists()
+    assert not (tmp_path / "usr/lib/yuos/apps/gateway").exists()
     assert not (tmp_path / "usr/lib/yuos/python").exists()
     assert not (tmp_path / "var/lib").exists()
 

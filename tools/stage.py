@@ -201,7 +201,7 @@ def stage(product: str, destination: Path, app_ids: list[str] | None = None,
         stage_library(path, destination)
     for app_id in installed:
         app = apps[app_id]
-        target = destination / "usr/lib/yuos/apps" / app.relative_to(source / "apps")
+        target = destination / "usr/lib/yuos/apps" / app_id
         shutil.copytree(app, target, symlinks=True, ignore=IGNORE)
         stage_ui(source, package, app_id, target, kind=kind)
     return installed
