@@ -1174,7 +1174,7 @@ def cmd_move(args: list[str]) -> dict:
 def cmd_invite_respond(args: list[str]) -> dict:
     parser = _account_parser("invite_respond")
     parser.add_argument("--id", required=True)
-    parser.add_argument("--response", choices=["accept", "tentative", "decline"])
+    parser.add_argument("--response", required=True, choices=["accept", "tentative", "decline"])
     options = parser.parse_args(args)
     ref_account, folder_id, rfc_id = decode_message_id(options.id)
     if ref_account != options.account:
@@ -1199,21 +1199,34 @@ def cmd_invite_respond(args: list[str]) -> dict:
     if part is None:
         raise ValueError("message has no calendar invitation")
     organizer = getaddresses([row["sender"]])[0][1]
-    arguments = {"ics": bytes(part["content"]).decode("utf-8")}
-    if options.response:
-        arguments["response"] = options.response
+    arguments = {
+        "ics": bytes(part["content"]).decode("utf-8"),
+        "response": options.response,
+    }
     result = app_calls.call(
         "calendar",
         "calendar.import_invite",
         arguments,
         assertions={"source_mailbox": account["email"], "organizer": organizer},
     )
-    if result.get("isError"):
+    if result.get("error"):
+        raise ValueError(str(result["error"]))
+    if result.get("isError") or result.get("is_error"):
+        detail = result.get("structuredContent") or result.get("structured_content") or {}
+        message = detail.get("error") if isinstance(detail, dict) else None
+        if not message:
+            message = "\n".join(
+                item.get("text", "")
+                for item in result.get("content", [])
+                if item.get("type") == "text"
+            )
         raise ValueError(
-            "\n".join(item.get("text", "") for item in result.get("content", []) if item.get("type") == "text")
-            or "calendar.import_invite failed"
+            message or "calendar.import_invite failed"
         )
-    return result.get("structuredContent") or {}
+    content = result.get("structuredContent") or result.get("structured_content")
+    if isinstance(content, dict):
+        return content
+    raise ValueError("calendar.import_invite returned no structured result")
 
 
 def cmd_attachment_file(args: list[str]) -> dict:

@@ -571,7 +571,7 @@
         {
           "name": "response",
           "kind": "name",
-          "required": false,
+          "required": true,
           "choices": [
             "accept",
             "tentative",
@@ -1292,7 +1292,7 @@
           {
             "name": "response",
             "kind": "name",
-            "required": false,
+            "required": true,
             "choices": [
               "accept",
               "tentative",
