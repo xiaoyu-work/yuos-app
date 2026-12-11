@@ -142,6 +142,7 @@ pub enum Message {
     LauncherPinch(bool),
     LongRightPressAction(usize),
     LongRightPressLanguage(usize),
+    LongRightPressPrompt(String),
 }
 
 pub struct Page {
@@ -157,6 +158,7 @@ pub struct Page {
     long_right_press_action: usize,
     long_right_press_languages: Vec<String>,
     long_right_press_language: usize,
+    long_right_press_prompt: String,
 
     // Touchpad
     touchpad_primary_button: cosmic::widget::segmented_button::SingleSelectModel,
@@ -216,6 +218,8 @@ impl Default for Page {
                 .iter()
                 .position(|a| Some(*a) == action.as_deref())
                 .unwrap_or(1),
+            long_right_press_prompt: crate::display_settings::read_shell_pref("longRightPressPrompt")
+                .unwrap_or_default(),
             long_right_press_languages: mouse::long_right_press_language_labels(),
             long_right_press_language: mouse::LONG_RIGHT_PRESS_LANGUAGES
                 .iter()
@@ -389,6 +393,11 @@ impl Page {
                     mouse::LONG_RIGHT_PRESS_ACTIONS[idx],
                 );
                 reload_hyprland_input();
+            }
+
+            Message::LongRightPressPrompt(prompt) => {
+                crate::display_settings::write_shell_pref("longRightPressPrompt", &prompt);
+                self.long_right_press_prompt = prompt;
             }
 
             Message::LongRightPressLanguage(idx) => {

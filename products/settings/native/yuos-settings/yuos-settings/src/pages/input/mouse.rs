@@ -13,7 +13,7 @@ use slotmap::SlotMap;
 use super::Message;
 
 /// Values the desktop shell reads from `longRightPress`.
-pub const LONG_RIGHT_PRESS_ACTIONS: [&str; 3] = ["off", "translate", "rewrite"];
+pub const LONG_RIGHT_PRESS_ACTIONS: [&str; 4] = ["off", "translate", "rewrite", "custom"];
 /// Target languages, stored as the name the model is asked to translate into.
 pub const LONG_RIGHT_PRESS_LANGUAGES: [&str; 8] = [
     "Simplified Chinese",
@@ -31,6 +31,7 @@ pub fn long_right_press_action_labels() -> Vec<String> {
         fl!("long-right-press", "off"),
         fl!("long-right-press", "translate"),
         fl!("long-right-press", "rewrite"),
+        fl!("long-right-press", "custom"),
     ]
 }
 
@@ -229,6 +230,8 @@ fn long_right_press() -> Section<crate::pages::Message> {
         action = fl!("long-right-press", "action");
         action_desc = fl!("long-right-press", "desc");
         language = fl!("long-right-press", "language");
+        prompt = fl!("long-right-press", "prompt");
+        prompt_placeholder = fl!("long-right-press", "prompt-placeholder");
     });
 
     Section::default()
@@ -256,6 +259,18 @@ fn long_right_press() -> Section<crate::pages::Message> {
                         Message::LongRightPressLanguage,
                     ),
                 ));
+            }
+            if LONG_RIGHT_PRESS_ACTIONS[input.long_right_press_action] == "custom" {
+                column = column.add(
+                    settings::item::builder(&descriptions[prompt]).flex_control(
+                        widget::text_input(
+                            &descriptions[prompt_placeholder],
+                            &input.long_right_press_prompt,
+                        )
+                        .on_input(Message::LongRightPressPrompt)
+                        .style(crate::theme::text_input()),
+                    ),
+                );
             }
             column
                 .apply(Element::from)
