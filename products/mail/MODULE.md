@@ -9,7 +9,7 @@ installation.
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/email/main.py` | Headless SQLite mailbox engine (`accounts`, `folders`, `list`, `search`, `read`, `native_message`, `native_draft`, `send`, `draft_save`, `draft_send`, `move`, `attachment_download`, `attachment_file`, `sync`, `draft`) |
+| `apps/email/main.py` | Headless SQLite mailbox engine (`accounts`, `folders`, `list`, `search`, `read`, `native_message`, `native_draft`, `send`, `draft_save`, `draft_send`, `move`, `invite_respond`, `attachment_download`, `attachment_file`, `sync`, `draft`) |
 | `apps/email/transport.py` | Brokered-first IMAP/SMTP (`yuos_sdk.egress` + `yuos_sdk.smtp`), MIME parser, and optional `himalaya` CLI adapter |
 | `apps/email/ai_helpers.py` | Six AI operations (`summarize`, `smart_reply`, `smart_compose`, `translate`, `triage`, `chat`) |
 | `apps/email/server.py`, `apps/email/app.json` | Single authenticated MCP service and manifest |

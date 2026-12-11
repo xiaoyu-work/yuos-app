@@ -27,7 +27,7 @@ if str(_HERE) not in sys.path:
 from yuos_sdk.atomic import atomic_create_bytes, atomic_write_json, _fsync_dir  # noqa: E402
 from yuos_sdk.paths import safe_realpath  # noqa: E402
 import transport  # noqa: E402
-from yuos_sdk import ai, events, kernel  # noqa: E402
+from yuos_sdk import ai, app_calls, events, kernel  # noqa: E402
 from yuos_sdk.objects import format_reference  # noqa: E402
 
 _IS_POSIX = os.name != "nt" and hasattr(os, "geteuid")
@@ -1171,6 +1171,51 @@ def cmd_move(args: list[str]) -> dict:
         return _format_message(conn, updated, full=False)
 
 
+def cmd_invite_respond(args: list[str]) -> dict:
+    parser = _account_parser("invite_respond")
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--response", choices=["accept", "tentative", "decline"])
+    options = parser.parse_args(args)
+    ref_account, folder_id, rfc_id = decode_message_id(options.id)
+    if ref_account != options.account:
+        raise ValueError("message reference belongs to a different Yu Mail account")
+    with _mailbox_ro() as conn:
+        account = _account_row_or_raise(conn, options.account)
+        row = conn.execute(
+            "SELECT sender FROM messages WHERE account_id = ? AND folder_id = ? AND rfc_message_id = ?",
+            (options.account, folder_id, rfc_id),
+        ).fetchone()
+        if row is None:
+            raise ValueError("message not found in the selected mailbox")
+        part = conn.execute(
+            """
+            SELECT content FROM attachments
+            WHERE account_id = ? AND folder_id = ? AND rfc_message_id = ?
+              AND (content_type = 'text/calendar' OR lower(name) LIKE '%.ics')
+            ORDER BY part_id LIMIT 1
+            """,
+            (options.account, folder_id, rfc_id),
+        ).fetchone()
+    if part is None:
+        raise ValueError("message has no calendar invitation")
+    organizer = getaddresses([row["sender"]])[0][1]
+    arguments = {"ics": bytes(part["content"]).decode("utf-8")}
+    if options.response:
+        arguments["response"] = options.response
+    result = app_calls.call(
+        "calendar",
+        "calendar.import_invite",
+        arguments,
+        assertions={"source_mailbox": account["email"], "organizer": organizer},
+    )
+    if result.get("isError"):
+        raise ValueError(
+            "\n".join(item.get("text", "") for item in result.get("content", []) if item.get("type") == "text")
+            or "calendar.import_invite failed"
+        )
+    return result.get("structuredContent") or {}
+
+
 def cmd_attachment_file(args: list[str]) -> dict:
     parser = _parser("attachment_file")
     parser.add_argument("--path", required=True)
@@ -1514,6 +1559,7 @@ def run(command: str, args: list[str]) -> dict:
         "draft_save": cmd_draft_save,
         "draft_send": cmd_draft_send,
         "move": cmd_move,
+        "invite_respond": cmd_invite_respond,
         "attachment_file": cmd_attachment_file,
         "attachment_download": cmd_attachment_download,
         "draft": cmd_draft,
