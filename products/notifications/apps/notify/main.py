@@ -7,7 +7,6 @@ import subprocess
 import uuid
 from datetime import datetime, timezone
 
-from yuos_sdk import policy
 from yuos_sdk.app import data_dir
 
 
@@ -16,7 +15,6 @@ def _history():
 
 
 def send(message: str, urgent: bool = False) -> dict[str, object]:
-    policy.require("ui.notify", wild=True)
     result = subprocess.run(
         [
             "notify-send",
@@ -44,7 +42,6 @@ def send(message: str, urgent: bool = False) -> dict[str, object]:
 
 
 def list_notifications(limit: int = 20) -> dict[str, object]:
-    policy.require("data.inbox.read", wild=True)
     path = _history()
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     records = [json.loads(line) for line in reversed(lines) if line]
