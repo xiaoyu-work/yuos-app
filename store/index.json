@@ -12,7 +12,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Control COSMIC magnifier, screen filters, inversion, and AT-SPI screen-reader state",
@@ -32,8 +32,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "096862df303a97bef7669f29014ed9346cba8692b57f9a88fd09f30b48c2105a"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -52,7 +52,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Control COSMIC magnifier, screen filters, inversion, and AT-SPI screen-reader state",
@@ -72,8 +72,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "096862df303a97bef7669f29014ed9346cba8692b57f9a88fd09f30b48c2105a"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -92,7 +92,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Control PipeWire and WirePlumber volume, mute, defaults, routes, and profiles",
@@ -112,8 +112,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "e2d50d0ae3523f7d51661ada23fe3fb57776194c8da319c6c6477bca26aa7cbe"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -132,7 +132,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Control PipeWire and WirePlumber volume, mute, defaults, routes, and profiles",
@@ -152,8 +152,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "e2d50d0ae3523f7d51661ada23fe3fb57776194c8da319c6c6477bca26aa7cbe"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -212,7 +212,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Discover, pair, connect, trust, forget, and power BlueZ devices",
@@ -232,8 +232,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "aae57c1eee0a6c1de56d1927d78a2cc643182ef882bfd0b3eadc27a660ac06f8"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -252,7 +252,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Discover, pair, connect, trust, forget, and power BlueZ devices",
@@ -272,8 +272,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "aae57c1eee0a6c1de56d1927d78a2cc643182ef882bfd0b3eadc27a660ac06f8"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -412,7 +412,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Discover PipeWire cameras and capture bounded PNG/JPEG still images",
@@ -432,8 +432,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "1841a6a46a11560a09ecae860ec7da8c1b0673cb959c19e33039db07d56ea45c"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -452,7 +452,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Discover PipeWire cameras and capture bounded PNG/JPEG still images",
@@ -472,8 +472,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "1841a6a46a11560a09ecae860ec7da8c1b0673cb959c19e33039db07d56ea45c"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -772,7 +772,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Discover, focus, close, and restart COSMIC Wayland windows",
@@ -792,8 +792,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b216f405515b01b345e1ecb6e1726b4bf063c2f55de80b185ef72f7872acb06d"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -812,7 +812,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Discover, focus, close, and restart COSMIC Wayland windows",
@@ -832,8 +832,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b216f405515b01b345e1ecb6e1726b4bf063c2f55de80b185ef72f7872acb06d"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -852,7 +852,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Control COSMIC output layout, modes, scale, mirroring, rotation, and backlight",
@@ -872,8 +872,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "9dcae3ecac2b95bed22dadd84f4a60b55c33ddc401437a74e427f5b5b62376a2"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -892,7 +892,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Control COSMIC output layout, modes, scale, mirroring, rotation, and backlight",
@@ -912,8 +912,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "9dcae3ecac2b95bed22dadd84f4a60b55c33ddc401437a74e427f5b5b62376a2"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1932,7 +1932,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Request GeoClue location fixes and offline timezone suggestions",
@@ -1952,8 +1952,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "e10341b3245364260c05c67a3734ad1159f8996f4b8b7a284561b0f5ee77630c"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1972,7 +1972,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Request GeoClue location fixes and offline timezone suggestions",
@@ -1992,8 +1992,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "e10341b3245364260c05c67a3734ad1159f8996f4b8b7a284561b0f5ee77630c"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2132,7 +2132,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Control Wi-Fi, VPN profiles, and network radio state through NetworkManager",
@@ -2152,8 +2152,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "23e97fb075d8d745e3adaa9bf6c0a26af3f6516e2567e759cebb4f8a09b6a8fe"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2172,7 +2172,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Control Wi-Fi, VPN profiles, and network radio state through NetworkManager",
@@ -2192,8 +2192,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "23e97fb075d8d745e3adaa9bf6c0a26af3f6516e2567e759cebb4f8a09b6a8fe"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2292,7 +2292,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Inspect UPower state and request logind sleep, hibernate, reboot, or shutdown",
@@ -2312,8 +2312,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "3ace626f0948ed2de112cb8c0442f83d7fde6d02b307227f8decb34828d6f180"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2332,7 +2332,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Inspect UPower state and request logind sleep, hibernate, reboot, or shutdown",
@@ -2352,8 +2352,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "3ace626f0948ed2de112cb8c0442f83d7fde6d02b307227f8decb34828d6f180"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2372,7 +2372,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Discover CUPS printers, inspect capabilities/queues, print files, and cancel owned jobs",
@@ -2392,8 +2392,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "bc33c58ffcb746f0f743a89d49ce6c957365d013c278aeea2c4d0b7127f75ba3"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2412,7 +2412,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Discover CUPS printers, inspect capabilities/queues, print files, and cancel owned jobs",
@@ -2432,8 +2432,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "bc33c58ffcb746f0f743a89d49ce6c957365d013c278aeea2c4d0b7127f75ba3"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2732,7 +2732,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Manage regular local users, groups, passwords, shells, and memberships with rollback",
@@ -2752,8 +2752,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b693dbf9261fdb213589952094eda3b5eb3ef7af059a2ffadf90c4762b9c734e"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -2772,7 +2772,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Manage regular local users, groups, passwords, shells, and memberships with rollback",
@@ -2792,8 +2792,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "b693dbf9261fdb213589952094eda3b5eb3ef7af059a2ffadf90c4762b9c734e"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3565,14 +3565,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-85a3c6e479563c1742b50dab1f1b9c7863b0a7fbcf6c70bb7557ac42de8788a5.tar.gz",
+        "file": "yuos-app-snapshot-948fa5d64543595ca7d1793f3e106997c47527665c272d3f1e03010044ff008b.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "85a3c6e479563c1742b50dab1f1b9c7863b0a7fbcf6c70bb7557ac42de8788a5",
-        "size": 22428179
+        "sha256": "948fa5d64543595ca7d1793f3e106997c47527665c272d3f1e03010044ff008b",
+        "size": 22431761
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297"
+        "package_sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c"
       },
       "display": {
         "description": "Discover and open Settings pages and manage owner-scoped App permission requests and revocations through the OS.",
@@ -3587,13 +3587,13 @@
         "size": 6504
       },
       "provenance": {
-        "content_digest": "sha256:ae3a14857ba8a3fb28564637a9843c6986fe70b2b84435b5faa0b571ef1b2322",
+        "content_digest": "sha256:3786bb322ae515eaf38e8a633736345d25c1268017685caa7a31b17146544d08",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "8655da7af9b9959688d01159f9fd96f6aa8c0dab7fef291180552232b9d8ade4"
+        "sha256": "7c7d06d2efae4e5b39e1dfca9b731c5ed05cc3fc225ce76f30d9bd4bcddc90af"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3605,14 +3605,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-7e1b1389e318db83a852bcc7ae31da22c0a772819aa7cc5fa417217a2b786fd3.tar.gz",
+        "file": "yuos-app-snapshot-eaabf198cde3b4b4b858350796ab31b43c3d3352cb2b64efcc0f1d592b9e43d5.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "7e1b1389e318db83a852bcc7ae31da22c0a772819aa7cc5fa417217a2b786fd3",
-        "size": 21141038
+        "sha256": "eaabf198cde3b4b4b858350796ab31b43c3d3352cb2b64efcc0f1d592b9e43d5",
+        "size": 21132813
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8"
+        "package_sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268"
       },
       "display": {
         "description": "Discover and open Settings pages and manage owner-scoped App permission requests and revocations through the OS.",
@@ -3627,13 +3627,13 @@
         "size": 6504
       },
       "provenance": {
-        "content_digest": "sha256:617c0309068941d1e304ae7c684e81b1ef25e77bc9740490ecfdc2e17fe38dc8",
+        "content_digest": "sha256:ada67958b278b9dcf760097f8de47bc6ea057c9ef2de6cde0ffb2d93d55618b3",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "8b3578e0b98d9eba9e5de886d4423129385733466c07f5141c5b5421028209a4"
+        "sha256": "1c606a7c1ff0054611eb7de8ae6938162e952285fb5101ff5b2188d12a744b92"
       },
-      "release_tag": "yuos-app-settings-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-settings-v0.1.0.dev2026121105",
+      "release_version": "0.1.0.dev2026121105",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3801,21 +3801,10 @@
       }
     }
   ],
-  "expires_at": "2026-12-25T22:04:31Z",
-  "generation": "1797026671",
-  "issued_at": "2026-12-11T22:04:31Z",
+  "expires_at": "2026-12-25T23:33:50Z",
+  "generation": "1797032030",
+  "issued_at": "2026-12-11T23:33:50Z",
   "packages": [
-    {
-      "apps": [
-        "backup-center",
-        "system-snapshot"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-backup-recovery",
-      "sha256": "8a81ae51259e994edf976154f83249110012c4a6f31644e2cbb580fdaba78d81",
-      "size": 18824,
-      "version": "0.1.0.dev2026120503"
-    },
     {
       "apps": [
         "backup-center",
@@ -3826,18 +3815,6 @@
       "sha256": "2a4120973c5b45ed0251b1011ec86be3abe0baf54f1e3780a2ab7ad83c0ec291",
       "size": 18820,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "browser-attached",
-        "search",
-        "web"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-browser",
-      "sha256": "cc6985c042fe6dd85802d82b97f9a36cd82d4b11d1ed5d8d37c54219150f918b",
-      "size": 56652,
-      "version": "0.1.0.dev2026120801"
     },
     {
       "apps": [
@@ -3867,26 +3844,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-calendar",
-      "sha256": "7ed9c07598b42d8672dbc37a41299e38be6639b8620ac08e90c4025fb25f0840",
-      "size": 11662472,
-      "version": "0.1.0.dev2026121002"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-calendar",
-      "sha256": "7f0f8ae76a9ecaab6749f3694cc635c30cf756a4b72eda4cf05d59a4632ffa0c",
-      "size": 10378868,
-      "version": "0.1.0.dev2026121002"
-    },
-    {
-      "apps": [
-        "calendar"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-calendar",
       "sha256": "84ebf6f5df8281f0c7d1b14f56452c873d9fae448a8b9d749a264340d8048385",
       "size": 11661056,
       "version": "0.1.0.dev2026121104"
@@ -3900,26 +3857,6 @@
       "sha256": "d016c8de2d137faee8d8ed7f97c3669a2a93493021a0eaad2daa26d39acf9259",
       "size": 10376356,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "yuos-screenshot"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-capture",
-      "sha256": "435468d10e5ccf3423405271acea59b946e824468b41e702888aeb9ca49a0b27",
-      "size": 1502212,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "yuos-screenshot"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-capture",
-      "sha256": "d09032f637df337846f00fd5b3bcfd7484e68757312b726349c03e7c1817b088",
-      "size": 1311944,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -3947,16 +3884,6 @@
       ],
       "architecture": "all",
       "package": "yuos-app-clipboard",
-      "sha256": "d5d632ffcd31e282824cfaa6b41eae985c4bd17d51c653c0c28ae691867779b8",
-      "size": 22192,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "clipboard-manager"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-clipboard",
       "sha256": "8bff58830531b87b0370c716102c98395ec7849ff010880f21eb212b1269b7d3",
       "size": 22180,
       "version": "0.1.0.dev2026121104"
@@ -3967,39 +3894,9 @@
       ],
       "architecture": "all",
       "package": "yuos-app-containers",
-      "sha256": "a00ba8ecd3efeb74547fa18cf8efe4799c376fb5fdc62cef9078aecbfb1800f2",
-      "size": 16692,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "container-manager"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-containers",
       "sha256": "28cf00dd91bfe0c814f5f387fcd6adab81f37b6106f8c444954a0f1f72d1e04c",
       "size": 16692,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "deckcraft"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-deckcraft",
-      "sha256": "1880e07e29a1adca259c698e14f2170638f840055054ae358ce8805daabb3e25",
-      "size": 30221672,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "deckcraft"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-deckcraft",
-      "sha256": "0755b58c26e69efedff2c4c13082d7203c98fbd73c332d4c3ac1f303514ef01d",
-      "size": 26928756,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4029,41 +3926,9 @@
       ],
       "architecture": "all",
       "package": "yuos-app-diagnostics",
-      "sha256": "4fe70f600b29a1349c9e4259b423eb20c6721712713a1fca227f405cc202d82a",
-      "size": 20084,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "crash-doctor",
-        "hardware-center",
-        "netdiag"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-diagnostics",
       "sha256": "156ae06bf78d8c942a8180f48e09c165079791afbb5269800a02d00e155df4b6",
       "size": 20068,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "yuos-edit"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-editor",
-      "sha256": "0bbc3c617b8da702e0f308baf2fd1475ea7d8d806bee91c74210e2acb4be580b",
-      "size": 11819636,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "yuos-edit"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-editor",
-      "sha256": "1ebe9ed4479dd7b5f008d4d47de6d923530286333e4ccd44861c64c98d8541dd",
-      "size": 10580948,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4084,17 +3949,6 @@
       "sha256": "5a746443f3c95627b6acb327f92fa9073268a2853f6b5112f4494f1321ca4030",
       "size": 10577468,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "event-center",
-        "log"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-events-audit",
-      "sha256": "6185fdf647d7de7ad7c24a9a3ad706a372a5c2e58891aa939f7abf5db67cb813",
-      "size": 18796,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4126,30 +3980,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-files",
-      "sha256": "65b5107339632b3f65400acbfd20d42f7cc31164f0302dc3bfccf24ec5233da4",
-      "size": 15478608,
-      "version": "0.1.0.dev2026121003"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-files",
-      "sha256": "c8a1c447a1900ca5d97934a5153b74f2359ada4d4c6040278f05f1ccdd121e54",
-      "size": 13924460,
-      "version": "0.1.0.dev2026121003"
-    },
-    {
-      "apps": [
-        "docs",
-        "fs",
-        "yuos-files"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-files",
       "sha256": "fb2169ca3f8803b724ba2831d574b3b8b7a95d4a844698c7a2fd14ee7b2c4efb",
       "size": 15463452,
       "version": "0.1.0.dev2026121104"
@@ -4165,26 +3995,6 @@
       "sha256": "8600c4ce3531618c65716001de5caa2d8c3f057a42ccc7514ae1c9a899881bb3",
       "size": 13903412,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "gridcraft"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-gridcraft",
-      "sha256": "0eb1c1710f0d7b3d138f4eecd0ef3d5d9bb162c6058da5b0d523052ba92bdb82",
-      "size": 18179756,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "gridcraft"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-gridcraft",
-      "sha256": "c860cbc110045bd9a0cfbddccf48c4f9131337b1465edee929ffa100a99790d7",
-      "size": 16111928,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4212,16 +4022,6 @@
       ],
       "architecture": "all",
       "package": "yuos-app-home-integration",
-      "sha256": "91c3a4b93f835b2ed7094f7c1cb57b545ac986ae25ddc028c281716261ecdd75",
-      "size": 17616,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "gateway-homeassistant"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-home-integration",
       "sha256": "f77181afa867a2e171e316440caf27b14a3bd1f08aa4de8c00992b0a92865d56",
       "size": 17612,
       "version": "0.1.0.dev2026121104"
@@ -4235,28 +4035,6 @@
       "sha256": "b03168d1a2d3390b4624fea9f583947fef2a540a91b54fc5792d4457d6d27b20",
       "size": 21056,
       "version": "0.1.0.dev2026112902"
-    },
-    {
-      "apps": [
-        "launcher",
-        "yuos-launcher"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-launcher",
-      "sha256": "86d0e4647c9929d94e994000caa13f9e85f9718876fc3dda03a05c7531568bef",
-      "size": 6692552,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "launcher",
-        "yuos-launcher"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-launcher",
-      "sha256": "904102a111aa55f64adbd4b80f5e5e458688044b8b376474eb99818a7adf0261",
-      "size": 5920240,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4297,28 +4075,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-mail",
-      "sha256": "50efdcff85da3b8ec49e11a4bd615bc4aa929bac07a24a533ded28d9103b49cd",
-      "size": 6985848,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-mail",
-      "sha256": "1b4cf2a404db2708598c1fa3db8528adf40342357065f40944b02a4e629e6bd2",
-      "size": 6196608,
-      "version": "0.1.0.dev2026121001"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-mail",
       "sha256": "3fe855e528383993e4d0e2d1c4da5bab782e93cd2a46256e2ae81eeec6a226e8",
       "size": 6987184,
       "version": "0.1.0.dev2026121104"
@@ -4341,40 +4097,9 @@
       ],
       "architecture": "all",
       "package": "yuos-app-maintenance",
-      "sha256": "7ae0339dea1142464d5a79ce07394f8e0d4619f49f34c30cfdd38df913d816aa",
-      "size": 17980,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "config-editor",
-        "systemd"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-maintenance",
       "sha256": "2ad5f6568df87a3b587a633c529edcf084b90fedf4b4fe6d210d08031421b5f8",
       "size": 17972,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "yuos-player"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-media-player",
-      "sha256": "244e575a9a991efb3e2c946e5805ac2bb37ac5ba139e98c373b88ee259dca0e5",
-      "size": 9522052,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "yuos-player"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-media-player",
-      "sha256": "453f925e9da298b6f15d414abe7bb3486c0a09059b6bb832659064d1d15304ee",
-      "size": 8501220,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4405,34 +4130,9 @@
       ],
       "architecture": "all",
       "package": "yuos-app-messaging-channels",
-      "sha256": "3ae89de83178b8d3c57aa136ddd284c00ad75dbc6bad1059ca03914237bdcc35",
-      "size": 24436,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "gateway-discord",
-        "gateway-slack",
-        "gateway-telegram",
-        "gateway-whatsapp"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-messaging-channels",
       "sha256": "903f4a9b4e1153caa0677f54fa5c1e05ac160cd6cbde4cf9fff2b7459892de46",
       "size": 24448,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "gateway-ntfy",
-        "gateway-pushover",
-        "gateway-webhook"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-notification-delivery",
-      "sha256": "8da1938b7cdade20130dc2cad6848cc66897a7a2de1fae6199c63661fe860dd3",
-      "size": 24424,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4463,28 +4163,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-notifications",
-      "sha256": "8131049c599e0b2528bbeba825a85e7964366732e2f322e23b1ef6023d4264df",
-      "size": 5762768,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "notify",
-        "yuos-notifications"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-notifications",
-      "sha256": "e390df55210b896a85b258ef58fb384a6f5613c45eee18272b0fe465780aeac6",
-      "size": 5100968,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "notify",
-        "yuos-notifications"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-notifications",
       "sha256": "eb0a3c74fee13b54f4f23c68cb6123ecbeb60048785b0aa6417e577689c28534",
       "size": 5762724,
       "version": "0.1.0.dev2026121104"
@@ -4499,18 +4177,6 @@
       "sha256": "b46198a44dd6d72d62fb104f913347b437709ee27d31b89198d22c5e2f03b624",
       "size": 5104172,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "firewall-manager",
-        "security-center",
-        "usb-guard"
-      ],
-      "architecture": "all",
-      "package": "yuos-app-security",
-      "sha256": "071952b0485469ab130f3eb0f30bef69dff589eada4185da3c199d01bdd1ae0b",
-      "size": 21632,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4561,90 +4227,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-settings",
-      "sha256": "de2b5146ddf443910afdd63d297bf30f7758de7948d3dd67e4dd826f14d333ef",
-      "size": 13663984,
-      "version": "0.1.0.dev2026121102"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-settings",
-      "sha256": "222ddee8338a6b6694a1d15f6826132a66f232f17dd0c1d7db21fa4e43af0956",
-      "size": 12242892,
-      "version": "0.1.0.dev2026121102"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-settings",
-      "sha256": "e53c37454fb0ffe1d6fdd9aec27ff5f95c3a6753b2a8fb1f0d0836ac7cb6b2b9",
-      "size": 13663336,
-      "version": "0.1.0.dev2026121103"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-settings",
-      "sha256": "e97ed1f49e46347eceaf55b2c85dd3a388801d9924db40cbe64399f0acc9cce3",
-      "size": 12253816,
-      "version": "0.1.0.dev2026121103"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-settings",
       "sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297",
       "size": 13668860,
       "version": "0.1.0.dev2026121104"
@@ -4672,13 +4254,45 @@
     },
     {
       "apps": [
-        "storage-manager"
+        "accessibility-manager",
+        "audio-manager",
+        "bluetooth-manager",
+        "camera-manager",
+        "desktop-manager",
+        "display-manager",
+        "location-manager",
+        "network-manager",
+        "power-manager",
+        "printer-manager",
+        "user-manager",
+        "yuos-settings"
       ],
-      "architecture": "all",
-      "package": "yuos-app-storage",
-      "sha256": "997a3f7e31c3200b443c39dc87afbf8816402314f9c2851eabc79da009e47b18",
-      "size": 16000,
-      "version": "0.1.0.dev2026121001"
+      "architecture": "amd64",
+      "package": "yuos-app-settings",
+      "sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c",
+      "size": 13649976,
+      "version": "0.1.0.dev2026121105"
+    },
+    {
+      "apps": [
+        "accessibility-manager",
+        "audio-manager",
+        "bluetooth-manager",
+        "camera-manager",
+        "desktop-manager",
+        "display-manager",
+        "location-manager",
+        "network-manager",
+        "power-manager",
+        "printer-manager",
+        "user-manager",
+        "yuos-settings"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-settings",
+      "sha256": "dbd7e5a1cf9926edfa1806fdc89a8285a246760147664d4c4753e6c50f5db268",
+      "size": 12259208,
+      "version": "0.1.0.dev2026121105"
     },
     {
       "apps": [
@@ -4699,26 +4313,6 @@
       "sha256": "1f7b658a2ddbdbaf10beaa4e18fd68d5a8295096c0e87d2c6814e44b738714a3",
       "size": 20472,
       "version": "0.1.0.dev2026112902"
-    },
-    {
-      "apps": [
-        "yuos-store"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-store",
-      "sha256": "dce190bb7eea31c07a4bfc6274ea852f39b2aedf479fafaf08c28a9abc607a67",
-      "size": 11657804,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "yuos-store"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-store",
-      "sha256": "5235d5983fe7929fc6c23582d4c6762a6379a8addcc805a45186f408fa78a953",
-      "size": 10430704,
-      "version": "0.1.0.dev2026120601"
     },
     {
       "apps": [
@@ -4757,28 +4351,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-terminal",
-      "sha256": "fd3217f7db7e7a10dc7ec126f13fc8e8586cbe3e7f441fd73787d51b8abea98f",
-      "size": 11435400,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "exec",
-        "yuos-term"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-terminal",
-      "sha256": "c15b101a530b2c8396b08d91dc5f6a8ba547d5d1c2b1fee7d89f690086675b15",
-      "size": 10190952,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "exec",
-        "yuos-term"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-terminal",
       "sha256": "85ad2b267f18b74c8eb2d1b0b144458f5a5975d5646138784f9e3816c8827700",
       "size": 11433844,
       "version": "0.1.0.dev2026121104"
@@ -4793,26 +4365,6 @@
       "sha256": "f17cf878c0c08bdcfc660a464a344bbd690fcd2b13d94842b558b067a1bd4913",
       "size": 10188788,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "wordcraft"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-wordcraft",
-      "sha256": "604aace63794ce09c28764a9ff003d2cc280626c22fd5ff9e510c7d2d5dd31b2",
-      "size": 40889864,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "wordcraft"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-wordcraft",
-      "sha256": "bcd4bb13029de080c4d8e95068c4bb8c7fbd00af988f0c454218fa50956f63d7",
-      "size": 36686976,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4850,26 +4402,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-workspace",
-      "sha256": "f5503712bdda153d5427d4527caff73900a3fadaafe9308e49f4e53b315c3dc6",
-      "size": 82164,
-      "version": "0.1.0.dev2026121003"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-workspace",
-      "sha256": "235a276183f60c47467fb531f51299dfc23af4d42721772c525f703b1da1b775",
-      "size": 80024,
-      "version": "0.1.0.dev2026121003"
-    },
-    {
-      "apps": [
-        "workspace"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-workspace",
       "sha256": "3f4209aa2c8af1072a48ecd57461a351f0659734aa23fc8d1172a08fe4fd6601",
       "size": 82224,
       "version": "0.1.0.dev2026121104"
@@ -4888,27 +4420,9 @@
       "apps": [],
       "architecture": "all",
       "package": "yuos-apps-agent",
-      "sha256": "d3a0fd3bb16a79c8bcd30cf8beed1d4967ba76218f6494a24d345533e701e3e4",
-      "size": 5260,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [],
-      "architecture": "all",
-      "package": "yuos-apps-agent",
       "sha256": "51a3ad649df0f7f56dfa06831b980181149f85c5df46d18418964947c8c267e0",
       "size": 5264,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "summarize"
-      ],
-      "architecture": "all",
-      "package": "yuos-cap-ai-helpers",
-      "sha256": "b8779c2775bbc142bfab04124c9603c14f70f4ede372b1f0f960d05817762790",
-      "size": 13412,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
@@ -4926,16 +4440,6 @@
       ],
       "architecture": "all",
       "package": "yuos-cap-document-engine",
-      "sha256": "09d8702e5beb5af133bfa4ee60c32bace55dc24b144a4ae8eaca4e1edb2ca2ab",
-      "size": 15684,
-      "version": "0.1.0.dev2026120503"
-    },
-    {
-      "apps": [
-        "doc"
-      ],
-      "architecture": "all",
-      "package": "yuos-cap-document-engine",
       "sha256": "277f1a0e1c8a375e3c2faad718c5e4581ea9bc8204b9012e315fa0c88b8251a0",
       "size": 15672,
       "version": "0.1.0.dev2026121104"
@@ -4946,30 +4450,9 @@
       ],
       "architecture": "all",
       "package": "yuos-cap-http",
-      "sha256": "9e34b2f6cae908933ce59256725aaeae53c5e0db2aa0dac1ee5c9c399824295e",
-      "size": 15848,
-      "version": "0.1.0.dev2026120601"
-    },
-    {
-      "apps": [
-        "net"
-      ],
-      "architecture": "all",
-      "package": "yuos-cap-http",
       "sha256": "c4c795fe46276957367dacf83370b43af02de85c150fa886f1b968e966f91b37",
       "size": 15860,
       "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "db",
-        "kv"
-      ],
-      "architecture": "all",
-      "package": "yuos-cap-storage-sdk",
-      "sha256": "1e3b2820316a0d6791d44f80e643b1251de0dd462b179e44cbb4dfee943bad3b",
-      "size": 18708,
-      "version": "0.1.0.dev2026120503"
     },
     {
       "apps": [
