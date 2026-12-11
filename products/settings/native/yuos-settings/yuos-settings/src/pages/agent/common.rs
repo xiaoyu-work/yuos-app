@@ -1015,8 +1015,19 @@ impl State {
             }
             Message::OauthModelsFetched(result) => {
                 match result {
-                    Ok(models) if !models.is_empty() => {
-                        let current = self.selected_model_name();
+                    Ok(mut models) if !models.is_empty() => {
+                        // The saved model wins; it is only auto-saved on first sign-in.
+                        let provider_name = self.selected_provider().map(|p| p.name.clone());
+                        let saved = self
+                            .status
+                            .as_ref()
+                            .filter(|s| Some(&s.provider) == provider_name.as_ref())
+                            .map(|s| s.model.clone())
+                            .filter(|m| !m.is_empty());
+                        let current = saved.clone().unwrap_or_else(|| self.selected_model_name());
+                        if saved.is_some() && !models.contains(&current) {
+                            models.push(current.clone());
+                        }
                         self.oauth_signed_in = true;
                         self.live_models = models;
                         self.model_idx = self
@@ -1026,7 +1037,7 @@ impl State {
                             .or_else(|| self.live_models.iter().position(|m| m == "gpt-4o"))
                             .or(Some(0));
                         self.refresh_labels();
-                        if !self.busy {
+                        if saved.is_none() && !self.busy {
                             if let Some(args) = self.build_apply_args() {
                                 self.busy = true;
                                 let modality = self.modality;
