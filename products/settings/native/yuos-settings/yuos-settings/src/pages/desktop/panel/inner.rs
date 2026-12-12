@@ -427,6 +427,8 @@ pub enum Message {
     PanelLiveIsland(bool),
     PanelLiquidGlass(bool),
     PanelGenie(bool),
+    DockWidgets(bool),
+    ToggleDockWidget(&'static str, bool),
     PanelAlignment(usize),
     PanelHeight(u32),
     PanelIconSize(usize),
@@ -637,6 +639,8 @@ impl PageInner {
             | Message::PanelLiveIsland(_)
             | Message::PanelLiquidGlass(_)
             | Message::PanelGenie(_)
+            | Message::DockWidgets(_)
+            | Message::ToggleDockWidget(_, _)
             | Message::PanelAlignment(_)
             | Message::PanelHeight(_)
             | Message::PanelIconSize(_)

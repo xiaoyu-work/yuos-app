@@ -459,6 +459,16 @@ pub async fn sync_wallpaper_color(color: &yuos_settings_wallpaper::Color) {
     }
 }
 
+pub const ALL_DOCK_WIDGETS: &[&str] = &[
+    "weather",
+    "cpu_sparkline",
+    "net_sparkline",
+    "dot_progress",
+    "now_playing",
+    "pomodoro",
+    "quick_actions",
+];
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanelSettings {
     pub position: String,
@@ -468,6 +478,8 @@ pub struct PanelSettings {
     pub live_island: bool,
     pub liquid_glass: bool,
     pub genie: bool,
+    pub dock_widgets: bool,
+    pub dock_widget_items: Vec<String>,
     pub alignment: String,
     pub height: u32,
     pub icon_size: String,
@@ -493,6 +505,8 @@ impl Default for PanelSettings {
             live_island: true,
             liquid_glass: true,
             genie: true,
+            dock_widgets: true,
+            dock_widget_items: ALL_DOCK_WIDGETS.iter().map(|s| (*s).to_string()).collect(),
             alignment: "left".into(),
             height: 48,
             icon_size: "medium".into(),
@@ -630,6 +644,21 @@ pub fn read_panel_settings_sync() -> PanelSettings {
     if let Some(v) = val.get("barGenie").and_then(|v| v.as_bool()) {
         out.genie = v;
     }
+    if let Some(v) = val.get("barDockWidgets").and_then(|v| v.as_bool()) {
+        out.dock_widgets = v;
+    }
+    if let Some(arr) = val.get("dockWidgets").and_then(|v| v.as_array()) {
+        let mut items = Vec::new();
+        for entry in arr {
+            if let Some(s) = entry.as_str() {
+                let id = s.trim();
+                if ALL_DOCK_WIDGETS.contains(&id) && !items.iter().any(|x| x == id) {
+                    items.push(id.to_string());
+                }
+            }
+        }
+        out.dock_widget_items = items;
+    }
     if let Some(align) = val.get("barAlignment").and_then(|v| v.as_str()) {
         if align.eq_ignore_ascii_case("center") {
             out.alignment = "center".into();
@@ -735,6 +764,21 @@ pub async fn sync_panel_settings(settings: PanelSettings) {
             serde_json::Value::Bool(settings.liquid_glass),
         );
         obj.insert("barGenie".into(), serde_json::Value::Bool(settings.genie));
+        obj.insert(
+            "barDockWidgets".into(),
+            serde_json::Value::Bool(settings.dock_widgets),
+        );
+        obj.insert(
+            "dockWidgets".into(),
+            serde_json::Value::Array(
+                settings
+                    .dock_widget_items
+                    .iter()
+                    .cloned()
+                    .map(serde_json::Value::String)
+                    .collect(),
+            ),
+        );
         obj.insert(
             "barAlignment".into(),
             serde_json::Value::String(settings.alignment.clone()),

@@ -488,6 +488,16 @@ panel-style = Size and appearance
     .live-island = Live Island notifications
     .background-opacity = Background opacity
 
+panel-dock-widgets = Dock widgets
+    .enable = Show live widgets in Dock
+    .weather = Weather
+    .cpu = CPU & memory
+    .network = Network throughput
+    .progress = Time progress
+    .now-playing = Now playing
+    .pomodoro = Focus timer
+    .quick-actions = Quick actions
+
 panel-items = Panel items
     .agent = Yu Agent button
     .media = Now playing

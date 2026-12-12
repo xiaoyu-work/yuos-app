@@ -86,6 +86,20 @@ impl Page {
                 self.bar.genie = enabled;
                 sync_bar_task(self.bar.clone(), false)
             }
+            inner::Message::DockWidgets(enabled) => {
+                self.bar.dock_widgets = enabled;
+                sync_bar_task(self.bar.clone(), false)
+            }
+            inner::Message::ToggleDockWidget(id, enabled) => {
+                if enabled {
+                    if !self.bar.dock_widget_items.iter().any(|x| x == id) {
+                        self.bar.dock_widget_items.push(id.to_string());
+                    }
+                } else {
+                    self.bar.dock_widget_items.retain(|x| x != id);
+                }
+                sync_bar_task(self.bar.clone(), false)
+            }
             inner::Message::PanelAlignment(i) => {
                 self.bar.alignment = if i == 1 { "center" } else { "left" }.to_string();
                 sync_bar_task(self.bar.clone(), true)
@@ -475,6 +489,72 @@ fn size_and_appearance_section() -> Section<crate::pages::Message> {
         })
 }
 
+fn dock_widgets_section() -> Section<crate::pages::Message> {
+    crate::slab!(descriptions {
+        enable = fl!("panel-dock-widgets", "enable");
+        weather = fl!("panel-dock-widgets", "weather");
+        cpu = fl!("panel-dock-widgets", "cpu");
+        network = fl!("panel-dock-widgets", "network");
+        progress = fl!("panel-dock-widgets", "progress");
+        now_playing = fl!("panel-dock-widgets", "now-playing");
+        pomodoro = fl!("panel-dock-widgets", "pomodoro");
+        quick_actions = fl!("panel-dock-widgets", "quick-actions");
+    });
+
+    Section::default()
+        .title(fl!("panel-dock-widgets"))
+        .descriptions(descriptions)
+        .view::<Page>(move |_binder, page, section| {
+            let d = &section.descriptions;
+            let mut sec = crate::widget::yuos_section()
+                .title(&section.title)
+                .add(
+                    settings::item::builder(&d[enable])
+                        .toggler(page.bar.dock_widgets, inner::Message::DockWidgets),
+                );
+            if page.bar.dock_widgets {
+                let has = |id: &str| page.bar.dock_widget_items.iter().any(|x| x == id);
+                sec = sec
+                    .add(
+                        settings::item::builder(&d[weather])
+                            .toggler(has("weather"), |v| inner::Message::ToggleDockWidget("weather", v)),
+                    )
+                    .add(
+                        settings::item::builder(&d[cpu]).toggler(has("cpu_sparkline"), |v| {
+                            inner::Message::ToggleDockWidget("cpu_sparkline", v)
+                        }),
+                    )
+                    .add(
+                        settings::item::builder(&d[network]).toggler(has("net_sparkline"), |v| {
+                            inner::Message::ToggleDockWidget("net_sparkline", v)
+                        }),
+                    )
+                    .add(
+                        settings::item::builder(&d[progress]).toggler(has("dot_progress"), |v| {
+                            inner::Message::ToggleDockWidget("dot_progress", v)
+                        }),
+                    )
+                    .add(
+                        settings::item::builder(&d[now_playing]).toggler(has("now_playing"), |v| {
+                            inner::Message::ToggleDockWidget("now_playing", v)
+                        }),
+                    )
+                    .add(
+                        settings::item::builder(&d[pomodoro])
+                            .toggler(has("pomodoro"), |v| inner::Message::ToggleDockWidget("pomodoro", v)),
+                    )
+                    .add(
+                        settings::item::builder(&d[quick_actions]).toggler(
+                            has("quick_actions"),
+                            |v| inner::Message::ToggleDockWidget("quick_actions", v),
+                        ),
+                    );
+            }
+            sec.apply(Element::from)
+                .map(|m| crate::pages::Message::Panel(Message(m)))
+        })
+}
+
 fn items_section() -> Section<crate::pages::Message> {
     crate::slab!(descriptions {
         show_agent = fl!("panel-items", "agent");
@@ -549,6 +629,7 @@ impl page::Page<crate::pages::Message> for Page {
         Some(vec![
             sections.insert(behavior_section()),
             sections.insert(size_and_appearance_section()),
+            sections.insert(dock_widgets_section()),
             sections.insert(items_section()),
             sections.insert(reset_section()),
         ])
