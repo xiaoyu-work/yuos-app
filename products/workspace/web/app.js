@@ -978,11 +978,19 @@
       toggleBtn.onpointerdown = (ev) => ev.stopPropagation();
       toggleBtn.onclick = async (ev) => {
         ev.stopPropagation();
+        const curLayout = layoutOf(entry.id);
         if (state.expandedCardFolders.has(entry.ref)) {
           state.expandedCardFolders.delete(entry.ref);
           renderMain();
         } else {
           state.expandedCardFolders.add(entry.ref);
+          if (curLayout.h < 256) {
+            state.overview.layout[entry.id] = { ...curLayout, h: 264 };
+            call("layout_save", {
+              space: state.space,
+              updates: JSON.stringify([{ id: entry.id, h: 264 }]),
+            }).catch(() => {});
+          }
           renderMain();
           try {
             await ensureFolderLoaded(entry.ref);
@@ -1067,7 +1075,7 @@
       card.style.left = `${l.x}px`;
       card.style.top = `${l.y}px`;
       card.style.width = `${l.w}px`;
-      card.style.minHeight = `${l.h}px`;
+      card.style.height = `${l.h}px`;
 
       const top = el("div", null, "c-top");
       top.append(typeGlyph(entry.subtype || entry.kind, false), el("span", cardBadgeText(entry), "c-badge"), el("span", null, "c-spacer"));
@@ -1091,6 +1099,13 @@
       foot.append(renderTagPills(entry.tags || [], 2), el("span", cardFooterMeta(entry), "c-meta"));
 
       card.append(top, title, body, foot);
+
+      ["nw", "ne", "sw", "se"].forEach((dir) => {
+        const handle = el("div", null, `c-resize-handle ${dir}`);
+        handle.onpointerdown = (ev) => startCardResize(ev, entry, card, dir);
+        handle.ondblclick = (ev) => ev.stopPropagation();
+        card.append(handle);
+      });
 
       card.onpointerdown = (ev) => startCardPointer(ev, entry, card);
       card.ondblclick = (ev) => {
@@ -1339,6 +1354,80 @@
 
     cardEl.addEventListener("pointermove", onMove);
     cardEl.addEventListener("pointerup", onUp);
+  }
+
+  function startCardResize(ev, entry, cardEl, dir) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    closeAllMenus();
+
+    const MIN_W = 180, MAX_W = 900, MIN_H = 112, MAX_H = 720;
+    const startX = ev.clientX;
+    const startY = ev.clientY;
+    const orig = { ...layoutOf(entry.id) };
+    const rightEdge = orig.x + orig.w;
+    const bottomEdge = orig.y + orig.h;
+    const handleEl = ev.currentTarget;
+    handleEl.setPointerCapture(ev.pointerId);
+    cardEl.classList.add("resizing");
+
+    let cur = { x: orig.x, y: orig.y, w: orig.w, h: orig.h };
+
+    const computeRect = (clientX, clientY, shouldSnap) => {
+      const dx = (clientX - startX) / state.zoom;
+      const dy = (clientY - startY) / state.zoom;
+      let w, x, h, y;
+      if (dir.includes("e")) {
+        const rawW = shouldSnap ? snap(orig.w + dx) : Math.round(orig.w + dx);
+        w = Math.min(MAX_W, Math.max(MIN_W, rawW));
+        x = orig.x;
+      } else {
+        const rawW = shouldSnap ? snap(orig.w - dx) : Math.round(orig.w - dx);
+        w = Math.min(MAX_W, Math.max(MIN_W, rawW));
+        x = rightEdge - w;
+      }
+      if (dir.includes("s")) {
+        const rawH = shouldSnap ? snap(orig.h + dy) : Math.round(orig.h + dy);
+        h = Math.min(MAX_H, Math.max(MIN_H, rawH));
+        y = orig.y;
+      } else {
+        const rawH = shouldSnap ? snap(orig.h - dy) : Math.round(orig.h - dy);
+        h = Math.min(MAX_H, Math.max(MIN_H, rawH));
+        y = bottomEdge - h;
+      }
+      return { x, y, w, h };
+    };
+
+    const onMove = (mev) => {
+      cur = computeRect(mev.clientX, mev.clientY, false);
+      cardEl.style.left = `${cur.x}px`;
+      cardEl.style.top = `${cur.y}px`;
+      cardEl.style.width = `${cur.w}px`;
+      cardEl.style.height = `${cur.h}px`;
+    };
+
+    const onUp = async (uev) => {
+      handleEl.removeEventListener("pointermove", onMove);
+      handleEl.removeEventListener("pointerup", onUp);
+      cardEl.classList.remove("resizing");
+      const finalRect = computeRect(uev.clientX, uev.clientY, true);
+      const secId = findContainingSection(finalRect.x + finalRect.w / 2, finalRect.y + finalRect.h / 2);
+      state.overview.layout[entry.id] = { ...orig, ...finalRect, section_id: secId };
+      cardEl.style.left = `${finalRect.x}px`;
+      cardEl.style.top = `${finalRect.y}px`;
+      cardEl.style.width = `${finalRect.w}px`;
+      cardEl.style.height = `${finalRect.h}px`;
+      try {
+        await call("layout_save", {
+          space: state.space,
+          updates: JSON.stringify([{ id: entry.id, ...finalRect, section_id: secId }]),
+        });
+      } catch (err) { showError(err); }
+    };
+
+    handleEl.addEventListener("pointermove", onMove);
+    handleEl.addEventListener("pointerup", onUp);
   }
 
   function findContainingSection(cx, cy) {
