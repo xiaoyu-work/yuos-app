@@ -1172,7 +1172,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "85ad2b267f18b74c8eb2d1b0b144458f5a5975d5646138784f9e3816c8827700"
+        "package_sha256": "c9f00bcd3e711b7122d84101a4ac89049f050d90f80152520d4dac8238737e1f"
       },
       "display": {
         "description": "Command execution and process management",
@@ -1192,8 +1192,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "ee0df7d0342aa7d54d54a41fc38be9bbde2260355cd2ecdba70bd8544b292af8"
       },
-      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121202",
+      "release_version": "0.1.0.dev2026121202",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1212,7 +1212,7 @@
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "f17cf878c0c08bdcfc660a464a344bbd690fcd2b13d94842b558b067a1bd4913"
+        "package_sha256": "df1f6469c7b487b8a9f567d1b9e5ba707d55c196313d6972031136a1476c0496"
       },
       "display": {
         "description": "Command execution and process management",
@@ -1232,8 +1232,8 @@
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
         "sha256": "ee0df7d0342aa7d54d54a41fc38be9bbde2260355cd2ecdba70bd8544b292af8"
       },
-      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121202",
+      "release_version": "0.1.0.dev2026121202",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3725,14 +3725,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-9af4f13701dcd75014e93cde6ffcdfc20e02323b96a744833cc3c5fc835a6079.tar.gz",
+        "file": "yuos-app-snapshot-4708b6e822b1d265005cca38bc09b4d35991544462cfdfdc66ba57492b96b026.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "9af4f13701dcd75014e93cde6ffcdfc20e02323b96a744833cc3c5fc835a6079",
-        "size": 17728509
+        "sha256": "4708b6e822b1d265005cca38bc09b4d35991544462cfdfdc66ba57492b96b026",
+        "size": 17764982
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "85ad2b267f18b74c8eb2d1b0b144458f5a5975d5646138784f9e3816c8827700"
+        "package_sha256": "c9f00bcd3e711b7122d84101a4ac89049f050d90f80152520d4dac8238737e1f"
       },
       "display": {
         "description": "Run audited commands, resolve programs, and open the native terminal.",
@@ -3747,13 +3747,13 @@
         "size": 3038
       },
       "provenance": {
-        "content_digest": "sha256:a897258266d54a6951416ba81210710794b424461945143b5339292ec96c8ddc",
+        "content_digest": "sha256:bf09a8c78d0402f3f389d5cb33369fd612b62569321bad214226eaaf69a76d94",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "05799831d72cbb95e12bfe812da3aa6e89e4de86a4a7d56cadf4116d7f521a27"
+        "sha256": "0f6a00bc3f30b0db63a2f80c95f057bda7f8135bf5fec507a71d228d86cedf3e"
       },
-      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121202",
+      "release_version": "0.1.0.dev2026121202",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3765,14 +3765,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-14b96a52662ef6b0f68ca862c400b9cf3641023c100c3d19b28381cc8418fbe9.tar.gz",
+        "file": "yuos-app-snapshot-2d385c67c0678530a43f8fef3b5219d52ac7106d54947050a84b19a2a57f9597.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "14b96a52662ef6b0f68ca862c400b9cf3641023c100c3d19b28381cc8418fbe9",
-        "size": 16572714
+        "sha256": "2d385c67c0678530a43f8fef3b5219d52ac7106d54947050a84b19a2a57f9597",
+        "size": 16617200
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "f17cf878c0c08bdcfc660a464a344bbd690fcd2b13d94842b558b067a1bd4913"
+        "package_sha256": "df1f6469c7b487b8a9f567d1b9e5ba707d55c196313d6972031136a1476c0496"
       },
       "display": {
         "description": "Run audited commands, resolve programs, and open the native terminal.",
@@ -3787,13 +3787,13 @@
         "size": 3038
       },
       "provenance": {
-        "content_digest": "sha256:9c36f07409d38d234544731d8ffc2265c6313251b9ce8f20bf9c6f44e4f2c4f1",
+        "content_digest": "sha256:048b7a2976cf450fcf7434d0d54350d09669ad332aa44bbe9ab44d2b8cfe1dbc",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "2b9b20bfc0a886c8afd34312868aa098a4b0f26d6b973c311e1a0a7abc58a434"
+        "sha256": "2dcceb201c165e4081bd855bfd411c8d7b32b1c287562203d7ec960190d2e649"
       },
-      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-terminal-v0.1.0.dev2026121202",
+      "release_version": "0.1.0.dev2026121202",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3801,9 +3801,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-26T01:03:24Z",
-  "generation": "1797037404",
-  "issued_at": "2026-12-12T01:03:24Z",
+  "expires_at": "2026-12-26T01:17:17Z",
+  "generation": "1797038237",
+  "issued_at": "2026-12-12T01:17:17Z",
   "packages": [
     {
       "apps": [
@@ -4075,28 +4075,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-mail",
-      "sha256": "3fe855e528383993e4d0e2d1c4da5bab782e93cd2a46256e2ae81eeec6a226e8",
-      "size": 6987184,
-      "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-mail",
-      "sha256": "aff333a371c0203daa7e69044c13e4de0a89da06422a0baa922beed53d8a94d5",
-      "size": 6201508,
-      "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "email",
-        "yuos-mail"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-mail",
       "sha256": "13b2af86af9fa0755cc98c4de48647ba7e683ad7de281b5889c163e37e95dcbd",
       "size": 6987628,
       "version": "0.1.0.dev2026121201"
@@ -4249,48 +4227,6 @@
       ],
       "architecture": "amd64",
       "package": "yuos-app-settings",
-      "sha256": "930d8864f6d35c3e93c78d85c04df0c89f093b3cfe4f52ba721111422ec19297",
-      "size": 13668860,
-      "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "arm64",
-      "package": "yuos-app-settings",
-      "sha256": "b8b916e969403764ec46d4e9b759680814b72f0334806aef1df978f82b9259e8",
-      "size": 12252192,
-      "version": "0.1.0.dev2026121104"
-    },
-    {
-      "apps": [
-        "accessibility-manager",
-        "audio-manager",
-        "bluetooth-manager",
-        "camera-manager",
-        "desktop-manager",
-        "display-manager",
-        "location-manager",
-        "network-manager",
-        "power-manager",
-        "printer-manager",
-        "user-manager",
-        "yuos-settings"
-      ],
-      "architecture": "amd64",
-      "package": "yuos-app-settings",
       "sha256": "d5a370334c0450e79e4eef5e99fc5aa9000ff13e9fac42c3c9ec686a6f190d0c",
       "size": 13649976,
       "version": "0.1.0.dev2026121105"
@@ -4387,6 +4323,28 @@
       "sha256": "f17cf878c0c08bdcfc660a464a344bbd690fcd2b13d94842b558b067a1bd4913",
       "size": 10188788,
       "version": "0.1.0.dev2026121104"
+    },
+    {
+      "apps": [
+        "exec",
+        "yuos-term"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-terminal",
+      "sha256": "c9f00bcd3e711b7122d84101a4ac89049f050d90f80152520d4dac8238737e1f",
+      "size": 11448916,
+      "version": "0.1.0.dev2026121202"
+    },
+    {
+      "apps": [
+        "exec",
+        "yuos-term"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-terminal",
+      "sha256": "df1f6469c7b487b8a9f567d1b9e5ba707d55c196313d6972031136a1476c0496",
+      "size": 10207620,
+      "version": "0.1.0.dev2026121202"
     },
     {
       "apps": [
