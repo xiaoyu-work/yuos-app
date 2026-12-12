@@ -95,6 +95,8 @@ pub enum PageCommands {
     DefaultApps,
     /// Desktop settings page
     Desktop,
+    /// Desktop icons settings page
+    DesktopIcons,
     /// Displays settings page
     #[cfg(feature = "page-display")]
     Displays,

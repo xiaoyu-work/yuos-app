@@ -50,6 +50,11 @@ const PAGES: &[(&str, &str, &str)] = &[
         "Wallpaper-less desktop, hot corners, animations.",
     ),
     (
+        "desktop-icons",
+        "Desktop Icons",
+        "Desktop folder items, mounted drives, Trash icon, size and grid spacing.",
+    ),
+    (
         "displays",
         "Displays",
         "Resolution, refresh rate, scaling, night light.",

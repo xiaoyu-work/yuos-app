@@ -1339,3 +1339,15 @@ motion-description = 窗口和桌面动画。
 motion-reduce = 减弱动态效果
 text-size = 文字大小
 text-size-description = 桌面和应用文字的大小。
+
+## Desktop icons page
+desktop-icons = 桌面图标
+desktop-icons-description = 桌面显示内容、图标大小与网格间距。
+desktop-icons-show = 在桌面显示
+desktop-icons-folder-content = 桌面文件夹内容
+desktop-icons-mounted-drives = 已装载驱动器
+desktop-icons-trash = 回收站图标
+desktop-icons-size-spacing = 图标大小与间距
+desktop-icons-size = 图标大小
+desktop-icons-grid-spacing = 网格间距
+

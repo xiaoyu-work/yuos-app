@@ -53,6 +53,7 @@ pub enum Message {
     #[cfg(feature = "page-default-apps")]
     DefaultApps(applications::default_apps::Message),
     Desktop(desktop::Message),
+    DesktopIcons(desktop::icons::Message),
     DesktopWallpaper(desktop::wallpaper::Message),
     #[cfg(feature = "page-workspaces")]
     DesktopWorkspaces(desktop::workspaces::Message),

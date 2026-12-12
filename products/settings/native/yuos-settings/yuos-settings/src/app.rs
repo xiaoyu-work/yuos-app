@@ -445,6 +445,7 @@ impl SettingsApp {
             #[cfg(feature = "page-default-apps")]
             PageCommands::DefaultApps => self.pages.page_id::<applications::default_apps::Page>(),
             PageCommands::Desktop => self.pages.page_id::<desktop::Page>(),
+            PageCommands::DesktopIcons => self.pages.page_id::<desktop::icons::Page>(),
             #[cfg(feature = "page-display")]
             PageCommands::Displays => self.pages.page_id::<display::Page>(),
             #[cfg(feature = "wayland")]
@@ -983,6 +984,12 @@ impl cosmic::Application for SettingsApp {
 
                 crate::pages::Message::Desktop(message) => {
                     page::update!(self.pages, message, desktop::Page);
+                }
+
+                crate::pages::Message::DesktopIcons(message) => {
+                    if let Some(page) = self.pages.page_mut::<desktop::icons::Page>() {
+                        return page.update(message).map(Into::into);
+                    }
                 }
 
                 crate::pages::Message::DesktopWallpaper(message) => {

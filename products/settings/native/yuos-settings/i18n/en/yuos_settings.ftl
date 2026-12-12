@@ -1505,3 +1505,15 @@ motion-description = Window and desktop animations.
 motion-reduce = Reduce motion
 text-size = Text size
 text-size-description = Size of desktop and app text.
+
+## Desktop icons page
+desktop-icons = Desktop Icons
+desktop-icons-description = Desktop items, icon size, and grid spacing.
+desktop-icons-show = Show on Desktop
+desktop-icons-folder-content = Desktop folder content
+desktop-icons-mounted-drives = Mounted drives
+desktop-icons-trash = Trash folder icon
+desktop-icons-size-spacing = Icon size and spacing
+desktop-icons-size = Icon size
+desktop-icons-grid-spacing = Grid spacing
+

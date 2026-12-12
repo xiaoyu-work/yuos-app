@@ -45,7 +45,6 @@ use slotmap::Key as SlotMapKey;
 use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::future::Future;
-use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -61,7 +60,7 @@ use crate::clipboard::{
     ClipboardPasteText, ClipboardPasteVideo,
 };
 use crate::config::{
-    AppTheme, Config, DesktopConfig, Favorite, IconSizes, State, TIME_CONFIG_ID, TabConfig,
+    AppTheme, Config, Favorite, IconSizes, State, TIME_CONFIG_ID, TabConfig,
     TimeConfig, TypeToSearch,
 };
 use crate::dialog::{Dialog, DialogKind, DialogMessage, DialogResult, DialogSettings};
@@ -229,7 +228,7 @@ impl Action {
             Self::YuOsSettingsWallpaper => Message::YuOsSettings("wallpaper"),
             Self::SetWallpaper => Message::SetWallpaper(entity_opt),
             Self::Delete => Message::Delete(entity_opt),
-            Self::DesktopViewOptions => Message::DesktopViewOptions,
+            Self::DesktopViewOptions => Message::YuOsSettings("desktop-icons"),
             Self::EditHistory => Message::ToggleContextPage(ContextPage::EditHistory),
             Self::EditLocation => Message::TabMessage(entity_opt, tab::Message::EditLocationEnable),
             Self::Eject => Message::Eject,
@@ -426,8 +425,6 @@ pub enum Message {
     WallpaperResult(Result<(), String>),
     Cut(Option<Entity>),
     Delete(Option<Entity>),
-    DesktopConfig(DesktopConfig),
-    DesktopViewOptions,
     DesktopDialogs(bool),
     DialogCancel,
     DialogComplete,
@@ -999,7 +996,6 @@ pub struct MounterData(MounterKey, MounterItem);
 pub enum WindowKind {
     ContextMenu(Entity, widget::Id),
     Desktop(Entity),
-    DesktopViewOptions,
     Dialogs(widget::Id),
     FileDialog(Option<Box<[PathBuf]>>),
     Preview(Option<Entity>, PreviewKind),
@@ -2625,83 +2621,6 @@ impl App {
         ])
         .spacing(space_m)
         .into()
-    }
-
-    fn desktop_view_options(&self) -> Element<'_, Message> {
-        let cosmic_theme::Spacing {
-            space_m, space_l, ..
-        } = theme::spacing();
-        let config = self.config.desktop;
-
-        let show_on_desktop = settings::section()
-            .title(fl!("show-on-desktop"))
-            .add(
-                settings::item::builder(fl!("desktop-folder-content")).toggler(
-                    config.show_content,
-                    move |show_content| {
-                        Message::DesktopConfig(DesktopConfig {
-                            show_content,
-                            ..config
-                        })
-                    },
-                ),
-            )
-            .add(settings::item::builder(fl!("mounted-drives")).toggler(
-                config.show_mounted_drives,
-                move |show_mounted_drives| {
-                    Message::DesktopConfig(DesktopConfig {
-                        show_mounted_drives,
-                        ..config
-                    })
-                },
-            ))
-            .add(settings::item::builder(fl!("trash-folder-icon")).toggler(
-                config.show_trash,
-                move |show_trash| {
-                    Message::DesktopConfig(DesktopConfig {
-                        show_trash,
-                        ..config
-                    })
-                },
-            ));
-
-        let icon_size = config.icon_size;
-        let grid_spacing = config.grid_spacing;
-        let icon_size_and_spacing = settings::section()
-            .title(fl!("icon-size-and-spacing"))
-            .add(
-                settings::item::builder(fl!("icon-size"))
-                    .description(format!("{icon_size}%"))
-                    .control(
-                        widget::slider(50..=500, icon_size.get(), move |new_value| {
-                            Message::DesktopConfig(DesktopConfig {
-                                icon_size: NonZeroU16::new(new_value).unwrap_or(icon_size),
-                                ..config
-                            })
-                        })
-                        .step(25u16),
-                    ),
-            )
-            .add(
-                settings::item::builder(fl!("grid-spacing"))
-                    .description(format!("{grid_spacing}%"))
-                    .control(
-                        widget::slider(50..=500, grid_spacing.get(), move |new_value| {
-                            Message::DesktopConfig(DesktopConfig {
-                                grid_spacing: NonZeroU16::new(new_value).unwrap_or(grid_spacing),
-                                ..config
-                            })
-                        })
-                        .step(25u16),
-                    ),
-            );
-
-        widget::column::with_capacity(2)
-            .padding([0, space_l, space_l, space_l])
-            .spacing(space_m)
-            .push(show_on_desktop)
-            .push(icon_size_and_spacing)
-            .into()
     }
 
     fn edit_history(&self) -> Element<'_, Message> {
@@ -6182,13 +6101,19 @@ impl Application for App {
             Message::Config(config) => {
                 if config != self.config {
                     log::info!("update config");
+                    let desktop_changed = config.desktop != self.config.desktop;
                     // Show details and military time are preserved for existing instances
                     let show_details = self.config.show_details;
                     let military_time = self.config.tab.military_time;
                     self.config = config;
                     self.config.show_details = show_details;
                     self.config.tab.military_time = military_time;
-                    return self.update_config();
+                    let task = self.update_config();
+                    return if desktop_changed {
+                        Task::batch([task, self.update_desktop()])
+                    } else {
+                        task
+                    };
                 }
             }
             Message::Copy(entity_opt) => {
@@ -6340,35 +6265,6 @@ impl Application for App {
                         }
                     }
                 }
-            }
-            Message::DesktopConfig(config) => {
-                if config != self.config.desktop {
-                    config_set!(desktop, config);
-                    return self.update_desktop();
-                }
-            }
-            Message::DesktopViewOptions => {
-                let mut settings = window::Settings {
-                    decorations: true,
-                    min_size: Some(Size::new(360.0, 180.0)),
-                    resizable: true,
-                    size: Size::new(480.0, 444.0),
-                    transparent: true,
-                    blur: true,
-                    ..Default::default()
-                };
-
-                #[cfg(target_os = "linux")]
-                {
-                    // Use the dialog ID to make it float
-                    settings.platform_specific.application_id =
-                        "com.yuos.FilesDialog".to_string();
-                }
-
-                let (id, command) = window::open(settings);
-                self.windows
-                    .insert(id, Window::new(WindowKind::DesktopViewOptions));
-                return command.map(|_id| cosmic::action::none());
             }
             Message::DesktopDialogs(show) => {
                 if matches!(self.mode, Mode::Desktop) {
@@ -10624,7 +10520,6 @@ impl Application for App {
                         tab_column.into()
                     };
                 }
-                WindowKind::DesktopViewOptions => self.desktop_view_options(),
                 WindowKind::Dialogs(id) => match self.dialog() {
                     Some(element) => return widget::autosize::autosize(element, id.clone()).into(),
                     None => widget::space::horizontal().into(),
