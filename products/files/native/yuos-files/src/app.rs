@@ -573,6 +573,7 @@ pub enum Message {
     DialogDeleteTag(String),
     WorkspacesRefresh,
     WorkspacesLoaded(Vec<crate::yuos_glue::workspace::WorkspaceEntry>),
+    WorkspaceMutationDone(Result<(Vec<crate::yuos_glue::workspace::WorkspaceEntry>, String), String>),
     #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
     OutputEvent(OutputEvent, WlOutput),
     Cosmic(app::Action),
@@ -5860,6 +5861,25 @@ impl Application for App {
             Message::WorkspacesLoaded(entries) => {
                 self.apply_workspaces_cache(entries);
             }
+            Message::WorkspaceMutationDone(outcome) => match outcome {
+                Ok((entries, notice)) => {
+                    self.apply_workspaces_cache(entries);
+                    if !notice.is_empty() {
+                        return self
+                            .toasts
+                            .push(widget::toaster::Toast::new(notice))
+                            .map(cosmic::Action::App);
+                    }
+                }
+                Err(err) => {
+                    log::warn!("Workspace operation failed: {err}");
+                    let toast_task = self
+                        .toasts
+                        .push(widget::toaster::Toast::new(err))
+                        .map(cosmic::Action::App);
+                    return Task::batch([toast_task, self.update(Message::WorkspacesRefresh)]);
+                }
+            },
             Message::WindowDrag => {
                 if let Some(window_id) = self.core.main_window_id() {
                     return window::drag(window_id);
@@ -6435,15 +6455,7 @@ impl Application for App {
                                 async move {
                                     crate::yuos_glue::workspace::create_and_share(&name, &paths)
                                 },
-                                |res| match res {
-                                    Ok(entries) => {
-                                        cosmic::Action::App(Message::WorkspacesLoaded(entries))
-                                    }
-                                    Err(err) => {
-                                        log::warn!("failed to create Workspace: {err}");
-                                        cosmic::Action::App(Message::WorkspacesRefresh)
-                                    }
-                                },
+                                |res| cosmic::Action::App(Message::WorkspaceMutationDone(res)),
                             ));
                         }
                         DialogPage::RunContextAction { action, paths } => {
@@ -7913,15 +7925,7 @@ impl Application for App {
                                 async move {
                                     crate::yuos_glue::workspace::toggle_membership(&ws_id, &paths)
                                 },
-                                |res| match res {
-                                    Ok(entries) => {
-                                        cosmic::Action::App(Message::WorkspacesLoaded(entries))
-                                    }
-                                    Err(err) => {
-                                        log::warn!("failed to toggle Workspace membership: {err}");
-                                        cosmic::Action::App(Message::WorkspacesRefresh)
-                                    }
-                                },
+                                |res| cosmic::Action::App(Message::WorkspaceMutationDone(res)),
                             ));
                         }
                         tab::Command::PromptNewWorkspace(paths) => {

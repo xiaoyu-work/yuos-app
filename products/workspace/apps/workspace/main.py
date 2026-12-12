@@ -221,19 +221,27 @@ def _call(app_id: str, tool: str, arguments: dict) -> dict:
     return value
 
 
+_INITIAL_SPACE: str = ""
+
+
 def _active() -> list[dict]:
     found = [w for w in os_workspaces.list_workspaces() if w["state"] == "active"]
     return sorted(found, key=lambda w: w["created_at"])
 
 
 def spaces() -> dict:
+    global _INITIAL_SPACE
     found = _active()
     if not found:
         os_workspaces.create("My Workspace")
         found = _active()
-    return {"spaces": [
+    out: dict = {"spaces": [
         {"id": w["id"], "name": w["name"], "created": w["created_at"]} for w in found
     ]}
+    if _INITIAL_SPACE:
+        out["initial_space"] = _INITIAL_SPACE
+        _INITIAL_SPACE = ""
+    return out
 
 
 def space_save(name: str, id: str | None = None) -> dict:
@@ -1690,16 +1698,22 @@ def _dispatch_bridge_line(line: str) -> str:
 
 
 def _run_stdio_bridge() -> None:
+    global _INITIAL_SPACE
     initial_raw = os.environ.get("YUOS_INITIAL_FILES", "")
     if initial_raw:
         try:
             initial_files = json.loads(initial_raw)
             if isinstance(initial_files, list) and initial_files:
-                active_id = spaces()["spaces"][0]["id"]
+                default_id = spaces()["spaces"][0]["id"]
                 for file_path in initial_files:
                     if isinstance(file_path, str) and os.path.isabs(file_path):
                         try:
-                            add(active_id, "file", file_path)
+                            matched = os_workspaces.for_path(file_path)
+                            if matched:
+                                _INITIAL_SPACE = matched[0]["id"]
+                            else:
+                                add(default_id, "file", file_path)
+                                _INITIAL_SPACE = _INITIAL_SPACE or default_id
                         except ValueError:
                             pass
         except Exception:

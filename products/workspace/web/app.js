@@ -2605,8 +2605,11 @@
 
   /* Refresh State */
   async function refresh(skipChatReset) {
-    state.spaces = (await call("spaces")).spaces;
-    if (!state.spaces.find((s) => s.id === state.space)) {
+    const spacesRes = await call("spaces");
+    state.spaces = spacesRes.spaces;
+    if (spacesRes.initial_space && state.spaces.find((s) => s.id === spacesRes.initial_space)) {
+      state.space = spacesRes.initial_space;
+    } else if (!state.spaces.find((s) => s.id === state.space)) {
       state.space = state.spaces[0]?.id || "";
     }
     if (!state.space) return;
@@ -2913,6 +2916,18 @@
     };
 
     bindCanvasViewportEvents();
+
+    let lastFocusRefresh = 0;
+    const syncOnFocus = () => {
+      if (!state.app || document.hidden) return;
+      if (document.querySelector("dialog[open]")) return;
+      const now = Date.now();
+      if (now - lastFocusRefresh < 800) return;
+      lastFocusRefresh = now;
+      refresh(true).catch(() => {});
+    };
+    window.addEventListener("focus", syncOnFocus);
+    document.addEventListener("visibilitychange", syncOnFocus);
   }
 
   bindEvents();
