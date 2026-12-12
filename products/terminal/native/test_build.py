@@ -36,12 +36,13 @@ def test_standalone_keeps_original_renderer_filechooser_and_lock(tmp_path):
     assert cargo["features"]["default"] == ["dbus-config", "wgpu", "wayland", "password_manager"]
     assert cargo["dependencies"]["cosmic-files"]["git"] == "https://github.com/pop-os/cosmic-files.git"
     assert cargo["dependencies"]["libcosmic"]["git"] == "https://github.com/pop-os/libcosmic.git"
-    assert cargo["patch"] == {
-        "https://github.com/jackpot51/trash-rs.git": {
-            "trash": {"git": "https://github.com/Byron/trash-rs.git",
-                      "rev": "a225f753a88e722aeeb27bb2fb00144739911035"},
-        },
+    assert cargo["patch"]["https://github.com/jackpot51/trash-rs.git"] == {
+        "trash": {"git": "https://github.com/Byron/trash-rs.git",
+                  "rev": "a225f753a88e722aeeb27bb2fb00144739911035"},
     }
+    toolkit_patch = cargo["patch"]["https://github.com/pop-os/libcosmic"]
+    assert toolkit_patch["libcosmic"]["path"] == str(tmp_path / "platform" / "desktop" / "toolkit")
+    assert toolkit_patch["iced"]["path"] == str(tmp_path / "platform" / "desktop" / "toolkit" / "iced")
     assert (destination / "Cargo.lock").read_bytes() == (NATIVE / "Cargo.lock").read_bytes()
     assert "Exec=yuos-term" in (destination / "res/com.yuos.Term.desktop").read_text()
     assert (destination / "i18n/en/yuos_term.ftl").is_file()
