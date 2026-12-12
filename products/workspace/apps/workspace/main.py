@@ -6,6 +6,7 @@ import base64
 from contextlib import contextmanager
 import csv
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 import io
 import json
 import mimetypes
@@ -193,8 +194,18 @@ def _ensure_tag_colors(connection: sqlite3.Connection, space: str, tags: list[st
             )
 
 
+def _plain_json(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: _plain_json(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain_json(v) for v in value]
+    return value
+
+
 def _call(app_id: str, tool: str, arguments: dict) -> dict:
-    result = app_calls.call(app_id, tool, arguments)
+    result = _plain_json(app_calls.call(app_id, tool, arguments))
     if result.get("isError"):
         detail = result.get("structuredContent") or {}
         message = detail.get("error")
@@ -310,8 +321,15 @@ def _probe_file_meta(path: str, is_dir: bool, cached: dict | None = None) -> dic
             if isinstance(stat.get("size"), int):
                 meta["size"] = stat["size"]
             for key in ("modified", "mtime", "updated_at"):
-                if stat.get(key):
-                    meta["modified"] = stat[key]
+                raw_mod = stat.get(key)
+                if raw_mod:
+                    if isinstance(raw_mod, (int, float, Decimal)):
+                        ts = float(raw_mod)
+                        if ts > 10_000_000_000:
+                            ts /= 1000.0
+                        meta["modified"] = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+                    else:
+                        meta["modified"] = str(raw_mod)
                     break
     except Exception:
         pass
@@ -1692,7 +1710,11 @@ def _dispatch_bridge_line(line: str) -> str:
         return json.dumps({"id": req_id, "ok": False, "error": f"Unknown tool: {short}"})
     try:
         result = fn(**(req.get("args") or {}))
-        return json.dumps({"id": req_id, "ok": True, "result": result}, ensure_ascii=False)
+        return json.dumps(
+            {"id": req_id, "ok": True, "result": result},
+            ensure_ascii=False,
+            default=lambda o: float(o) if isinstance(o, Decimal) else str(o),
+        )
     except Exception as err:
         return json.dumps({"id": req_id, "ok": False, "error": str(err)}, ensure_ascii=False)
 
