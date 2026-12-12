@@ -275,6 +275,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   box-shadow: var(--shadow-pop);
   z-index: 60;
 }
+.pop-menu.align-right { left: auto; right: 0; }
 .pop-menu.wide { min-width: 236px; }
 .pop-item {
   width: 100%;
@@ -417,8 +418,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 }
 .c-folder-row:hover { background: var(--hover); color: var(--ink); }
 .c-folder-toggle {
+  flex: none;
   display: inline-flex; align-items: center; gap: 4px;
-  height: 22px; padding: 0 6px 0 3px;
+  height: 22px; padding: 0 7px 0 3px;
   border-radius: 5px;
   font-size: 11px; font-weight: 500;
   color: var(--ink-2);
@@ -581,8 +583,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px 12px;
+  gap: 5px;
+  padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -800,12 +802,11 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .c-todo-row.done span { text-decoration: line-through; color: var(--faint); }
 
 .c-foot {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  margin-top: auto;
-  padding-top: 3px;
+  padding-top: 2px;
 }
 .c-tags {
   display: flex; align-items: center; gap: 4px;
@@ -1199,10 +1200,26 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   border-bottom: 1px solid var(--line);
   background: var(--surface-subtle);
 }
-.chat-select {
-  flex: 1; min-width: 0; height: 26px;
+.chat-pop-wrap { flex: 1; min-width: 0; }
+.chat-select-btn {
+  width: 100%; height: 27px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
   border: 1px solid var(--line); border-radius: 6px;
-  background: var(--surface); padding: 0 6px; font-size: 12px; font-weight: 500;
+  background: var(--surface); padding: 0 8px;
+  font-size: 12px; font-weight: 500; color: var(--ink);
+  text-align: left;
+  transition: border-color 0.12s, background 0.12s;
+}
+.chat-select-btn:hover { background: var(--hover); border-color: var(--line-strong); }
+.chat-select-label {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-pop-menu {
+  left: 0; right: 0;
+  min-width: 0;
+  width: 100%;
+  max-height: 280px;
 }
 .ai-head-actions { display: flex; gap: 2px; }
 
@@ -1449,11 +1466,12 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
     order: 3;
     flex: 1 1 100%;
     max-width: none;
+    flex-wrap: wrap;
     justify-content: flex-start;
     padding-top: 2px;
-    overflow-x: auto;
+    overflow: visible;
   }
-  .search-box { max-width: none; min-width: 120px; }
+  .search-box { flex: 1 1 140px; max-width: none; min-width: 110px; }
 }
 @media (max-width: 680px) {
   #tidy-btn { display: none; }

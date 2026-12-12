@@ -262,17 +262,31 @@
 
   /* Popovers */
   function closeAllMenus() {
-    ["space-menu", "filter-type-menu", "filter-tag-menu", "sort-menu"].forEach((id) => {
-      $(id).hidden = true;
+    [
+      "space-menu", "filter-type-menu", "filter-tag-menu",
+      "filter-time-menu", "sort-menu", "chat-select-menu",
+    ].forEach((id) => {
+      const node = $(id);
+      if (node) node.hidden = true;
     });
     $("ctx-menu").hidden = true;
   }
 
   function toggleMenu(menuId) {
     const target = $(menuId);
+    if (!target) return;
     const wasOpen = !target.hidden;
     closeAllMenus();
-    target.hidden = wasOpen;
+    if (!wasOpen) {
+      target.classList.remove("align-right");
+      target.hidden = false;
+      if (!target.classList.contains("chat-pop-menu")) {
+        const rect = target.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 8) {
+          target.classList.add("align-right");
+        }
+      }
+    }
   }
 
   /* Topbar & Filter Menus */
@@ -420,6 +434,32 @@
         tagMenu.append(b);
       });
     }
+
+    // Time menu
+    const timeOptions = [
+      [0, "Any time"],
+      [1, "Today"],
+      [7, "Last 7 days"],
+      [30, "Last 30 days"],
+    ];
+    const activeTime = timeOptions.find(([days]) => days === state.filterDays) || timeOptions[0];
+    $("filter-time-label").textContent = activeTime[1];
+    $("filter-time-btn").classList.toggle("has-value", state.filterDays > 0);
+    const timeMenu = $("filter-time-menu");
+    timeMenu.replaceChildren();
+    timeOptions.forEach(([days, label]) => {
+      const b = el("button", null, `pop-item${state.filterDays === days ? " selected" : ""}`);
+      b.type = "button";
+      b.append(el("span", label, "pop-label"));
+      if (state.filterDays === days) b.append(svgIcon("check", "xs"));
+      b.onclick = () => {
+        state.filterDays = days;
+        closeAllMenus();
+        renderFilterControls();
+        renderMain();
+      };
+      timeMenu.append(b);
+    });
 
     // Sort menu
     const sortNames = {
@@ -840,8 +880,7 @@
       return r ? `${r} rows` : (entry.ext || "SHEET");
     }
     if (sub === "folder") {
-      const n = entry.meta?.entry_count;
-      return n !== undefined ? `${n} items` : "Folder";
+      return "Folder";
     }
     if (sub === "checklist") {
       const list = entry.meta?.entries || [];
@@ -1085,6 +1124,10 @@
         lock.append(svgIcon("lock", "xs"));
         top.append(lock);
       }
+      const metaText = cardFooterMeta(entry);
+      if (metaText) {
+        top.append(el("span", metaText, "c-meta"));
+      }
       const openBtn = el("button", null, "c-open-btn");
       openBtn.type = "button";
       openBtn.title = "Open in workspace";
@@ -1095,10 +1138,12 @@
 
       const title = el("div", entry.title, "c-title");
       const body = buildCardBody(entry);
-      const foot = el("div", null, "c-foot");
-      foot.append(renderTagPills(entry.tags || [], 2), el("span", cardFooterMeta(entry), "c-meta"));
-
-      card.append(top, title, body, foot);
+      card.append(top, title, body);
+      if ((entry.tags || []).length > 0) {
+        const foot = el("div", null, "c-foot");
+        foot.append(renderTagPills(entry.tags, 3));
+        card.append(foot);
+      }
 
       ["nw", "ne", "sw", "se"].forEach((dir) => {
         const handle = el("div", null, `c-resize-handle ${dir}`);
@@ -1362,7 +1407,7 @@
     ev.preventDefault();
     closeAllMenus();
 
-    const MIN_W = 180, MAX_W = 900, MIN_H = 112, MAX_H = 720;
+    const MIN_W = 180, MAX_W = 900, MIN_H = 104, MAX_H = 720;
     const startX = ev.clientX;
     const startY = ev.clientY;
     const orig = { ...layoutOf(entry.id) };
@@ -2727,18 +2772,48 @@
   }
 
   function renderAiChatsSelect() {
-    const sel = $("chat-select");
-    sel.replaceChildren();
-    const newOpt = el("option", "New conversation");
-    newOpt.value = "";
-    sel.append(newOpt);
-    (state.overview?.chats || []).forEach((c) => {
-      const opt = el("option", c.title);
-      opt.value = c.id;
-      sel.append(opt);
-    });
-    sel.value = state.chat || "";
+    const chats = state.overview?.chats || [];
+    const active = chats.find((c) => c.id === state.chat);
+    $("chat-select-label").textContent = active ? active.title : "New conversation";
     $("del-chat-btn").hidden = !state.chat;
+
+    const menu = $("chat-select-menu");
+    menu.replaceChildren();
+    const newBtn = el("button", null, `pop-item${!state.chat ? " selected" : ""}`);
+    newBtn.type = "button";
+    newBtn.append(svgIcon("plus", "xs"), el("span", "New conversation", "pop-label"));
+    if (!state.chat) newBtn.append(svgIcon("check", "xs"));
+    newBtn.onclick = () => {
+      closeAllMenus();
+      state.chat = "";
+      state.messages = [];
+      renderAiChatsSelect();
+      renderAiMessages();
+      $("prompt").focus();
+    };
+    menu.append(newBtn);
+
+    if (chats.length) {
+      menu.append(el("div", null, "pop-sep"));
+      chats.forEach((c) => {
+        const isCur = c.id === state.chat;
+        const btn = el("button", null, `pop-item${isCur ? " selected" : ""}`);
+        btn.type = "button";
+        btn.append(el("span", c.title, "pop-label"));
+        if (isCur) btn.append(svgIcon("check", "xs"));
+        btn.onclick = async () => {
+          closeAllMenus();
+          if (isCur) return;
+          state.chat = c.id;
+          renderAiChatsSelect();
+          try {
+            state.messages = (await call("messages", { chat: c.id })).messages;
+            renderAiMessages();
+          } catch (err) { showError(err); }
+        };
+        menu.append(btn);
+      });
+    }
   }
 
   function renderAiMessages() {
@@ -3120,7 +3195,9 @@
     $("space-button").onclick = () => toggleMenu("space-menu");
     $("filter-type-btn").onclick = () => toggleMenu("filter-type-menu");
     $("filter-tag-btn").onclick = () => toggleMenu("filter-tag-menu");
+    $("filter-time-btn").onclick = () => toggleMenu("filter-time-menu");
     $("sort-btn").onclick = () => toggleMenu("sort-menu");
+    $("chat-select-btn").onclick = () => toggleMenu("chat-select-menu");
 
     document.querySelectorAll("[data-view]").forEach((btn) => {
       btn.onclick = () => {
@@ -3139,16 +3216,11 @@
       renderFilterControls();
       renderMain();
     };
-    $("filter-time").onchange = () => {
-      state.filterDays = Number($("filter-time").value) || 0;
-      renderFilterControls();
-      renderMain();
-    };
     $("clear-filters").onclick = () => {
       state.query = ""; $("search-input").value = "";
       state.filterKind = ""; state.filterExt = "";
       state.filterTags.clear();
-      state.filterDays = 0; $("filter-time").value = "";
+      state.filterDays = 0;
       renderFilterControls();
       renderNavigator();
       renderMain();
@@ -3234,16 +3306,8 @@
     $("pres-exit").onclick = () => { $("presenter").hidden = true; };
 
     // AI Drawer
-    $("chat-select").onchange = async () => {
-      state.chat = $("chat-select").value;
-      $("del-chat-btn").hidden = !state.chat;
-      if (!state.chat) { state.messages = []; renderAiMessages(); return; }
-      try {
-        state.messages = (await call("messages", { chat: state.chat })).messages;
-        renderAiMessages();
-      } catch (err) { showError(err); }
-    };
     $("new-chat-btn").onclick = () => {
+      closeAllMenus();
       state.chat = ""; state.messages = [];
       renderAiChatsSelect(); renderAiMessages();
       $("prompt").focus();

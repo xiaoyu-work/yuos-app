@@ -56,12 +56,13 @@
           <div id="filter-tag-menu" class="pop-menu" hidden></div>
         </div>
 
-        <select id="filter-time" class="filter-select" aria-label="Time filter">
-          <option value="">Any time</option>
-          <option value="1">Today</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
+        <div class="pop-wrap">
+          <button id="filter-time-btn" class="filter-pill" type="button">
+            <span id="filter-time-label">Any time</span>
+            <svg class="ic xs" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+          </button>
+          <div id="filter-time-menu" class="pop-menu" hidden></div>
+        </div>
 
         <div class="pop-wrap">
           <button id="sort-btn" class="filter-pill" type="button" title="Sort order">
@@ -226,7 +227,13 @@
 
       <aside id="ai-drawer" class="ai-drawer" aria-label="Project AI assistant">
         <div class="ai-head">
-          <select id="chat-select" class="chat-select" aria-label="Conversation"></select>
+          <div class="pop-wrap chat-pop-wrap">
+            <button id="chat-select-btn" class="chat-select-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+              <span id="chat-select-label" class="chat-select-label">New conversation</span>
+              <svg class="ic xs" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+            </button>
+            <div id="chat-select-menu" class="pop-menu chat-pop-menu" role="menu" hidden></div>
+          </div>
           <div class="ai-head-actions">
             <button id="new-chat-btn" class="icon-btn xs" type="button" title="New conversation" aria-label="New conversation">
               <svg class="ic xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
