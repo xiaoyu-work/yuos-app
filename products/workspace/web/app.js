@@ -40,6 +40,7 @@
     more: "M6 12h.01M12 12h.01M18 12h.01",
     play: "M8 5.5l11 6.5-11 6.5z",
     save: "M5 4.5h11.5L19.5 7.5v12h-14.5zM8.5 4.5v5h7v-5M8.5 19.5v-6h7v6",
+    chevron: "M9 6l6 6-6 6",
   };
 
   const TYPE_LABELS = {
@@ -85,6 +86,9 @@
     presSlides: [],
     presTheme: "cobalt",
     presIdx: 0,
+    expandedFolders: new Set(),
+    expandedCardFolders: new Set(),
+    folderEntries: new Map(),
   };
 
   let noticeTimer = null;
@@ -161,7 +165,22 @@
   }
 
   function findEntry(id) {
-    return allEntries().find((e) => e.id === id) || null;
+    const found = allEntries().find((e) => e.id === id);
+    if (found) return found;
+    if (typeof id === "string" && id.startsWith("path:")) {
+      const p = id.slice(5);
+      const name = p.replace(/\/+$/, "").split("/").pop() || p;
+      return { id, kind: "file", subtype: "file", ref: p, title: name, isSubfile: true };
+    }
+    return null;
+  }
+
+  async function ensureFolderLoaded(path, force) {
+    if (!force && state.folderEntries.has(path)) return state.folderEntries.get(path);
+    const res = await call("open_item", { space: state.space, id: `path:${path}` });
+    const entries = res.entries || [];
+    state.folderEntries.set(path, entries);
+    return entries;
   }
 
   function layoutOf(id) {
@@ -490,15 +509,73 @@
   }
 
   function makeNavRow(entry) {
-    const row = el("button", null, `nav-row${state.selected.has(entry.id) ? " selected" : ""}`);
+    const isFolder = entry.subtype === "folder" || Boolean(entry.meta?.directory);
+    if (!isFolder) {
+      const row = el("button", null, `nav-row${state.selected.has(entry.id) ? " selected" : ""}`);
+      row.type = "button";
+      row.dataset.entryId = entry.id;
+      row.draggable = true;
+      row.append(typeGlyph(entry.subtype || entry.kind, true), el("span", entry.title, "nav-row-title"));
+      row.onclick = (ev) => {
+        selectSingleOrToggle(entry.id, ev.metaKey || ev.ctrlKey || ev.shiftKey);
+        focusCardOnCanvas(entry.id);
+      };
+      row.ondblclick = () => openInStage(entry.id);
+      row.ondragstart = (ev) => {
+        ev.dataTransfer.setData("application/x-yuos-card", entry.id);
+        ev.dataTransfer.effectAllowed = "move";
+      };
+      row.oncontextmenu = (ev) => {
+        ev.preventDefault();
+        if (!state.selected.has(entry.id)) {
+          state.selected = new Set([entry.id]);
+          reflectSelectionUI();
+        }
+        openCardContextMenu(ev.clientX, ev.clientY, entry);
+      };
+      return row;
+    }
+
+    const folderPath = entry.ref;
+    const isOpen = state.expandedFolders.has(folderPath);
+    const wrap = el("div", null, "nav-node");
+
+    const row = el("button", null, `nav-row has-twisty${state.selected.has(entry.id) ? " selected" : ""}`);
     row.type = "button";
+    row.dataset.entryId = entry.id;
     row.draggable = true;
-    row.append(typeGlyph(entry.subtype || entry.kind, true), el("span", entry.title, "nav-row-title"));
-    row.onclick = (ev) => {
+
+    const twisty = el("span", null, `nav-twisty${isOpen ? " open" : ""}`);
+    twisty.append(svgIcon("chevron", "xs"));
+
+    const toggleFolder = async (ev) => {
+      if (ev) ev.stopPropagation();
+      if (state.expandedFolders.has(folderPath)) {
+        state.expandedFolders.delete(folderPath);
+        renderNavigator();
+      } else {
+        state.expandedFolders.add(folderPath);
+        renderNavigator();
+        try {
+          await ensureFolderLoaded(folderPath);
+          renderNavigator();
+        } catch (err) { showError(err); }
+      }
+    };
+    twisty.onclick = toggleFolder;
+
+    row.append(twisty, typeGlyph("folder", true), el("span", entry.title, "nav-row-title"));
+    row.onclick = async (ev) => {
       selectSingleOrToggle(entry.id, ev.metaKey || ev.ctrlKey || ev.shiftKey);
       focusCardOnCanvas(entry.id);
+      if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
+        await toggleFolder();
+      }
     };
-    row.ondblclick = () => openInStage(entry.id);
+    row.ondblclick = (ev) => {
+      ev.stopPropagation();
+      openInStage(entry.id);
+    };
     row.ondragstart = (ev) => {
       ev.dataTransfer.setData("application/x-yuos-card", entry.id);
       ev.dataTransfer.effectAllowed = "move";
@@ -511,7 +588,171 @@
       }
       openCardContextMenu(ev.clientX, ev.clientY, entry);
     };
-    return row;
+    wrap.append(row);
+
+    if (isOpen) {
+      wrap.append(renderFolderSubtree(folderPath, 1, "nav"));
+    }
+    return wrap;
+  }
+
+  function renderFolderSubtree(folderPath, depth, surface) {
+    const box = el("div", null, "nav-tree-children");
+    if (!state.folderEntries.has(folderPath)) {
+      box.append(el("div", "Loading…", "nav-tree-empty"));
+      return box;
+    }
+    const items = state.folderEntries.get(folderPath) || [];
+    if (!items.length) {
+      box.append(el("div", "Empty folder", "nav-tree-empty"));
+      return box;
+    }
+    const openSet = surface === "card" ? state.expandedCardFolders : state.expandedFolders;
+    const rerender = surface === "card"
+      ? () => renderMain()
+      : surface === "stage"
+        ? () => renderSplitStage()
+        : () => renderNavigator();
+
+    items.forEach((child) => {
+      const subId = `path:${child.path}`;
+      if (child.directory) {
+        const subOpen = openSet.has(child.path);
+        const node = el("div", null, "nav-node");
+        const row = el(
+          "button",
+          null,
+          `${surface === "card" ? "c-folder-row" : "nav-row has-twisty"}${state.selected.has(subId) ? " selected" : ""}`
+        );
+        row.type = "button";
+        row.dataset.entryId = subId;
+        row.draggable = true;
+
+        const twisty = el("span", null, `nav-twisty${subOpen ? " open" : ""}`);
+        twisty.append(svgIcon("chevron", "xs"));
+
+        const toggleSub = async (ev) => {
+          if (ev) ev.stopPropagation();
+          if (openSet.has(child.path)) {
+            openSet.delete(child.path);
+            rerender();
+          } else {
+            openSet.add(child.path);
+            rerender();
+            try {
+              await ensureFolderLoaded(child.path);
+              rerender();
+            } catch (err) { showError(err); }
+          }
+        };
+        twisty.onclick = toggleSub;
+
+        row.append(twisty, typeGlyph("folder", true), el("span", child.name, "nav-row-title"));
+        row.onpointerdown = (ev) => ev.stopPropagation();
+        row.onclick = async (ev) => {
+          ev.stopPropagation();
+          selectSingleOrToggle(subId, ev.metaKey || ev.ctrlKey || ev.shiftKey);
+          await toggleSub();
+        };
+        row.ondblclick = (ev) => {
+          ev.stopPropagation();
+          openInStage(subId);
+        };
+        row.ondragstart = (ev) => {
+          ev.stopPropagation();
+          ev.dataTransfer.setData("text/plain", child.path);
+          ev.dataTransfer.effectAllowed = "copy";
+        };
+        row.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          state.selected = new Set([subId]);
+          reflectSelectionUI();
+          openSubfileContextMenu(ev.clientX, ev.clientY, child);
+        };
+        node.append(row);
+        if (subOpen && depth < 12) {
+          node.append(renderFolderSubtree(child.path, depth + 1, surface));
+        }
+        box.append(node);
+      } else {
+        const row = el(
+          "button",
+          null,
+          `${surface === "card" ? "c-folder-row" : "nav-row has-twisty"}${state.selected.has(subId) ? " selected" : ""}`
+        );
+        row.type = "button";
+        row.dataset.entryId = subId;
+        row.draggable = true;
+        row.append(
+          el("span", null, "nav-twisty-spacer"),
+          typeGlyph(child.subtype || "file", true),
+          el("span", child.name, "nav-row-title")
+        );
+        row.onpointerdown = (ev) => ev.stopPropagation();
+        row.onclick = (ev) => {
+          ev.stopPropagation();
+          selectSingleOrToggle(subId, ev.metaKey || ev.ctrlKey || ev.shiftKey);
+          if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
+            openInStage(subId);
+          }
+        };
+        row.ondblclick = (ev) => {
+          ev.stopPropagation();
+          openInStage(subId);
+        };
+        row.ondragstart = (ev) => {
+          ev.stopPropagation();
+          ev.dataTransfer.setData("text/plain", child.path);
+          ev.dataTransfer.effectAllowed = "copy";
+        };
+        row.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          state.selected = new Set([subId]);
+          reflectSelectionUI();
+          openSubfileContextMenu(ev.clientX, ev.clientY, child);
+        };
+        box.append(row);
+      }
+    });
+    return box;
+  }
+
+  function openSubfileContextMenu(clientX, clientY, child) {
+    closeAllMenus();
+    const menu = $("ctx-menu");
+    menu.replaceChildren();
+    const subId = `path:${child.path}`;
+    const pseudo = {
+      id: subId,
+      kind: "file",
+      subtype: child.subtype || (child.directory ? "folder" : "file"),
+      ref: child.path,
+      title: child.name,
+    };
+    menu.append(ctxItem("Open in workspace", "open", () => openInStage(subId)));
+    const extTarget = externalTargetFor(pseudo);
+    if (extTarget) {
+      menu.append(ctxItem(`Open in ${APP_LABELS[extTarget]}`, "open", () => launchExternal(extTarget, child.path)));
+    }
+    menu.append(
+      ctxItem("Pin to canvas", "plus", async () => {
+        try {
+          await call("add", { space: state.space, kind: "file", ref: child.path });
+          await refresh();
+          notice(`Pinned ${child.name}`);
+        } catch (err) { showError(err); }
+      }),
+      el("div", null, "pop-sep"),
+      ctxItem("Ask AI about this", "spark", () => {
+        state.selected = new Set([subId]);
+        reflectSelectionUI();
+        ensureAiDrawerOpen();
+        $("prompt").focus();
+      })
+    );
+    positionMenu(menu, clientX, clientY);
   }
 
   /* Canvas Transforms */
@@ -723,6 +964,41 @@
       fromLine.append(el("span", initial, "avatar-sm"), el("span", sender.split("<")[0].trim() || sender));
       body.append(fromLine);
       if (meta.snippet) body.append(el("div", meta.snippet, "c-excerpt"));
+      return body;
+    }
+
+    if (sub === "folder" && entry.ref) {
+      const open = state.expandedCardFolders.has(entry.ref);
+      const countLabel = meta.entry_count !== undefined ? `${meta.entry_count} items` : "Browse files";
+      const toggleBtn = el("button", null, "c-folder-toggle");
+      toggleBtn.type = "button";
+      const chev = el("span", null, `nav-twisty${open ? " open" : ""}`);
+      chev.append(svgIcon("chevron", "xs"));
+      toggleBtn.append(chev, el("span", open ? "Hide contents" : countLabel));
+      toggleBtn.onpointerdown = (ev) => ev.stopPropagation();
+      toggleBtn.onclick = async (ev) => {
+        ev.stopPropagation();
+        if (state.expandedCardFolders.has(entry.ref)) {
+          state.expandedCardFolders.delete(entry.ref);
+          renderMain();
+        } else {
+          state.expandedCardFolders.add(entry.ref);
+          renderMain();
+          try {
+            await ensureFolderLoaded(entry.ref);
+            renderMain();
+          } catch (err) { showError(err); }
+        }
+      };
+      body.append(toggleBtn);
+      if (open) {
+        const treeWrap = el("div", null, "c-folder-tree");
+        treeWrap.onwheel = (ev) => ev.stopPropagation();
+        treeWrap.append(renderFolderSubtree(entry.ref, 1, "card"));
+        body.append(treeWrap);
+      } else if (meta.preview) {
+        body.append(el("div", meta.preview, "c-excerpt"));
+      }
       return body;
     }
 
@@ -964,6 +1240,9 @@
   function reflectSelectionUI() {
     document.querySelectorAll(".c-card").forEach((elNode) => {
       elNode.classList.toggle("selected", state.selected.has(elNode.dataset.cardId));
+    });
+    document.querySelectorAll("[data-entry-id]").forEach((elNode) => {
+      elNode.classList.toggle("selected", state.selected.has(elNode.dataset.entryId));
     });
     document.querySelectorAll("#list-tbody tr").forEach((tr) => {
       const on = state.selected.has(tr.dataset.cardId);
@@ -2175,30 +2454,87 @@
 
   function renderFolderStage(tab, bodyEl) {
     const d = tab.data;
+    if (d.path && Array.isArray(d.entries)) {
+      state.folderEntries.set(d.path, d.entries);
+    }
     const scroll = el("div", null, "reader-scroll");
     scroll.append(el("div", d.path, "c-meta"));
-    const list = el("div", null, "candidate-results");
-    list.style.marginTop = "10px";
-    list.style.height = "auto";
-    (d.entries || []).forEach((entry) => {
-      const row = el("div", null, "cand-row");
-      const main = el("div", null, "cand-main");
-      const txt = el("div", null, "cand-text");
-      txt.append(el("b", entry.name), el("span", entry.directory ? "Folder" : formatSize(entry.size)));
-      main.append(typeGlyph(entry.subtype, false), txt);
-      const pinBtn = el("button", "Pin to canvas", "btn subtle");
-      pinBtn.type = "button";
-      pinBtn.onclick = async () => {
-        try {
-          const added = await call("add", { space: state.space, kind: "file", ref: entry.path });
-          await refresh();
-          if (!entry.directory) await openInStage(added.id);
-        } catch (err) { showError(err); }
-      };
-      row.append(main, pinBtn);
-      list.append(row);
-    });
-    scroll.append(list);
+    const treeWrap = el("div", null, "nav-list");
+    treeWrap.style.marginTop = "10px";
+    const entries = d.entries || [];
+    if (!entries.length) {
+      treeWrap.append(el("div", "Empty folder", "nav-empty"));
+    } else {
+      entries.forEach((entry) => {
+        const subId = `path:${entry.path}`;
+        if (entry.directory) {
+          const isOpen = state.expandedFolders.has(entry.path);
+          const node = el("div", null, "nav-node");
+          const row = el("div", null, "cand-row");
+          row.style.cursor = "pointer";
+          const main = el("div", null, "cand-main");
+          const twisty = el("span", null, `nav-twisty${isOpen ? " open" : ""}`);
+          twisty.append(svgIcon("chevron", "xs"));
+          const txt = el("div", null, "cand-text");
+          txt.append(el("b", entry.name), el("span", "Folder"));
+          main.append(twisty, typeGlyph("folder", false), txt);
+
+          const pinBtn = el("button", "Pin to canvas", "btn subtle");
+          pinBtn.type = "button";
+          pinBtn.onclick = async (ev) => {
+            ev.stopPropagation();
+            try {
+              await call("add", { space: state.space, kind: "file", ref: entry.path });
+              await refresh();
+              notice(`Pinned ${entry.name}`);
+            } catch (err) { showError(err); }
+          };
+
+          row.onclick = async () => {
+            if (state.expandedFolders.has(entry.path)) {
+              state.expandedFolders.delete(entry.path);
+              renderSplitStage();
+            } else {
+              state.expandedFolders.add(entry.path);
+              renderSplitStage();
+              try {
+                await ensureFolderLoaded(entry.path);
+                renderSplitStage();
+              } catch (err) { showError(err); }
+            }
+          };
+          row.append(main, pinBtn);
+          node.append(row);
+          if (isOpen) {
+            node.append(renderFolderSubtree(entry.path, 1, "stage"));
+          }
+          treeWrap.append(node);
+        } else {
+          const row = el("div", null, "cand-row");
+          row.style.cursor = "pointer";
+          const main = el("div", null, "cand-main");
+          const txt = el("div", null, "cand-text");
+          txt.append(el("b", entry.name), el("span", formatSize(entry.size) || (entry.subtype || "File")));
+          main.append(el("span", null, "nav-twisty-spacer"), typeGlyph(entry.subtype, false), txt);
+
+          const pinBtn = el("button", "Pin to canvas", "btn subtle");
+          pinBtn.type = "button";
+          pinBtn.onclick = async (ev) => {
+            ev.stopPropagation();
+            try {
+              const added = await call("add", { space: state.space, kind: "file", ref: entry.path });
+              await refresh();
+              await openInStage(added.id);
+            } catch (err) { showError(err); }
+          };
+
+          row.onclick = () => openInStage(subId);
+          row.append(main, pinBtn);
+          treeWrap.append(row);
+        }
+      });
+    }
+    scroll.append(treeWrap);
     bodyEl.append(scroll);
   }
 
@@ -2614,6 +2950,11 @@
     }
     if (!state.space) return;
     state.overview = await call("overview", { space: state.space });
+    const openPaths = new Set([...state.expandedFolders, ...state.expandedCardFolders]);
+    state.folderEntries.clear();
+    await Promise.all(
+      Array.from(openPaths).map((p) => ensureFolderLoaded(p, true).catch(() => {}))
+    );
     renderSpaceMenu();
     renderFilterControls();
     renderNavigator();

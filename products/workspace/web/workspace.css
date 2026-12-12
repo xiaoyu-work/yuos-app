@@ -353,7 +353,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .nav-list { display: flex; flex-direction: column; gap: 1px; }
 .nav-row {
   height: 28px;
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 6px;
   padding: 0 7px;
   border-radius: 6px;
   color: var(--ink-2);
@@ -361,11 +361,71 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   width: 100%;
   text-align: left;
 }
+.nav-row.has-twisty { padding-left: 3px; gap: 4px; }
 .nav-row:hover { background: var(--hover); color: var(--ink); }
 .nav-row.selected { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .nav-row-title {
   flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.nav-twisty {
+  width: 16px; height: 16px;
+  border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.14s ease, background 0.12s ease, color 0.12s ease;
+}
+.nav-twisty:hover { background: rgba(15, 23, 42, 0.07); color: var(--ink); }
+.nav-twisty.open { transform: rotate(90deg); color: var(--ink-2); }
+.nav-twisty-spacer { width: 16px; height: 16px; flex: none; display: inline-block; }
+.nav-node { display: flex; flex-direction: column; }
+.nav-tree-children {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: 11px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
+}
+.nav-tree-empty {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* Inline Folder Tree inside Canvas Cards & Split Stage */
+.c-folder-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin: 2px -4px 0;
+  padding: 2px 4px;
+}
+.c-folder-row {
+  height: 24px;
+  display: flex; align-items: center; gap: 5px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.c-folder-row:hover { background: var(--hover); color: var(--ink); }
+.c-folder-toggle {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 22px; padding: 0 6px 0 3px;
+  border-radius: 5px;
+  font-size: 11px; font-weight: 500;
+  color: var(--ink-2);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  width: fit-content;
+}
+.c-folder-toggle:hover { background: var(--hover); color: var(--ink); }
 .nav-empty {
   padding: 4px 7px;
   font-size: 11.5px;

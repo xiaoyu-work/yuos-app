@@ -302,6 +302,32 @@ def _file_subtype(path: str, is_dir: bool) -> str:
     return "file"
 
 
+def _path_allowed_in_space(
+    view: dict, norm: str, disabled_ids: set[str] | None = None,
+) -> bool:
+    if not norm.startswith("/"):
+        return False
+    blocked = disabled_ids or set()
+    return any(
+        tag["id"] not in blocked
+        and (
+            norm == tag["path"]
+            or (tag["kind"] == "directory" and norm.startswith(tag["path"].rstrip("/") + "/"))
+        )
+        for tag in view["tags"]
+    )
+
+
+def _visible_dir_entries(raw_files: list[dict]) -> list[dict]:
+    visible = [
+        e for e in raw_files
+        if e.get("name") and not e["name"].startswith(".") and e["name"] != "__pycache__"
+    ]
+    if visible or not raw_files:
+        return visible
+    return [e for e in raw_files if e.get("name") and e["name"] != ".yuos-meta.json"]
+
+
 def _probe_file_meta(path: str, is_dir: bool, cached: dict | None = None) -> dict:
     meta = dict(cached or {})
     meta["path"] = path
@@ -336,7 +362,8 @@ def _probe_file_meta(path: str, is_dir: bool, cached: dict | None = None) -> dic
     try:
         if meta["directory"]:
             listing = _call("fs", "fs.ls", {"path": path})
-            entries = listing.get("files", [])
+            entries = _visible_dir_entries(listing.get("files", []))
+            entries.sort(key=lambda e: (not bool(e.get("is_dir") or e.get("directory")), e["name"].casefold()))
             meta["entry_count"] = len(entries)
             meta["preview"] = ", ".join(e.get("name", "") for e in entries[:5] if e.get("name"))
         elif (ext in _TEXT_READABLE_EXTS or ext == "pdf") and meta.get("size", 0) <= 1_048_576:
@@ -959,16 +986,19 @@ def _open_file_payload(path: str, is_dir: bool) -> dict:
     if is_dir:
         listing = _call("fs", "fs.ls", {"path": path})
         parent = listing.get("path", path).rstrip("/")
-        entries = [
-            {
-                "name": entry["name"],
-                "path": f"{parent}/{entry['name']}",
-                "directory": bool(entry.get("is_dir") or entry.get("directory")),
+        visible = _visible_dir_entries(listing.get("files", []))
+        entries = []
+        for entry in visible:
+            name = entry["name"]
+            child_dir = bool(entry.get("is_dir") or entry.get("directory"))
+            entries.append({
+                "name": name,
+                "path": f"{parent}/{name}" if parent else f"/{name}",
+                "directory": child_dir,
                 "size": entry.get("size"),
-                "subtype": _file_subtype(entry["name"], bool(entry.get("is_dir") or entry.get("directory"))),
-            }
-            for entry in listing.get("files", [])
-        ]
+                "subtype": _file_subtype(name, child_dir),
+            })
+        entries.sort(key=lambda e: (not e["directory"], e["name"].casefold()))
         return {"viewer": "folder", "title": title, "path": path, "entries": entries, "external_app": "files"}
     if subtype == "image":
         raw = _read_office_bytes(path)
@@ -1040,6 +1070,14 @@ def _open_file_payload(path: str, is_dir: bool) -> dict:
 
 def open_item(space: str, id: str) -> dict:
     view = _space(space)
+    if id.startswith("path:"):
+        norm = posixpath.normpath(id[5:])
+        if not _path_allowed_in_space(view, norm):
+            raise ValueError("Only paths shared with this Workspace can be opened here.")
+        stat = _call("fs", "fs.stat", {"path": norm})
+        is_dir = bool(stat.get("is_dir") or stat.get("directory"))
+        payload = _open_file_payload(norm, is_dir)
+        return {"id": f"path:{norm}", **payload}
     shared = next((tag for tag in view["tags"] if tag["id"] == id), None)
     if shared:
         payload = _open_file_payload(shared["path"], shared["kind"] == "directory")
@@ -1122,11 +1160,7 @@ def save_file(space: str, path: str, content: str) -> dict:
         raise ValueError("File content exceeds maximum size.")
     view = _space(space)
     norm = posixpath.normpath(path)
-    allowed = any(
-        norm == tag["path"] or (tag["kind"] == "directory" and norm.startswith(tag["path"].rstrip("/") + "/"))
-        for tag in view["tags"]
-    )
-    if not allowed:
+    if not _path_allowed_in_space(view, norm):
         raise ValueError("Only files shared with this Workspace can be saved here.")
     _call("fs", "fs.write", {"path": norm, "content": content})
     with _db() as connection:
@@ -1537,7 +1571,27 @@ def ask(
             )
         }
         pool = [entry for entry in [*all_items, *_os_notes(space, view), *local_notes] if entry["id"] not in disabled]
-        context_items = [entry for entry in pool if entry["id"] in selected_ids] if selected_ids else pool
+        if selected_ids:
+            context_items = [entry for entry in pool if entry["id"] in selected_ids]
+            for sel_id in selected_ids:
+                if sel_id.startswith("path:"):
+                    norm = posixpath.normpath(sel_id[5:])
+                    if _path_allowed_in_space(view, norm, disabled):
+                        try:
+                            st = _call("fs", "fs.stat", {"path": norm})
+                            is_dir = bool(st.get("is_dir") or st.get("directory"))
+                        except Exception:
+                            is_dir = False
+                        context_items.append({
+                            "id": f"path:{norm}",
+                            "kind": "file",
+                            "ref": norm,
+                            "ext": _ext(norm),
+                            "title": _basename(norm),
+                            "meta": {"directory": is_dir},
+                        })
+        else:
+            context_items = pool
         connection.execute(
             "INSERT INTO messages(id, chat, role, content, created, proposals) VALUES (?, ?, 'user', ?, ?, '[]')",
             (_id(), chat, prompt, _now()),
