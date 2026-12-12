@@ -1045,14 +1045,14 @@
       "app_version": "0.3.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-8a8f3081f64518d46478fb778b546e57f4cccaa05cfa41b4b630162ec1d69a88.tar.gz",
+        "file": "yuos-app-snapshot-309eb0a0441a0e430ee8dc2b82defc90cf65396bbf88744ac9483c827d27432b.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "8a8f3081f64518d46478fb778b546e57f4cccaa05cfa41b4b630162ec1d69a88",
-        "size": 51460
+        "sha256": "309eb0a0441a0e430ee8dc2b82defc90cf65396bbf88744ac9483c827d27432b",
+        "size": 51974
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "3fe855e528383993e4d0e2d1c4da5bab782e93cd2a46256e2ae81eeec6a226e8"
+        "package_sha256": "13b2af86af9fa0755cc98c4de48647ba7e683ad7de281b5889c163e37e95dcbd"
       },
       "display": {
         "description": "Standalone headless-capable Email engine with Web UI, CLI, MCP, and AI tools.",
@@ -1063,17 +1063,17 @@
       },
       "manifest": {
         "path": "app.json",
-        "sha256": "de6b3d95d67f2c34634242a968b5aeebf7824934746aae681b664649d0f9e642",
-        "size": 39574
+        "sha256": "d50ef0ba717449c3c17aefbcdebe79361e786ad2b8fbd2bc160134db2e35bcfb",
+        "size": 41668
       },
       "provenance": {
-        "content_digest": "sha256:198be0ac6c64973493eaf4fabb0938d13cdb029ebb14d6ec9aee3d0940d9d3eb",
+        "content_digest": "sha256:e2bc18f5dd506a6568d2ca245369e9c02a16545b4449aa23d83867983e77c47b",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "001774ecd3d2c9ac62ccc6b1b9bbfa350ea5e7f5b3b54242a5ecd7294d689033"
+        "sha256": "e39dbadec8660b97d80aca3c9cde52aa0674df1ea99c9bd8724525285c023549"
       },
-      "release_tag": "yuos-app-mail-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-mail-v0.1.0.dev2026121201",
+      "release_version": "0.1.0.dev2026121201",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -1085,14 +1085,14 @@
       "app_version": "0.3.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-8a8f3081f64518d46478fb778b546e57f4cccaa05cfa41b4b630162ec1d69a88.tar.gz",
+        "file": "yuos-app-snapshot-309eb0a0441a0e430ee8dc2b82defc90cf65396bbf88744ac9483c827d27432b.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "8a8f3081f64518d46478fb778b546e57f4cccaa05cfa41b4b630162ec1d69a88",
-        "size": 51460
+        "sha256": "309eb0a0441a0e430ee8dc2b82defc90cf65396bbf88744ac9483c827d27432b",
+        "size": 51974
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "aff333a371c0203daa7e69044c13e4de0a89da06422a0baa922beed53d8a94d5"
+        "package_sha256": "43b3ad0ce218e44394deb24bbc68127c88807c3eb28a44f01eb8bd8adcad693e"
       },
       "display": {
         "description": "Standalone headless-capable Email engine with Web UI, CLI, MCP, and AI tools.",
@@ -1103,17 +1103,17 @@
       },
       "manifest": {
         "path": "app.json",
-        "sha256": "de6b3d95d67f2c34634242a968b5aeebf7824934746aae681b664649d0f9e642",
-        "size": 39574
+        "sha256": "d50ef0ba717449c3c17aefbcdebe79361e786ad2b8fbd2bc160134db2e35bcfb",
+        "size": 41668
       },
       "provenance": {
-        "content_digest": "sha256:198be0ac6c64973493eaf4fabb0938d13cdb029ebb14d6ec9aee3d0940d9d3eb",
+        "content_digest": "sha256:e2bc18f5dd506a6568d2ca245369e9c02a16545b4449aa23d83867983e77c47b",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "001774ecd3d2c9ac62ccc6b1b9bbfa350ea5e7f5b3b54242a5ecd7294d689033"
+        "sha256": "e39dbadec8660b97d80aca3c9cde52aa0674df1ea99c9bd8724525285c023549"
       },
-      "release_tag": "yuos-app-mail-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-mail-v0.1.0.dev2026121201",
+      "release_version": "0.1.0.dev2026121201",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3245,14 +3245,14 @@
       "app_version": "0.1.0",
       "architecture": "amd64",
       "artifact": {
-        "file": "yuos-app-snapshot-361689f1612e8e564004553d87c08a408e1035421d7267433e9816ef4f87ec01.tar.gz",
+        "file": "yuos-app-snapshot-9df36aa182800b9116a3591af4e5488422948f3ac7308f061ecbcdfa6ea909a6.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "361689f1612e8e564004553d87c08a408e1035421d7267433e9816ef4f87ec01",
-        "size": 10568368
+        "sha256": "9df36aa182800b9116a3591af4e5488422948f3ac7308f061ecbcdfa6ea909a6",
+        "size": 10568363
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "3fe855e528383993e4d0e2d1c4da5bab782e93cd2a46256e2ae81eeec6a226e8"
+        "package_sha256": "13b2af86af9fa0755cc98c4de48647ba7e683ad7de281b5889c163e37e95dcbd"
       },
       "display": {
         "description": "Read, search, compose, and organize email in the native Yu OS Email client.",
@@ -3267,13 +3267,13 @@
         "size": 489
       },
       "provenance": {
-        "content_digest": "sha256:555ed24d75ebeb4dae669235044e89dea617a653ce66af382b79ae9605107ad6",
+        "content_digest": "sha256:dc72e256deda6c6481a982a85a06dcaab19a88e913fee2bd4f13be84537b279e",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "b156e0b857484b3bf4a321bcb61d378af920e19f57d4272ce2963263c9de76a2"
+        "sha256": "778cf145ca9d3df5786073b44a9382872bc50422ab0a2f8d25b4da01ccf27306"
       },
-      "release_tag": "yuos-app-mail-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-mail-v0.1.0.dev2026121201",
+      "release_version": "0.1.0.dev2026121201",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3285,14 +3285,14 @@
       "app_version": "0.1.0",
       "architecture": "arm64",
       "artifact": {
-        "file": "yuos-app-snapshot-95a45a986ec49b46e88fad0c9c4b01dbd12e4f98d35da8e3624b28faba2a8446.tar.gz",
+        "file": "yuos-app-snapshot-e48ad8b195f78f416d52e67fe54abd7daf5584055bf6372b3e486501adaa9da5.tar.gz",
         "media_type": "application/gzip",
-        "sha256": "95a45a986ec49b46e88fad0c9c4b01dbd12e4f98d35da8e3624b28faba2a8446",
+        "sha256": "e48ad8b195f78f416d52e67fe54abd7daf5584055bf6372b3e486501adaa9da5",
         "size": 9919224
       },
       "delivery": {
         "kind": "apt",
-        "package_sha256": "aff333a371c0203daa7e69044c13e4de0a89da06422a0baa922beed53d8a94d5"
+        "package_sha256": "43b3ad0ce218e44394deb24bbc68127c88807c3eb28a44f01eb8bd8adcad693e"
       },
       "display": {
         "description": "Read, search, compose, and organize email in the native Yu OS Email client.",
@@ -3307,13 +3307,13 @@
         "size": 489
       },
       "provenance": {
-        "content_digest": "sha256:08cd26317c8a048319325edaee48de9647493e1d44c83aa0d8621fdaea894599",
+        "content_digest": "sha256:5f1f9dcfc9b0c24568e975b2a302fd545c7c4c5c469ca9ece2e35f8e0c521b03",
         "path": ".provenance.json",
         "publisher_key_id": "sha256:446530c9189e8aff4a5db3871f3ac8ed82b2f06e1c0423c4bfb28babd81f5ed1",
-        "sha256": "8721acf305731fecb9100c5a275e42d8d345bb68803b663c3eb1c86d0466dba0"
+        "sha256": "cc0f2312593ce01fbf76edefd5219c5a91a0aede9a92969da9549adaca309a49"
       },
-      "release_tag": "yuos-app-mail-v0.1.0.dev2026121104",
-      "release_version": "0.1.0.dev2026121104",
+      "release_tag": "yuos-app-mail-v0.1.0.dev2026121201",
+      "release_version": "0.1.0.dev2026121201",
       "web_ui": {
         "entry": "web/index.html",
         "path": "web-ui.json",
@@ -3801,9 +3801,9 @@
       }
     }
   ],
-  "expires_at": "2026-12-25T23:33:50Z",
-  "generation": "1797032030",
-  "issued_at": "2026-12-11T23:33:50Z",
+  "expires_at": "2026-12-26T01:03:24Z",
+  "generation": "1797037404",
+  "issued_at": "2026-12-12T01:03:24Z",
   "packages": [
     {
       "apps": [
@@ -4089,6 +4089,28 @@
       "sha256": "aff333a371c0203daa7e69044c13e4de0a89da06422a0baa922beed53d8a94d5",
       "size": 6201508,
       "version": "0.1.0.dev2026121104"
+    },
+    {
+      "apps": [
+        "email",
+        "yuos-mail"
+      ],
+      "architecture": "amd64",
+      "package": "yuos-app-mail",
+      "sha256": "13b2af86af9fa0755cc98c4de48647ba7e683ad7de281b5889c163e37e95dcbd",
+      "size": 6987628,
+      "version": "0.1.0.dev2026121201"
+    },
+    {
+      "apps": [
+        "email",
+        "yuos-mail"
+      ],
+      "architecture": "arm64",
+      "package": "yuos-app-mail",
+      "sha256": "43b3ad0ce218e44394deb24bbc68127c88807c3eb28a44f01eb8bd8adcad693e",
+      "size": 6201900,
+      "version": "0.1.0.dev2026121201"
     },
     {
       "apps": [
